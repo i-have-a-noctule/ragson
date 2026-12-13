@@ -68,7 +68,7 @@ def test_an_approach_sits_between_the_role_and_the_rules():
     assert instruction.endswith(ANSWER_CONTRACT)
 
 
-def test_a_quote_first_answer_reports_a_new_prompt_version():
+async def test_a_quote_first_answer_reports_a_new_prompt_version():
     generator = SinglePromptAnswerGenerator(
         language_model=FakeLanguageModel(),
         approach_text=BUILT_IN_APPROACHES_BY_ID["quote_first"].text,
@@ -76,6 +76,6 @@ def test_a_quote_first_answer_reports_a_new_prompt_version():
     query = RAGQuery(query="q", strategy="simple", knowledge_base_ids=("docs",))
 
     with recording_prompt_versions() as recorder:
-        answer_with(generator, query, (), StrategyRun(tracing=NoopTracingRuntime()))
+        await answer_with(generator, query, (), StrategyRun(tracing=NoopTracingRuntime()))
 
     assert recorder.versions()["answer.generate"] != DIRECT_ANSWER_VERSION

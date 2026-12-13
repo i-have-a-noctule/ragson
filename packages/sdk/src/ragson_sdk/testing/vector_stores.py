@@ -35,19 +35,19 @@ class FakeVectorStore(VectorStore):
         return tuple(stored.chunks.values()) if stored else ()
 
     @override
-    def _ping(self) -> bool:
+    async def _ping(self) -> bool:
         return self.reachable
 
     @override
-    def _server_version(self) -> str | None:
+    async def _server_version(self) -> str | None:
         return None
 
     @override
-    def _close(self) -> None:
+    async def _close(self) -> None:
         return None
 
     @override
-    def _upsert(self, request: VectorUpsertRequest) -> None:
+    async def _upsert(self, request: VectorUpsertRequest) -> None:
         stored = self.collections.setdefault(request.collection, StoredCollection())
         for chunk, vector in zip(request.chunks, request.vectors, strict=True):
             stored.chunks[chunk.chunk_id] = chunk
@@ -56,7 +56,7 @@ class FakeVectorStore(VectorStore):
             stored.manifest = request.manifest
 
     @override
-    def _query(self, request: VectorQueryRequest) -> Sequence[VectorMatch]:
+    async def _query(self, request: VectorQueryRequest) -> Sequence[VectorMatch]:
         stored = self._stored(request.collection)
         concept_filter = request.concept_filter
         now = datetime.now(UTC)
@@ -81,14 +81,14 @@ class FakeVectorStore(VectorStore):
         ]
 
     @override
-    def _fetch(self, request: ChunkFetchRequest) -> tuple[Chunk, ...]:
+    async def _fetch(self, request: ChunkFetchRequest) -> tuple[Chunk, ...]:
         chunks = self._stored(request.collection).chunks.values()
         if request.concept_paths is None:
             return tuple(chunks)
         return tuple(chunk for chunk in chunks if chunk.concept_path in request.concept_paths)
 
     @override
-    def _fetch_vectors(self, collection: str) -> tuple[StoredVector, ...]:
+    async def _fetch_vectors(self, collection: str) -> tuple[StoredVector, ...]:
         stored = self._stored(collection)
         return tuple(
             StoredVector(chunk=chunk, vector=stored.vectors[chunk_id])
@@ -96,38 +96,38 @@ class FakeVectorStore(VectorStore):
         )
 
     @override
-    def _vectors_of(self, request: ChunkVectorsRequest) -> tuple[StoredVector, ...]:
+    async def _vectors_of(self, request: ChunkVectorsRequest) -> tuple[StoredVector, ...]:
         wanted_ids = set(request.chunk_ids)
         return tuple(
             stored
-            for stored in self._fetch_vectors(request.collection)
+            for stored in await self._fetch_vectors(request.collection)
             if stored.chunk.chunk_id in wanted_ids
         )
 
     @override
-    def _delete_chunks(self, request: ChunkDeletionRequest) -> None:
+    async def _delete_chunks(self, request: ChunkDeletionRequest) -> None:
         stored = self._stored(request.collection)
         for chunk_id in request.chunk_ids:
             stored.chunks.pop(chunk_id, None)
             stored.vectors.pop(chunk_id, None)
 
     @override
-    def _delete_collection(self, collection: str) -> None:
+    async def _delete_collection(self, collection: str) -> None:
         self.collections.pop(collection, None)
 
     @override
-    def _describe_collection(self, collection: str) -> VectorCollection | None:
+    async def _describe_collection(self, collection: str) -> VectorCollection | None:
         stored = self._stored(collection)
         return VectorCollection(
             name=collection, chunk_count=len(stored.chunks), manifest=stored.manifest
         )
 
     @override
-    def _read_manifest(self, collection: str) -> CollectionManifest | None:
+    async def _read_manifest(self, collection: str) -> CollectionManifest | None:
         return self._stored(collection).manifest
 
     @override
-    def _list_collections(self) -> Sequence[str]:
+    async def _list_collections(self) -> Sequence[str]:
         return list(self.collections)
 
     def _stored(self, collection: str) -> StoredCollection:

@@ -1,5 +1,3 @@
-import asyncio
-from functools import partial
 from typing import Annotated
 
 from fastapi import (
@@ -62,33 +60,33 @@ DEFAULT_UPLOAD_NAME = "testset"
 
 
 @router.get("", response_model=list[TestsetSummary])
-def list_testsets(
+async def list_testsets(
     knowledge_base_id: str | None = Query(default=None, min_length=1),
     limit: int = Query(default=MAXIMUM_TESTSET_PAGE_SIZE, ge=1, le=MAXIMUM_TESTSET_PAGE_SIZE),
     testsets: TestsetService = Depends(get_testset_service),
 ) -> list[TestsetSummary]:
     with testset_errors_to_http():
         return list(
-            testsets.list_testsets(
+            await testsets.list_testsets(
                 TestsetSummaryQuery(knowledge_base_id=knowledge_base_id, limit=limit)
             )
         )
 
 
 @router.post("", status_code=status.HTTP_201_CREATED, response_model=Testset)
-def create_testset(
+async def create_testset(
     draft: TestsetDraft, testsets: TestsetService = Depends(get_testset_service)
 ) -> Testset:
     with testset_errors_to_http():
-        return testsets.create_testset(draft)
+        return await testsets.create_testset(draft)
 
 
 @router.post("/import", status_code=status.HTTP_201_CREATED, response_model=Testset)
-def import_testset(
+async def import_testset(
     testset_file: TestsetFile, testsets: TestsetService = Depends(get_testset_service)
 ) -> Testset:
     with testset_errors_to_http():
-        return testsets.import_testset(testset_file)
+        return await testsets.import_testset(testset_file)
 
 
 @router.post("/import-file", status_code=status.HTTP_201_CREATED, response_model=Testset)
@@ -107,14 +105,11 @@ async def import_testset_file(
             detail=f"Testset files are limited to {maximum_bytes / BYTES_PER_MEGABYTE:g} MB.",
         )
     with testset_errors_to_http():
-        return await asyncio.to_thread(
-            partial(
-                testsets.import_uploaded,
-                file.filename or DEFAULT_UPLOAD_NAME,
-                content,
-                knowledge_base_id=knowledge_base_id,
-                name=name,
-            )
+        return await testsets.import_uploaded(
+            file.filename or DEFAULT_UPLOAD_NAME,
+            content,
+            knowledge_base_id=knowledge_base_id,
+            name=name,
         )
 
 
@@ -128,7 +123,7 @@ async def start_testset_generation(
     generations: TestsetGenerationService = Depends(get_testset_generation_service),
 ) -> TestsetGenerationSubmission:
     with testset_generation_errors_to_http():
-        generation = generations.start(request)
+        generation = await generations.start(request)
     return TestsetGenerationSubmission(
         generation_id=generation.generation_id,
         status=generation.status,
@@ -148,13 +143,13 @@ def get_testset_generation(
 
 
 @router.post("/batch-delete", response_model=BatchDeleteResult)
-def batch_delete_testsets(
+async def batch_delete_testsets(
     request: TestsetBatchDeleteRequest, testsets: TestsetService = Depends(get_testset_service)
 ) -> BatchDeleteResult:
     batch = BatchDeletion()
     for testset_id in request.testset_ids:
         with batch.deleting(testset_id), testset_errors_to_http():
-            testsets.delete_testset(testset_id)
+            await testsets.delete_testset(testset_id)
     result = batch.result()
     logger.info(
         "testsets_batch_deleted",
@@ -165,73 +160,73 @@ def batch_delete_testsets(
 
 
 @router.get("/{testset_id}", response_model=Testset)
-def get_testset(
+async def get_testset(
     testset_id: str, testsets: TestsetService = Depends(get_testset_service)
 ) -> Testset:
     with testset_errors_to_http():
-        return testsets.get_testset(testset_id)
+        return await testsets.get_testset(testset_id)
 
 
 @router.get("/{testset_id}/export", response_model=TestsetFile)
-def export_testset(
+async def export_testset(
     testset_id: str, testsets: TestsetService = Depends(get_testset_service)
 ) -> TestsetFile:
     with testset_errors_to_http():
-        return testsets.export_testset(testset_id)
+        return await testsets.export_testset(testset_id)
 
 
 @router.patch("/{testset_id}", response_model=Testset)
-def update_testset(
+async def update_testset(
     testset_id: str, patch: TestsetPatch, testsets: TestsetService = Depends(get_testset_service)
 ) -> Testset:
     with testset_errors_to_http():
-        return testsets.update_testset(testset_id, patch)
+        return await testsets.update_testset(testset_id, patch)
 
 
 @router.delete("/{testset_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_testset(
+async def delete_testset(
     testset_id: str, testsets: TestsetService = Depends(get_testset_service)
 ) -> Response:
     with testset_errors_to_http():
-        testsets.delete_testset(testset_id)
+        await testsets.delete_testset(testset_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.put("/{testset_id}/knowledge-bases", response_model=Testset)
-def assign_knowledge_bases(
+async def assign_knowledge_bases(
     testset_id: str,
     assignment: KnowledgeBaseAssignment,
     testsets: TestsetService = Depends(get_testset_service),
 ) -> Testset:
     with testset_errors_to_http():
-        return testsets.assign_knowledge_bases(testset_id, assignment)
+        return await testsets.assign_knowledge_bases(testset_id, assignment)
 
 
 @router.post("/{testset_id}/cases", status_code=status.HTTP_201_CREATED, response_model=TestsetCase)
-def add_case(
+async def add_case(
     testset_id: str,
     draft: TestsetCaseDraft,
     testsets: TestsetService = Depends(get_testset_service),
 ) -> TestsetCase:
     with testset_errors_to_http():
-        return testsets.add_case(testset_id, draft)
+        return await testsets.add_case(testset_id, draft)
 
 
 @router.patch("/{testset_id}/cases/{case_id}", response_model=TestsetCase)
-def update_case(
+async def update_case(
     testset_id: str,
     case_id: str,
     patch: TestsetCasePatch,
     testsets: TestsetService = Depends(get_testset_service),
 ) -> TestsetCase:
     with testset_errors_to_http():
-        return testsets.update_case(testset_id, case_id, patch)
+        return await testsets.update_case(testset_id, case_id, patch)
 
 
 @router.delete("/{testset_id}/cases/{case_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_case(
+async def delete_case(
     testset_id: str, case_id: str, testsets: TestsetService = Depends(get_testset_service)
 ) -> Response:
     with testset_errors_to_http():
-        testsets.delete_case(testset_id, case_id)
+        await testsets.delete_case(testset_id, case_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

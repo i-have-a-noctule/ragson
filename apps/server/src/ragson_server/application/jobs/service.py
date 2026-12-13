@@ -1,8 +1,7 @@
 import asyncio
 from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from datetime import UTC, datetime
-from functools import partial
 from operator import attrgetter
 from pathlib import Path
 from time import monotonic, perf_counter
@@ -10,7 +9,9 @@ from uuid import uuid4
 
 from pydantic import ValidationError
 
+from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.call_attempts import overridden_call_attempts
+from ragson_sdk.core.cancellation import finish_before_cancel
 from ragson_sdk.core.errors import RagSdkError
 from ragson_sdk.core.latency import LATENCY_DECIMAL_PLACES, elapsed_milliseconds_since
 from ragson_sdk.core.schemas import summed_usage
@@ -30,6 +31,7 @@ from ragson_sdk.evaluation.schemas import (
 )
 from ragson_sdk.strategies.schemas import RAGQuery, RAGResult
 from ragson_sdk.tracing.schemas import ExecutionScope, RootObservationRequest
+from ragson_server.application.connections.client_leases import ClientLeases
 from ragson_server.application.evaluation.custom_scoring import CustomScoringRequest
 from ragson_server.application.evaluators.schemas import StoredEvaluator
 from ragson_server.application.execution.service import execute_query
@@ -42,6 +44,7 @@ from ragson_server.application.jobs.contenders import (
 )
 from ragson_server.application.jobs.errors import (
     ExperimentNotRescorableError,
+    ExperimentNotRunningError,
     ExperimentStillRunningError,
     UnknownJobError,
     UnreadableExperimentError,
@@ -51,7 +54,7 @@ from ragson_server.application.jobs.legacy_experiments import (
     experiment_from_legacy,
 )
 from ragson_server.application.jobs.registry import JobRegistry
-from ragson_server.application.jobs.runtime import ExperimentRuntime, run_in_worker
+from ragson_server.application.jobs.runtime import ConnectionGates
 from ragson_server.application.jobs.schemas import (
     Contender,
     ContenderExecution,
@@ -86,7 +89,9 @@ CROSS_STRATEGY_AGREEMENT_METRIC = "cross_strategy_agreement"
 METRIC_DELTA_DECIMAL_PLACES = 4
 CHECKPOINT_INTERVAL_SECONDS = 5.0
 UNFINISHED_STATUSES = frozenset({JobStatus.PENDING, JobStatus.RUNNING})
-RESCORABLE_STATUSES = frozenset({JobStatus.COMPLETED, JobStatus.FAILED})
+RESCORABLE_STATUSES = frozenset({JobStatus.COMPLETED, JobStatus.FAILED, JobStatus.CANCELLED})
+UNFINISHED_RUN_STATUSES = frozenset({RunStatus.PENDING, RunStatus.RUNNING})
+RESCORE_CANCELLED_REASON = "the re-score was cancelled"
 
 
 class ExperimentCheckpoint:
@@ -109,9 +114,7 @@ class ExperimentCheckpoint:
         return monotonic() - self._last_saved_at >= CHECKPOINT_INTERVAL_SECONDS
 
     async def _save_holding_lock(self) -> None:
-        # Serialize on the event loop: the runs change the experiment there, not in a worker.
-        record = stored_experiment(self._experiment)
-        await _save_experiment(partial(self._store.save, record), self._experiment.experiment_id)
+        await _save_experiment(self._experiment, self._store)
         self._last_saved_at = monotonic()
 
 
@@ -127,16 +130,16 @@ def _contender_query(contender: Contender, question: str, knowledge_base_id: str
     )
 
 
-def _execute_query(
+async def _execute_query(
     run_query: RAGQuery,
     contender_execution: ContenderExecution,
     execution: ExperimentExecution,
     scope: ExecutionScope,
 ) -> RAGResult:
     components = contender_execution.components
-    return execute_query(
+    return await execute_query(
         run_query,
-        strategy=execution.strategy_factory.build(run_query, components),
+        strategy=await execution.strategy_factory.build(run_query, components),
         provenance=components.provenance,
         tracing=execution.tracing,
         scope=scope,
@@ -153,9 +156,7 @@ async def _execute_run(
 ) -> None:
     run.status = RunStatus.RUNNING
     try:
-        run.result = await run_in_worker(
-            execution.runtime, _execute_query, run_query, contender_execution, execution, scope
-        )
+        run.result = await _execute_query(run_query, contender_execution, execution, scope)
         run.status = RunStatus.DONE
     except RUN_FAILURES as error:
         run.error = str(error)
@@ -191,7 +192,7 @@ async def _run_and_evaluate(
     connection_ids = [
         provenance.connection_id for provenance in contender_execution.components.provenance
     ]
-    async with run_slots, execution.runtime.connection_gates.hold(connection_ids):
+    async with run_slots, execution.connection_gates.hold(connection_ids):
         with overridden_call_attempts(execution.execution_tuning.provider_max_attempts):
             try:
                 await _execute_run(
@@ -221,7 +222,7 @@ def _distinct_embedding_models(execution: ExperimentExecution) -> list[Embedding
     return list(embedding_models_by_name.values())
 
 
-def _warm_up_embeddings(
+async def _warm_up_embeddings(
     embedding_model: EmbeddingModel, execution: ExperimentExecution, query: str, session_id: str
 ) -> float:
     root_request = RootObservationRequest(
@@ -233,7 +234,7 @@ def _warm_up_embeddings(
     )
     with execution.tracing.root_observation(root_request):
         started = perf_counter()
-        embedding_model.embed(EmbeddingRequest(texts=(query,), input_type="query"))
+        await embedding_model.embed(EmbeddingRequest(texts=(query,), input_type="query"))
         return round(elapsed_milliseconds_since(started), LATENCY_DECIMAL_PLACES)
 
 
@@ -245,13 +246,8 @@ async def _warm_up_every_embedding_model(
     query = experiment.cases[0].case.question
     for embedding_model in _distinct_embedding_models(execution):
         try:
-            warm_up_ms = await run_in_worker(
-                execution.runtime,
-                _warm_up_embeddings,
-                embedding_model,
-                execution,
-                query,
-                experiment.experiment_id,
+            warm_up_ms = await _warm_up_embeddings(
+                embedding_model, execution, query, experiment.experiment_id
             )
         except RagSdkError:
             logger.exception(
@@ -276,20 +272,16 @@ async def _evaluate_run(
     experiment_id: str,
 ) -> None:
     try:
-        run.evaluation = await run_in_worker(
-            execution.runtime,
-            execution.evaluator.evaluate,
+        run.evaluation = await execution.evaluator.evaluate(
             AnswerEvaluationRequest(
                 result=result,
                 case=case,
                 scoring=execution.scoring,
                 judge_prompts=execution.judge_prompts,
-            ),
+            )
         )
-        run.evaluation = await run_in_worker(
-            execution.runtime,
-            execution.custom_scoring.scored,
-            CustomScoringRequest(evaluation=run.evaluation, result=result, case=case),
+        run.evaluation = await execution.custom_scoring.scored(
+            CustomScoringRequest(evaluation=run.evaluation, result=result, case=case)
         )
     except RagSdkError as error:
         run.evaluation_error = str(error)
@@ -466,8 +458,11 @@ async def _run_experiment(
             task_group.create_task(
                 _run_case(case_result, experiment, execution, run_slots, checkpoint)
             )
-    scored_answers = _finished_scoring(experiment, execution)
-    execution.tracing.flush()
+    # A cancel of this last step would throw away the scores of answers that are all there.
+    scored_answers = await finish_before_cancel(
+        run_blocking(BlockingPool.FILES_AND_CPU, _finished_scoring, experiment, execution)
+    )
+    await run_blocking(BlockingPool.FILES_AND_CPU, execution.tracing.flush)
     return scored_answers
 
 
@@ -492,11 +487,43 @@ def stored_experiment(experiment: Experiment) -> StoredExperiment:
     )
 
 
-async def _save_experiment(save: Callable[[], None], experiment_id: str) -> None:
+def experiment_snapshot(experiment: Experiment) -> Experiment:
+    """The runs replace their result and evaluation, so a copy of each run is enough."""
+    return experiment.model_copy(
+        update={
+            "cases": [
+                case_result.model_copy(
+                    update={"runs": [run.model_copy() for run in case_result.runs]}
+                )
+                for case_result in experiment.cases
+            ]
+        }
+    )
+
+
+async def _save_experiment(experiment: Experiment, store: ExperimentStore) -> None:
+    record = await run_blocking(
+        BlockingPool.FILES_AND_CPU, stored_experiment, experiment_snapshot(experiment)
+    )
     try:
-        await asyncio.to_thread(save)
+        await store.save(record)
     except AppDatabaseError:
-        logger.exception("experiment_not_saved", experiment_id=experiment_id)
+        logger.exception("experiment_not_saved", experiment_id=experiment.experiment_id)
+
+
+async def _save_settled(
+    experiment: Experiment,
+    store: ExperimentStore,
+    *,
+    status: JobStatus,
+    finished_at: datetime | None,
+) -> None:
+    saved_name: str | None = None
+    # A rename during the save only reaches the live experiment, so the new name needs a save too.
+    while saved_name != experiment.name:
+        settled = experiment.model_copy(update={"status": status, "finished_at": finished_at})
+        await _save_experiment(settled, store)
+        saved_name = settled.name
 
 
 async def _save_then_settle(
@@ -507,10 +534,10 @@ async def _save_then_settle(
     finished_at: datetime | None,
 ) -> None:
     # A settled status invites a re-score or a delete, and both are refused while the job saves.
-    settled = experiment.model_copy(update={"status": status, "finished_at": finished_at})
     try:
-        await _save_experiment(
-            partial(store.save, stored_experiment(settled)), experiment.experiment_id
+        # A cancel that arrives now must not stop the save of the result it wants to keep.
+        await finish_before_cancel(
+            _save_settled(experiment, store, status=status, finished_at=finished_at)
         )
     finally:
         experiment.status = status
@@ -518,7 +545,28 @@ async def _save_then_settle(
 
 
 async def _run_and_record_experiment(
-    experiment: Experiment, execution: ExperimentExecution, store: ExperimentStore
+    experiment: Experiment,
+    execution: ExperimentExecution,
+    store: ExperimentStore,
+    leases: ClientLeases,
+    experiments_registry: JobRegistry[Experiment],
+) -> None:
+    async with leases:
+        await _run_until_settled(experiment, execution, store, experiments_registry)
+
+
+def _mark_unfinished_runs_cancelled(experiment: Experiment) -> None:
+    for case_result in experiment.cases:
+        for run in case_result.runs:
+            if run.status in UNFINISHED_RUN_STATUSES:
+                run.status = RunStatus.CANCELLED
+
+
+async def _run_until_settled(
+    experiment: Experiment,
+    execution: ExperimentExecution,
+    store: ExperimentStore,
+    experiments_registry: JobRegistry[Experiment],
 ) -> None:
     checkpoint = ExperimentCheckpoint(experiment, store)
     # An unexpected error must still settle the experiment, or it stays RUNNING and blocks eviction.
@@ -539,6 +587,15 @@ async def _run_and_record_experiment(
                 experiment_id=experiment.experiment_id,
                 name=experiment.name,
             )
+    except asyncio.CancelledError:
+        if experiment.scorecards:
+            final_status = JobStatus.COMPLETED
+        else:
+            _mark_unfinished_runs_cancelled(experiment)
+            # A shutdown cancels too, and that experiment failed: the user did not ask for it.
+            if experiments_registry.is_cancel_requested(experiment.experiment_id):
+                final_status = JobStatus.CANCELLED
+        raise
     finally:
         await _save_then_settle(
             experiment, store, status=final_status, finished_at=datetime.now(UTC)
@@ -564,6 +621,7 @@ def submit_experiment_job(
     knowledge_bases_directory: Path,
     execution: ExperimentExecution,
     store: ExperimentStore,
+    leases: ClientLeases,
 ) -> Experiment:
     cases = select_experiment_cases(
         testset,
@@ -606,7 +664,12 @@ def submit_experiment_job(
         case_count=len(experiment.cases),
         contender_count=len(contenders),
     )
-    experiments_registry.track(experiment, _run_and_record_experiment(experiment, execution, store))
+    experiments_registry.track(
+        experiment,
+        _run_and_record_experiment(
+            experiment, execution, store, leases.fork(), experiments_registry
+        ),
+    )
     return experiment
 
 
@@ -749,13 +812,24 @@ async def _rescore_experiment(
     finished_status: JobStatus,
     execution: ExperimentExecution,
     store: ExperimentStore,
+    leases: ClientLeases,
 ) -> None:
-    rescored = experiment.model_copy(deep=True)
+    async with leases:
+        await _rescore_until_settled(experiment, finished_status, execution, store)
+
+
+async def _rescore_until_settled(
+    experiment: Experiment,
+    finished_status: JobStatus,
+    execution: ExperimentExecution,
+    store: ExperimentStore,
+) -> None:
+    rescored = experiment_snapshot(experiment)
     try:
         await _reevaluate_stored_answers(rescored, execution)
         failure = _rescore_failure(rescored, execution)
         if failure is None:
-            _finished_scoring(rescored, execution)
+            await run_blocking(BlockingPool.FILES_AND_CPU, _finished_scoring, rescored, execution)
             _apply_rescore(experiment, rescored, execution)
             logger.info("experiment_rescored", experiment_id=experiment.experiment_id)
         else:
@@ -765,38 +839,46 @@ async def _rescore_experiment(
                 experiment_id=experiment.experiment_id,
                 reason=failure,
             )
+    except asyncio.CancelledError:
+        experiment.rescore_error = RESCORE_CANCELLED_REASON
+        raise
     finally:
         await _save_then_settle(
             experiment, store, status=finished_status, finished_at=experiment.finished_at
         )
-        execution.tracing.flush()
+        await run_blocking(BlockingPool.FILES_AND_CPU, execution.tracing.flush)
 
 
-def submit_rescore_job(
+async def submit_rescore_job(
     experiment: Experiment,
     *,
     evaluators: tuple[StoredEvaluator, ...] | None,
     scoring: ScoringSwitches | None,
     judge_prompts: tuple[JudgePrompt, ...],
     execution_for: ExecutionForSelections,
-    runtime: ExperimentRuntime,
+    connection_gates: ConnectionGates,
     experiments_registry: JobRegistry[Experiment],
     store: ExperimentStore,
+    leases: ClientLeases,
 ) -> Experiment:
     _ensure_rescorable(experiment, experiments_registry)
-    execution = plan_rescore_execution(
-        experiment,
-        execution_for(experiment.provider_selections, None),
-        runtime,
-        evaluators=tuple(experiment.evaluators) if evaluators is None else evaluators,
-        scoring=experiment.scoring if scoring is None else scoring,
-        judge_prompts=judge_prompts,
-    )
-    rescoring = experiment.model_copy(update={"status": JobStatus.RUNNING, "rescore_error": None})
-    logger.info("experiment_rescore_submitted", experiment_id=rescoring.experiment_id)
-    experiments_registry.track(
-        rescoring, _rescore_experiment(rescoring, experiment.status, execution, store)
-    )
+    with experiments_registry.reserved(experiment.experiment_id):
+        execution = plan_rescore_execution(
+            experiment,
+            await execution_for(experiment.provider_selections, None),
+            connection_gates,
+            evaluators=tuple(experiment.evaluators) if evaluators is None else evaluators,
+            scoring=experiment.scoring if scoring is None else scoring,
+            judge_prompts=judge_prompts,
+        )
+        rescoring = experiment.model_copy(
+            update={"status": JobStatus.RUNNING, "rescore_error": None}
+        )
+        logger.info("experiment_rescore_submitted", experiment_id=rescoring.experiment_id)
+        experiments_registry.track(
+            rescoring,
+            _rescore_experiment(rescoring, experiment.status, execution, store, leases.fork()),
+        )
     return rescoring
 
 
@@ -819,26 +901,28 @@ def _interrupted_summary_as_failed(summary: ExperimentSummary) -> ExperimentSumm
     return summary.model_copy(update={"status": JobStatus.FAILED.value})
 
 
-def load_experiment(
+async def load_experiment(
     experiments_registry: JobRegistry[Experiment], store: ExperimentStore, experiment_id: str
 ) -> Experiment:
     try:
         return experiments_registry.get(experiment_id)
     except UnknownJobError:
-        stored_experiment_record = store.get(experiment_id)
+        stored_experiment_record = await store.get(experiment_id)
     try:
-        parsed_experiment = _parsed_experiment(stored_experiment_record.payload_json)
+        parsed_experiment = await run_blocking(
+            BlockingPool.FILES_AND_CPU, _parsed_experiment, stored_experiment_record.payload_json
+        )
     except ValidationError as error:
         raise UnreadableExperimentError(experiment_id=experiment_id) from error
     return _interrupted_experiment_as_failed(parsed_experiment)
 
 
-def list_experiment_summaries(
+async def list_experiment_summaries(
     experiments_registry: JobRegistry[Experiment], store: ExperimentStore, limit: int
 ) -> list[ExperimentSummary]:
     summaries_by_id = {
         summary.experiment_id: _interrupted_summary_as_failed(summary)
-        for summary in store.list_summaries(limit)
+        for summary in await store.list_summaries(limit)
     }
     for tracked_experiment in experiments_registry.tracked_jobs():
         summaries_by_id[tracked_experiment.experiment_id] = experiment_summary(tracked_experiment)
@@ -846,28 +930,45 @@ def list_experiment_summaries(
     return newest_first[:limit]
 
 
-def delete_experiment(
+async def cancel_experiment(
+    experiments_registry: JobRegistry[Experiment], store: ExperimentStore, experiment_id: str
+) -> Experiment:
+    experiment = await load_experiment(experiments_registry, store, experiment_id)
+    if not await experiments_registry.cancel(experiment_id):
+        raise ExperimentNotRunningError(experiment_id=experiment_id)
+    logger.info("experiment_cancelled", experiment_id=experiment_id, status=experiment.status)
+    return experiment
+
+
+async def delete_experiment(
     experiments_registry: JobRegistry[Experiment], store: ExperimentStore, experiment_id: str
 ) -> None:
     if experiments_registry.is_running(experiment_id):
         raise ExperimentStillRunningError(experiment_id=experiment_id)
-    store.delete(experiment_id)
-    experiments_registry.forget(experiment_id)
+    with experiments_registry.reserved(experiment_id):
+        await store.delete(experiment_id)
+        experiments_registry.forget(experiment_id)
     logger.info("experiment_deleted", experiment_id=experiment_id)
 
 
-def rename_experiment(
+async def rename_experiment(
     experiments_registry: JobRegistry[Experiment],
     store: ExperimentStore,
     experiment_id: str,
     name: str,
 ) -> Experiment:
-    experiment = load_experiment(experiments_registry, store, experiment_id)
+    experiment = await load_experiment(experiments_registry, store, experiment_id)
+    # The re-score that reserved it already read the old name and will save it.
+    if experiments_registry.is_reserved(experiment_id):
+        raise ExperimentStillRunningError(experiment_id=experiment_id)
     previous_name = experiment.name
     experiment.name = name
-    # A running job saves itself from the event loop, so its next checkpoint carries the name.
+    # A running job saves this same experiment, so its next checkpoint carries the name.
     if not experiments_registry.is_running(experiment_id):
-        store.save(stored_experiment(experiment))
+        with experiments_registry.reserved(experiment_id):
+            await store.save(
+                await run_blocking(BlockingPool.FILES_AND_CPU, stored_experiment, experiment)
+            )
     logger.info(
         "experiment_renamed",
         experiment_id=experiment_id,

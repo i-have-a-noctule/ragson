@@ -1,7 +1,7 @@
 from collections.abc import Sequence
 from typing import override
 
-from ragson_sdk.chunking.base import Chunker
+from ragson_sdk.chunking.base import LocalChunker
 from ragson_sdk.chunking.schemas import TableChunkerName, TextSection, TextSplit
 from ragson_sdk.conversion.block_rendering import render_block, render_table
 from ragson_sdk.conversion.markdown_blocks import blocks_from_markdown
@@ -28,13 +28,13 @@ def _prose_section(blocks: Sequence[DocumentBlock], heading: str | None) -> list
     return [TextSection(heading_path=heading, text=BLOCK_SEPARATOR.join(map(render_block, blocks)))]
 
 
-class TableRowsChunker(Chunker):
+class TableRowsChunker(LocalChunker):
     """Every table as text: one chunk per window of rows, each with the header row repeated."""
 
     name = TableChunkerName.TABLE_ROWS
 
     @override
-    def _split(self, concept: ConceptDoc) -> TextSplit:
+    def _split_locally(self, concept: ConceptDoc) -> TextSplit:
         sections: list[TextSection] = []
         prose_blocks: list[DocumentBlock] = []
         heading: str | None = None

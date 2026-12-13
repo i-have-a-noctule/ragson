@@ -4,6 +4,7 @@ from typing import override
 from sentence_transformers import CrossEncoder
 from torch.nn import Sigmoid
 
+from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.device_lock import TORCH_DEVICE_LOCK
 from ragson_sdk.core.errors import ModelUnavailableError
 from ragson_sdk.core.lazy_loading import LazyLoadedModel
@@ -36,7 +37,10 @@ class CrossEncoderReranker(Reranker):
         return self._model_name
 
     @override
-    def _score(self, request: RerankRequest) -> PassageScoring:
+    async def _score(self, request: RerankRequest) -> PassageScoring:
+        return await run_blocking(BlockingPool.LOCAL_MODEL, self._predicted_scoring, request)
+
+    def _predicted_scoring(self, request: RerankRequest) -> PassageScoring:
         try:
             with TORCH_DEVICE_LOCK:
                 relevance_probabilities = self._model.get().predict(

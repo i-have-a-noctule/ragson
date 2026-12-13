@@ -10,6 +10,7 @@ from ragson_server.application.infrastructure.app_data import copy_app_data
 from ragson_server.application.judge_prompts.schemas import JudgePromptWrite
 from ragson_server.application.judge_prompts.service import JudgePromptService
 from ragson_server.infrastructure.app_database.sql.app_database import SqlAppDatabase
+from tests.conftest import connected_app_database
 from tests.test_api_e2e import make_experiment_client, run_demo_experiment, wait_for_experiment
 
 EDIT = {
@@ -21,7 +22,7 @@ CORRECTNESS_PATH = "/evaluators/judge/correctness_probability"
 
 
 def database(path: Path) -> SqlAppDatabase:
-    return SqlAppDatabase.for_sqlite(database_path=path)
+    return connected_app_database(path)
 
 
 def default_write() -> JudgePromptWrite:
@@ -33,7 +34,7 @@ def saved_prompt(client: TestClient) -> dict:
     return client.get("/evaluators/judge").json()[0]
 
 
-def test_a_saved_judge_prompt_is_listed_and_a_restore_brings_the_default_back(tmp_path):
+async def test_a_saved_judge_prompt_is_listed_and_a_restore_brings_the_default_back(tmp_path):
     client, _ = make_experiment_client(tmp_path)
     with client:
         listed = client.get("/evaluators/judge").json()
@@ -54,27 +55,27 @@ def test_a_saved_judge_prompt_is_listed_and_a_restore_brings_the_default_back(tm
     assert (unknown.status_code, blank.status_code) == (422, 422)
 
 
-def test_an_edit_that_equals_the_default_is_not_an_edit(tmp_path):
+async def test_an_edit_that_equals_the_default_is_not_an_edit(tmp_path):
     service = JudgePromptService(store=database(tmp_path / "app.sqlite3").judge_prompts)
-    service.save("correctness_probability", JudgePromptWrite(**EDIT))
+    await service.save("correctness_probability", JudgePromptWrite(**EDIT))
 
-    entry = service.save("correctness_probability", default_write())
+    entry = await service.save("correctness_probability", default_write())
 
     assert entry.is_edited is False
-    assert service.edited() == ()
+    assert await service.edited() == ()
 
 
-def test_a_database_copy_keeps_the_edited_judge_prompts(tmp_path):
+async def test_a_database_copy_keeps_the_edited_judge_prompts(tmp_path):
     source = database(tmp_path / "source.sqlite3")
     target = database(tmp_path / "target.sqlite3")
-    JudgePromptService(store=source.judge_prompts).save(
+    await JudgePromptService(store=source.judge_prompts).save(
         "question_relevance", JudgePromptWrite(**EDIT)
     )
 
-    counts = copy_app_data(source, target)
+    counts = await copy_app_data(source, target)
 
     assert counts.judge_prompts_copied == 1
-    assert target.judge_prompts.list_all() == source.judge_prompts.list_all()
+    assert await target.judge_prompts.list_all() == await source.judge_prompts.list_all()
 
 
 def test_an_experiment_keeps_the_prompts_it_was_judged_with_until_a_rescore(tmp_path):

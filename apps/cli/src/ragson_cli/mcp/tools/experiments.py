@@ -339,6 +339,20 @@ async def rescore_experiment(
         return await _experiment_job(ctx, services, experiment_id)
 
 
+async def cancel_experiment(experiment_id: ExperimentId, ctx: Context) -> JobReport:
+    """Stop a running experiment or a running re-score. Ask the user first.
+
+    The finished answers stay and can be re-scored; the unfinished runs stop. A cancelled
+    re-score keeps the previous scores.
+    """
+    services = services_of(ctx)
+    with api_errors_to_tool_errors():
+        await services.api.post(f"/experiments/{segment(experiment_id)}/cancel")
+        return await read_job(
+            services, kind="experiment", job_id=experiment_id, knowledge_base_id=None
+        )
+
+
 async def _experiment_job(ctx: Context, services: AgentServices, experiment_id: str) -> JobReport:
     read_experiment = partial(
         read_job, services, kind="experiment", job_id=experiment_id, knowledge_base_id=None
@@ -361,3 +375,4 @@ def register_experiment_tools(mcp: FastMCP) -> None:
     mcp.tool(create_experiment, annotations=CREATES, task=LONG_JOB_TASK)
     mcp.tool(get_experiment, annotations=READ_ONLY)
     mcp.tool(rescore_experiment, annotations=CHANGES, task=LONG_JOB_TASK)
+    mcp.tool(cancel_experiment, annotations=CHANGES)

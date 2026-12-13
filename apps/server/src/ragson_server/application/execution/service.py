@@ -20,7 +20,7 @@ from ragson_server.application.execution.trace_attributes import (
 )
 
 
-def execute_query(
+async def execute_query(
     query: RAGQuery,
     *,
     strategy: RAGStrategy,
@@ -38,7 +38,7 @@ def execute_query(
     )
     with tracing.root_observation(root_request) as root:
         try:
-            result = strategy.execute(query)
+            result = await strategy.execute(query)
         except RagSdkError as error:
             root.update(ObservationUpdate(output={"error": str(error)}))
             raise

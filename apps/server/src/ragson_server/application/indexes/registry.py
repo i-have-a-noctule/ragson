@@ -1,5 +1,6 @@
 import asyncio
-from collections.abc import Coroutine
+from collections.abc import Coroutine, Iterator
+from contextlib import contextmanager
 from functools import partial
 
 from ragson_server.application.indexes.schemas import IndexBuild, IndexStatus
@@ -17,6 +18,7 @@ def build_key(knowledge_base_id: str, embedding_model: str, index_id: str) -> Bu
 class IndexBuildRegistry:
     def __init__(self) -> None:
         self._builds: dict[BuildKey, IndexBuild] = {}
+        self._reserved_keys: set[BuildKey] = set()
         self._running_tasks: set[asyncio.Task[None]] = set()
 
     def get(self, knowledge_base_id: str, embedding_model: str, index_id: str) -> IndexBuild | None:
@@ -45,7 +47,20 @@ class IndexBuildRegistry:
 
     def is_building(self, knowledge_base_id: str, embedding_model: str, index_id: str) -> bool:
         build = self.get(knowledge_base_id, embedding_model, index_id)
-        return build is not None and build.status is IndexStatus.BUILDING
+        is_reserved = build_key(knowledge_base_id, embedding_model, index_id) in self._reserved_keys
+        return is_reserved or (build is not None and build.status is IndexStatus.BUILDING)
+
+    @contextmanager
+    def reserved(
+        self, knowledge_base_id: str, embedding_model: str, index_id: str
+    ) -> Iterator[None]:
+        """Refuses a build of this index while another change of it still awaits."""
+        key = build_key(knowledge_base_id, embedding_model, index_id)
+        self._reserved_keys.add(key)
+        try:
+            yield
+        finally:
+            self._reserved_keys.discard(key)
 
     def track(self, build: IndexBuild, work: Coroutine[object, object, None]) -> None:
         key = build_key(build.knowledge_base_id, build.embedding_model, build.index_id)
@@ -57,6 +72,11 @@ class IndexBuildRegistry:
     async def wait_for_running(self, timeout_seconds: float) -> None:
         if self._running_tasks:
             await asyncio.wait(set(self._running_tasks), timeout=timeout_seconds)
+
+    async def cancel_running(self) -> None:
+        for task in self._running_tasks:
+            task.cancel()
+        await asyncio.gather(*self._running_tasks, return_exceptions=True)
 
     def forget(self, knowledge_base_id: str, embedding_model: str, index_id: str) -> None:
         self._builds.pop(build_key(knowledge_base_id, embedding_model, index_id), None)

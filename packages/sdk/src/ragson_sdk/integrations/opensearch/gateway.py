@@ -1,10 +1,10 @@
 # pyright: reportUnknownMemberType=false
-from collections.abc import Generator, Iterator
+from collections.abc import AsyncGenerator, Generator, Iterator
 from contextlib import contextmanager
-from typing import ClassVar, override
+from typing import Any, ClassVar, override
 
-from opensearchpy import NotFoundError, OpenSearch, OpenSearchException
-from opensearchpy.helpers import bulk, scan
+from opensearchpy import AsyncOpenSearch, NotFoundError, OpenSearchException
+from opensearchpy.helpers import async_bulk, async_scan
 
 from ragson_sdk.core.schemas import JsonObject
 from ragson_sdk.integrations.search_engine.errors import SearchIndexNotFoundError
@@ -37,88 +37,89 @@ class OpenSearchGateway(SearchEngineGateway):
     vendor_errors: ClassVar[tuple[type[Exception], ...]] = OPENSEARCH_ERRORS
 
     def __init__(self, *, url: str, user: str | None, password: str | None) -> None:
-        self._client = OpenSearch(
+        self._client = AsyncOpenSearch(
             hosts=[url_with_port(url)],
             http_auth=(user, password or "") if user else None,
             timeout=REQUEST_TIMEOUT_SECONDS,
-            pool_maxsize=MAXIMUM_OPEN_CONNECTIONS,
+            maxsize=MAXIMUM_OPEN_CONNECTIONS,
         )
-        try:
-            self.version()
-        except self.vendor_errors:
-            self._client.close()
-            raise
 
     @override
-    def ping(self) -> bool:
-        return bool(self._client.ping())
+    async def ping(self) -> bool:
+        return bool(await self._client.ping())
 
     @override
-    def version(self) -> str:
+    async def version(self) -> str:
         try:
-            return str(self._client.info()["version"]["number"])
+            return str((await self._client.info())["version"]["number"])
         except (KeyError, TypeError) as error:
             raise OpenSearchException("the server at this address is not OpenSearch") from error
 
     @override
-    def close(self) -> None:
-        self._client.close()
+    async def close(self) -> None:
+        await self._client.close()
 
     @override
-    def create_index(self, index: str, *, settings: JsonObject, mappings: JsonObject) -> None:
-        self._client.indices.create(index=index, body={"settings": settings, "mappings": mappings})
+    async def create_index(self, index: str, *, settings: JsonObject, mappings: JsonObject) -> None:
+        await self._client.indices.create(
+            index=index, body={"settings": settings, "mappings": mappings}
+        )
 
     @override
-    def metadata_of(self, index: str) -> JsonObject | None:
+    async def metadata_of(self, index: str) -> JsonObject | None:
         try:
-            response = self._client.indices.get_mapping(index=index)
+            response = await self._client.indices.get_mapping(index=index)
         except NotFoundError:
             return None
         return response[index]["mappings"].get("_meta", {})
 
     @override
-    def write_metadata(self, index: str, metadata: JsonObject) -> None:
-        self._client.indices.put_mapping(index=index, body={"_meta": metadata})
+    async def write_metadata(self, index: str, metadata: JsonObject) -> None:
+        await self._client.indices.put_mapping(index=index, body={"_meta": metadata})
 
     @override
-    def index_names(self, pattern: str) -> tuple[str, ...]:
-        return tuple(self._client.indices.get_alias(index=pattern))
+    async def index_names(self, pattern: str) -> tuple[str, ...]:
+        return tuple(await self._client.indices.get_alias(index=pattern))
 
     @override
-    def delete_index(self, index: str) -> None:
-        self._client.indices.delete(index=index, params={"ignore_unavailable": "true"})
+    async def delete_index(self, index: str) -> None:
+        await self._client.indices.delete(index=index, params={"ignore_unavailable": "true"})
 
     @override
-    def refresh(self, index: str) -> None:
+    async def refresh(self, index: str) -> None:
         with _existing_index(index):
-            self._client.indices.refresh(index=index)
+            await self._client.indices.refresh(index=index)
 
     @override
-    def count(self, index: str) -> int:
+    async def count(self, index: str) -> int:
         with _existing_index(index):
-            return int(self._client.count(index=index)["count"])
+            return int((await self._client.count(index=index))["count"])
 
     @override
-    def search(self, index: str, body: JsonObject) -> tuple[SearchHit, ...]:
+    async def search(self, index: str, body: JsonObject) -> tuple[SearchHit, ...]:
         with _existing_index(index):
-            response = self._client.search(index=index, body=body)
+            response = await self._client.search(index=index, body=body)
         return tuple(
             SearchHit(score=hit["_score"], source=hit["_source"])
             for hit in response["hits"]["hits"]
         )
 
     @override
-    def scan(self, index: str, body: JsonObject) -> Iterator[SearchHit]:
+    async def scan(self, index: str, body: JsonObject) -> AsyncGenerator[SearchHit]:
+        # The vendor annotates this async generator as a coroutine.
+        hits: AsyncGenerator[Any] = async_scan(  # pyright: ignore[reportAssignmentType]
+            self._client, query=body, index=index, size=SCAN_PAGE_SIZE
+        )
         with _existing_index(index):
-            for hit in scan(self._client, query=body, index=index, size=SCAN_PAGE_SIZE):
+            async for hit in hits:
                 yield SearchHit(score=hit["_score"] or 0.0, source=hit["_source"])
 
     @override
-    def _bulk(self, actions: Iterator[JsonObject]) -> tuple[str, ...]:
-        _, failed_items = bulk(
+    async def _bulk(self, actions: Iterator[JsonObject]) -> tuple[str, ...]:
+        _, failed_items = await async_bulk(
             self._client,
             actions,
             raise_on_error=False,
             max_chunk_bytes=BULK_MAXIMUM_BYTES,
         )
-        return failure_reasons(failed_items)
+        return failure_reasons(failed_items) if isinstance(failed_items, list) else ()

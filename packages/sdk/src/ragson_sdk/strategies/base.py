@@ -46,12 +46,12 @@ class RAGStrategy(ModelBackedComponent):
     pipeline: ClassVar[PipelineColumns]
 
     @final
-    def execute(self, query: RAGQuery) -> RAGResult:
+    async def execute(self, query: RAGQuery) -> RAGResult:
         if query.strategy != self.name:
             raise StrategyMismatchError(expected=self.name, received=query.strategy)
         run = StrategyRun(tracing=self._tracing)
         with recording_latency() as latency_recorder, recording_prompt_versions() as prompts:
-            outcome = self._execute(query, run)
+            outcome = await self._execute(query, run)
         return RAGResult(
             strategy=self.name,
             query=query.query,
@@ -71,7 +71,7 @@ class RAGStrategy(ModelBackedComponent):
         )
 
     @abstractmethod
-    def _execute(self, query: RAGQuery, run: StrategyRun) -> StrategyOutcome: ...
+    async def _execute(self, query: RAGQuery, run: StrategyRun) -> StrategyOutcome: ...
 
 
 class RetrieveAndAnswerStrategy(RAGStrategy):
@@ -103,12 +103,12 @@ class RetrieveAndAnswerStrategy(RAGStrategy):
         return self._answer_generator.model_name
 
     @override
-    def _execute(self, query: RAGQuery, run: StrategyRun) -> StrategyOutcome:
-        return _delivered_answer(
+    async def _execute(self, query: RAGQuery, run: StrategyRun) -> StrategyOutcome:
+        return await _delivered_answer(
             self._search_tool, self._answer_generator, query, self._passages_for, run
         )
 
-    def _passages_for(
+    async def _passages_for(
         self,
         search_text: str,
         requested_filter: ConceptFilter | None,
@@ -116,11 +116,11 @@ class RetrieveAndAnswerStrategy(RAGStrategy):
         query: RAGQuery,
         run: StrategyRun,
     ) -> tuple[RetrievedChunk, ...]:
-        retrieval = _retrieved(
+        retrieval = await _retrieved(
             self._retriever, search_text, requested_filter, query=query, top_k=self._passage_pool
         )
         run.record_retrieval(retrieval)
-        selection = select_context(
+        selection = await select_context(
             self._context_selectors, retrieval.chunks, self._top_k, self._diversifier
         )
         record_selection(run, selection)
@@ -163,12 +163,12 @@ class RerankAndAnswerStrategy(RAGStrategy):
         return self._answer_generator.model_name
 
     @override
-    def _execute(self, query: RAGQuery, run: StrategyRun) -> StrategyOutcome:
-        return _delivered_answer(
+    async def _execute(self, query: RAGQuery, run: StrategyRun) -> StrategyOutcome:
+        return await _delivered_answer(
             self._search_tool, self._answer_generator, query, self._passages_for, run
         )
 
-    def _passages_for(
+    async def _passages_for(
         self,
         search_text: str,
         requested_filter: ConceptFilter | None,
@@ -176,7 +176,7 @@ class RerankAndAnswerStrategy(RAGStrategy):
         query: RAGQuery,
         run: StrategyRun,
     ) -> tuple[RetrievedChunk, ...]:
-        retrieval = _retrieved(
+        retrieval = await _retrieved(
             self._retriever,
             search_text,
             requested_filter,
@@ -184,7 +184,7 @@ class RerankAndAnswerStrategy(RAGStrategy):
             top_k=self._candidate_count,
         )
         run.record_retrieval(retrieval)
-        reranking = self._reranker.rerank(
+        reranking = await self._reranker.rerank(
             RerankRequest(
                 query=search_text,
                 chunks=retrieval.chunks,
@@ -192,7 +192,7 @@ class RerankAndAnswerStrategy(RAGStrategy):
                 temperature=self._rerank_temperature,
             )
         )
-        selection = select_context(
+        selection = await select_context(
             self._context_selectors, reranking.candidates, self._top_k, self._diversifier
         )
         run.record_reranking(
@@ -214,7 +214,7 @@ def _without_parent(chunk: RetrievedChunk) -> RetrievedChunk:
 
 
 class _PassagesFor(Protocol):
-    def __call__(
+    async def __call__(
         self,
         search_text: str,
         requested_filter: ConceptFilter | None,
@@ -224,7 +224,7 @@ class _PassagesFor(Protocol):
     ) -> tuple[RetrievedChunk, ...]: ...
 
 
-def _delivered_answer(
+async def _delivered_answer(
     search_tool: SearchToolAnswering | None,
     answer_generator: AnswerGenerator,
     query: RAGQuery,
@@ -234,12 +234,12 @@ def _delivered_answer(
     """Inject mode retrieves once for the question; tool mode lets the answer model search."""
     if search_tool is not None:
         search = partial(passages_for, query=query, run=run)
-        return answer_with_search_tool(search_tool, query, search, run)
-    passages = passages_for(query.query, None, query=query, run=run)
-    return answer_with(answer_generator, query, passages, run)
+        return await answer_with_search_tool(search_tool, query, search, run)
+    passages = await passages_for(query.query, None, query=query, run=run)
+    return await answer_with(answer_generator, query, passages, run)
 
 
-def _retrieved(
+async def _retrieved(
     retriever: Retriever,
     search_text: str,
     requested_filter: ConceptFilter | None,
@@ -250,7 +250,7 @@ def _retrieved(
     scope = search_scope(requested_filter, query.concept_filter)
     if scope.matches_nothing:
         return RetrievalResult(retriever=retriever.name, top_k=top_k, chunks=(), candidates=())
-    return retriever.retrieve(
+    return await retriever.retrieve(
         RetrievalRequest(
             query=search_text,
             knowledge_base_ids=query.knowledge_base_ids,

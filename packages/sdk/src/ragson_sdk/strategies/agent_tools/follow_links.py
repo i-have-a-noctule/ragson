@@ -41,14 +41,16 @@ class FollowLinksTool(AgentTool):
         )
 
     @override
-    def run(self, arguments: Mapping[str, JsonValue], context: AgentToolContext) -> AgentToolOutput:
+    async def run(
+        self, arguments: Mapping[str, JsonValue], context: AgentToolContext
+    ) -> AgentToolOutput:
         concept_arguments = ConceptToolArguments.model_validate(arguments)
         concept_path = concept_arguments.concept_path
-        located_concept = self._concept_lookup.find(context.knowledge_base_ids, concept_path)
+        located_concept = await self._concept_lookup.find(context.knowledge_base_ids, concept_path)
         if located_concept is None:
             return AgentToolOutput(text=concept_not_found(concept_path))
         with measure_latency("graph_traversal"):
-            neighborhood = self._graph_store.neighborhood(
+            neighborhood = await self._graph_store.neighborhood(
                 NeighborhoodRequest(
                     knowledge_base_id=located_concept.knowledge_base_id,
                     seed_paths=(concept_path,),

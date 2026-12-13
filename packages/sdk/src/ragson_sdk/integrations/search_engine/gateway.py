@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections.abc import AsyncGenerator, Iterable, Iterator, Mapping, Sequence
 from typing import ClassVar, final
 from urllib.parse import urlsplit
 
@@ -10,7 +10,7 @@ from ragson_sdk.integrations.search_engine.schemas import SearchDocument, Search
 
 DEFAULT_PORTS = {"http": 80, "https": 443}
 REQUEST_TIMEOUT_SECONDS = 30
-# An experiment asks from many threads at once, and the clients drop each connection over this.
+# An experiment sends many searches at once, and the ones over this wait for a free connection.
 MAXIMUM_OPEN_CONNECTIONS = 32
 # The engines reject a bulk request larger than 10% of their heap, which is 51 MB at 512 MB.
 BULK_MAXIMUM_BYTES = 10 * 1024 * 1024
@@ -66,52 +66,54 @@ class SearchEngineGateway(ABC):
     vendor_errors: ClassVar[tuple[type[Exception], ...]]
 
     @abstractmethod
-    def ping(self) -> bool: ...
+    async def ping(self) -> bool: ...
 
     @abstractmethod
-    def version(self) -> str: ...
+    async def version(self) -> str: ...
 
     @abstractmethod
-    def close(self) -> None: ...
+    async def close(self) -> None: ...
 
     @abstractmethod
-    def create_index(self, index: str, *, settings: JsonObject, mappings: JsonObject) -> None: ...
+    async def create_index(
+        self, index: str, *, settings: JsonObject, mappings: JsonObject
+    ) -> None: ...
 
     @abstractmethod
-    def metadata_of(self, index: str) -> JsonObject | None:
+    async def metadata_of(self, index: str) -> JsonObject | None:
         """The `_meta` of the mapping, or None when the index does not exist."""
 
     @abstractmethod
-    def write_metadata(self, index: str, metadata: JsonObject) -> None: ...
+    async def write_metadata(self, index: str, metadata: JsonObject) -> None: ...
 
     @abstractmethod
-    def index_names(self, pattern: str) -> tuple[str, ...]: ...
+    async def index_names(self, pattern: str) -> tuple[str, ...]: ...
 
     @abstractmethod
-    def delete_index(self, index: str) -> None: ...
+    async def delete_index(self, index: str) -> None: ...
 
     @final
-    def write(self, index: str, documents: Sequence[SearchDocument]) -> tuple[str, ...]:
+    async def write(self, index: str, documents: Sequence[SearchDocument]) -> tuple[str, ...]:
         """Returns the reason of each document that the engine rejected."""
-        return self._bulk(index_actions(index, documents))
+        return await self._bulk(index_actions(index, documents))
 
     @final
-    def delete(self, index: str, document_ids: Sequence[str]) -> tuple[str, ...]:
+    async def delete(self, index: str, document_ids: Sequence[str]) -> tuple[str, ...]:
         """Returns the reason of each failed deletion. A missing document is not a failure."""
-        return self._bulk(delete_actions(index, document_ids))
+        return await self._bulk(delete_actions(index, document_ids))
 
     @abstractmethod
-    def refresh(self, index: str) -> None: ...
+    async def refresh(self, index: str) -> None: ...
 
     @abstractmethod
-    def count(self, index: str) -> int: ...
+    async def count(self, index: str) -> int: ...
 
     @abstractmethod
-    def search(self, index: str, body: JsonObject) -> tuple[SearchHit, ...]: ...
+    async def search(self, index: str, body: JsonObject) -> tuple[SearchHit, ...]: ...
 
     @abstractmethod
-    def scan(self, index: str, body: JsonObject) -> Iterator[SearchHit]: ...
+    def scan(self, index: str, body: JsonObject) -> AsyncGenerator[SearchHit]: ...
 
     @abstractmethod
-    def _bulk(self, actions: Iterator[JsonObject]) -> tuple[str, ...]:
+    async def _bulk(self, actions: Iterator[JsonObject]) -> tuple[str, ...]:
         """Returns the reason of each action that failed."""

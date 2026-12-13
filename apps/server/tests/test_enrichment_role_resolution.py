@@ -20,7 +20,7 @@ ROLES_WITH_A_USER_DEFAULT = {
 
 
 class LanguageModelOnlyConnections:
-    def default_selection(self, role: ProviderRole) -> RoleDefault:
+    async def default_selection(self, role: ProviderRole) -> RoleDefault:
         model = ROLES_WITH_A_USER_DEFAULT.get(role)
         if model is None:
             return RoleDefault(selection=None, source="none")
@@ -28,17 +28,17 @@ class LanguageModelOnlyConnections:
             selection=ProviderSelection(connection_id=CONNECTION_ID, model=model), source="user"
         )
 
-    def validate_selection(
+    async def validate_selection(
         self, role: ProviderRole, selection: ProviderSelection
     ) -> ResolvedRoleKey:
         return ResolvedRoleKey(
             connection_id=selection.connection_id, revision=1, model=selection.model
         )
 
-    def verify_selection(self, role: ProviderRole, selection: ProviderSelection) -> None:
+    async def verify_selection(self, role: ProviderRole, selection: ProviderSelection) -> None:
         return None
 
-    def get_connection(self, connection_id: str) -> SimpleNamespace:
+    async def get_connection(self, connection_id: str) -> SimpleNamespace:
         return SimpleNamespace(provider_type=SimpleNamespace(value="openai"))
 
 
@@ -49,15 +49,17 @@ def resolver(tmp_path) -> ProviderSelectionResolver:
     )
 
 
-def test_enrichment_without_its_own_model_falls_back_to_the_llm(tmp_path):
-    resolved = resolver(tmp_path).resolve(ProviderSelections())
+async def test_enrichment_without_its_own_model_falls_back_to_the_llm(tmp_path):
+    resolved = await resolver(tmp_path).resolve(ProviderSelections())
 
     assert resolved.key.enrichment_llm.model == LLM_MODEL
     assert resolved.key.enrichment_llm.via_fallback
 
 
-def test_enrichment_uses_the_model_it_was_given(tmp_path):
-    resolved = resolver(tmp_path).resolve(ProviderSelections(enrichment_llm=ENRICHMENT_SELECTION))
+async def test_enrichment_uses_the_model_it_was_given(tmp_path):
+    resolved = await resolver(tmp_path).resolve(
+        ProviderSelections(enrichment_llm=ENRICHMENT_SELECTION)
+    )
 
     assert resolved.key.enrichment_llm.model == ENRICHMENT_SELECTION.model
     assert not resolved.key.enrichment_llm.via_fallback
@@ -73,5 +75,5 @@ def test_a_contender_enrichment_model_wins_over_the_shared_one():
     assert merged.enrichment_llm == ENRICHMENT_SELECTION
 
 
-def test_without_a_decision_default_routing_has_no_model(tmp_path):
-    assert not resolver(tmp_path).has_default_decision_model()
+async def test_without_a_decision_default_routing_has_no_model(tmp_path):
+    assert not await resolver(tmp_path).has_default_decision_model()

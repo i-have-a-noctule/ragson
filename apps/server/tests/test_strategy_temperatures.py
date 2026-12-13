@@ -36,10 +36,10 @@ def temperatures_by_prompt(
     return temperatures
 
 
-def test_each_step_of_the_evidence_judge_sends_its_own_temperature(
+async def test_each_step_of_the_evidence_judge_sends_its_own_temperature(
     ingested_harness: TestHarness,
 ):
-    ingested_harness.execute(
+    await ingested_harness.execute(
         query_with_temperatures(
             "evidence_judge",
             {
@@ -59,10 +59,10 @@ def test_each_step_of_the_evidence_judge_sends_its_own_temperature(
     assert set().union(*judge_temperatures.values()) == {JUDGE_TEMPERATURE}
 
 
-def test_agent_turns_send_their_own_temperature(
+async def test_agent_turns_send_their_own_temperature(
     ingested_harness: TestHarness,
 ):
-    ingested_harness.execute(
+    await ingested_harness.execute(
         query_with_temperatures(
             "agentic",
             {

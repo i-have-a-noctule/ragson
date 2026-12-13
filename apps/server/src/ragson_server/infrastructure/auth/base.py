@@ -7,29 +7,37 @@ from ragson_server.infrastructure.auth.schemas import StoredAdminAccount
 
 class AdminAccountStore(ABC):
     @final
-    def get(self) -> StoredAdminAccount | None:
-        return self._get()
+    async def prepare(self) -> None:
+        """Creates the storage. The owner awaits it once."""
+        await self._prepare()
 
     @final
-    def create(self, account: StoredAdminAccount) -> None:
-        self._create(account)
+    async def get(self) -> StoredAdminAccount | None:
+        return await self._get()
 
     @final
-    def update_password(self, *, password_hash: str, updated_at: datetime) -> int:
-        return self._update_password(password_hash=password_hash, updated_at=updated_at)
+    async def create(self, account: StoredAdminAccount) -> None:
+        await self._create(account)
 
     @final
-    def increment_session_version(self, *, updated_at: datetime) -> int:
-        return self._increment_session_version(updated_at=updated_at)
+    async def update_password(self, *, password_hash: str, updated_at: datetime) -> int:
+        return await self._update_password(password_hash=password_hash, updated_at=updated_at)
+
+    @final
+    async def increment_session_version(self, *, updated_at: datetime) -> int:
+        return await self._increment_session_version(updated_at=updated_at)
 
     @abstractmethod
-    def _get(self) -> StoredAdminAccount | None: ...
+    async def _prepare(self) -> None: ...
 
     @abstractmethod
-    def _create(self, account: StoredAdminAccount) -> None: ...
+    async def _get(self) -> StoredAdminAccount | None: ...
 
     @abstractmethod
-    def _update_password(self, *, password_hash: str, updated_at: datetime) -> int: ...
+    async def _create(self, account: StoredAdminAccount) -> None: ...
 
     @abstractmethod
-    def _increment_session_version(self, *, updated_at: datetime) -> int: ...
+    async def _update_password(self, *, password_hash: str, updated_at: datetime) -> int: ...
+
+    @abstractmethod
+    async def _increment_session_version(self, *, updated_at: datetime) -> int: ...

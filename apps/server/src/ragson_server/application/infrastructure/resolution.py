@@ -1,4 +1,4 @@
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import replace
 
 from ragson_sdk.strategies.schemas import StrategyRequirement
@@ -18,65 +18,70 @@ STORE_KINDS = (
     InfrastructureKind.GRAPH_STORE,
 )
 
-ServerVersionReader = Callable[[InfrastructureKind, ConnectionKey], str | None]
+ServerVersionReader = Callable[[InfrastructureKind, ConnectionKey], Awaitable[str | None]]
 
 
 class InfrastructureResolver:
     def __init__(self, *, connections: InfrastructureConnectionService) -> None:
         self._connections = connections
 
-    def resolve(self, kind: InfrastructureKind) -> ConnectionKey | None:
-        connection_id = self._connections.active_connection_id(kind)
+    async def resolve(self, kind: InfrastructureKind) -> ConnectionKey | None:
+        connection_id = await self._connections.active_connection_id(kind)
         if connection_id is None:
             return None
         return ConnectionKey(
-            connection_id=connection_id, revision=self._connections.revision_of(connection_id)
+            connection_id=connection_id, revision=await self._connections.revision_of(connection_id)
         )
 
-    def resolve_required(self, kind: InfrastructureKind) -> ConnectionKey:
-        key = self.resolve(kind)
+    async def resolve_required(self, kind: InfrastructureKind) -> ConnectionKey:
+        key = await self.resolve(kind)
         if key is None:
             raise MissingInfrastructureConnectionError(kind=kind)
         return key
 
-    def resolve_strategy_key(self) -> ResolvedInfrastructureKey:
+    async def resolve_strategy_key(self) -> ResolvedInfrastructureKey:
         return ResolvedInfrastructureKey(
-            vector_store=self.resolve_required(InfrastructureKind.VECTOR_STORE),
-            graph_store=self.resolve(InfrastructureKind.GRAPH_STORE),
-            lexical_store=self.resolve_required(InfrastructureKind.LEXICAL_STORE),
+            vector_store=await self.resolve_required(InfrastructureKind.VECTOR_STORE),
+            graph_store=await self.resolve(InfrastructureKind.GRAPH_STORE),
+            lexical_store=await self.resolve_required(InfrastructureKind.LEXICAL_STORE),
         )
 
-    def strategy_key_with_vector_store(self, connection_id: str) -> ResolvedInfrastructureKey:
+    async def strategy_key_with_vector_store(self, connection_id: str) -> ResolvedInfrastructureKey:
         return replace(
-            self.resolve_strategy_key(),
+            await self.resolve_strategy_key(),
             vector_store=ConnectionKey(
-                connection_id=connection_id, revision=self._connections.revision_of(connection_id)
+                connection_id=connection_id,
+                revision=await self._connections.revision_of(connection_id),
             ),
         )
 
-    def stores_used(self, server_version_of: ServerVersionReader) -> tuple[StoreProvenance, ...]:
-        active_stores = [(kind, self.resolve(kind)) for kind in STORE_KINDS]
+    async def stores_used(
+        self, server_version_of: ServerVersionReader
+    ) -> tuple[StoreProvenance, ...]:
+        active_stores = [(kind, await self.resolve(kind)) for kind in STORE_KINDS]
         return tuple(
-            self._store_provenance(kind, key, server_version_of)
-            for kind, key in active_stores
-            if key is not None
+            [
+                await self._store_provenance(kind, key, server_version_of)
+                for kind, key in active_stores
+                if key is not None
+            ]
         )
 
-    def _store_provenance(
+    async def _store_provenance(
         self, kind: InfrastructureKind, key: ConnectionKey, server_version_of: ServerVersionReader
     ) -> StoreProvenance:
-        connection = self._connections.get_connection(key.connection_id)
+        connection = await self._connections.get_connection(key.connection_id)
         return StoreProvenance(
             kind=kind,
             connection_id=key.connection_id,
             store_type=connection.infrastructure_type,
             display_name=connection.display_name,
-            server_version=server_version_of(kind, key),
+            server_version=await server_version_of(kind, key),
         )
 
-    def satisfied_strategy_requirements(self) -> frozenset[StrategyRequirement]:
+    async def satisfied_strategy_requirements(self) -> frozenset[StrategyRequirement]:
         graph_store_configured = (
-            self._connections.active_connection_id(InfrastructureKind.GRAPH_STORE) is not None
+            await self._connections.active_connection_id(InfrastructureKind.GRAPH_STORE) is not None
         )
         graph_requirements = (
             frozenset({StrategyRequirement.GRAPH_STORE}) if graph_store_configured else frozenset()

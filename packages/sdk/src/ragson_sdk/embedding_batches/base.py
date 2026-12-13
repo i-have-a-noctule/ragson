@@ -1,5 +1,6 @@
 from abc import abstractmethod
-from collections.abc import Iterator
+from collections.abc import AsyncGenerator
+from contextlib import aclosing
 from typing import ClassVar, final
 
 from ragson_sdk.core.component import ModelBackedComponent
@@ -23,7 +24,7 @@ class EmbeddingBatchClient(ModelBackedComponent):
     max_items_per_batch: ClassVar[int]
 
     @final
-    def submit(self, request: EmbeddingBatchSubmission) -> EmbeddingBatchHandle:
+    async def submit(self, request: EmbeddingBatchSubmission) -> EmbeddingBatchHandle:
         if len(request.items) > self.max_items_per_batch:
             raise EmbeddingBatchTooLargeError(
                 items=len(request.items), maximum_items=self.max_items_per_batch
@@ -37,23 +38,25 @@ class EmbeddingBatchClient(ModelBackedComponent):
             },
         )
         with self._tracing.span(span) as observation:
-            handle = self._submit(request)
+            handle = await self._submit(request)
             observation.update(ObservationUpdate(metadata={"batch_id": handle.batch_id}))
             return handle
 
     @final
-    def poll(self, handle: EmbeddingBatchHandle) -> EmbeddingBatchStatus:
+    async def poll(self, handle: EmbeddingBatchHandle) -> EmbeddingBatchStatus:
         span = SpanRequest(
             name=self.span_name("poll"),
             metadata={"component": self.name, "batch_id": handle.batch_id},
         )
         with self._tracing.span(span) as observation:
-            status = self._poll(handle)
+            status = await self._poll(handle)
             observation.update(ObservationUpdate(output=status.model_dump(mode="json")))
             return status
 
     @final
-    def outcome_pages(self, handle: EmbeddingBatchHandle) -> Iterator[EmbeddingBatchPage]:
+    async def outcome_pages(
+        self, handle: EmbeddingBatchHandle
+    ) -> AsyncGenerator[EmbeddingBatchPage]:
         span = SpanRequest(
             name=self.span_name("outcome"),
             metadata={
@@ -65,35 +68,38 @@ class EmbeddingBatchClient(ModelBackedComponent):
         with self._tracing.span(span) as observation:
             dimensions: int | None = None
             embedded_count = 0
-            for page in self._outcome_pages(handle):
-                page_dimensions = _page_dimensions(page)
-                if page_dimensions is not None:
-                    if dimensions is not None and page_dimensions != dimensions:
-                        raise EmbeddingDimensionsMismatchError(
-                            dimensions=(dimensions, page_dimensions)
-                        )
-                    dimensions = page_dimensions
-                embedded_count += len(page.vectors)
-                yield page
+            async with aclosing(self._outcome_pages(handle)) as pages:
+                async for page in pages:
+                    page_dimensions = _page_dimensions(page)
+                    if page_dimensions is not None:
+                        if dimensions is not None and page_dimensions != dimensions:
+                            raise EmbeddingDimensionsMismatchError(
+                                dimensions=(dimensions, page_dimensions)
+                            )
+                        dimensions = page_dimensions
+                    embedded_count += len(page.vectors)
+                    yield page
             observation.update(
                 ObservationUpdate(metadata={"dimensions": dimensions, "embedded": embedded_count})
             )
 
     @final
-    def usage(self, handle: EmbeddingBatchHandle, prompt_tokens: int) -> ModelUsage:
-        return self._usage(handle, prompt_tokens)
+    async def usage(self, handle: EmbeddingBatchHandle, prompt_tokens: int) -> ModelUsage:
+        return await self._usage(handle, prompt_tokens)
 
     @abstractmethod
-    def _submit(self, request: EmbeddingBatchSubmission) -> EmbeddingBatchHandle: ...
+    async def _submit(self, request: EmbeddingBatchSubmission) -> EmbeddingBatchHandle: ...
 
     @abstractmethod
-    def _poll(self, handle: EmbeddingBatchHandle) -> EmbeddingBatchStatus: ...
+    async def _poll(self, handle: EmbeddingBatchHandle) -> EmbeddingBatchStatus: ...
 
     @abstractmethod
-    def _outcome_pages(self, handle: EmbeddingBatchHandle) -> Iterator[EmbeddingBatchPage]: ...
+    def _outcome_pages(
+        self, handle: EmbeddingBatchHandle
+    ) -> AsyncGenerator[EmbeddingBatchPage]: ...
 
     @abstractmethod
-    def _usage(self, handle: EmbeddingBatchHandle, prompt_tokens: int) -> ModelUsage: ...
+    async def _usage(self, handle: EmbeddingBatchHandle, prompt_tokens: int) -> ModelUsage: ...
 
 
 def _page_dimensions(page: EmbeddingBatchPage) -> int | None:

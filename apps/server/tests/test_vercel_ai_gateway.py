@@ -1,5 +1,5 @@
 from datetime import date
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
 import httpx
 import pytest
@@ -12,7 +12,6 @@ from ragson_server.application.providers.call_arguments import build_litellm_arg
 from ragson_server.application.providers.errors import LiveModelListingError
 from ragson_server.application.providers.factory import ProviderFactory
 from ragson_server.application.providers.model_listing import (
-    fetch_live_model_ids,
     list_connection_models,
     list_models,
 )
@@ -41,12 +40,10 @@ from ragson_server.infrastructure.connections.schemas import (
     VercelAIGatewayCatalogEntry,
 )
 from ragson_server.infrastructure.connections.vercel_ai_gateway_models import (
-    VERCEL_AI_GATEWAY_MODEL_CATALOG_URL,
     fetch_vercel_ai_gateway_model_catalog,
 )
 
 API_KEY = "vck-test-secret-key"
-HTTPX_GET_TARGET = "ragson_server.infrastructure.connections.vercel_ai_gateway_models.httpx.get"
 GATEWAY_RERANKER_TARGET = (
     "ragson_server.application.providers.adapters.vercel_ai_gateway.VercelAIGatewayReranker"
 )
@@ -106,10 +103,14 @@ def gateway_credentials(*, settings: dict[str, str] | None = None) -> ProviderCr
     )
 
 
-def gateway_options(
-    capability: ProviderCapability, catalog: VercelAIGatewayCatalog, *, live: bool = False
+async def gateway_options(
+    capability: ProviderCapability,
+    catalog: VercelAIGatewayCatalog,
+    *,
+    live: bool = False,
+    http_client: httpx.AsyncClient | None = None,
 ) -> list[ProviderModelOption]:
-    return list_models(
+    return await list_models(
         gateway_credentials(),
         capability,
         live=live,
@@ -117,29 +118,42 @@ def gateway_options(
         settings=Settings(),
         openrouter_catalog=OpenRouterCatalog(),
         vercel_ai_gateway_catalog=catalog,
+        http_client=http_client or MagicMock(),
     )
 
 
-def listed_models(capability: ProviderCapability, catalog: VercelAIGatewayCatalog) -> list[str]:
-    return [option.model for option in gateway_options(capability, catalog)]
+async def listed_models(
+    capability: ProviderCapability, catalog: VercelAIGatewayCatalog
+) -> list[str]:
+    return [option.model for option in await gateway_options(capability, catalog)]
 
 
-def gateway_factory() -> ProviderFactory:
+def gateway_factory(http_client: httpx.AsyncClient | None = None) -> ProviderFactory:
     return ProviderFactory(
         connections=MagicMock(),
         local_models=MagicMock(),
         tracing=NoopTracingRuntime(),
         settings=Settings(),
         call_attempts=CallAttempts.fixed(1),
+        http_client=http_client or MagicMock(),
     )
 
 
-def models_response(*model_payloads: dict) -> httpx.Response:
-    return httpx.Response(
-        200,
-        json={"data": list(model_payloads)},
-        request=httpx.Request("GET", VERCEL_AI_GATEWAY_MODEL_CATALOG_URL),
-    )
+class GatewayServer:
+    """Answers every request with one response and keeps the requests."""
+
+    def __init__(self, response: httpx.Response) -> None:
+        self._response = response
+        self.requests: list[httpx.Request] = []
+        self.client = httpx.AsyncClient(transport=httpx.MockTransport(self._respond))
+
+    def _respond(self, request: httpx.Request) -> httpx.Response:
+        self.requests.append(request)
+        return self._response
+
+
+def gateway_with_models(*model_payloads: dict) -> GatewayServer:
+    return GatewayServer(httpx.Response(200, json={"data": list(model_payloads)}))
 
 
 @pytest.mark.parametrize(
@@ -210,22 +224,19 @@ def test_a_gateway_reranker_built_without_an_api_key_is_refused():
         gateway_factory().build_reranker(keyless_credentials, RERANK_MODEL.model_id, tracing=None)
 
 
-def test_the_catalog_reads_type_context_price_and_tool_use(mocker):
-    mocker.patch(
-        HTTPX_GET_TARGET,
-        return_value=models_response(
-            {
-                "id": "alibaba/qwen-3-14b",
-                "type": "language",
-                "context_window": 40960,
-                "tags": ["reasoning", "tool-use"],
-                "pricing": {"input": "0.00000012", "output": "0.00000024", "web_search": "10"},
-            },
-            {"id": "cohere/rerank-v3.5", "type": "reranking", "pricing": {}},
-        ),
+async def test_the_catalog_reads_type_context_price_and_tool_use():
+    server = gateway_with_models(
+        {
+            "id": "alibaba/qwen-3-14b",
+            "type": "language",
+            "context_window": 40960,
+            "tags": ["reasoning", "tool-use"],
+            "pricing": {"input": "0.00000012", "output": "0.00000024", "web_search": "10"},
+        },
+        {"id": "cohere/rerank-v3.5", "type": "reranking", "pricing": {}},
     )
 
-    qwen, rerank = fetch_vercel_ai_gateway_model_catalog(timeout_seconds=5.0)
+    qwen, rerank = await fetch_vercel_ai_gateway_model_catalog(server.client, timeout_seconds=5.0)
 
     assert qwen.model_type == "language"
     assert qwen.context_window_tokens == 40960
@@ -236,27 +247,29 @@ def test_the_catalog_reads_type_context_price_and_tool_use(mocker):
     assert rerank.supports_tool_calling is None
 
 
-def test_an_unreadable_catalog_is_unavailable(mocker):
-    mocker.patch(HTTPX_GET_TARGET, return_value=models_response({"type": "language"}))
+async def test_an_unreadable_catalog_is_unavailable():
+    server = gateway_with_models({"type": "language"})
 
     with pytest.raises(ModelCatalogUnavailableError):
-        fetch_vercel_ai_gateway_model_catalog(timeout_seconds=5.0)
+        await fetch_vercel_ai_gateway_model_catalog(server.client, timeout_seconds=5.0)
 
 
-def test_each_capability_lists_only_its_catalog_models():
-    assert listed_models(ProviderCapability.LLM, GATEWAY_CATALOG) == [
+async def test_each_capability_lists_only_its_catalog_models():
+    assert await listed_models(ProviderCapability.LLM, GATEWAY_CATALOG) == [
         FREE_MODEL.model_id,
         SONNET.model_id,
     ]
-    assert listed_models(ProviderCapability.EMBEDDING, GATEWAY_CATALOG) == [
+    assert await listed_models(ProviderCapability.EMBEDDING, GATEWAY_CATALOG) == [
         EMBEDDING_MODEL.model_id
     ]
-    assert listed_models(ProviderCapability.RERANK, GATEWAY_CATALOG) == [RERANK_MODEL.model_id]
+    assert await listed_models(ProviderCapability.RERANK, GATEWAY_CATALOG) == [
+        RERANK_MODEL.model_id
+    ]
 
 
-def test_catalog_options_keep_free_prices_and_tool_use_only_for_language_models():
-    free_option, sonnet_option = gateway_options(ProviderCapability.LLM, GATEWAY_CATALOG)
-    (rerank_option,) = gateway_options(ProviderCapability.RERANK, GATEWAY_CATALOG)
+async def test_catalog_options_keep_free_prices_and_tool_use_only_for_language_models():
+    free_option, sonnet_option = await gateway_options(ProviderCapability.LLM, GATEWAY_CATALOG)
+    (rerank_option,) = await gateway_options(ProviderCapability.RERANK, GATEWAY_CATALOG)
 
     assert free_option.input_cost_per_million_tokens == 0.0
     assert sonnet_option.context_window_tokens == SONNET.context_window_tokens
@@ -264,43 +277,38 @@ def test_catalog_options_keep_free_prices_and_tool_use_only_for_language_models(
     assert rerank_option.supports_tool_calling is None
 
 
-def test_an_empty_catalog_falls_back_to_the_litellm_cost_map():
-    chat_models = listed_models(ProviderCapability.LLM, VercelAIGatewayCatalog())
+async def test_an_empty_catalog_falls_back_to_the_litellm_cost_map():
+    chat_models = await listed_models(ProviderCapability.LLM, VercelAIGatewayCatalog())
 
     assert chat_models
     assert all(not model.startswith("vercel_ai_gateway/") for model in chat_models)
-    assert listed_models(ProviderCapability.RERANK, VercelAIGatewayCatalog()) == []
+    assert await listed_models(ProviderCapability.RERANK, VercelAIGatewayCatalog()) == []
 
 
-def test_live_listing_authenticates_and_filters_by_model_type(mocker):
-    http_get = mocker.patch(
-        HTTPX_GET_TARGET,
-        return_value=models_response(
-            {"id": RERANK_MODEL.model_id, "type": "reranking"},
-            {"id": SONNET.model_id, "type": "language"},
-        ),
+async def test_live_listing_authenticates_and_filters_by_model_type():
+    server = gateway_with_models(
+        {"id": RERANK_MODEL.model_id, "type": "reranking"},
+        {"id": SONNET.model_id, "type": "language"},
     )
 
-    model_ids = fetch_live_model_ids(gateway_credentials(), ProviderCapability.RERANK)
+    model_ids = await gateway_factory(server.client).fetch_live_model_ids(
+        gateway_credentials(), ProviderCapability.RERANK
+    )
 
     assert model_ids == [RERANK_MODEL.model_id]
-    assert http_get.call_args.args == ("https://ai-gateway.vercel.sh/v1/models",)
-    assert http_get.call_args.kwargs["params"] == {"include_availability": "true"}
-    assert http_get.call_args.kwargs["headers"] == {"Authorization": f"Bearer {API_KEY}"}
+    (request,) = server.requests
+    assert request.url.copy_with(query=None) == "https://ai-gateway.vercel.sh/v1/models"
+    assert dict(request.url.params) == {"include_availability": "true"}
+    assert request.headers["Authorization"] == f"Bearer {API_KEY}"
 
 
-def test_a_rejected_live_listing_is_a_redacted_listing_error(mocker):
-    mocker.patch(
-        HTTPX_GET_TARGET,
-        return_value=httpx.Response(
-            401,
-            text=f"bad key {API_KEY}",
-            request=httpx.Request("GET", VERCEL_AI_GATEWAY_MODEL_CATALOG_URL),
-        ),
-    )
+async def test_a_rejected_live_listing_is_a_redacted_listing_error():
+    server = GatewayServer(httpx.Response(401, text=f"bad key {API_KEY}"))
 
     with pytest.raises(LiveModelListingError) as raised:
-        fetch_live_model_ids(gateway_credentials(), ProviderCapability.LLM)
+        await gateway_factory(server.client).fetch_live_model_ids(
+            gateway_credentials(), ProviderCapability.LLM
+        )
 
     assert API_KEY not in str(raised.value)
 
@@ -327,11 +335,8 @@ def test_a_gateway_id_without_a_creator_is_matched_as_is():
     assert openrouter_model_ids(spec, "standalone-model") == ("standalone-model",)
 
 
-def test_live_options_take_the_gateway_catalog_price_over_litellm(mocker):
-    mocker.patch(
-        HTTPX_GET_TARGET,
-        return_value=models_response({"id": SONNET.model_id, "type": "language"}),
-    )
+async def test_live_options_take_the_gateway_catalog_price_over_litellm(mocker):
+    server = gateway_with_models({"id": SONNET.model_id, "type": "language"})
     mocker.patch(
         LITELLM_COST_DETAILS_TARGET,
         return_value={"input_cost_per_token": 0.000099, "max_input_tokens": 200_000},
@@ -339,7 +344,9 @@ def test_live_options_take_the_gateway_catalog_price_over_litellm(mocker):
 
     (live_option,) = [
         option
-        for option in gateway_options(ProviderCapability.LLM, GATEWAY_CATALOG, live=True)
+        for option in await gateway_options(
+            ProviderCapability.LLM, GATEWAY_CATALOG, live=True, http_client=server.client
+        )
         if option.source == "live"
     ]
 
@@ -347,8 +354,8 @@ def test_live_options_take_the_gateway_catalog_price_over_litellm(mocker):
     assert live_option.context_window_tokens == SONNET.context_window_tokens
 
 
-def test_other_providers_never_touch_the_gateway_catalog():
-    connections = MagicMock()
+async def test_other_providers_never_touch_the_gateway_catalog():
+    connections = AsyncMock()
     connections.get_connection.return_value = ProviderConnection(
         connection_id="env:openai",
         display_name="OpenAI",
@@ -358,7 +365,7 @@ def test_other_providers_never_touch_the_gateway_catalog():
     )
     gateway_catalog_cache = MagicMock()
 
-    list_connection_models(
+    await list_connection_models(
         "env:openai",
         ProviderCapability.LLM,
         live=False,
@@ -367,6 +374,7 @@ def test_other_providers_never_touch_the_gateway_catalog():
         settings=Settings(),
         openrouter_catalog=OpenRouterCatalog(),
         vercel_ai_gateway_catalog_cache=gateway_catalog_cache,
+        http_client=MagicMock(),
     )
 
     gateway_catalog_cache.catalog.assert_not_called()

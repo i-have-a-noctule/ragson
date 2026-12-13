@@ -1,11 +1,11 @@
-import asyncio
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
 from ragson_sdk.core.errors import RagSdkError
 from ragson_sdk.core.schemas import DEFAULT_INDEX_ID
 from ragson_sdk.ingestion.pipeline import IngestionPipeline
 from ragson_sdk.vector_stores.naming import collection_name_for
+from ragson_server.application.connections.client_leases import ClientLeases
 from ragson_server.application.indexes.errors import IndexBuildInProgressError
 from ragson_server.application.indexes.registry import IndexBuildRegistry
 from ragson_server.application.indexes.schemas import IndexBuildBatching, IndexBuildRequest
@@ -24,7 +24,7 @@ from ragson_server.application.providers.resolution import ProviderSelectionReso
 from ragson_server.application.providers.role_schemas import ProviderSelection
 from ragson_server.application.providers.schemas import ResolvedRoleKey
 from ragson_server.config import Settings
-from ragson_server.infrastructure.app_database.base import IndexBuildResumeStore
+from ragson_server.infrastructure.app_database.base import AppDatabaseOpener
 from ragson_server.infrastructure.app_database.errors import AppDatabaseError
 from ragson_server.infrastructure.app_database.schemas import PendingIndexBuild
 from ragson_server.infrastructure.connections.errors import (
@@ -59,13 +59,13 @@ RESUME_POSTPONING_ERRORS = (
 @dataclass(frozen=True, slots=True)
 class IndexBuildResumption:
     settings: Settings
-    resume_store: Callable[[], IndexBuildResumeStore]
+    open_app_database: AppDatabaseOpener
     resolver: ProviderSelectionResolver
-    pipeline_for: Callable[[ResolvedRoleKey], IngestionPipeline]
+    pipeline_for: Callable[[ResolvedRoleKey, ClientLeases], Awaitable[IngestionPipeline]]
     registry: IndexBuildRegistry
     tables: KnowledgeBaseTables
     batching_for: Callable[[ResolvedRoleKey], IndexBuildBatching]
-    active_vector_store: Callable[[], VectorStoreTarget]
+    active_vector_store: Callable[[ClientLeases], Awaitable[VectorStoreTarget]]
 
 
 def _skip_reason(pending: PendingIndexBuild, resumption: IndexBuildResumption) -> str | None:
@@ -82,11 +82,17 @@ def _skip_reason(pending: PendingIndexBuild, resumption: IndexBuildResumption) -
     return None
 
 
-def _forget(pending: PendingIndexBuild, store: IndexBuildResumeStore, reason: str) -> None:
-    store.delete_pending(pending.knowledge_base_id, pending.embedding_model, pending.index_id)
-    store.clear_checkpoint(
-        collection_name_for(pending.knowledge_base_id, pending.embedding_model, pending.index_id)
+async def _forget(
+    pending: PendingIndexBuild, open_app_database: AppDatabaseOpener, reason: str
+) -> None:
+    collection = collection_name_for(
+        pending.knowledge_base_id, pending.embedding_model, pending.index_id
     )
+    async with open_app_database() as app_database:
+        await app_database.index_builds.delete_pending(
+            pending.knowledge_base_id, pending.embedding_model, pending.index_id
+        )
+        await app_database.index_builds.clear_checkpoint(collection)
     logger.warning(
         "index_build_resume_skipped",
         knowledge_base_id=pending.knowledge_base_id,
@@ -104,36 +110,41 @@ class _PreparedResume:
     target: VectorStoreTarget
 
 
-def _prepared_resume(
-    pending: PendingIndexBuild, resumption: IndexBuildResumption
+async def _prepared_resume(
+    pending: PendingIndexBuild, resumption: IndexBuildResumption, leases: ClientLeases
 ) -> _PreparedResume | None:
-    store = resumption.resume_store()
     skip_reason = _skip_reason(pending, resumption)
     if skip_reason is not None:
-        _forget(pending, store, skip_reason)
+        await _forget(pending, resumption.open_app_database, skip_reason)
         return None
     selection = ProviderSelection(
         connection_id=pending.embedding_connection_id, model=pending.embedding_model
     )
     try:
-        embedding_key = resumption.resolver.resolve_embedding(selection)
-        pipeline = resumption.pipeline_for(embedding_key)
+        embedding_key = await resumption.resolver.resolve_embedding(selection)
+        pipeline = await resumption.pipeline_for(embedding_key, leases)
     except RESUME_IMPOSSIBLE_ERRORS as error:
-        _forget(pending, store, str(error))
+        await _forget(pending, resumption.open_app_database, str(error))
         return None
     if not pipeline.supports_provider_batch:
-        _forget(pending, store, "the embedding model has no provider batch client")
+        await _forget(
+            pending,
+            resumption.open_app_database,
+            "the embedding model has no provider batch client",
+        )
         return None
     return _PreparedResume(
         pending=pending,
         selection=selection,
         embedding_key=embedding_key,
         pipeline=pipeline,
-        target=resumption.active_vector_store(),
+        target=await resumption.active_vector_store(leases),
     )
 
 
-def _start(prepared: _PreparedResume, resumption: IndexBuildResumption) -> None:
+def _start(
+    prepared: _PreparedResume, resumption: IndexBuildResumption, leases: ClientLeases
+) -> None:
     pending = prepared.pending
     start_index_build(
         pending.knowledge_base_id,
@@ -147,6 +158,7 @@ def _start(prepared: _PreparedResume, resumption: IndexBuildResumption) -> None:
         resumption.tables,
         resumption.batching_for(prepared.embedding_key),
         target=prepared.target,
+        leases=leases,
     )
     logger.info(
         "index_build_resumed",
@@ -155,16 +167,15 @@ def _start(prepared: _PreparedResume, resumption: IndexBuildResumption) -> None:
     )
 
 
-def _list_pending(resumption: IndexBuildResumption) -> tuple[PendingIndexBuild, ...]:
-    return resumption.resume_store().list_pending()
-
-
 async def resume_index_builds(resumption: IndexBuildResumption) -> None:
-    for pending in await asyncio.to_thread(_list_pending, resumption):
+    async with resumption.open_app_database() as app_database:
+        pending_builds = await app_database.index_builds.list_pending()
+    for pending in pending_builds:
         try:
-            prepared = await asyncio.to_thread(_prepared_resume, pending, resumption)
-            if prepared is not None:
-                _start(prepared, resumption)
+            async with ClientLeases() as leases:
+                prepared = await _prepared_resume(pending, resumption, leases)
+                if prepared is not None:
+                    _start(prepared, resumption, leases)
         except RESUME_POSTPONING_ERRORS as error:
             logger.warning(
                 "index_build_resume_postponed",

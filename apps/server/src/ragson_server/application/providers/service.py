@@ -116,19 +116,19 @@ class ProviderConnectionService(
             ],
         )
 
-    def default_selection(self, role: ProviderRole) -> RoleDefault:
-        stored_default = self._stored_role_defaults().get(role)
+    async def default_selection(self, role: ProviderRole) -> RoleDefault:
+        stored_default = (await self._stored_role_defaults()).get(role)
         if stored_default is not None:
             return RoleDefault(selection=stored_default, source="user")
-        return self._environment_default(role)
+        return await self._environment_default(role)
 
-    def role_defaults_view(self) -> RoleDefaultsView:
-        role_defaults = self._effective_role_defaults()
+    async def role_defaults_view(self) -> RoleDefaultsView:
+        role_defaults = await self._effective_role_defaults()
         verifications: dict[ProviderRole, ModelVerification] = {}
         for role, role_default in role_defaults.items():
             if role_default.selection is None:
                 continue
-            verification = self.verify_selection(role, role_default.selection)
+            verification = await self.verify_selection(role, role_default.selection)
             if verification is not None:
                 verifications[role] = verification
         return RoleDefaultsView(
@@ -137,15 +137,15 @@ class ProviderConnectionService(
             verifications=verifications,
         )
 
-    def update_role_defaults(self, request: UpdateRoleDefaultsRequest) -> RoleDefaultsView:
+    async def update_role_defaults(self, request: UpdateRoleDefaultsRequest) -> RoleDefaultsView:
         for role, selection in request.defaults.items():
             if selection is not None:
-                self.validate_selection(role, selection)
+                await self.validate_selection(role, selection)
         for role, selection in request.defaults.items():
             if selection is None:
-                self._store.clear_default(self.domain, role.value)
+                await self._store.clear_default(self.domain, role.value)
                 continue
-            self._store.save_default(
+            await self._store.save_default(
                 self.domain,
                 ConnectionDefault(
                     slot=role.value, connection_id=selection.connection_id, model=selection.model
@@ -154,13 +154,13 @@ class ProviderConnectionService(
         logger.info(
             "provider_role_defaults_updated", roles=sorted(role.value for role in request.defaults)
         )
-        return self.role_defaults_view()
+        return await self.role_defaults_view()
 
-    def validate_selection(
+    async def validate_selection(
         self, role: ProviderRole, selection: ProviderSelection
     ) -> ResolvedRoleKey:
-        connection = self.get_connection(selection.connection_id)
-        if self.connection_status(connection.connection_id).state is ConnectionState.LOCKED:
+        connection = await self.get_connection(selection.connection_id)
+        if (await self.connection_status(connection.connection_id)).state is ConnectionState.LOCKED:
             raise SecretsStorageUnavailableError(
                 f"connection {connection.connection_id} is locked; set PROVIDER_SECRETS_MASTER_KEYS"
             )
@@ -185,11 +185,11 @@ class ProviderConnectionService(
             model=selection.model,
         )
 
-    def verify_selection(
+    async def verify_selection(
         self, role: ProviderRole, selection: ProviderSelection
     ) -> ModelVerification | None:
         try:
-            connection = self.get_connection(selection.connection_id)
+            connection = await self.get_connection(selection.connection_id)
         except UnknownConnectionError:
             return None
         return self._verification(role, connection, selection.model)
@@ -199,19 +199,21 @@ class ProviderConnectionService(
     ) -> ModelVerification:
         return self._model_verifier.verify(connection.provider_type, ROLE_CAPABILITY[role], model)
 
-    def default_models_for_connection(self, connection_id: str) -> dict[ProviderCapability, str]:
+    async def default_models_for_connection(
+        self, connection_id: str
+    ) -> dict[ProviderCapability, str]:
         models_by_capability: dict[ProviderCapability, str] = {}
-        for role, role_default in self._effective_role_defaults().items():
+        for role, role_default in (await self._effective_role_defaults()).items():
             selection = role_default.selection
             if selection is not None and selection.connection_id == connection_id:
                 models_by_capability.setdefault(ROLE_CAPABILITY[role], selection.model)
         return models_by_capability
 
-    def ensure_local_model_unreferenced(self, model_id: str) -> None:
+    async def ensure_local_model_unreferenced(self, model_id: str) -> None:
         referencing_roles = [
             role
             for role in ProviderRole
-            if (selection := self.default_selection(role).selection) is not None
+            if (selection := (await self.default_selection(role)).selection) is not None
             and selection.connection_id == LOCAL_CONNECTION_ID
             and selection.model == model_id
         ]
@@ -274,10 +276,10 @@ class ProviderConnectionService(
         )
 
     @override
-    def _views(
+    async def _views(
         self, connections: Sequence[ConnectionWithStatus[ProviderConnection]]
     ) -> tuple[ProviderConnectionView, ...]:
-        roles_by_connection = self._default_roles_by_connection()
+        roles_by_connection = await self._default_roles_by_connection()
         return tuple(
             self._view(connection, status, roles_by_connection.get(connection.connection_id, []))
             for connection, status in connections
@@ -297,37 +299,39 @@ class ProviderConnectionService(
             state=ConnectionState.OK if has_downloaded_model else ConnectionState.UNVERIFIED
         )
 
-    def _stored_role_defaults(self) -> dict[ProviderRole, ProviderSelection]:
+    async def _stored_role_defaults(self) -> dict[ProviderRole, ProviderSelection]:
         return {
             ProviderRole(stored_default.slot): ProviderSelection(
                 connection_id=stored_default.connection_id, model=stored_default.model or ""
             )
-            for stored_default in self._store.list_defaults(self.domain)
+            for stored_default in await self._store.list_defaults(self.domain)
             if stored_default.model
         }
 
-    def _environment_default(self, role: ProviderRole) -> RoleDefault:
+    async def _environment_default(self, role: ProviderRole) -> RoleDefault:
         configured = role_settings(self._settings, role)
         if not configured.model:
             return NO_ROLE_DEFAULT
         if configured.connection_id:
-            return self._environment_default_for_connection(
+            return await self._environment_default_for_connection(
                 configured.connection_id, configured.model
             )
         if role in LLM_FALLBACK_ROLES:
             return NO_ROLE_DEFAULT
-        shared_default = self._environment_default_for_connection(
+        shared_default = await self._environment_default_for_connection(
             self._settings.default_connection_id, configured.model
         )
-        shared_connection_supports_role = shared_default.selection is not None and (
-            ROLE_CAPABILITY[role]
-            in self.get_connection(shared_default.selection.connection_id).enabled_capabilities
-        )
-        return shared_default if shared_connection_supports_role else NO_ROLE_DEFAULT
+        if shared_default.selection is None:
+            return NO_ROLE_DEFAULT
+        shared_connection = await self.get_connection(shared_default.selection.connection_id)
+        supports_role = ROLE_CAPABILITY[role] in shared_connection.enabled_capabilities
+        return shared_default if supports_role else NO_ROLE_DEFAULT
 
-    def _environment_default_for_connection(self, connection_id: str, model: str) -> RoleDefault:
+    async def _environment_default_for_connection(
+        self, connection_id: str, model: str
+    ) -> RoleDefault:
         try:
-            self.get_connection(connection_id)
+            await self.get_connection(connection_id)
         except UnknownConnectionError:
             return NO_ROLE_DEFAULT
         return RoleDefault(
@@ -335,8 +339,8 @@ class ProviderConnectionService(
             source="environment",
         )
 
-    def _effective_role_defaults(self) -> dict[ProviderRole, RoleDefault]:
-        role_defaults = {role: self._checked_default(role) for role in ProviderRole}
+    async def _effective_role_defaults(self) -> dict[ProviderRole, RoleDefault]:
+        role_defaults = {role: await self._checked_default(role) for role in ProviderRole}
         llm_default = role_defaults[ProviderRole.LLM].selection
         if llm_default is None:
             return role_defaults
@@ -358,19 +362,19 @@ class ProviderConnectionService(
             )
         return role_defaults
 
-    def _checked_default(self, role: ProviderRole) -> RoleDefault:
-        role_default = self.default_selection(role)
+    async def _checked_default(self, role: ProviderRole) -> RoleDefault:
+        role_default = await self.default_selection(role)
         if role_default.selection is None:
             return role_default
         try:
-            self.validate_selection(role, role_default.selection)
+            await self.validate_selection(role, role_default.selection)
         except BROKEN_DEFAULT_ERRORS:
             return RoleDefault(selection=role_default.selection, source="broken")
         return role_default
 
-    def _default_roles_by_connection(self) -> dict[str, list[ProviderRole]]:
+    async def _default_roles_by_connection(self) -> dict[str, list[ProviderRole]]:
         roles_by_connection: dict[str, list[ProviderRole]] = {}
-        for role, role_default in self._effective_role_defaults().items():
+        for role, role_default in (await self._effective_role_defaults()).items():
             selection = role_default.selection
             is_usable_default = (
                 selection is not None and role_default.source in USABLE_DEFAULT_SOURCES

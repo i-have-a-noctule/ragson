@@ -16,13 +16,13 @@ class TopicClusterer(Component):
     name: ClassVar[TopicClustererName]
 
     @final
-    def cluster(self, request: TopicClusteringRequest) -> TopicClusteringResult:
+    async def cluster(self, request: TopicClusteringRequest) -> TopicClusteringResult:
         span = SpanRequest(
             name=self.span_name("cluster"),
             metadata={"component": self.name, "documents": len(request.documents)},
         )
         with self._tracing.span(span) as observation:
-            clustering = self._cluster(request)
+            clustering = await self._cluster(request)
             self._ensure_contract(request, clustering)
             observation.update(
                 ObservationUpdate(
@@ -53,4 +53,4 @@ class TopicClusterer(Component):
             )
 
     @abstractmethod
-    def _cluster(self, request: TopicClusteringRequest) -> TopicClusteringResult: ...
+    async def _cluster(self, request: TopicClusteringRequest) -> TopicClusteringResult: ...

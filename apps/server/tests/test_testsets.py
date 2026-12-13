@@ -23,8 +23,7 @@ from ragson_server.infrastructure.app_database.schemas import (
     TestsetCase,
     TestsetSummaryQuery,
 )
-from ragson_server.infrastructure.app_database.sql.app_database import SqlAppDatabase
-from tests.conftest import DEMO_KNOWLEDGE_BASE_ID, write_demo_bundle
+from tests.conftest import DEMO_KNOWLEDGE_BASE_ID, connected_app_database, write_demo_bundle
 from tests.test_api_e2e import make_client
 
 RECORDED_AT = datetime(2026, 10, 19, tzinfo=UTC)
@@ -54,46 +53,48 @@ def make_testset(testset_id: str, *, name: str, knowledge_base_ids: tuple[str, .
     )
 
 
-def test_sql_testset_store_keeps_cases_assignments_and_order(tmp_path):
-    testsets = SqlAppDatabase.for_sqlite(database_path=tmp_path / "rag.sqlite3").testsets
-    testsets.save(make_testset("b", name="Beta", knowledge_base_ids=("kb_two", "kb_one", "kb_one")))
-    testsets.save(make_testset("a", name="Alpha", knowledge_base_ids=("kb_two",)))
+async def test_sql_testset_store_keeps_cases_assignments_and_order(tmp_path):
+    testsets = connected_app_database(tmp_path / "rag.sqlite3").testsets
+    await testsets.save(
+        make_testset("b", name="Beta", knowledge_base_ids=("kb_two", "kb_one", "kb_one"))
+    )
+    await testsets.save(make_testset("a", name="Alpha", knowledge_base_ids=("kb_two",)))
     later = datetime(2026, 10, 20, tzinfo=UTC)
 
     edited_case = PTO_CASE.model_copy(update={"question": "Vacation days?"})
     added_case = TestsetCase(case_id="parking", question="Parking?", expected_answer="Level -2")
-    testsets.save_case("b", edited_case, updated_at=later)
-    testsets.save_case("b", added_case, updated_at=later)
-    testsets.delete_case("b", BADGE_CASE.case_id, updated_at=later)
+    await testsets.save_case("b", edited_case, updated_at=later)
+    await testsets.save_case("b", added_case, updated_at=later)
+    await testsets.delete_case("b", BADGE_CASE.case_id, updated_at=later)
 
-    stored = testsets.get("b")
+    stored = await testsets.get("b")
     assert stored.knowledge_base_ids == ("kb_one", "kb_two")
     assert stored.cases == (edited_case, added_case)
     assert stored.updated_at == later
-    summaries = testsets.list_summaries(TestsetSummaryQuery())
+    summaries = await testsets.list_summaries(TestsetSummaryQuery())
     assert [(summary.name, summary.case_count) for summary in summaries] == [
         ("Alpha", 2),
         ("Beta", 2),
     ]
-    assigned_to_one = testsets.list_summaries(TestsetSummaryQuery(knowledge_base_id="kb_one"))
+    assigned_to_one = await testsets.list_summaries(TestsetSummaryQuery(knowledge_base_id="kb_one"))
     assert [summary.testset_id for summary in assigned_to_one] == ["b"]
-    assert [testset.testset_id for testset in testsets.iter_all()] == ["a", "b"]
+    assert [testset.testset_id async for testset in testsets.iter_all()] == ["a", "b"]
 
     with pytest.raises(UnknownTestsetCaseError):
-        testsets.delete_case("b", "missing", updated_at=later)
+        await testsets.delete_case("b", "missing", updated_at=later)
     with pytest.raises(UnknownTestsetError):
-        testsets.delete_case("missing", "pto", updated_at=later)
+        await testsets.delete_case("missing", "pto", updated_at=later)
     with pytest.raises(UnknownTestsetError):
-        testsets.save_case("missing", PTO_CASE, updated_at=later)
+        await testsets.save_case("missing", PTO_CASE, updated_at=later)
 
-    testsets.delete("b")
-    assert testsets.contains("b") is False
-    assert testsets.list_summaries(TestsetSummaryQuery(knowledge_base_id="kb_one")) == ()
+    await testsets.delete("b")
+    assert await testsets.contains("b") is False
+    assert await testsets.list_summaries(TestsetSummaryQuery(knowledge_base_id="kb_one")) == ()
     with pytest.raises(UnknownTestsetError):
-        testsets.delete("b")
+        await testsets.delete("b")
 
 
-def test_sql_boot_migrates_legacy_testsets_and_experiment_columns(tmp_path):
+async def test_sql_boot_migrates_legacy_testsets_and_experiment_columns(tmp_path):
     database_path = tmp_path / "rag.sqlite3"
     legacy_payload = {
         "dataset_id": "legacy",
@@ -134,39 +135,43 @@ def test_sql_boot_migrates_legacy_testsets_and_experiment_columns(tmp_path):
         )
     engine.dispose()
 
-    app_database = SqlAppDatabase.for_sqlite(database_path=database_path)
+    app_database = connected_app_database(database_path)
 
-    migrated = app_database.testsets.get("legacy")
+    migrated = await app_database.testsets.get("legacy")
     assert migrated.source == "seed"
     assert migrated.name == "legacy"
     assert migrated.knowledge_base_ids == (DEMO_KNOWLEDGE_BASE_ID,)
     assert migrated.cases[0].question == PTO_CASE.question
     assert migrated.created_at == RECORDED_AT
-    assert app_database.testsets.contains("broken") is False
+    assert await app_database.testsets.contains("broken") is False
     inspector = inspect(create_engine(f"sqlite:///{database_path}"))
     assert inspector.has_table("evaluation_datasets") is True
     experiment_columns = {column["name"] for column in inspector.get_columns("experiments")}
     assert {"testset_id", "testset_name", "knowledge_base_id"} <= experiment_columns
-    assert SqlAppDatabase.for_sqlite(database_path=database_path).testsets.contains("legacy")
+    assert await connected_app_database(database_path).testsets.contains("legacy")
 
 
-def test_detail_and_assignment_updates_keep_cases_saved_meanwhile(tmp_path):
-    testsets = SqlAppDatabase.for_sqlite(database_path=tmp_path / "rag.sqlite3").testsets
-    testsets.save(make_testset("d", name="Demo", knowledge_base_ids=("kb_one",)))
+async def test_detail_and_assignment_updates_keep_cases_saved_meanwhile(tmp_path):
+    testsets = connected_app_database(tmp_path / "rag.sqlite3").testsets
+    await testsets.save(make_testset("d", name="Demo", knowledge_base_ids=("kb_one",)))
     added_case = TestsetCase(case_id="parking", question="Parking?", expected_answer="Level -2")
-    testsets.save_case("d", added_case, updated_at=RECORDED_AT)
+    await testsets.save_case("d", added_case, updated_at=RECORDED_AT)
 
-    testsets.update_details("d", name="Renamed", description="New text", updated_at=RECORDED_AT)
-    testsets.assign_knowledge_bases("d", ["kb_two", "kb_two", "kb_one"], updated_at=RECORDED_AT)
+    await testsets.update_details(
+        "d", name="Renamed", description="New text", updated_at=RECORDED_AT
+    )
+    await testsets.assign_knowledge_bases(
+        "d", ["kb_two", "kb_two", "kb_one"], updated_at=RECORDED_AT
+    )
 
-    stored = testsets.get("d")
+    stored = await testsets.get("d")
     assert (stored.name, stored.description) == ("Renamed", "New text")
     assert stored.knowledge_base_ids == ("kb_one", "kb_two")
     assert stored.cases[-1] == added_case
     with pytest.raises(UnknownTestsetError):
-        testsets.update_details("missing", name="x", description="", updated_at=RECORDED_AT)
+        await testsets.update_details("missing", name="x", description="", updated_at=RECORDED_AT)
     with pytest.raises(UnknownTestsetError):
-        testsets.assign_knowledge_bases("missing", [], updated_at=RECORDED_AT)
+        await testsets.assign_knowledge_bases("missing", [], updated_at=RECORDED_AT)
 
 
 def test_experiment_case_selection_checks_assignment_ids_and_source_paths(tmp_path):
@@ -299,22 +304,24 @@ def test_testset_api_crud_assignment_and_import_export(tmp_path):
     assert missing.status_code == 404
 
 
-def test_assignment_keeps_knowledge_bases_that_left_the_disk(tmp_path):
+async def test_assignment_keeps_knowledge_bases_that_left_the_disk(tmp_path):
     knowledge_bases_directory = tmp_path / "knowledge_bases"
     (knowledge_bases_directory / DEMO_KNOWLEDGE_BASE_ID).mkdir(parents=True)
-    store = SqlAppDatabase.for_sqlite(database_path=tmp_path / "rag.sqlite3").testsets
-    store.save(make_testset("d", name="Demo", knowledge_base_ids=("removed_kb",)))
+    store = connected_app_database(tmp_path / "rag.sqlite3").testsets
+    await store.save(make_testset("d", name="Demo", knowledge_base_ids=("removed_kb",)))
     service = TestsetService(store=store, knowledge_bases_directory=knowledge_bases_directory)
 
-    kept = service.assign_knowledge_bases(
+    kept = await service.assign_knowledge_bases(
         "d", KnowledgeBaseAssignment(knowledge_base_ids=("removed_kb", DEMO_KNOWLEDGE_BASE_ID))
     )
-    unassigned = service.assign_knowledge_bases("d", KnowledgeBaseAssignment(knowledge_base_ids=()))
+    unassigned = await service.assign_knowledge_bases(
+        "d", KnowledgeBaseAssignment(knowledge_base_ids=())
+    )
 
     assert kept.knowledge_base_ids == (DEMO_KNOWLEDGE_BASE_ID, "removed_kb")
     assert unassigned.knowledge_base_ids == ()
     with pytest.raises(UnknownKnowledgeBaseError):
-        service.assign_knowledge_bases(
+        await service.assign_knowledge_bases(
             "d", KnowledgeBaseAssignment(knowledge_base_ids=("removed_kb",))
         )
 

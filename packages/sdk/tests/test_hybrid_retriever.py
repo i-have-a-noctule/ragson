@@ -1,3 +1,5 @@
+import asyncio
+import time
 from typing import override
 
 import pytest
@@ -35,7 +37,7 @@ class FixedVectorRetriever(Retriever):
     name = RetrieverName.VECTOR
 
     @override
-    def _retrieve(self, request: RetrievalRequest) -> Ranking:
+    async def _retrieve(self, request: RetrievalRequest) -> Ranking:
         return Ranking(candidates=(make_chunk("vector_hit"),))
 
 
@@ -43,7 +45,7 @@ class FixedBM25Retriever(Retriever):
     name = RetrieverName.BM25
 
     @override
-    def _retrieve(self, request: RetrievalRequest) -> Ranking:
+    async def _retrieve(self, request: RetrievalRequest) -> Ranking:
         return Ranking(candidates=(make_chunk("bm25_hit"),))
 
 
@@ -59,15 +61,15 @@ def hybrid_retriever(retriever_weights: tuple[float, ...] | None) -> HybridRetri
     ("retriever_weights", "expected_order"),
     [((2.0, 1.0), ["vector_hit", "bm25_hit"]), ((1.0, 2.0), ["bm25_hit", "vector_hit"])],
 )
-def test_the_heavier_retriever_wins_a_tie_of_ranks(retriever_weights, expected_order):
-    result = hybrid_retriever(retriever_weights).retrieve(REQUEST)
+async def test_the_heavier_retriever_wins_a_tie_of_ranks(retriever_weights, expected_order):
+    result = await hybrid_retriever(retriever_weights).retrieve(REQUEST)
 
     assert [chunk.chunk_id for chunk in result.chunks] == expected_order
 
 
-def test_each_ranked_list_records_the_weight_of_its_retriever():
-    details = hybrid_retriever((2.0, 1.0)).retrieve(REQUEST).details
-    unweighted_details = hybrid_retriever(None).retrieve(REQUEST).details
+async def test_each_ranked_list_records_the_weight_of_its_retriever():
+    details = (await hybrid_retriever((2.0, 1.0)).retrieve(REQUEST)).details
+    unweighted_details = (await hybrid_retriever(None).retrieve(REQUEST)).details
 
     assert isinstance(details, FusionDetails)
     assert {ranked_list.label: ranked_list.weight for ranked_list in details.ranked_lists} == {
@@ -81,3 +83,31 @@ def test_each_ranked_list_records_the_weight_of_its_retriever():
 def test_a_hybrid_retriever_refuses_a_weight_count_unlike_its_retrievers():
     with pytest.raises(RetrieverWeightCountError):
         hybrid_retriever((1.0,))
+
+
+class SlowVectorRetriever(FixedVectorRetriever):
+    @override
+    async def _retrieve(self, request: RetrievalRequest) -> Ranking:
+        await asyncio.sleep(0.1)
+        return await super()._retrieve(request)
+
+
+class SlowBM25Retriever(FixedBM25Retriever):
+    @override
+    async def _retrieve(self, request: RetrievalRequest) -> Ranking:
+        await asyncio.sleep(0.1)
+        return await super()._retrieve(request)
+
+
+async def test_the_retrievers_search_at_the_same_time():
+    retriever = HybridRetriever(
+        retrievers=(SlowVectorRetriever(), SlowBM25Retriever()),
+        rank_fusion=ReciprocalRankFusion(config=RankFusionConfig()),
+        config=HybridRetrievalConfig(),
+    )
+    started = time.perf_counter()
+
+    result = await retriever.retrieve(REQUEST)
+
+    assert time.perf_counter() - started < 0.18
+    assert [ranked.label for ranked in result.details.ranked_lists] == ["vector", "bm25"]

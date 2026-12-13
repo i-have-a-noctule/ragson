@@ -1,3 +1,5 @@
+from unittest.mock import MagicMock
+
 import pytest
 
 from ragson_server.application.connections.schemas import ConnectionDraft
@@ -62,9 +64,9 @@ def test_a_malformed_price_is_refused_when_the_connection_is_saved(tmp_path):
     assert "entry 1" in response.text
 
 
-def test_saved_prices_are_listed_with_the_models_and_never_sent_to_the_provider(tmp_path):
+async def test_saved_prices_are_listed_with_the_models_and_never_sent_to_the_provider(tmp_path):
     _, connections = make_provider_client(tmp_path)
-    view = connections.create_connection(
+    view = await connections.create_connection(
         ConnectionDraft(
             connection_type=ProviderType.OPENAI_COMPATIBLE.value,
             display_name="vLLM",
@@ -76,11 +78,11 @@ def test_saved_prices_are_listed_with_the_models_and_never_sent_to_the_provider(
             },
         )
     )
-    credentials = connections.get_credentials(view.connection_id)
+    credentials = await connections.get_credentials(view.connection_id)
     arguments = build_litellm_arguments(
         credentials, ProviderCapability.LLM, "glm-5.3-flash", timeout_seconds=1.0
     )
-    options = list_connection_models(
+    options = await list_connection_models(
         view.connection_id,
         ProviderCapability.LLM,
         live=False,
@@ -89,11 +91,13 @@ def test_saved_prices_are_listed_with_the_models_and_never_sent_to_the_provider(
         settings=connections._settings,  # pyright: ignore[reportPrivateUsage]
         openrouter_catalog=OpenRouterCatalog(),
         vercel_ai_gateway_catalog_cache=VercelAIGatewayCatalogCache(
+            http_client=MagicMock(),
             refresh_after=CATALOG_REFRESH,
             retry_after=CATALOG_REFRESH,
             timeout_seconds=1.0,
             enabled=False,
         ),
+        http_client=MagicMock(),
     )
 
     assert view.settings["model_prices"] == "glm-5.3-flash: 0.15 / 0.50\nglm-5.4:1.4/4.4"

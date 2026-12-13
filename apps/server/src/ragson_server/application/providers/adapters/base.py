@@ -2,6 +2,9 @@ import re
 from abc import ABC, abstractmethod
 from typing import ClassVar
 
+import httpx
+
+from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.redaction import redact_secrets
 from ragson_sdk.core.schemas import JsonObject
 from ragson_sdk.decisions.base import DecisionModel
@@ -92,13 +95,15 @@ class ProviderAdapter(ABC):
         tracing: TracingRuntime | None,
     ) -> DecisionModel: ...
 
-    def listed_options(self, request: ModelListingRequest) -> list[ProviderModelOption]:
+    async def listed_options(self, request: ModelListingRequest) -> list[ProviderModelOption]:
         spec = request.spec
         lists_live_models = request.live and spec.supports_live_model_listing
         live_options = (
             [
                 live_option(spec, request.capability, model_id)
-                for model_id in self.fetch_live_model_ids(request.credentials, request.capability)
+                for model_id in await self.fetch_live_model_ids(
+                    request.credentials, request.capability, request.http_client
+                )
             ]
             if lists_live_models
             else []
@@ -119,13 +124,16 @@ class ProviderAdapter(ABC):
     def catalog_options(self, request: ModelListingRequest) -> list[ProviderModelOption]:
         return cost_map_catalog_options(request.spec, request.capability)
 
-    def fetch_live_model_ids(
-        self, credentials: ProviderCredentials, capability: ProviderCapability
+    async def fetch_live_model_ids(
+        self,
+        credentials: ProviderCredentials,
+        capability: ProviderCapability,
+        http_client: httpx.AsyncClient,
     ) -> list[str]:
         spec = provider_type_spec(credentials.connection.provider_type)
         listing_arguments, secret_values = live_listing_arguments(credentials, capability)
         try:
-            model_ids = self._live_model_ids(spec, capability, listing_arguments)
+            model_ids = await self._live_model_ids(spec, capability, listing_arguments, http_client)
         # litellm raises provider errors from many modules without a common base
         except Exception as error:
             raise LiveModelListingError(
@@ -136,10 +144,17 @@ class ProviderAdapter(ABC):
         prefixes = routing_prefixes(spec, capability)
         return sorted(bare_model_id(model_id, prefixes) for model_id in model_ids)
 
-    def _live_model_ids(
-        self, spec: ProviderTypeSpec, capability: ProviderCapability, listing_arguments: JsonObject
+    async def _live_model_ids(
+        self,
+        spec: ProviderTypeSpec,
+        capability: ProviderCapability,
+        listing_arguments: JsonObject,
+        http_client: httpx.AsyncClient,
     ) -> list[str]:
-        return get_litellm().get_valid_models(
+        # litellm has no async version of this listing.
+        return await run_blocking(
+            BlockingPool.SYNC_STORE,
+            get_litellm().get_valid_models,
             check_provider_endpoint=True,
             custom_llm_provider=spec.model_routing_prefix_for(capability),
             **listing_arguments,

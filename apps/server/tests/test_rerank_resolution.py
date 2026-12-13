@@ -18,14 +18,14 @@ STALE_RERANK_DEFAULT = ProviderSelection(connection_id=LLM_ONLY_CONNECTION_ID, m
 
 
 class StaleRerankDefaultConnections:
-    def default_selection(self, role: ProviderRole) -> RoleDefault:
+    async def default_selection(self, role: ProviderRole) -> RoleDefault:
         model = "gpt-5" if role is not ProviderRole.EMBEDDING else "text-embedding-3-small"
         return RoleDefault(
             selection=ProviderSelection(connection_id=LLM_ONLY_CONNECTION_ID, model=model),
             source="user",
         )
 
-    def validate_selection(
+    async def validate_selection(
         self, role: ProviderRole, selection: ProviderSelection
     ) -> ResolvedRoleKey:
         if role is ProviderRole.RERANK:
@@ -36,10 +36,10 @@ class StaleRerankDefaultConnections:
             connection_id=selection.connection_id, revision=1, model=selection.model
         )
 
-    def verify_selection(self, role: ProviderRole, selection: ProviderSelection) -> None:
+    async def verify_selection(self, role: ProviderRole, selection: ProviderSelection) -> None:
         return None
 
-    def get_connection(self, connection_id: str) -> SimpleNamespace:
+    async def get_connection(self, connection_id: str) -> SimpleNamespace:
         return SimpleNamespace(provider_type=SimpleNamespace(value="openai"))
 
 
@@ -50,13 +50,13 @@ def resolver(tmp_path) -> ProviderSelectionResolver:
     )
 
 
-def test_a_stale_rerank_default_leaves_the_run_without_a_reranker(tmp_path):
-    resolved = resolver(tmp_path).resolve(ProviderSelections())
+async def test_a_stale_rerank_default_leaves_the_run_without_a_reranker(tmp_path):
+    resolved = await resolver(tmp_path).resolve(ProviderSelections())
 
     assert resolved.key.rerank is None
     assert resolved.key.llm.model == "gpt-5"
 
 
-def test_an_explicit_rerank_choice_on_a_connection_without_rerank_is_refused(tmp_path):
+async def test_an_explicit_rerank_choice_on_a_connection_without_rerank_is_refused(tmp_path):
     with pytest.raises(CapabilityNotEnabledError):
-        resolver(tmp_path).resolve(ProviderSelections(rerank=STALE_RERANK_DEFAULT))
+        await resolver(tmp_path).resolve(ProviderSelections(rerank=STALE_RERANK_DEFAULT))

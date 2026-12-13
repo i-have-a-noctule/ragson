@@ -1,4 +1,3 @@
-import threading
 from pathlib import Path
 
 from ragson_server.application.knowledge_bases.schemas import (
@@ -19,13 +18,11 @@ def available_knowledge_bases(knowledge_bases_directory: Path) -> list[str]:
 
 class KnowledgeBaseBootstrapTracker:
     def __init__(self) -> None:
-        self._lock = threading.Lock()
         self._state: KnowledgeBaseSyncState = "skipped"
 
     @property
     def state(self) -> KnowledgeBaseSyncState:
-        with self._lock:
-            return self._state
+        return self._state
 
     def start(self) -> None:
         self._set("syncing")
@@ -40,5 +37,4 @@ class KnowledgeBaseBootstrapTracker:
         self._set("skipped")
 
     def _set(self, state: KnowledgeBaseSyncState) -> None:
-        with self._lock:
-            self._state = state
+        self._state = state

@@ -13,6 +13,7 @@ import {
 import { PERCENT_MAX } from "@/shared/lib/progress";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import { ConfirmButton } from "@/shared/ui/ConfirmButton";
 import {
 	ActivityIcon,
 	ClockIcon,
@@ -21,12 +22,14 @@ import {
 	GaugeIcon,
 	RefreshIcon,
 	RotateCcwIcon,
+	XIcon,
 } from "@/shared/ui/icons";
 import { Loader } from "@/shared/ui/Loader";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { ProgressBar } from "@/shared/ui/ProgressBar";
 import { StatTile, StatTiles } from "@/shared/ui/StatTile";
 import { StatusPill } from "@/shared/ui/StatusPill";
+import { useCancelExperiment } from "../api/experiment-mutations";
 import {
 	experimentQueryOptions,
 	experimentReportQueryOptions,
@@ -43,6 +46,7 @@ import type { ExperimentDetailSearch } from "../model/experiment-detail-search";
 import {
 	EXPERIMENT_STATUS_PILLS,
 	isExperimentActive,
+	isRescoreCancelled,
 } from "../model/experiment-status";
 import type {
 	Experiment,
@@ -76,6 +80,7 @@ import { SetupView } from "./SetupView";
 import { TieBreakSwitch } from "./TieBreakSwitch";
 
 const FAILED_STATUS = "failed";
+const CANCELLED_STATUS = "cancelled";
 const SHOWN_FAILED_RUNS = 5;
 
 const counted = (count: number, singular: string, plural: string) =>
@@ -210,6 +215,24 @@ function FailedRunsAlert({
 	);
 }
 
+function RescoreOutcomeAlert({ experiment }: { experiment: Experiment }) {
+	if (!experiment.rescore_error) return null;
+	if (isRescoreCancelled(experiment))
+		return (
+			<Alert tone="notice">
+				<span>
+					The last re-score was cancelled, so the previous scores stay.
+				</span>
+			</Alert>
+		);
+	return (
+		<Alert>
+			<span>The last re-score failed, so the previous scores stay.</span>
+			<span>{experiment.rescore_error}</span>
+		</Alert>
+	);
+}
+
 interface ExperimentDetailProps {
 	experimentId: string;
 	search: ExperimentDetailSearch;
@@ -220,6 +243,7 @@ export function ExperimentDetail({
 	search,
 }: ExperimentDetailProps) {
 	const navigate = useNavigate();
+	const cancelExperiment = useCancelExperiment(experimentId);
 	const directory = useStrategyDirectory();
 	const experimentQuery = useQuery(experimentQueryOptions(experimentId));
 	const tieBreak: TieBreak = search.tie ?? DEFAULT_TIE_BREAK;
@@ -286,6 +310,9 @@ export function ExperimentDetail({
 		(candidate) => candidate.id === experiment.knowledge_base_id,
 	);
 	const isActive = isExperimentActive(experiment.status);
+	const isCancelledWithoutScores =
+		experiment.status === CANCELLED_STATUS &&
+		(experiment.scorecards ?? []).length === 0;
 	const statusPill = EXPERIMENT_STATUS_PILLS[experiment.status];
 	const rule = scoringRuleOf(experiment);
 	const names = contenderNamesOf(contenders, directory);
@@ -336,22 +363,45 @@ export function ExperimentDetail({
 								onCompare={compareWith}
 							/>
 						)}
-						<Button
-							type="button"
-							variant="quiet"
-							disabled={isActive}
-							onClick={() => updateSearch({ rescore: 1 })}
-						>
-							<RefreshIcon size={14} aria-hidden="true" />
-							Re-score
-						</Button>
+						{isActive ? (
+							<ConfirmButton
+								label="Cancel"
+								confirmLabel="Cancel this job"
+								confirmNote="Finished answers stay. Unfinished runs stop now."
+								tone="danger"
+								labelIcon={XIcon}
+								onConfirm={async () => {
+									await cancelExperiment.mutateAsync();
+								}}
+							/>
+						) : (
+							<Button
+								type="button"
+								variant="quiet"
+								onClick={() => updateSearch({ rescore: 1 })}
+							>
+								<RefreshIcon size={14} aria-hidden="true" />
+								Re-score
+							</Button>
+						)}
 					</>
 				}
 			/>
-			{experiment.rescore_error && !isActive && (
+			{cancelExperiment.isError && isActive && (
 				<Alert>
-					<span>The last re-score failed, so the previous scores stay.</span>
-					<span>{experiment.rescore_error}</span>
+					<span>
+						{messageOf(cancelExperiment.error, "Could not cancel this job.")}
+					</span>
+				</Alert>
+			)}
+			{!isActive && <RescoreOutcomeAlert experiment={experiment} />}
+			{isCancelledWithoutScores && (
+				<Alert tone="notice">
+					<span>
+						This experiment was cancelled, so its contenders did not answer the
+						same questions and none wins. Re-score ranks the answers that
+						finished.
+					</span>
 				</Alert>
 			)}
 			{!isActive && <FailedRunsAlert experiment={experiment} names={names} />}

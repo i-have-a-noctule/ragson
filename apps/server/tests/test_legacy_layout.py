@@ -38,7 +38,7 @@ class UnreachableResolver:
     def resolve_tool_calling_language_model(self, selection):
         raise ProviderError("the language model provider is unreachable")
 
-    def resolve_embedding(self, selection):
+    async def resolve_embedding(self, selection):
         raise ProviderError("the embedding provider is unreachable")
 
 

@@ -33,7 +33,7 @@ class ElasticsearchVectorStore(SearchEngineVectorStore):
         tracing: TracingRuntime | None = None,
     ) -> None:
         super().__init__(
-            connect=partial(
+            build_gateway=partial(
                 ElasticsearchGateway, url=url, api_key=api_key, user=user, password=password
             ),
             tracing=tracing,

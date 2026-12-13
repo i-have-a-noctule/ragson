@@ -19,11 +19,11 @@ from ragson_sdk.testing.knowledge import write_asset
 CONTEXT = AgentToolContext(knowledge_base_ids=("sales",), index_id="default")
 
 
-def test_toolbox_reports_unknown_tools_and_bad_arguments():
+async def test_toolbox_reports_unknown_tools_and_bad_arguments():
     toolbox = AgenticToolbox(tools=(), context=CONTEXT, max_tool_result_characters=100)
-    assert toolbox.execute(ToolCall(call_id="1", name="drop_tables", arguments={})).text == (
-        "unknown tool: drop_tables"
-    )
+    assert (
+        await toolbox.execute(ToolCall(call_id="1", name="drop_tables", arguments={}))
+    ).text == ("unknown tool: drop_tables")
     assert toolbox.tool_specs() == ()
 
 
@@ -75,14 +75,16 @@ def _query_call(sql, table_id="travel_expenses"):
     return ToolCall(call_id="q", name="query_table", arguments={"table_id": table_id, "sql": sql})
 
 
-def test_query_table_returns_exact_totals_and_records_each_query(table_toolbox):
-    total = table_toolbox.execute(
-        _query_call(
-            "SELECT SUM(amount_usd) AS total FROM travel_expenses "
-            "WHERE category = 'Hotel' AND status = 'Approved'"
+async def test_query_table_returns_exact_totals_and_records_each_query(table_toolbox):
+    total = (
+        await table_toolbox.execute(
+            _query_call(
+                "SELECT SUM(amount_usd) AS total FROM travel_expenses "
+                "WHERE category = 'Hotel' AND status = 'Approved'"
+            )
         )
     ).text
-    rows = table_toolbox.execute(_query_call("SELECT category FROM travel_expenses")).text
+    rows = (await table_toolbox.execute(_query_call("SELECT category FROM travel_expenses"))).text
     assert total == "| total |\n| --- |\n| 500.0 |"
     assert rows.endswith("(only the first 2 rows are shown)")
     assert [chunk.signals.found_by for chunk in table_toolbox.touched_chunks] == [
@@ -91,11 +93,11 @@ def test_query_table_returns_exact_totals_and_records_each_query(table_toolbox):
     ]
 
 
-def test_query_table_turns_refusals_into_text(table_toolbox):
-    assert table_toolbox.execute(_query_call("DELETE FROM travel_expenses")).text.startswith(
-        "the query was refused"
-    )
-    assert table_toolbox.execute(_query_call("SELECT 1", table_id="other")).text == (
+async def test_query_table_turns_refusals_into_text(table_toolbox):
+    assert (
+        await table_toolbox.execute(_query_call("DELETE FROM travel_expenses"))
+    ).text.startswith("the query was refused")
+    assert (await table_toolbox.execute(_query_call("SELECT 1", table_id="other"))).text == (
         "table not found: other"
     )
     assert table_toolbox.touched_chunks == ()
@@ -126,49 +128,52 @@ def _document_reading(document_reader, queryable_table_ids):
         max_tool_result_characters=1000,
     )
 
-    def read(file_name):
-        return toolbox.execute(
-            ToolCall(call_id="r", name="read_document", arguments={"file_name": file_name})
+    async def read(file_name):
+        return (
+            await toolbox.execute(
+                ToolCall(call_id="r", name="read_document", arguments={"file_name": file_name})
+            )
         ).text
 
     return toolbox, read
 
 
-def test_read_document_returns_the_text_when_tables_cannot_be_queried(document_reader):
+async def test_read_document_returns_the_text_when_tables_cannot_be_queried(document_reader):
     toolbox, read = _document_reading(document_reader, {})
-    assert read("q3-sales-review.pptx") == "# Q3 sales rev\n\n(cut at 14 characters)"
-    assert read("travel.csv") == "| trip | usd |"
-    assert read("../upload.json") == "document not found: ../upload.json"
+    assert await read("q3-sales-review.pptx") == "# Q3 sales rev\n\n(cut at 14 characters)"
+    assert await read("travel.csv") == "| trip | usd |"
+    assert await read("../upload.json") == "document not found: ../upload.json"
     assert [chunk.concept_path for chunk in toolbox.touched_chunks] == [
         "q3-sales-review.pptx",
         "travel.csv",
     ]
 
 
-def test_read_document_names_the_stored_tables_of_a_queryable_file(document_reader):
+async def test_read_document_names_the_stored_tables_of_a_queryable_file(document_reader):
     travel_id = asset_table_identifier("travel.csv")
     sales_id = asset_table_identifier("Sales 2026.xlsx")
     stored_tables = {
         "sales": (travel_id, f"{travel_id}_2", f"{sales_id}__q3_orders", f"{sales_id}__regions")
     }
     toolbox, read = _document_reading(document_reader, stored_tables)
-    assert read("travel.csv") == stored_table_answer((travel_id, f"{travel_id}_2"))
-    assert read("Sales 2026.xlsx") == stored_table_answer(
+    assert await read("travel.csv") == stored_table_answer((travel_id, f"{travel_id}_2"))
+    assert await read("Sales 2026.xlsx") == stored_table_answer(
         (f"{sales_id}__q3_orders", f"{sales_id}__regions")
     )
-    assert read("header-only.csv") == "| region |"
+    assert await read("header-only.csv") == "| region |"
     assert toolbox.touched_chunks[-1].concept_path == "header-only.csv"
 
 
-def test_query_table_accepts_any_case_and_returns_binary_cells_as_hex(table_toolbox):
+async def test_query_table_accepts_any_case_and_returns_binary_cells_as_hex(table_toolbox):
     assert (
-        table_toolbox.execute(_query_call("SELECT x'ff' AS raw", table_id="Travel_Expenses")).text
-        == "| raw |\n| --- |\n| ff |"
+        await table_toolbox.execute(_query_call("SELECT x'ff' AS raw", table_id="Travel_Expenses"))
+    ).text == "| raw |\n| --- |\n| ff |"
+
+
+async def test_query_table_reports_sql_errors_and_oversized_values(table_toolbox):
+    assert (await table_toolbox.execute(_query_call("SELECT ?"))).text.startswith(
+        "the query failed"
     )
-
-
-def test_query_table_reports_sql_errors_and_oversized_values(table_toolbox):
-    assert table_toolbox.execute(_query_call("SELECT ?")).text.startswith("the query failed")
-    assert table_toolbox.execute(
-        _query_call("SELECT length(randomblob(500000000))")
+    assert (
+        await table_toolbox.execute(_query_call("SELECT length(randomblob(500000000))"))
     ).text.startswith("the query failed")

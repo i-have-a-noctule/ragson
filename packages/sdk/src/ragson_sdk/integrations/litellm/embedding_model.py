@@ -56,7 +56,7 @@ class LiteLLMEmbeddingModel(EmbeddingModel):
         return self._display_model_name
 
     @override
-    def _embed_batch(
+    async def _embed_batch(
         self, texts: tuple[str, ...], input_type: EmbeddingInputType
     ) -> EmbeddingBatch:
         litellm = get_litellm()
@@ -67,9 +67,9 @@ class LiteLLMEmbeddingModel(EmbeddingModel):
             rate_limit_error_type=EmbeddingRateLimitError,
             authentication_error_type=EmbeddingAuthenticationError,
         ):
-            response = call_with_retries(
+            response = await call_with_retries(
                 partial(
-                    litellm.embedding,
+                    litellm.aembedding,
                     model=self._call_arguments.model,
                     input=list(texts),
                     num_retries=0,

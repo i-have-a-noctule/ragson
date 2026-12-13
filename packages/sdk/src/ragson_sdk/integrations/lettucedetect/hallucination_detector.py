@@ -4,6 +4,7 @@ from typing import override
 
 from lettucedetect.models.inference import HallucinationDetector as LettuceDetectModel
 
+from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.device_lock import TORCH_DEVICE_LOCK
 from ragson_sdk.core.errors import ModelUnavailableError
 from ragson_sdk.core.lazy_loading import LazyLoadedModel
@@ -34,7 +35,13 @@ class LettuceDetectHallucinationDetector(HallucinationDetector):
         return self._model_name
 
     @override
-    def _detect(self, request: HallucinationDetectionRequest) -> Sequence[FlaggedSpan]:
+    async def _detect(self, request: HallucinationDetectionRequest) -> Sequence[FlaggedSpan]:
+        # The load can download the weights, so it must not hold the thread of the local models.
+        if not self._model.is_loaded:
+            await run_blocking(BlockingPool.LONG_JOB, self._model.get)
+        return await run_blocking(BlockingPool.LOCAL_MODEL, self._predicted_spans, request)
+
+    def _predicted_spans(self, request: HallucinationDetectionRequest) -> Sequence[FlaggedSpan]:
         model = self._model.get()
         try:
             with TORCH_DEVICE_LOCK:

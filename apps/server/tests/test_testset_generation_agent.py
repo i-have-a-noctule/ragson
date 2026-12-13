@@ -1,4 +1,3 @@
-import asyncio
 import random
 from datetime import UTC, datetime
 
@@ -236,7 +235,7 @@ def test_the_prompts_name_only_the_query_types_and_personas_of_the_depth():
     assert "new hire" not in writing_data
 
 
-def test_every_depth_shares_one_instruction_so_providers_can_cache_it():
+async def test_every_depth_shares_one_instruction_so_providers_can_cache_it():
     depths = list(TestsetDepth)
     plan_prompt = TestPlanPrompt()
     writing_prompt = CaseWritingPrompt()
@@ -390,22 +389,20 @@ def scripted_generation_model() -> FakeLanguageModel:
     return language_model
 
 
-def test_pipeline_plans_writes_drops_bad_evidence_and_tops_up(tmp_path):
+async def test_pipeline_plans_writes_drops_bad_evidence_and_tops_up(tmp_path):
     language_model = scripted_generation_model()
     settings = build_harness(tmp_path / "knowledge_bases").settings
     updates: list[ProgressUpdate] = []
     plans: list[TestPlan] = []
 
-    output = asyncio.run(
-        generate_testset(
-            GenerationInput(
-                bundle=handbook_bundle(), depth_profile=every_query_type_profile(4), random_seed=1
-            ),
-            language_model=language_model,
-            settings=settings,
-            progress=updates.append,
-            plan_listener=plans.append,
-        )
+    output = await generate_testset(
+        GenerationInput(
+            bundle=handbook_bundle(), depth_profile=every_query_type_profile(4), random_seed=1
+        ),
+        language_model=language_model,
+        settings=settings,
+        progress=updates.append,
+        plan_listener=plans.append,
     )
 
     assert [generated_case.query_type for generated_case in output.cases] == [
@@ -432,7 +429,7 @@ def test_pipeline_plans_writes_drops_bad_evidence_and_tops_up(tmp_path):
     assert planner_tools == ["list_concepts", "read_concept", "linked_concepts", OUTPUT_TOOL]
 
 
-def test_pipeline_fails_when_no_case_survives(tmp_path):
+async def test_pipeline_fails_when_no_case_survives(tmp_path):
     language_model = FakeLanguageModel()
     language_model.tool_script = [
         output_call({"plan": {"summary": "", "quotas": []}}),
@@ -444,18 +441,16 @@ def test_pipeline_fails_when_no_case_survives(tmp_path):
     settings = build_harness(tmp_path / "knowledge_bases").settings
 
     with pytest.raises(NoUsableCasesError):
-        asyncio.run(
-            generate_testset(
-                GenerationInput(
-                    bundle=handbook_bundle().model_copy(
-                        update={"concepts": handbook_bundle().concepts[:1], "links": ()}
-                    ),
-                    depth_profile=every_query_type_profile(1),
-                    random_seed=1,
+        await generate_testset(
+            GenerationInput(
+                bundle=handbook_bundle().model_copy(
+                    update={"concepts": handbook_bundle().concepts[:1], "links": ()}
                 ),
-                language_model=language_model,
-                settings=settings,
-                progress=ignore_progress,
-                plan_listener=ignore_plan,
-            )
+                depth_profile=every_query_type_profile(1),
+                random_seed=1,
+            ),
+            language_model=language_model,
+            settings=settings,
+            progress=ignore_progress,
+            plan_listener=ignore_plan,
         )

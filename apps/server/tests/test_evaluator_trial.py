@@ -1,3 +1,5 @@
+from typing import override
+
 import pytest
 
 from ragson_sdk.core.schemas import ModelUsage
@@ -28,8 +30,9 @@ TRIAL_COST_USD = 0.0002
 
 
 class PricedDecisionModel(FakeDecisionModel):
-    def _decide(self, request: DecisionRequest) -> DecisionResult:
-        decision = super()._decide(request)
+    @override
+    async def _decide(self, request: DecisionRequest) -> DecisionResult:
+        decision = await super()._decide(request)
         return decision.model_copy(update={"usage": ModelUsage(cost_usd=TRIAL_COST_USD)})
 
 
@@ -37,7 +40,7 @@ EXPERIMENT = _experiment(["a", "b"], [_case("1", [_run("a", True), _run("b", "fa
 
 
 def trial_service(evaluator: DecisionCustomEvaluator | None) -> EvaluatorTrialService:
-    def load_experiment(experiment_id: str) -> Experiment:
+    async def load_experiment(experiment_id: str) -> Experiment:
         assert experiment_id == EXPERIMENT.experiment_id
         return EXPERIMENT
 
@@ -48,8 +51,8 @@ def priced_evaluator() -> DecisionCustomEvaluator:
     return DecisionCustomEvaluator(decision_model=PricedDecisionModel(probabilities={"trial": 0.9}))
 
 
-def test_a_trial_on_samples_scores_both_and_sums_the_cost():
-    trial = trial_service(priced_evaluator()).trial(
+async def test_a_trial_on_samples_scores_both_and_sums_the_cost():
+    trial = await trial_service(priced_evaluator()).trial(
         EvaluatorTrialRequest(evaluator=CONCISE, target=EvaluatorTrialSamples())
     )
 
@@ -58,8 +61,8 @@ def test_a_trial_on_samples_scores_both_and_sums_the_cost():
     assert trial.cost_usd == pytest.approx(2 * TRIAL_COST_USD)
 
 
-def test_a_trial_on_a_real_answer_names_the_contender():
-    trial = trial_service(priced_evaluator()).trial(
+async def test_a_trial_on_a_real_answer_names_the_contender():
+    trial = await trial_service(priced_evaluator()).trial(
         EvaluatorTrialRequest(
             evaluator=CONCISE,
             target=EvaluatorTrialAnswer(
@@ -72,9 +75,9 @@ def test_a_trial_on_a_real_answer_names_the_contender():
     assert trial.results[0].question == "q"
 
 
-def test_a_trial_on_a_run_without_an_answer_is_refused():
+async def test_a_trial_on_a_run_without_an_answer_is_refused():
     with pytest.raises(TrialAnswerMissingError):
-        trial_service(priced_evaluator()).trial(
+        await trial_service(priced_evaluator()).trial(
             EvaluatorTrialRequest(
                 evaluator=CONCISE,
                 target=EvaluatorTrialAnswer(
@@ -84,8 +87,8 @@ def test_a_trial_on_a_run_without_an_answer_is_refused():
         )
 
 
-def test_a_trial_needs_a_decision_model():
+async def test_a_trial_needs_a_decision_model():
     with pytest.raises(EvaluatorTrialNeedsDecisionModelError):
-        trial_service(None).trial(
+        await trial_service(None).trial(
             EvaluatorTrialRequest(evaluator=CONCISE, target=EvaluatorTrialSamples())
         )

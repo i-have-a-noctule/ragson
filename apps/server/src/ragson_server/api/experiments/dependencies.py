@@ -10,6 +10,7 @@ from ragson_server.api.dependencies import (
 )
 from ragson_server.api.evaluators.dependencies import get_evaluator_library, get_judge_prompts
 from ragson_server.api.prompts.dependencies import get_prompt_library
+from ragson_server.application.connections.client_leases import ClientLeases
 from ragson_server.application.evaluators.errors import UnknownEvaluatorError
 from ragson_server.application.evaluators.service import EvaluatorLibraryService
 from ragson_server.application.experiment_reports.errors import ExperimentReportError
@@ -20,11 +21,12 @@ from ragson_server.application.jobs.errors import (
     ContenderCannotCallToolsError,
     CustomEvaluatorsNeedDecisionModelError,
     ExperimentNotRescorableError,
+    ExperimentNotRunningError,
     ExperimentStillRunningError,
     UnknownExperimentRunError,
     UnreadableExperimentError,
 )
-from ragson_server.application.jobs.runtime import ExperimentRuntime
+from ragson_server.application.jobs.runtime import ConnectionGates
 from ragson_server.application.jobs.schemas import (
     BatchExecution,
     ExecutionForSelections,
@@ -44,7 +46,8 @@ from ragson_server.application.testsets.errors import (
 )
 from ragson_server.composition import (
     get_batch_execution,
-    get_experiment_runtime,
+    get_client_leases,
+    get_connection_gates,
     get_generation_settings_service,
     get_provider_selection_resolver,
     get_stores_used,
@@ -63,6 +66,7 @@ CONFLICT_ERRORS = (
     TestsetNotAssignedError,
     EmptyTestsetSelectionError,
     ExperimentNotRescorableError,
+    ExperimentNotRunningError,
     ExperimentStillRunningError,
 )
 GONE_ERRORS = (UnreadableExperimentError,)
@@ -80,24 +84,27 @@ logger = get_logger(__name__)
 def get_execution_for_selections(
     resolver: ProviderSelectionResolver = Depends(get_provider_selection_resolver),
     targets: VectorStoreTargets = Depends(get_vector_store_targets),
+    leases: ClientLeases = Depends(get_client_leases),
 ) -> ExecutionForSelections:
-    def execution_for(
+    async def execution_for(
         selections: ProviderSelections, vector_store_connection_id: str | None
     ) -> BatchExecution:
-        providers = resolve_providers_or_http(selections, resolver)
+        providers = await resolve_providers_or_http(selections, resolver)
         with vector_store_target_errors_to_http():
-            target = targets.target(vector_store_connection_id)
-            infrastructure_key = targets.infrastructure_key(target)
+            target = await targets.target(vector_store_connection_id)
+            infrastructure_key = await targets.infrastructure_key(target)
         with provider_selection_errors_to_http():
-            return get_batch_execution(providers, infrastructure_key, target.provenance)
+            return await get_batch_execution(
+                providers, infrastructure_key, await target.provenance(), leases
+            )
 
     return execution_for
 
 
-def get_experiment_execution(
+async def get_experiment_execution(
     request: ExperimentRequest,
     execution_for: ExecutionForSelections = Depends(get_execution_for_selections),
-    runtime: ExperimentRuntime = Depends(get_experiment_runtime),
+    connection_gates: ConnectionGates = Depends(get_connection_gates),
     stores_used: tuple[StoreProvenance, ...] = Depends(get_stores_used),
     generation_settings: GenerationSettingsService = Depends(get_generation_settings_service),
     approaches: PromptLibraryService = Depends(get_prompt_library),
@@ -105,15 +112,15 @@ def get_experiment_execution(
     judge_prompts: JudgePromptService = Depends(get_judge_prompts),
 ) -> ExperimentExecution:
     with planning_errors_to_http():
-        return plan_experiment_execution(
+        return await plan_experiment_execution(
             request,
             execution_for,
-            runtime,
+            connection_gates,
             stores_used,
             resolve_approach=approaches.resolve,
             resolve_evaluators=evaluators.resolve,
-            default_temperatures=generation_settings.default_temperatures(),
-            judge_prompts=judge_prompts.edited(),
+            default_temperatures=await generation_settings.default_temperatures(),
+            judge_prompts=await judge_prompts.edited(),
         )
 
 

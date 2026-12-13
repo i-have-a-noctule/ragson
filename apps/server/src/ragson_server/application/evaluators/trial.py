@@ -1,4 +1,4 @@
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Final
 
@@ -47,18 +47,18 @@ class EvaluatorTrialService:
         self,
         *,
         custom_evaluator: CustomEvaluator | None,
-        load_experiment: Callable[[str], Experiment],
+        load_experiment: Callable[[str], Awaitable[Experiment]],
     ) -> None:
         self._custom_evaluator = custom_evaluator
         self._load_experiment = load_experiment
 
-    def trial(self, request: EvaluatorTrialRequest) -> EvaluatorTrial:
+    async def trial(self, request: EvaluatorTrialRequest) -> EvaluatorTrial:
         if self._custom_evaluator is None:
             raise EvaluatorTrialNeedsDecisionModelError()
         definition = _trial_definition(request.evaluator)
-        targets = self._targets(request.target)
+        targets = await self._targets(request.target)
         outcomes = [
-            self._custom_evaluator.evaluate_answer(
+            await self._custom_evaluator.evaluate_answer(
                 CustomEvaluationRequest(evaluator=definition, variables=target.variables)
             )
             for target in targets
@@ -78,7 +78,7 @@ class EvaluatorTrialService:
             cost_usd=cost_usd,
         )
 
-    def _targets(
+    async def _targets(
         self, target: EvaluatorTrialSamples | EvaluatorTrialAnswer
     ) -> tuple[_TrialTarget, ...]:
         if isinstance(target, EvaluatorTrialSamples):
@@ -86,10 +86,10 @@ class EvaluatorTrialService:
                 _TrialTarget(label=sample.label, variables=sample.variables)
                 for sample in EVALUATOR_SAMPLES
             )
-        return (self._answer_target(target),)
+        return (await self._answer_target(target),)
 
-    def _answer_target(self, target: EvaluatorTrialAnswer) -> _TrialTarget:
-        experiment = self._load_experiment(target.experiment_id)
+    async def _answer_target(self, target: EvaluatorTrialAnswer) -> _TrialTarget:
+        experiment = await self._load_experiment(target.experiment_id)
         case_result, contender, run = case_contender_and_run(
             experiment, target.case_id, target.contender_id
         )

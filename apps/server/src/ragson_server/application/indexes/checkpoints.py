@@ -1,23 +1,25 @@
-from collections.abc import Callable
 from typing import override
 
 from ragson_sdk.ingestion.checkpoints import EmbeddingBatchCheckpoints
 from ragson_sdk.ingestion.schemas import EmbeddingBatchCheckpoint
-from ragson_server.infrastructure.app_database.base import IndexBuildResumeStore
+from ragson_server.infrastructure.app_database.base import AppDatabaseOpener
 
 
 class AppDatabaseEmbeddingBatchCheckpoints(EmbeddingBatchCheckpoints):
-    def __init__(self, *, resume_store: Callable[[], IndexBuildResumeStore]) -> None:
-        self._resume_store = resume_store
+    def __init__(self, *, open_app_database: AppDatabaseOpener) -> None:
+        self._open_app_database = open_app_database
 
     @override
-    def load(self, collection: str) -> EmbeddingBatchCheckpoint | None:
-        return self._resume_store().load_checkpoint(collection)
+    async def load(self, collection: str) -> EmbeddingBatchCheckpoint | None:
+        async with self._open_app_database() as app_database:
+            return await app_database.index_builds.load_checkpoint(collection)
 
     @override
-    def save(self, checkpoint: EmbeddingBatchCheckpoint) -> None:
-        self._resume_store().save_checkpoint(checkpoint)
+    async def save(self, checkpoint: EmbeddingBatchCheckpoint) -> None:
+        async with self._open_app_database() as app_database:
+            await app_database.index_builds.save_checkpoint(checkpoint)
 
     @override
-    def clear(self, collection: str) -> None:
-        self._resume_store().clear_checkpoint(collection)
+    async def clear(self, collection: str) -> None:
+        async with self._open_app_database() as app_database:
+            await app_database.index_builds.clear_checkpoint(collection)

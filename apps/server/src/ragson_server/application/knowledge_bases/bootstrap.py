@@ -1,13 +1,17 @@
 import asyncio
 
 from ragson_sdk.core.errors import RagSdkError
-from ragson_sdk.core.progress import ProgressListener, ignore_progress
 from ragson_sdk.graph_stores.base import GraphStore
-from ragson_sdk.ingestion.errors import EmbeddingDimensionsChangedError, EmbeddingModelMismatchError
+from ragson_sdk.ingestion.errors import (
+    EmbeddingDimensionsChangedError,
+    EmbeddingModelMismatchError,
+    IngestionInterruptedError,
+)
 from ragson_sdk.ingestion.pipeline import IngestionPipeline
 from ragson_sdk.lexical_stores.base import LexicalStore
 from ragson_sdk.vector_stores.base import VectorStore
 from ragson_sdk.vector_stores.naming import COLLECTION_NAME_PREFIX, collection_name_prefix_for
+from ragson_server.application.knowledge_bases.errors import KnowledgeBaseBootstrapStoppedError
 from ragson_server.application.knowledge_bases.registry import available_knowledge_bases
 from ragson_server.application.knowledge_bases.schemas import BootstrapOutcome, BootstrapSummary
 from ragson_server.application.knowledge_bases.service import run_ingestion
@@ -31,7 +35,7 @@ async def bootstrap_knowledge_bases(
     *,
     tables: KnowledgeBaseTables,
     rebuild_knowledge_base_ids: frozenset[str] = frozenset(),
-    progress: ProgressListener = ignore_progress,
+    stop_requested: asyncio.Event | None = None,
 ) -> BootstrapSummary:
     disk_knowledge_base_ids = available_knowledge_bases(settings.knowledge_bases_directory)
     pruned_collections = await _prune_orphaned_collections(
@@ -44,14 +48,18 @@ async def bootstrap_knowledge_bases(
         graph_store, disk_knowledge_base_ids
     )
 
-    outcomes: dict[str, BootstrapOutcome] = {
-        knowledge_base_id: (
-            await _rebuild_knowledge_base(pipeline, knowledge_base_id, tables, progress)
+    outcomes: dict[str, BootstrapOutcome] = {}
+    for knowledge_base_id in disk_knowledge_base_ids:
+        if stop_requested is not None and stop_requested.is_set():
+            raise KnowledgeBaseBootstrapStoppedError
+        bring_up_to_date = (
+            _rebuild_knowledge_base
             if knowledge_base_id in rebuild_knowledge_base_ids
-            else await _sync_knowledge_base(pipeline, knowledge_base_id, tables, progress)
+            else _sync_knowledge_base
         )
-        for knowledge_base_id in disk_knowledge_base_ids
-    }
+        outcomes[knowledge_base_id] = await bring_up_to_date(
+            pipeline, knowledge_base_id, tables, stop_requested
+        )
     summary = BootstrapSummary(
         ingested=_knowledge_bases_with_outcome(outcomes, "ingested"),
         rebuilt=_knowledge_bases_with_outcome(outcomes, "rebuilt"),
@@ -86,7 +94,7 @@ async def _sync_knowledge_base(
     pipeline: IngestionPipeline,
     knowledge_base_id: str,
     tables: KnowledgeBaseTables,
-    progress: ProgressListener,
+    stop_requested: asyncio.Event | None,
 ) -> BootstrapOutcome:
     try:
         report = await run_ingestion(
@@ -95,15 +103,17 @@ async def _sync_knowledge_base(
             chunking=None,
             rebuild=False,
             tables=tables,
-            progress=progress,
+            stop_requested=stop_requested,
         )
+    except IngestionInterruptedError as error:
+        raise KnowledgeBaseBootstrapStoppedError from error
     except EMBEDDING_CHANGE_ERRORS as error:
         logger.warning(
             "bootstrap_model_mismatch_rebuilding",
             knowledge_base_id=knowledge_base_id,
             error=str(error),
         )
-        return await _rebuild_knowledge_base(pipeline, knowledge_base_id, tables, progress)
+        return await _rebuild_knowledge_base(pipeline, knowledge_base_id, tables, stop_requested)
     except RagSdkError:
         logger.exception("bootstrap_knowledge_base_failed", knowledge_base_id=knowledge_base_id)
         return "failed"
@@ -126,7 +136,7 @@ async def _rebuild_knowledge_base(
     pipeline: IngestionPipeline,
     knowledge_base_id: str,
     tables: KnowledgeBaseTables,
-    progress: ProgressListener,
+    stop_requested: asyncio.Event | None,
 ) -> BootstrapOutcome:
     try:
         await run_ingestion(
@@ -135,8 +145,10 @@ async def _rebuild_knowledge_base(
             chunking=None,
             rebuild=True,
             tables=tables,
-            progress=progress,
+            stop_requested=stop_requested,
         )
+    except IngestionInterruptedError as error:
+        raise KnowledgeBaseBootstrapStoppedError from error
     except RagSdkError:
         logger.exception("bootstrap_rebuild_failed", knowledge_base_id=knowledge_base_id)
         return "failed"
@@ -151,7 +163,7 @@ async def _prune_orphaned_collections(
         for knowledge_base_id in disk_knowledge_base_ids
     ]
     try:
-        stored_collections = await asyncio.to_thread(store.list_collections)
+        stored_collections = await store.list_collections()
     except RagSdkError as error:
         logger.warning("bootstrap_orphan_scan_failed", store=store_label, error=str(error))
         return []
@@ -170,7 +182,7 @@ async def _prune_orphaned_collections(
     pruned: list[str] = []
     for collection in orphaned_collections:
         try:
-            await asyncio.to_thread(store.delete_collection, collection)
+            await store.delete_collection(collection)
             pruned.append(collection)
             logger.info("bootstrap_collection_pruned", store=store_label, collection=collection)
         except RagSdkError as error:
@@ -187,7 +199,7 @@ async def _prune_orphaned_graph_knowledge_bases(
         return []
     disk_ids = set(disk_knowledge_base_ids)
     try:
-        stored_knowledge_base_ids = await asyncio.to_thread(graph_store.list_knowledge_base_ids)
+        stored_knowledge_base_ids = await graph_store.list_knowledge_base_ids()
     except RagSdkError as error:
         logger.warning("bootstrap_orphan_scan_failed", store="graph", error=str(error))
         return []
@@ -199,7 +211,7 @@ async def _prune_orphaned_graph_knowledge_bases(
     pruned: list[str] = []
     for knowledge_base_id in orphaned_knowledge_base_ids:
         try:
-            await asyncio.to_thread(graph_store.delete_knowledge_base, knowledge_base_id)
+            await graph_store.delete_knowledge_base(knowledge_base_id)
             pruned.append(knowledge_base_id)
             logger.info(
                 "bootstrap_graph_knowledge_base_pruned", knowledge_base_id=knowledge_base_id

@@ -1,7 +1,7 @@
 import pytest
 
 from ragson_sdk.chunks.schemas import Chunk, ConceptAttributes
-from ragson_sdk.integrations.s3_vectors.vector_store import (
+from ragson_sdk.integrations.s3_vectors.bucket import (
     MAXIMUM_FILTERABLE_METADATA_BYTES,
     MAXIMUM_METADATA_BYTES,
     ensure_within_limits,

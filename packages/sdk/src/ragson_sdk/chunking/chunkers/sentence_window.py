@@ -1,7 +1,7 @@
 from collections.abc import Sequence
 from typing import override
 
-from ragson_sdk.chunking.base import Chunker
+from ragson_sdk.chunking.base import LocalChunker
 from ragson_sdk.chunking.schemas import (
     MAXIMUM_CHUNK_SIZE_CHARACTERS,
     ChunkerName,
@@ -15,7 +15,7 @@ from ragson_sdk.knowledge.schemas import ConceptDoc
 from ragson_sdk.tracing.base import TracingRuntime
 
 
-class SentenceWindowChunker(Chunker):
+class SentenceWindowChunker(LocalChunker):
     name = ChunkerName.SENTENCE_WINDOW
 
     def __init__(
@@ -25,7 +25,7 @@ class SentenceWindowChunker(Chunker):
         self._config = config
 
     @override
-    def _split(self, concept: ConceptDoc) -> TextSplit:
+    def _split_locally(self, concept: ConceptDoc) -> TextSplit:
         sentences = split_sentences(concept.body)
         return TextSplit(
             sections=tuple(

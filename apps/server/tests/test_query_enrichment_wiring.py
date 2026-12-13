@@ -43,10 +43,10 @@ def enriched_query(strategy: StrategyName, config: QueryEnrichmentConfig) -> RAG
 
 
 @pytest.mark.parametrize("strategy", RETRIEVAL_STRATEGIES)
-def test_every_retrieval_architecture_searches_the_rewritten_question(
+async def test_every_retrieval_architecture_searches_the_rewritten_question(
     ingested_harness: TestHarness, strategy: StrategyName
 ):
-    result = ingested_harness.execute(enriched_query(strategy, REWRITING))
+    result = await ingested_harness.execute(enriched_query(strategy, REWRITING))
 
     assert result.query == QUESTION
     assert result.trace[0].step == "enrich.rewriting"
@@ -55,17 +55,17 @@ def test_every_retrieval_architecture_searches_the_rewritten_question(
     assert "query_enrichment" in result.latency_breakdown
 
 
-def test_a_contender_without_enrichment_searches_the_question_as_written(
+async def test_a_contender_without_enrichment_searches_the_question_as_written(
     ingested_harness: TestHarness,
 ):
-    result = ingested_harness.execute(enriched_query("simple", QueryEnrichmentConfig()))
+    result = await ingested_harness.execute(enriched_query("simple", QueryEnrichmentConfig()))
 
     assert result.enrichment is None
     assert not any(step.step.startswith("enrich.") for step in result.trace)
 
 
-def test_routing_searches_only_the_chosen_root_folder(ingested_harness: TestHarness):
-    result = ingested_harness.execute(
+async def test_routing_searches_only_the_chosen_root_folder(ingested_harness: TestHarness):
+    result = await ingested_harness.execute(
         enriched_query("simple", QueryEnrichmentConfig(routing=RoutingSettings()))
     )
 
@@ -74,9 +74,9 @@ def test_routing_searches_only_the_chosen_root_folder(ingested_harness: TestHarn
     assert all(chunk.concept_path.startswith("concepts/") for chunk in result.chunks)
 
 
-def test_agentic_refuses_every_technique_but_rewriting(ingested_harness: TestHarness):
+async def test_agentic_refuses_every_technique_but_rewriting(ingested_harness: TestHarness):
     with pytest.raises(EnrichmentUnsupportedError):
-        ingested_harness.execute(
+        await ingested_harness.execute(
             enriched_query("agentic", QueryEnrichmentConfig(routing=RoutingSettings()))
         )
 

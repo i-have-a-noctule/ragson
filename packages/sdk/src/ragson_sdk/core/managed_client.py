@@ -1,6 +1,6 @@
 from abc import abstractmethod
 from collections.abc import Generator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from typing import ClassVar, final
 
 from ragson_sdk.core.component import Component
@@ -10,32 +10,44 @@ from ragson_sdk.tracing.base import TracingRuntime
 
 class ManagedClient(Component):
     vendor_errors: ClassVar[tuple[type[Exception], ...]] = ()
+    operation_error: ClassVar[type[ManagedClientOperationError]] = ManagedClientOperationError
 
     def __init__(self, *, tracing: TracingRuntime | None = None) -> None:
         super().__init__(tracing=tracing)
         self._closed = False
 
     @final
-    def is_reachable(self) -> bool:
+    async def connect(self) -> None:
+        """Opens the connection and prepares the catalog. The owner awaits it once."""
         try:
-            return self._ping()
+            with self._vendor_errors_wrapped("connect", self.operation_error):
+                await self._connect()
+        except BaseException:
+            with suppress(ManagedClientOperationError):
+                await self.close()
+            raise
+
+    @final
+    async def is_reachable(self) -> bool:
+        try:
+            return await self._ping()
         except self.vendor_errors:
             return False
 
     @final
-    def server_version(self) -> str | None:
+    async def server_version(self) -> str | None:
         try:
-            return self._server_version()
+            return await self._server_version()
         except self.vendor_errors:
             return None
 
     @final
-    def close(self) -> None:
+    async def close(self) -> None:
         if self._closed:
             return
         self._closed = True
         with self._vendor_errors_wrapped("close", ManagedClientOperationError):
-            self._close()
+            await self._close()
 
     @contextmanager
     def _vendor_errors_wrapped(
@@ -48,11 +60,15 @@ class ManagedClient(Component):
                 client=type(self).__name__, operation=operation, cause=str(error)
             ) from error
 
-    @abstractmethod
-    def _ping(self) -> bool: ...
+    async def _connect(self) -> None:
+        """Override it when the vendor client needs I/O before its first call."""
+        return
 
     @abstractmethod
-    def _server_version(self) -> str | None: ...
+    async def _ping(self) -> bool: ...
 
     @abstractmethod
-    def _close(self) -> None: ...
+    async def _server_version(self) -> str | None: ...
+
+    @abstractmethod
+    async def _close(self) -> None: ...

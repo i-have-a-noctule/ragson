@@ -36,7 +36,7 @@ class DecisionCustomEvaluator(CustomEvaluator):
         return self._decision_model.model_name
 
     @override
-    def _evaluate_answer(self, request: CustomEvaluationRequest) -> CustomEvaluationResult:
+    async def _evaluate_answer(self, request: CustomEvaluationRequest) -> CustomEvaluationResult:
         evaluator = request.evaluator
         missing = missing_values(evaluator.instruction, request.variables)
         if missing:
@@ -51,7 +51,7 @@ class DecisionCustomEvaluator(CustomEvaluator):
             criteria={PASS_OPTION: evaluator.pass_criterion, FAIL_OPTION: evaluator.fail_criterion},
         )
         try:
-            decision = self._decision_model.decide(
+            decision = await self._decision_model.decide(
                 DecisionRequest(
                     context=referenced_values(evaluator.instruction, request.variables)
                     or {"answer": request.variables.answer},

@@ -33,6 +33,7 @@ def make_factory(tmp_path) -> ProviderFactory:
         tracing=NoopTracingRuntime(),
         settings=Settings(embedding_batch_size=EMBEDDING_BATCH_SIZE),
         call_attempts=CallAttempts.fixed(1),
+        http_client=MagicMock(),
     )
 
 
@@ -132,14 +133,15 @@ def test_providers_without_a_batch_api_get_no_batch_client(tmp_path, provider_ty
     assert client is None
 
 
-def test_disabled_embedding_batches_give_no_client(tmp_path):
+async def test_disabled_embedding_batches_give_no_client(tmp_path):
     factory = ProviderFactory(
         connections=MagicMock(),
         local_models=LocalModelManager(marker_directory=tmp_path / "local_models"),
         tracing=NoopTracingRuntime(),
         settings=Settings(embedding_batches_enabled=False),
         call_attempts=CallAttempts.fixed(1),
+        http_client=MagicMock(),
     )
     key = ResolvedRoleKey(connection_id="env:openai", revision="1", model="text-embedding-3-small")
 
-    assert factory.embedding_batch_client(key) is None
+    assert await factory.embedding_batch_client(key) is None

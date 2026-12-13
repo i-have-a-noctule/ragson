@@ -109,8 +109,8 @@ class AgenticRAGStrategy(RAGStrategy):
         return self._language_model.model_name
 
     @override
-    def _execute(self, query: RAGQuery, run: StrategyRun) -> StrategyOutcome:
-        agent_question = self._agent_question(query.query, run)
+    async def _execute(self, query: RAGQuery, run: StrategyRun) -> StrategyOutcome:
+        agent_question = await self._agent_question(query.query, run)
         toolbox = AgenticToolbox(
             tools=self._tools,
             context=AgentToolContext(
@@ -138,23 +138,23 @@ class AgenticRAGStrategy(RAGStrategy):
                 )
             )
         )
-        stop_reason, answer = self._run_agent_loop(messages, toolbox, run, prompt_version)
+        stop_reason, answer = await self._run_agent_loop(messages, toolbox, run, prompt_version)
         if stop_reason == STOP_REASON_ITERATION_CAP:
-            answer = self._force_final_answer(agent_question, messages, run)
+            answer = await self._force_final_answer(agent_question, messages, run)
         with run.stage(AGENT_DONE_STEP_NAME) as stage:
             stage.detail({"stop_reason": stop_reason, "touched": len(toolbox.touched_chunks)})
         run.audit_stage(answer_stage(AGENT_DONE_STEP_NAME, answer, latency_ms=None))
         return StrategyOutcome(answer=answer, chunks=toolbox.touched_chunks)
 
-    def _agent_question(self, question: str, run: StrategyRun) -> str:
+    async def _agent_question(self, question: str, run: StrategyRun) -> str:
         """The question the agent works on: the rewritten one when rewriting is on."""
         if self._question_enrichment is None:
             return question
-        outcome = self._question_enrichment.run(question=question, available_root_folders=())
+        outcome = await self._question_enrichment.run(question=question, available_root_folders=())
         run.record_enrichment(outcome, route_widened=False)
         return outcome.plan.search_queries[0]
 
-    def _run_agent_loop(
+    async def _run_agent_loop(
         self,
         messages: list[ChatMessage],
         toolbox: AgenticToolbox,
@@ -163,7 +163,7 @@ class AgenticRAGStrategy(RAGStrategy):
     ) -> tuple[AgentStopReason, str]:
         for _ in range(self._parameters.max_iterations):
             turn_started = perf_counter()
-            completion = self._language_model.complete(
+            completion = await self._language_model.complete(
                 CompletionRequest(
                     messages=tuple(messages),
                     tools=toolbox.tool_specs(),
@@ -182,10 +182,10 @@ class AgenticRAGStrategy(RAGStrategy):
                     role="assistant", content=completion.content, tool_calls=completion.tool_calls
                 )
             )
-            self._run_tool_calls(toolbox, run, messages, completion.tool_calls)
+            await self._run_tool_calls(toolbox, run, messages, completion.tool_calls)
         return STOP_REASON_ITERATION_CAP, ""
 
-    def _run_tool_calls(
+    async def _run_tool_calls(
         self,
         toolbox: AgenticToolbox,
         run: StrategyRun,
@@ -194,7 +194,7 @@ class AgenticRAGStrategy(RAGStrategy):
     ) -> None:
         for call in tool_calls:
             with run.stage(f"agent.tool:{call.name}", input=call.arguments) as stage:
-                tool_output = toolbox.execute(call)
+                tool_output = await toolbox.execute(call)
                 stage.detail(
                     {
                         "arguments": call.arguments,
@@ -208,7 +208,7 @@ class AgenticRAGStrategy(RAGStrategy):
                 ChatMessage(role="tool", tool_call_id=call.call_id, content=tool_output.text)
             )
 
-    def _force_final_answer(
+    async def _force_final_answer(
         self, question: str, messages: list[ChatMessage], run: StrategyRun
     ) -> str:
         conversation_after_the_question = tuple(messages[NAVIGATION_MESSAGE_COUNT:])
@@ -220,6 +220,6 @@ class AgenticRAGStrategy(RAGStrategy):
         )
         run.audit_stage(prompt_stage(SentPrompt.of(completion_request)))
         with measure_latency("answer_generation"):
-            completion = self._language_model.complete(completion_request)
+            completion = await self._language_model.complete(completion_request)
         run.add_usage(completion.usage)
         return completion.text

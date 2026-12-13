@@ -17,9 +17,13 @@ from ragson_server.composition import (
 )
 from ragson_server.infrastructure.auth.password_hasher import BcryptPasswordHasher
 from ragson_server.infrastructure.auth.session_tokens import SessionTokenCodec
-from ragson_server.infrastructure.auth.sqlite.admin_account_store import SQLiteAdminAccountStore
 from ragson_server.main import create_app
-from tests.conftest import build_harness, install_app_overrides
+from tests.conftest import (
+    build_harness,
+    install_app_overrides,
+    prepared_admin_account_store,
+    run_to_completion,
+)
 
 FAST_BCRYPT_COST = 4
 PASSWORD = "correct horse battery"
@@ -41,9 +45,9 @@ class AuthClient:
     ) -> None:
         harness = build_harness(tmp_path / "kbs", admin_api_token=ADMIN_TOKEN)
         self.setup_token_holder = SetupTokenHolder(token_file=setup_token_file)
-        self.setup_token = self.setup_token_holder.issue()
+        self.setup_token = run_to_completion(self.setup_token_holder.issue())
         auth = AdminAuthService(
-            store=SQLiteAdminAccountStore(database_path=tmp_path / "providers.sqlite3"),
+            store=prepared_admin_account_store(tmp_path / "providers.sqlite3"),
             hasher=BcryptPasswordHasher(cost=FAST_BCRYPT_COST),
             tokens=SessionTokenCodec(
                 signing_key=SIGNING_KEY,
@@ -119,7 +123,7 @@ def test_setup_needs_the_token_and_signs_the_admin_in(tmp_path):
     }
 
 
-def test_the_setup_token_file_holds_the_token_until_the_admin_exists(tmp_path):
+async def test_the_setup_token_file_holds_the_token_until_the_admin_exists(tmp_path):
     token_file = tmp_path / "auth" / "setup-token"
     auth_client = AuthClient(tmp_path, setup_token_file=token_file)
 
@@ -132,27 +136,27 @@ def test_the_setup_token_file_holds_the_token_until_the_admin_exists(tmp_path):
     assert not token_file.exists()
 
 
-def test_the_setup_token_file_is_only_a_copy(tmp_path):
+async def test_the_setup_token_file_is_only_a_copy(tmp_path):
     token_file = tmp_path / "setup-token"
     holder = SetupTokenHolder(token_file=token_file)
-    issued_token = holder.issue()
+    issued_token = await holder.issue()
     token_file.write_text("forged")
 
     assert not holder.matches("forged")
     assert holder.matches(issued_token)
 
 
-def test_a_setup_token_file_that_cannot_be_written_keeps_the_token(tmp_path):
+async def test_a_setup_token_file_that_cannot_be_written_keeps_the_token(tmp_path):
     blocked_parent = tmp_path / "blocked"
     blocked_parent.write_text("a file, not a folder")
     holder = SetupTokenHolder(token_file=blocked_parent / "setup-token")
 
-    issued_token = holder.issue()
+    issued_token = await holder.issue()
 
     assert holder.matches(issued_token)
 
 
-def test_sign_in_sets_the_cookie_only_for_the_right_password(tmp_path):
+async def test_sign_in_sets_the_cookie_only_for_the_right_password(tmp_path):
     auth_client = AuthClient(tmp_path)
     not_set_up = auth_client.client.post(
         "/auth/sign-in", json={"username": USERNAME, "password": PASSWORD}
@@ -176,7 +180,7 @@ def test_sign_in_sets_the_cookie_only_for_the_right_password(tmp_path):
     assert "expires=" in right.headers["set-cookie"]
 
 
-def test_an_unremembered_sign_in_sets_a_browser_session_cookie(tmp_path):
+async def test_an_unremembered_sign_in_sets_a_browser_session_cookie(tmp_path):
     auth_client = AuthClient(tmp_path)
     auth_client.set_up()
     auth_client.client.cookies.clear()
@@ -202,7 +206,7 @@ def test_a_validation_error_never_echoes_the_password(tmp_path):
     assert "visible secret" not in response.text
 
 
-def test_auth_writes_refuse_a_cross_site_request(tmp_path):
+async def test_auth_writes_refuse_a_cross_site_request(tmp_path):
     auth_client = AuthClient(tmp_path)
     auth_client.set_up()
 
@@ -220,7 +224,7 @@ def test_auth_writes_refuse_a_cross_site_request(tmp_path):
     assert (response.status_code, untrusted_origin.status_code) == (403, 403)
 
 
-def test_a_password_change_keeps_this_browser_and_signs_out_the_others(tmp_path):
+async def test_a_password_change_keeps_this_browser_and_signs_out_the_others(tmp_path):
     auth_client = AuthClient(tmp_path)
     auth_client.set_up()
     other_browser_cookie = auth_client.client.cookies[SESSION_COOKIE_NAME]
@@ -243,7 +247,7 @@ def test_a_password_change_keeps_this_browser_and_signs_out_the_others(tmp_path)
     assert other_browser["signed_in"] is False
 
 
-def test_sign_out_clears_the_cookie_and_needs_a_session(tmp_path):
+async def test_sign_out_clears_the_cookie_and_needs_a_session(tmp_path):
     auth_client = AuthClient(tmp_path)
     auth_client.set_up()
     signed_in_cookie = auth_client.client.cookies[SESSION_COOKIE_NAME]
@@ -261,7 +265,7 @@ def test_sign_out_clears_the_cookie_and_needs_a_session(tmp_path):
     assert without_session.status_code == 401
 
 
-def test_console_routes_need_a_session_but_health_and_auth_stay_public(tmp_path):
+async def test_console_routes_need_a_session_but_health_and_auth_stay_public(tmp_path):
     auth_client = AuthClient(tmp_path)
 
     anonymous = auth_client.client.get("/experiments")
@@ -291,7 +295,7 @@ def test_the_admin_token_still_works_for_scripts(tmp_path):
     assert wrong_token.headers["www-authenticate"] == "Bearer"
 
 
-def test_a_cookie_session_cannot_write_from_another_site(tmp_path):
+async def test_a_cookie_session_cannot_write_from_another_site(tmp_path):
     auth_client = AuthClient(tmp_path)
     auth_client.set_up()
 
@@ -312,7 +316,7 @@ def test_a_cookie_session_cannot_write_from_another_site(tmp_path):
     assert cross_site_read.status_code == 200
 
 
-def test_a_day_old_session_gets_a_renewed_cookie(tmp_path):
+async def test_a_day_old_session_gets_a_renewed_cookie(tmp_path):
     clock_time = {"now": datetime.now(UTC) - timedelta(hours=25)}
     auth_client = AuthClient(tmp_path, clock=lambda: clock_time["now"])
     auth_client.set_up()

@@ -36,7 +36,7 @@ class HallucinationDetector(ModelBackedComponent):
     name: ClassVar[HallucinationDetectorName]
 
     @final
-    def detect(self, request: HallucinationDetectionRequest) -> HallucinationDetectionResult:
+    async def detect(self, request: HallucinationDetectionRequest) -> HallucinationDetectionResult:
         has_nothing_to_check = not request.answer.strip() or not request.context_texts
         if has_nothing_to_check:
             return HallucinationDetectionResult(
@@ -49,7 +49,7 @@ class HallucinationDetector(ModelBackedComponent):
             metadata={"component": self.name, "model": self.model_name},
         )
         with self._tracing.span(span) as observation:
-            flagged_spans = tuple(self._detect(request))
+            flagged_spans = tuple(await self._detect(request))
             fraction = hallucinated_character_fraction(request.answer, flagged_spans)
             observation.update(
                 ObservationUpdate(
@@ -66,7 +66,7 @@ class HallucinationDetector(ModelBackedComponent):
             )
 
     @abstractmethod
-    def _detect(self, request: HallucinationDetectionRequest) -> Sequence[FlaggedSpan]: ...
+    async def _detect(self, request: HallucinationDetectionRequest) -> Sequence[FlaggedSpan]: ...
 
 
 class AnswerJudge(ModelBackedComponent):
@@ -74,7 +74,7 @@ class AnswerJudge(ModelBackedComponent):
     name: ClassVar[AnswerJudgeName]
 
     @final
-    def judge(self, request: AnswerJudgmentRequest) -> AnswerJudgment:
+    async def judge(self, request: AnswerJudgmentRequest) -> AnswerJudgment:
         span = SpanRequest(
             name=self.span_name("answer_judgment"),
             metadata={
@@ -84,7 +84,7 @@ class AnswerJudge(ModelBackedComponent):
             },
         )
         with self._tracing.span(span) as observation:
-            judgment = self._judge(request)
+            judgment = await self._judge(request)
             observation.update(
                 ObservationUpdate(
                     metadata={
@@ -100,7 +100,7 @@ class AnswerJudge(ModelBackedComponent):
     def prompt_version_for(self, prompts: Sequence[JudgePrompt]) -> str: ...
 
     @abstractmethod
-    def _judge(self, request: AnswerJudgmentRequest) -> AnswerJudgment: ...
+    async def _judge(self, request: AnswerJudgmentRequest) -> AnswerJudgment: ...
 
 
 class CustomEvaluator(ModelBackedComponent):
@@ -108,7 +108,7 @@ class CustomEvaluator(ModelBackedComponent):
     name: ClassVar[CustomEvaluatorName]
 
     @final
-    def evaluate_answer(self, request: CustomEvaluationRequest) -> CustomEvaluationResult:
+    async def evaluate_answer(self, request: CustomEvaluationRequest) -> CustomEvaluationResult:
         span = SpanRequest(
             name=self.span_name("custom_evaluation"),
             metadata={
@@ -118,7 +118,7 @@ class CustomEvaluator(ModelBackedComponent):
             },
         )
         with self._tracing.span(span) as observation:
-            result = self._evaluate_answer(request)
+            result = await self._evaluate_answer(request)
             observation.update(
                 ObservationUpdate(
                     metadata={"score": result.score},
@@ -128,7 +128,9 @@ class CustomEvaluator(ModelBackedComponent):
             return result
 
     @abstractmethod
-    def _evaluate_answer(self, request: CustomEvaluationRequest) -> CustomEvaluationResult: ...
+    async def _evaluate_answer(
+        self, request: CustomEvaluationRequest
+    ) -> CustomEvaluationResult: ...
 
 
 class Metric(Component):

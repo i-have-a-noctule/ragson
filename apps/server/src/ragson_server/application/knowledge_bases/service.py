@@ -1,10 +1,9 @@
 import asyncio
-import threading
 from collections.abc import Sequence
-from functools import partial
 from pathlib import Path
 
 from ragson_sdk.chunking.schemas import ChunkingConfig
+from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.errors import RagSdkError
 from ragson_sdk.core.progress import ProgressListener, ignore_progress
 from ragson_sdk.core.schemas import DEFAULT_INDEX_ID
@@ -85,7 +84,7 @@ def existing_concept_paths(
     )
 
 
-def ensure_knowledge_bases_ready(
+async def ensure_knowledge_bases_ready(
     knowledge_base_ids: Sequence[str],
     settings: Settings,
     vector_store: VectorStore,
@@ -97,7 +96,7 @@ def ensure_knowledge_bases_ready(
     for knowledge_base_id in knowledge_base_ids:
         ensure_knowledge_base_exists(knowledge_base_id, settings)
         for index_id in index_ids:
-            manifest = vector_store.read_manifest(
+            manifest = await vector_store.read_manifest(
                 collection_name_for(knowledge_base_id, embedding_model_name, index_id)
             )
             if manifest is None:
@@ -118,7 +117,7 @@ async def run_ingestion(
     index_id: str = DEFAULT_INDEX_ID,
     progress: ProgressListener = ignore_progress,
     use_provider_batch: bool = False,
-    stop_requested: threading.Event | None = None,
+    stop_requested: asyncio.Event | None = None,
 ) -> IngestionReport:
     is_default_index = index_id == DEFAULT_INDEX_ID
     lock = ingest_lock_for(knowledge_base_id)
@@ -131,9 +130,9 @@ async def run_ingestion(
     )
     async with lock:
         try:
-            await asyncio.to_thread(tables.prepare, knowledge_base_id, progress)
-            report = await asyncio.to_thread(
-                partial(pipeline.ingest, request, progress=progress, stop_requested=stop_requested)
+            await run_blocking(BlockingPool.LONG_JOB, tables.prepare, knowledge_base_id, progress)
+            report = await pipeline.ingest(
+                request, progress=progress, stop_requested=stop_requested
             )
         except RagSdkError as error:
             if is_default_index:
@@ -184,13 +183,15 @@ def text_language_of(knowledge_base_id: str, *, settings: Settings) -> TextLangu
     return upload_manifest.text_language if upload_manifest else TextLanguage.ENGLISH
 
 
-def knowledge_base_infos(
+async def knowledge_base_infos(
     settings: Settings, vector_store: VectorStore, embedding_model_name: str
 ) -> list[KnowledgeBaseInfo]:
     return [
-        _knowledge_base_info(
+        await run_blocking(
+            BlockingPool.FILES_AND_CPU,
+            _knowledge_base_info,
             knowledge_base_id,
-            vector_store.describe_collection(
+            await vector_store.describe_collection(
                 collection_name_for(knowledge_base_id, embedding_model_name)
             ),
             settings,
@@ -199,18 +200,21 @@ def knowledge_base_infos(
     ]
 
 
-def knowledge_base_status(
+async def knowledge_base_status(
     knowledge_base_id: str,
     settings: Settings,
     vector_store: VectorStore,
     embedding_model_name: str,
 ) -> KnowledgeBaseStatus:
-    collection = vector_store.describe_collection(
+    collection = await vector_store.describe_collection(
         collection_name_for(knowledge_base_id, embedding_model_name)
     )
     manifest = collection.manifest if collection else None
+    info = await run_blocking(
+        BlockingPool.FILES_AND_CPU, _knowledge_base_info, knowledge_base_id, collection, settings
+    )
     return KnowledgeBaseStatus(
-        **_knowledge_base_info(knowledge_base_id, collection, settings).model_dump(),
+        **info.model_dump(),
         chunker=manifest.chunking.chunker if manifest else None,
         last_report=manifest.last_report if manifest else None,
     )

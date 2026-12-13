@@ -1,14 +1,16 @@
 import json
 import sqlite3
-from collections.abc import Sequence
-from contextlib import closing
+from collections.abc import AsyncGenerator, Sequence
+from contextlib import asynccontextmanager, closing
 from datetime import UTC, datetime
 from importlib.resources import files
 from pathlib import Path
 from typing import override
 
+import aiosqlite
 from pydantic import TypeAdapter, ValidationError
 
+from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_server.infrastructure.connections.base import ConnectionStore
 from ragson_server.infrastructure.connections.errors import ConnectionStoreError
 from ragson_server.infrastructure.connections.legacy_migration import (
@@ -109,22 +111,28 @@ def _status_from_row(row: sqlite3.Row) -> ConnectionStatus:
 class SQLiteConnectionStore(ConnectionStore):
     def __init__(self, *, database_path: Path) -> None:
         self._database_path = database_path
+
+    @override
+    async def _prepare(self) -> None:
+        await run_blocking(BlockingPool.SYNC_STORE, self._create_and_migrate)
+
+    def _create_and_migrate(self) -> None:
         try:
-            prepare_private_database_file(database_path)
-            with closing(self._connect()) as connection, connection:
+            prepare_private_database_file(self._database_path)
+            with closing(self._connect_to_migrate()) as connection, connection:
                 connection.execute(ENABLE_WRITE_AHEAD_LOGGING)
                 connection.executescript(SCHEMA_SQL)
-            with closing(self._connect()) as connection:
+            with closing(self._connect_to_migrate()) as connection:
                 migration_report = migrate_legacy_connection_tables(connection)
             if migration_report is not None:
                 logger.info("legacy_connection_tables_migrated", **migration_report.model_dump())
-            restrict_database_permissions(database_path)
+            restrict_database_permissions(self._database_path)
         except (OSError, sqlite3.Error) as error:
             raise ConnectionStoreError(operation="open", cause=str(error)) from error
 
     @override
-    def _list_connections(self, domain: ConnectionDomain) -> Sequence[StoredConnection]:
-        rows = self._fetch_all(
+    async def _list_connections(self, domain: ConnectionDomain) -> Sequence[StoredConnection]:
+        rows = await self._fetch_all(
             f"SELECT {CONNECTION_COLUMN_LIST} FROM connections "
             "WHERE connection_domain = :domain ORDER BY display_name",
             {"domain": domain.value},
@@ -132,10 +140,10 @@ class SQLiteConnectionStore(ConnectionStore):
         return [_connection_from_row(row) for row in rows]
 
     @override
-    def _get_connection(
+    async def _get_connection(
         self, domain: ConnectionDomain, connection_id: str
     ) -> StoredConnection | None:
-        rows = self._fetch_all(
+        rows = await self._fetch_all(
             f"SELECT {CONNECTION_COLUMN_LIST} FROM connections "
             "WHERE connection_domain = :domain AND connection_id = :connection_id",
             {"domain": domain.value, "connection_id": connection_id},
@@ -143,9 +151,9 @@ class SQLiteConnectionStore(ConnectionStore):
         return _connection_from_row(rows[0]) if rows else None
 
     @override
-    def _insert_connection(self, connection: StoredConnection) -> None:
+    async def _insert_connection(self, connection: StoredConnection) -> None:
         placeholders = ", ".join(f":{column}" for column in CONNECTION_COLUMNS)
-        self._execute(
+        await self._execute(
             [
                 (
                     f"INSERT INTO connections ({CONNECTION_COLUMN_LIST}) VALUES ({placeholders})",
@@ -155,11 +163,11 @@ class SQLiteConnectionStore(ConnectionStore):
         )
 
     @override
-    def _update_connection(self, connection: StoredConnection) -> None:
+    async def _update_connection(self, connection: StoredConnection) -> None:
         assignments = ", ".join(
             f"{column} = :{column}" for column in CONNECTION_COLUMNS if column != "connection_id"
         )
-        self._execute(
+        await self._execute(
             [
                 (
                     f"UPDATE connections SET {assignments} WHERE connection_id = :connection_id",
@@ -169,9 +177,9 @@ class SQLiteConnectionStore(ConnectionStore):
         )
 
     @override
-    def _delete_connection(self, domain: ConnectionDomain, connection_id: str) -> None:
+    async def _delete_connection(self, domain: ConnectionDomain, connection_id: str) -> None:
         parameters: SqlParameters = {"domain": domain.value, "connection_id": connection_id}
-        self._execute(
+        await self._execute(
             [
                 (
                     "DELETE FROM connection_defaults "
@@ -192,8 +200,10 @@ class SQLiteConnectionStore(ConnectionStore):
         )
 
     @override
-    def _replace_encrypted_secrets(self, connection_id: str, encrypted_secrets: bytes) -> None:
-        self._execute(
+    async def _replace_encrypted_secrets(
+        self, connection_id: str, encrypted_secrets: bytes
+    ) -> None:
+        await self._execute(
             [
                 (
                     "UPDATE connections SET encrypted_secrets = :encrypted_secrets "
@@ -204,8 +214,8 @@ class SQLiteConnectionStore(ConnectionStore):
         )
 
     @override
-    def _get_status(self, connection_id: str) -> ConnectionStatus | None:
-        rows = self._fetch_all(
+    async def _get_status(self, connection_id: str) -> ConnectionStatus | None:
+        rows = await self._fetch_all(
             f"SELECT {STATUS_COLUMN_LIST} FROM connection_statuses "
             "WHERE connection_id = :connection_id",
             {"connection_id": connection_id},
@@ -213,8 +223,8 @@ class SQLiteConnectionStore(ConnectionStore):
         return _status_from_row(rows[0]) if rows else None
 
     @override
-    def _list_statuses(self, domain: ConnectionDomain) -> dict[str, ConnectionStatus]:
-        rows = self._fetch_all(
+    async def _list_statuses(self, domain: ConnectionDomain) -> dict[str, ConnectionStatus]:
+        rows = await self._fetch_all(
             f"SELECT {STATUS_COLUMN_LIST} FROM connection_statuses "
             "WHERE connection_domain = :domain",
             {"domain": domain.value},
@@ -222,10 +232,10 @@ class SQLiteConnectionStore(ConnectionStore):
         return {row["connection_id"]: _status_from_row(row) for row in rows}
 
     @override
-    def _save_status(
+    async def _save_status(
         self, domain: ConnectionDomain, connection_id: str, status: ConnectionStatus
     ) -> None:
-        self._execute(
+        await self._execute(
             [
                 (
                     "INSERT OR REPLACE INTO connection_statuses "
@@ -243,8 +253,8 @@ class SQLiteConnectionStore(ConnectionStore):
         )
 
     @override
-    def _list_defaults(self, domain: ConnectionDomain) -> Sequence[ConnectionDefault]:
-        rows = self._fetch_all(
+    async def _list_defaults(self, domain: ConnectionDomain) -> Sequence[ConnectionDefault]:
+        rows = await self._fetch_all(
             "SELECT slot, connection_id, model FROM connection_defaults "
             "WHERE connection_domain = :domain",
             {"domain": domain.value},
@@ -257,8 +267,8 @@ class SQLiteConnectionStore(ConnectionStore):
         ]
 
     @override
-    def _save_default(self, domain: ConnectionDomain, default: ConnectionDefault) -> None:
-        self._execute(
+    async def _save_default(self, domain: ConnectionDomain, default: ConnectionDefault) -> None:
+        await self._execute(
             [
                 (
                     "INSERT OR REPLACE INTO connection_defaults "
@@ -276,8 +286,8 @@ class SQLiteConnectionStore(ConnectionStore):
         )
 
     @override
-    def _clear_default(self, domain: ConnectionDomain, slot: str) -> None:
-        self._execute(
+    async def _clear_default(self, domain: ConnectionDomain, slot: str) -> None:
+        await self._execute(
             [
                 (
                     "DELETE FROM connection_defaults "
@@ -287,22 +297,31 @@ class SQLiteConnectionStore(ConnectionStore):
             ]
         )
 
-    def _connect(self) -> sqlite3.Connection:
+    def _connect_to_migrate(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self._database_path, timeout=CONNECT_TIMEOUT_SECONDS)
         connection.row_factory = sqlite3.Row
         return connection
 
-    def _fetch_all(self, query: str, parameters: SqlParameters) -> list[sqlite3.Row]:
+    @asynccontextmanager
+    async def _connection(self) -> AsyncGenerator[aiosqlite.Connection]:
+        async with aiosqlite.connect(
+            self._database_path, timeout=CONNECT_TIMEOUT_SECONDS
+        ) as connection:
+            connection.row_factory = sqlite3.Row
+            yield connection
+
+    async def _fetch_all(self, query: str, parameters: SqlParameters) -> list[sqlite3.Row]:
         try:
-            with closing(self._connect()) as connection:
-                return connection.execute(query, parameters).fetchall()
+            async with self._connection() as connection:
+                return list(await connection.execute_fetchall(query, parameters))
         except sqlite3.Error as error:
             raise ConnectionStoreError(operation="read", cause=str(error)) from error
 
-    def _execute(self, statements: list[tuple[str, SqlParameters]]) -> None:
+    async def _execute(self, statements: list[tuple[str, SqlParameters]]) -> None:
         try:
-            with closing(self._connect()) as connection, connection:
+            async with self._connection() as connection:
                 for statement, parameters in statements:
-                    connection.execute(statement, parameters)
+                    await connection.execute(statement, parameters)
+                await connection.commit()
         except sqlite3.Error as error:
             raise ConnectionStoreError(operation="write", cause=str(error)) from error

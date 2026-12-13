@@ -1,5 +1,4 @@
-import threading
-from collections.abc import Callable
+import asyncio
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -10,7 +9,7 @@ from ragson_sdk.chunking.schemas import ChunkerName, ChunkingConfig
 from ragson_sdk.core.progress import ProgressUpdate
 from ragson_sdk.core.schemas import FrozenModel
 from ragson_server.application.providers.role_schemas import ProviderSelection
-from ragson_server.infrastructure.app_database.base import IndexBuildResumeStore
+from ragson_server.infrastructure.app_database.base import AppDatabaseOpener
 from ragson_server.infrastructure.catalogs.schemas import InfrastructureType
 
 
@@ -70,6 +69,6 @@ class IndexBuildSubmission(BaseModel):
 
 @dataclass(frozen=True, slots=True)
 class IndexBuildBatching:
-    resume_store: Callable[[], IndexBuildResumeStore]
+    open_app_database: AppDatabaseOpener
     embedding_connection_id: str
-    stop_requested: threading.Event
+    stop_requested: asyncio.Event

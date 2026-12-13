@@ -10,7 +10,7 @@ from ragson_server.infrastructure.app_database.schemas import (
     TestsetGenerationSummary,
     TestsetSummaryQuery,
 )
-from ragson_server.infrastructure.app_database.sql.app_database import SqlAppDatabase
+from tests.conftest import connected_app_database
 
 RECORDED_AT = "2026-10-01T09:00:00+00:00"
 LEGACY_SCHEMA = """
@@ -54,7 +54,7 @@ CREATE TABLE experiments (
 """
 
 
-def write_legacy_database(database_path) -> None:
+async def write_legacy_database(database_path) -> None:
     with sqlite3.connect(database_path) as connection:
         connection.executescript(LEGACY_SCHEMA)
         connection.execute(
@@ -116,54 +116,60 @@ def generated_testset() -> Testset:
     )
 
 
-def index_names(database_path) -> set[str]:
+async def index_names(database_path) -> set[str]:
     with sqlite3.connect(database_path) as connection:
         rows = connection.execute("SELECT name FROM sqlite_master WHERE type = 'index'")
         return {row[0] for row in rows}
 
 
-def table_names(database_path) -> set[str]:
+async def table_names(database_path) -> set[str]:
     with sqlite3.connect(database_path) as connection:
         rows = connection.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
         return {row[0] for row in rows}
 
 
-def testsets_table_sql(database_path) -> str:
+async def testsets_table_sql(database_path) -> str:
     with sqlite3.connect(database_path) as connection:
-        return connection.execute(
-            "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'testsets'"
+        return (
+            connection.execute(
+                "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'testsets'"
+            )
         ).fetchone()[0]
 
 
-def test_old_sqlite_datasets_become_testsets_that_keep_their_rows(tmp_path):
+async def test_old_sqlite_datasets_become_testsets_that_keep_their_rows(tmp_path):
     database_path = tmp_path / "rag.sqlite3"
-    write_legacy_database(database_path)
+    await write_legacy_database(database_path)
 
-    app_database = SqlAppDatabase.for_sqlite(database_path=database_path)
-    legacy = app_database.testsets.get("legacy")
-    app_database.testsets.save(generated_testset())
-    app_database.close()
+    app_database = connected_app_database(database_path)
+    legacy = await app_database.testsets.get("legacy")
+    await app_database.testsets.save(generated_testset())
+    await app_database.close()
 
     assert legacy.knowledge_base_ids == ("demo_kb",)
     assert [case.case_id for case in legacy.cases] == ["c1"]
     assert legacy.generation is None
-    assert "'generated'" in testsets_table_sql(database_path)
+    assert "'generated'" in await testsets_table_sql(database_path)
 
-    reopened = SqlAppDatabase.for_sqlite(database_path=database_path)
-    stored = reopened.testsets.get("generated")
+    reopened = connected_app_database(database_path)
+    stored = await reopened.testsets.get("generated")
     assert stored == generated_testset()
-    assert reopened.testsets.get("legacy").cases == legacy.cases
+    assert (await reopened.testsets.get("legacy")).cases == legacy.cases
     sources = {
         summary.testset_id: summary.source
-        for summary in reopened.testsets.list_summaries(TestsetSummaryQuery())
+        for summary in await reopened.testsets.list_summaries(TestsetSummaryQuery())
     }
     assert sources == {"generated": "generated", "legacy": "user"}
-    [experiment] = reopened.experiments.list_summaries(10)
+    [experiment] = await reopened.experiments.list_summaries(10)
     assert (experiment.testset_id, experiment.testset_name) == ("legacy", "Legacy set")
-    reopened.close()
-    assert {"testsets", "testset_cases", "testset_knowledge_bases"} <= table_names(database_path)
-    assert not {"datasets", "dataset_cases", "dataset_knowledge_bases"} & table_names(database_path)
-    assert {"testsets_by_name", "testset_knowledge_bases_by_knowledge_base"} <= index_names(
+    await reopened.close()
+    assert {"testsets", "testset_cases", "testset_knowledge_bases"} <= await table_names(
         database_path
     )
-    assert "datasets_by_name" not in index_names(database_path)
+    assert not {"datasets", "dataset_cases", "dataset_knowledge_bases"} & await table_names(
+        database_path
+    )
+    assert {"testsets_by_name", "testset_knowledge_bases_by_knowledge_base"} <= await index_names(
+        database_path
+    )
+    assert "datasets_by_name" not in await index_names(database_path)

@@ -37,7 +37,7 @@ def test_the_catalog_lists_the_techniques_of_each_strategy():
     assert len(techniques_by_strategy["simple"]) == len(EnrichmentTechnique)
 
 
-def test_the_agent_works_on_the_rewritten_question_and_the_result_keeps_the_original():
+async def test_the_agent_works_on_the_rewritten_question_and_the_result_keeps_the_original():
     language_model = FakeLanguageModel()
     strategy = AgenticRAGStrategy(
         language_model=language_model,
@@ -50,7 +50,7 @@ def test_the_agent_works_on_the_rewritten_question_and_the_result_keeps_the_orig
         ),
     )
 
-    result = strategy.execute(
+    result = await strategy.execute(
         RAGQuery(query=QUESTION, strategy="agentic", knowledge_base_ids=("demo",))
     )
 

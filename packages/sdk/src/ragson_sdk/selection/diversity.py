@@ -4,6 +4,7 @@ from collections.abc import Mapping, Sequence
 
 from ragson_sdk.chunks.building import ChunkIdentity, chunk_identity
 from ragson_sdk.chunks.schemas import RetrievedChunk
+from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.latency import measure_latency
 from ragson_sdk.embeddings.schemas import EmbeddingVector
 from ragson_sdk.vector_stores.base import VectorStore
@@ -30,31 +31,36 @@ class PassageDiversifier:
         self._index_id = index_id
         self._diversity = diversity
 
-    def diversified(self, passages: Sequence[RetrievedChunk]) -> tuple[RetrievedChunk, ...]:
+    async def diversified(self, passages: Sequence[RetrievedChunk]) -> tuple[RetrievedChunk, ...]:
         if len(passages) <= 1:
             return tuple(passages)
         with measure_latency("document_fetch"):
-            vectors = self._normalized_vectors(passages)
-        return marginal_relevance_order(passages, vectors, self._diversity)
+            vectors = await self._normalized_vectors(passages)
+        return await run_blocking(
+            BlockingPool.FILES_AND_CPU, marginal_relevance_order, passages, vectors, self._diversity
+        )
 
-    def _normalized_vectors(
+    async def _normalized_vectors(
         self, passages: Sequence[RetrievedChunk]
     ) -> dict[ChunkIdentity, EmbeddingVector]:
         chunk_ids_by_knowledge_base: defaultdict[str, list[str]] = defaultdict(list)
         for passage in passages:
             chunk_ids_by_knowledge_base[passage.knowledge_base_id].append(passage.chunk_id)
-        return {
-            (knowledge_base_id, chunk_id): _normalized(vector)
-            for knowledge_base_id, chunk_ids in chunk_ids_by_knowledge_base.items()
-            for chunk_id, vector in self._vector_store.vectors_of(
+        normalized_vectors: dict[ChunkIdentity, EmbeddingVector] = {}
+        for knowledge_base_id, chunk_ids in chunk_ids_by_knowledge_base.items():
+            vectors_by_chunk_id = await self._vector_store.vectors_of(
                 ChunkVectorsRequest(
                     collection=self._collection_namer.collection_for(
                         knowledge_base_id, self._index_id
                     ),
                     chunk_ids=tuple(chunk_ids),
                 )
-            ).items()
-        }
+            )
+            normalized_vectors.update(
+                ((knowledge_base_id, chunk_id), _normalized(vector))
+                for chunk_id, vector in vectors_by_chunk_id.items()
+            )
+        return normalized_vectors
 
 
 def marginal_relevance_order(

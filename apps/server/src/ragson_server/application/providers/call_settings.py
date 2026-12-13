@@ -1,75 +1,66 @@
-import threading
-from collections.abc import Callable
 from datetime import UTC, datetime
 
 from ragson_server.application.infrastructure.errors import InfrastructureError
 from ragson_server.application.providers.schemas import ModelCallSettings, ModelCallSettingsUpdate
-from ragson_server.infrastructure.app_database.base import AppSettingStore
+from ragson_server.infrastructure.app_database.base import AppDatabaseOpener
 from ragson_server.infrastructure.app_database.errors import AppDatabaseError
 from ragson_server.infrastructure.app_database.schemas import AppSettingName, AppSettingRecord
+from ragson_server.infrastructure.connections.errors import ConnectionManagementError
 from ragson_server.logging_config import get_logger
 
 logger = get_logger(__name__)
 
-SETTING_STORE_FAILURES = (AppDatabaseError, InfrastructureError)
+SETTING_STORE_FAILURES = (AppDatabaseError, InfrastructureError, ConnectionManagementError)
 
 
 class ModelCallSettingsService:
-    """The attempts per model call: the saved app setting, else PROVIDER_MAX_ATTEMPTS."""
+    """The attempts per model call: the saved app setting, else PROVIDER_MAX_ATTEMPTS.
+
+    The value stays in memory, because every model call reads it. `reload` brings it up to date
+    at startup, before each experiment and when another app database becomes active. A failed
+    read keeps the last value.
+    """
 
     def __init__(
-        self, *, setting_store: Callable[[], AppSettingStore], default_attempts_per_call: int
+        self, *, open_app_database: AppDatabaseOpener, default_attempts_per_call: int
     ) -> None:
-        self._setting_store = setting_store
+        self._open_app_database = open_app_database
         self._default_attempts_per_call = default_attempts_per_call
-        self._lock = threading.Lock()
-        self._cached_store: AppSettingStore | None = None
-        self._cached_attempts_per_call = default_attempts_per_call
+        self._attempts_per_call = default_attempts_per_call
 
     def attempts_per_call(self) -> int:
-        """Runs on every model call, so it reads the store only after the app database changes."""
+        return self._attempts_per_call
+
+    async def reload(self) -> None:
         try:
-            store = self._setting_store()
+            async with self._open_app_database() as app_database:
+                stored = await app_database.app_settings.get(AppSettingName.MODEL_CALL_ATTEMPTS)
         except SETTING_STORE_FAILURES as error:
             logger.warning("model_call_settings_unavailable", error=str(error))
-            return self._default_attempts_per_call
-        with self._lock:
-            if store is not self._cached_store:
-                stored_attempts_per_call = self._stored_attempts_per_call(store)
-                # A failed read is not cached, so the next call reads the saved value again.
-                if stored_attempts_per_call is None:
-                    return self._default_attempts_per_call
-                self._cached_attempts_per_call = stored_attempts_per_call
-                self._cached_store = store
-            return self._cached_attempts_per_call
+            return
+        self._attempts_per_call = (
+            self._default_attempts_per_call if stored is None else int(stored.value)
+        )
 
-    def settings_view(self) -> ModelCallSettings:
+    async def settings_view(self) -> ModelCallSettings:
+        await self.reload()
+        return self._view()
+
+    async def update(self, update: ModelCallSettingsUpdate) -> ModelCallSettings:
+        async with self._open_app_database() as app_database:
+            await app_database.app_settings.save(
+                AppSettingRecord(
+                    name=AppSettingName.MODEL_CALL_ATTEMPTS,
+                    value=str(update.attempts_per_call),
+                    updated_at=datetime.now(UTC),
+                )
+            )
+        self._attempts_per_call = update.attempts_per_call
+        logger.info("model_call_settings_saved", attempts_per_call=update.attempts_per_call)
+        return self._view()
+
+    def _view(self) -> ModelCallSettings:
         return ModelCallSettings(
-            attempts_per_call=self.attempts_per_call(),
+            attempts_per_call=self._attempts_per_call,
             default_attempts_per_call=self._default_attempts_per_call,
         )
-
-    def update(self, update: ModelCallSettingsUpdate) -> ModelCallSettings:
-        store = self._setting_store()
-        store.save(
-            AppSettingRecord(
-                name=AppSettingName.MODEL_CALL_ATTEMPTS,
-                value=str(update.attempts_per_call),
-                updated_at=datetime.now(UTC),
-            )
-        )
-        with self._lock:
-            self._cached_store = store
-            self._cached_attempts_per_call = update.attempts_per_call
-        logger.info("model_call_settings_saved", attempts_per_call=update.attempts_per_call)
-        return self.settings_view()
-
-    def _stored_attempts_per_call(self, store: AppSettingStore) -> int | None:
-        try:
-            stored = store.get(AppSettingName.MODEL_CALL_ATTEMPTS)
-        except SETTING_STORE_FAILURES as error:
-            logger.warning("model_call_settings_unavailable", error=str(error))
-            return None
-        if stored is None:
-            return self._default_attempts_per_call
-        return int(stored.value)

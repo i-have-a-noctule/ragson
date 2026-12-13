@@ -22,8 +22,7 @@ from ragson_server.application.jobs.service import (
 )
 from ragson_server.composition import get_experiments_registry
 from ragson_server.infrastructure.app_database.errors import UnknownExperimentError
-from ragson_server.infrastructure.app_database.sql.app_database import SqlAppDatabase
-from tests.conftest import TestHarness, build_harness
+from tests.conftest import TestHarness, build_harness, connected_app_database
 from tests.test_api_e2e import make_client
 from tests.test_jobs_registry import finished_experiment
 
@@ -34,9 +33,9 @@ class EverythingRunningRegistry(JobRegistry[Experiment]):
         return True
 
 
-def saved_experiment(harness: TestHarness) -> Experiment:
+async def saved_experiment(harness: TestHarness) -> Experiment:
     experiment = finished_experiment(JobStatus.COMPLETED)
-    harness.app_database.experiments.save(stored_experiment(experiment))
+    await harness.app_database.experiments.save(stored_experiment(experiment))
     return experiment
 
 
@@ -44,9 +43,9 @@ def experiments_client(tmp_path: Path) -> tuple[TestClient, TestHarness]:
     return make_client(tmp_path, harness=build_harness(tmp_path))
 
 
-def test_delete_removes_a_saved_experiment(tmp_path):
+async def test_delete_removes_a_saved_experiment(tmp_path):
     client, harness = experiments_client(tmp_path)
-    experiment = saved_experiment(harness)
+    experiment = await saved_experiment(harness)
     with client:
         deleted = client.delete(f"/experiments/{experiment.experiment_id}")
         read_after = client.get(f"/experiments/{experiment.experiment_id}")
@@ -65,21 +64,21 @@ def test_delete_of_an_unknown_experiment_is_not_found(tmp_path):
     assert response.status_code == 404
 
 
-def test_delete_of_a_running_experiment_is_a_conflict(tmp_path):
+async def test_delete_of_a_running_experiment_is_a_conflict(tmp_path):
     client, harness = experiments_client(tmp_path)
-    experiment = saved_experiment(harness)
+    experiment = await saved_experiment(harness)
     client.app.dependency_overrides[get_experiments_registry] = EverythingRunningRegistry
     with client:
         response = client.delete(f"/experiments/{experiment.experiment_id}")
 
     assert response.status_code == 409
     assert "still running" in response.json()["detail"]
-    assert harness.app_database.experiments.get(experiment.experiment_id)
+    assert await harness.app_database.experiments.get(experiment.experiment_id)
 
 
-def test_batch_delete_reports_a_missing_experiment_and_deletes_the_rest(tmp_path):
+async def test_batch_delete_reports_a_missing_experiment_and_deletes_the_rest(tmp_path):
     client, harness = experiments_client(tmp_path)
-    first, second = saved_experiment(harness), saved_experiment(harness)
+    first, second = await saved_experiment(harness), await saved_experiment(harness)
     with client:
         single_missing = client.delete("/experiments/absent")
         response = client.post(
@@ -106,9 +105,9 @@ def test_batch_delete_rejects_an_empty_or_repeated_experiment_list(tmp_path):
     assert repeated.status_code == 422
 
 
-def test_rename_trims_and_saves_the_new_name(tmp_path):
+async def test_rename_trims_and_saves_the_new_name(tmp_path):
     client, harness = experiments_client(tmp_path)
-    experiment = saved_experiment(harness)
+    experiment = await saved_experiment(harness)
     with client:
         response = client.patch(
             f"/experiments/{experiment.experiment_id}", json={"name": "  Rerank sweep  "}
@@ -122,9 +121,9 @@ def test_rename_trims_and_saves_the_new_name(tmp_path):
     assert summary["name"] == "Rerank sweep"
 
 
-def test_rename_rejects_a_blank_or_too_long_name_and_an_unknown_experiment(tmp_path):
+async def test_rename_rejects_a_blank_or_too_long_name_and_an_unknown_experiment(tmp_path):
     client, harness = experiments_client(tmp_path)
-    experiment = saved_experiment(harness)
+    experiment = await saved_experiment(harness)
     with client:
         blank = client.patch(f"/experiments/{experiment.experiment_id}", json={"name": "   "})
         too_long = client.patch(
@@ -136,7 +135,9 @@ def test_rename_rejects_a_blank_or_too_long_name_and_an_unknown_experiment(tmp_p
     assert blank.status_code == 422
     assert too_long.status_code == 422
     assert unknown.status_code == 404
-    assert harness.app_database.experiments.get(experiment.experiment_id).summary.name == "Tracked"
+    assert (
+        await harness.app_database.experiments.get(experiment.experiment_id)
+    ).summary.name == "Tracked"
 
 
 async def test_a_running_experiment_takes_a_new_name_but_cannot_be_deleted(tmp_path):
@@ -146,9 +147,9 @@ async def test_a_running_experiment_takes_a_new_name_but_cannot_be_deleted(tmp_p
     release = asyncio.Event()
     registry.track(experiment, release.wait())
 
-    renamed = rename_experiment(registry, store, experiment.experiment_id, "Renamed live")
+    renamed = await rename_experiment(registry, store, experiment.experiment_id, "Renamed live")
     with pytest.raises(ExperimentStillRunningError):
-        delete_experiment(registry, store, experiment.experiment_id)
+        await delete_experiment(registry, store, experiment.experiment_id)
     release.set()
     await asyncio.sleep(0)
 
@@ -160,18 +161,18 @@ async def test_deleting_a_finished_tracked_experiment_forgets_it(tmp_path):
     store = build_harness(tmp_path).app_database.experiments
     registry: JobRegistry[Experiment] = JobRegistry()
     experiment = finished_experiment(JobStatus.COMPLETED)
-    store.save(stored_experiment(experiment))
+    await store.save(stored_experiment(experiment))
     registry.track(experiment, asyncio.sleep(0))
     await asyncio.sleep(0.01)
 
-    delete_experiment(registry, store, experiment.experiment_id)
+    await delete_experiment(registry, store, experiment.experiment_id)
 
-    assert list_experiment_summaries(registry, store, limit=10) == []
+    assert await list_experiment_summaries(registry, store, limit=10) == []
     with pytest.raises(UnknownExperimentError):
-        load_experiment(registry, store, experiment.experiment_id)
+        await load_experiment(registry, store, experiment.experiment_id)
 
 
-def test_a_row_saved_before_contender_names_lists_none(tmp_path):
+async def test_a_row_saved_before_contender_names_lists_none(tmp_path):
     database_path = tmp_path / "rag.sqlite3"
     engine = create_engine(f"sqlite:///{database_path}")
     with engine.begin() as connection:
@@ -192,8 +193,6 @@ def test_a_row_saved_before_contender_names_lists_none(tmp_path):
         )
     engine.dispose()
 
-    (summary,) = SqlAppDatabase.for_sqlite(database_path=database_path).experiments.list_summaries(
-        limit=10
-    )
+    (summary,) = await connected_app_database(database_path).experiments.list_summaries(limit=10)
 
     assert summary.contender_names == ()

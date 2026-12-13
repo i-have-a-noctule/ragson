@@ -1,5 +1,6 @@
 from typing import ClassVar, override
 
+from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.decisions.base import DecisionModel
 from ragson_sdk.embeddings.base import EmbeddingModel
 from ragson_sdk.reranking.base import Reranker
@@ -81,7 +82,10 @@ class LocalProviderAdapter(ProviderAdapter):
         raise InvalidConnectionConfigurationError("local models cannot serve decisions")
 
     @override
-    def listed_options(self, request: ModelListingRequest) -> list[ProviderModelOption]:
+    async def listed_options(self, request: ModelListingRequest) -> list[ProviderModelOption]:
+        local_models = await run_blocking(
+            BlockingPool.FILES_AND_CPU, request.local_models.list_models, request.capability
+        )
         return [
             ProviderModelOption(
                 model=local_model.model_id,
@@ -91,7 +95,7 @@ class LocalProviderAdapter(ProviderAdapter):
                 downloaded=local_model.state is LocalModelState.READY,
                 hardware=local_model.hardware,
             )
-            for local_model in request.local_models.list_models(request.capability)
+            for local_model in local_models
         ]
 
     @override

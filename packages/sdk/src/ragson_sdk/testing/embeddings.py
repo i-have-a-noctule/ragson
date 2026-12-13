@@ -37,7 +37,7 @@ class FakeEmbeddingModel(EmbeddingModel):
         return self._model_name
 
     @override
-    def _embed_batch(
+    async def _embed_batch(
         self, texts: tuple[str, ...], input_type: EmbeddingInputType
     ) -> EmbeddingBatch:
         return EmbeddingBatch(vectors=tuple(deterministic_vector(text) for text in texts))

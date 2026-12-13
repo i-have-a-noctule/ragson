@@ -1,6 +1,6 @@
 from typing import override
 
-from ragson_sdk.chunking.base import Chunker
+from ragson_sdk.chunking.base import LocalChunker
 from ragson_sdk.chunking.schemas import TableChunkerName, TextSection, TextSplit
 from ragson_sdk.conversion.block_rendering import render_blocks
 from ragson_sdk.knowledge.schemas import ConceptDoc
@@ -18,13 +18,13 @@ def _subject_paragraph(concept: ConceptDoc) -> str | None:
     return first_paragraph or None
 
 
-class TableProfileChunker(Chunker):
+class TableProfileChunker(LocalChunker):
     """One profile chunk per table of a spreadsheet parse; the agent queries the rows in SQL."""
 
     name = TableChunkerName.TABLE_PROFILE
 
     @override
-    def _split(self, concept: ConceptDoc) -> TextSplit:
+    def _split_locally(self, concept: ConceptDoc) -> TextSplit:
         if concept.asset_path is None:
             return TextSplit(sections=(TextSection(text=concept.body),))
         parsed = tables_of_parse(concept.body, concept.asset_path)

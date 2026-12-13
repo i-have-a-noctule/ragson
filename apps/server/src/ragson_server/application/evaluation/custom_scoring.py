@@ -28,7 +28,7 @@ class CustomScoring:
     evaluators: tuple[StoredEvaluator, ...]
     custom_evaluator: CustomEvaluator | None
 
-    def scored(self, request: CustomScoringRequest) -> AnswerEvaluation:
+    async def scored(self, request: CustomScoringRequest) -> AnswerEvaluation:
         if not self.evaluators or self.custom_evaluator is None:
             return request.evaluation
         variables = answer_variables(request.result, request.case)
@@ -40,7 +40,7 @@ class CustomScoring:
             definition = evaluator.as_definition()
             key = definition.metric_key
             try:
-                outcome = self.custom_evaluator.evaluate_answer(
+                outcome = await self.custom_evaluator.evaluate_answer(
                     CustomEvaluationRequest(evaluator=definition, variables=variables)
                 )
             except CustomEvaluatorError as error:

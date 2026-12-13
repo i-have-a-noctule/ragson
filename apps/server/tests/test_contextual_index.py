@@ -1,3 +1,5 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 
 from ragson_sdk.chunking.schemas import ChunkContextMode, ChunkingConfig, RecursiveChunking
@@ -18,6 +20,7 @@ from tests.conftest import (
     FakeProviderSelectionResolver,
     TestHarness,
     build_harness,
+    connected_app_database,
     write_demo_bundle,
 )
 from tests.test_api_e2e import make_client, wait_for_index_builds
@@ -32,23 +35,25 @@ def harness_with_bundle(tmp_path) -> TestHarness:
     return build_harness(tmp_path)
 
 
-def ingest(harness: TestHarness, chunking: ChunkingConfig | None, *, rebuild: bool = False):
-    return harness.pipeline().ingest(
+async def ingest(harness: TestHarness, chunking: ChunkingConfig | None, *, rebuild: bool = False):
+    return await harness.pipeline().ingest(
         IngestionRequest(
             knowledge_base_id=DEMO_KNOWLEDGE_BASE_ID, chunking=chunking, rebuild=rebuild
         )
     )
 
 
-def test_a_contextual_index_embeds_the_context_and_stores_the_text_apart(tmp_path):
+async def test_a_contextual_index_embeds_the_context_and_stores_the_text_apart(tmp_path):
     harness = harness_with_bundle(tmp_path)
-    ingest(harness, CONTEXTUAL)
+    await ingest(harness, CONTEXTUAL)
 
-    (collection,) = harness.vector_store.list_collections()
-    chunks = harness.vector_store.fetch(ChunkFetchRequest(collection=collection))
+    (collection,) = await harness.vector_store.list_collections()
+    chunks = await harness.vector_store.fetch(ChunkFetchRequest(collection=collection))
     contextual = [chunk for chunk in chunks if chunk.context is not None]
-    vectors = {stored.chunk.chunk_id: stored.vector for stored in vectors_of(harness, collection)}
-    manifest = harness.vector_store.read_manifest(collection)
+    vectors = {
+        stored.chunk.chunk_id: stored.vector for stored in await vectors_of(harness, collection)
+    }
+    manifest = await harness.vector_store.read_manifest(collection)
 
     assert contextual
     assert all(chunk.context == FAKE_ANSWER for chunk in contextual)
@@ -58,17 +63,17 @@ def test_a_contextual_index_embeds_the_context_and_stores_the_text_apart(tmp_pat
     assert manifest.chunk_context_models == (harness.language_model.model_name,)
 
 
-def vectors_of(harness: TestHarness, collection: str):
-    return harness.vector_store._fetch_vectors(collection)
+async def vectors_of(harness: TestHarness, collection: str):
+    return await harness.vector_store._fetch_vectors(collection)
 
 
-def test_a_rebuild_and_a_sync_of_the_same_documents_make_no_call(tmp_path):
+async def test_a_rebuild_and_a_sync_of_the_same_documents_make_no_call(tmp_path):
     harness = harness_with_bundle(tmp_path)
-    ingest(harness, CONTEXTUAL)
+    await ingest(harness, CONTEXTUAL)
     calls_of_the_first_build = len(harness.language_model.calls)
 
-    rebuilt = ingest(harness, CONTEXTUAL, rebuild=True)
-    synced = ingest(harness, None)
+    rebuilt = await ingest(harness, CONTEXTUAL, rebuild=True)
+    synced = await ingest(harness, None)
 
     assert calls_of_the_first_build > 0
     assert len(harness.language_model.calls) == calls_of_the_first_build
@@ -137,16 +142,21 @@ def test_a_contextual_build_without_a_model_is_refused(tmp_path, monkeypatch):
     assert refused.status_code == 422, refused.text
 
 
-def test_the_app_database_keeps_the_contexts_and_a_copy_moves_them(tmp_path):
-    source = SqlAppDatabase.for_sqlite(database_path=tmp_path / "source.sqlite3")
-    target = SqlAppDatabase.for_sqlite(database_path=tmp_path / "target.sqlite3")
-    cache = AppDatabaseChunkContextCache(context_store=lambda: source.chunk_contexts)
+async def test_the_app_database_keeps_the_contexts_and_a_copy_moves_them(tmp_path):
+    source = connected_app_database(tmp_path / "source.sqlite3")
+    target = connected_app_database(tmp_path / "target.sqlite3")
+
+    @asynccontextmanager
+    async def open_source() -> AsyncIterator[SqlAppDatabase]:
+        yield source
+
+    cache = AppDatabaseChunkContextCache(open_app_database=open_source)
     keys = [f"key-{number}" for number in range(KEYS_PER_QUERY + 1)]
     for key in keys:
-        cache.save(key, f"context of {key}")
+        await cache.save(key, f"context of {key}")
 
-    counts = copy_app_data(source, target)
+    counts = await copy_app_data(source, target)
 
-    assert cache.load(keys[-1:]) == {keys[-1]: f"context of {keys[-1]}"}
+    assert await cache.load(keys[-1:]) == {keys[-1]: f"context of {keys[-1]}"}
     assert counts.chunk_contexts_copied == len(keys)
-    assert target.chunk_contexts.load([*keys, "missing"]).keys() == set(keys)
+    assert (await target.chunk_contexts.load([*keys, "missing"])).keys() == set(keys)

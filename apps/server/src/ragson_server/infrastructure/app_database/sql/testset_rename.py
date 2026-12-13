@@ -1,4 +1,4 @@
-from sqlalchemy import Connection, Engine, Table, inspect, text
+from sqlalchemy import Connection, Table, inspect, text
 
 from ragson_server.infrastructure.app_database.sql.migrations import TESTSET_SOURCE_CONSTRAINT
 from ragson_server.infrastructure.app_database.sql.tables import (
@@ -31,13 +31,13 @@ SQLITE_DIALECT = "sqlite"
 logger = get_logger(__name__)
 
 
-def rename_previous_testset_storage(engine: Engine) -> None:
+def rename_previous_testset_storage(connection: Connection) -> None:
     """Rename the dataset tables, columns and indexes of an older database to their testset names.
 
     Runs before the tables are created, so an older database keeps its rows instead of getting
     empty testset tables next to them. Each step only runs while the old name is still there.
     """
-    with engine.begin() as connection:
+    with connection.begin():
         renamed_tables = _rename_tables(connection)
         renamed_columns = _rename_columns(connection)
         renamed_indexes = _rename_indexes(connection)

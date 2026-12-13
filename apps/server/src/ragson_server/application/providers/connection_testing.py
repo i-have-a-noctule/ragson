@@ -1,10 +1,11 @@
-import threading
+import asyncio
 from collections.abc import Mapping
 from datetime import UTC, datetime
 from time import perf_counter
 from typing import assert_never
 
 from ragson_sdk.chunks.schemas import RetrievedChunk
+from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.errors import RagSdkError
 from ragson_sdk.core.latency import LATENCY_DECIMAL_PLACES, elapsed_milliseconds_since
 from ragson_sdk.core.redaction import redact_secrets
@@ -20,7 +21,6 @@ from ragson_server.application.providers.errors import (
     RerankProbeFallbackError,
 )
 from ragson_server.application.providers.factory import ProviderFactory
-from ragson_server.application.providers.model_listing import fetch_live_model_ids
 from ragson_server.application.providers.schemas import (
     DraftConnectionTestRequest,
     ProviderConnectionView,
@@ -77,7 +77,7 @@ PROBE_CHUNKS = tuple(
 PROBE_FAILURES = (RagSdkError, ConnectionManagementError, LocalModelError, ProviderError)
 
 
-def _run_probe(
+async def _run_probe(
     factory: ProviderFactory,
     credentials: ProviderCredentials,
     capability: ProviderCapability,
@@ -85,33 +85,40 @@ def _run_probe(
 ) -> str | None:
     match capability:
         case ProviderCapability.LLM:
-            return (
-                factory.build_language_model(
-                    credentials, model, tracing=None, generation_options=PROBE_GENERATION_OPTIONS
-                )
-                .complete(CompletionRequest(messages=(ChatMessage.user(PROBE_QUESTION),)))
-                .text.strip()
+            language_model = factory.build_language_model(
+                credentials, model, tracing=None, generation_options=PROBE_GENERATION_OPTIONS
             )
+            completion = await language_model.complete(
+                CompletionRequest(messages=(ChatMessage.user(PROBE_QUESTION),))
+            )
+            return completion.text.strip()
         case ProviderCapability.EMBEDDING:
-            factory.build_embedding_model(credentials, model, tracing=None).embed(
-                EmbeddingRequest(texts=(PROBE_TEXT,), input_type="query")
+            embedding_model = await run_blocking(
+                BlockingPool.FILES_AND_CPU,
+                factory.build_embedding_model,
+                credentials,
+                model,
+                tracing=None,
             )
+            await embedding_model.embed(EmbeddingRequest(texts=(PROBE_TEXT,), input_type="query"))
         case ProviderCapability.RERANK:
-            rerank_result = factory.build_reranker(credentials, model, tracing=None).rerank(
+            reranker = await run_blocking(
+                BlockingPool.FILES_AND_CPU, factory.build_reranker, credentials, model, tracing=None
+            )
+            rerank_result = await reranker.rerank(
                 RerankRequest(query=PROBE_TEXT, chunks=PROBE_CHUNKS, top_k=PROBE_RERANK_TOP_K)
             )
             if rerank_result.status is RerankStatus.FALLBACK:
                 raise RerankProbeFallbackError(rerank_result.error or "rerank fell back")
         case ProviderCapability.DECISION:
-            factory.build_decision_model(credentials, model, tracing=None).decide(
-                PROBE_DECISION_REQUEST
-            )
+            decision_model = factory.build_decision_model(credentials, model, tracing=None)
+            await decision_model.decide(PROBE_DECISION_REQUEST)
         case _:
             assert_never(capability)
     return None
 
 
-def _model_probe_check(
+async def _model_probe_check(
     factory: ProviderFactory,
     credentials: ProviderCredentials,
     capability: ProviderCapability,
@@ -119,7 +126,7 @@ def _model_probe_check(
 ) -> ConnectionCheck:
     started = perf_counter()
     try:
-        answer = _run_probe(factory, credentials, capability, model)
+        answer = await _run_probe(factory, credentials, capability, model)
     except PROBE_FAILURES as error:
         return ConnectionCheck(
             check_name=capability.value,
@@ -137,12 +144,12 @@ def _model_probe_check(
     )
 
 
-def _live_listing_check(
-    credentials: ProviderCredentials, capability: ProviderCapability
+async def _live_listing_check(
+    factory: ProviderFactory, credentials: ProviderCredentials, capability: ProviderCapability
 ) -> ConnectionCheck:
     started = perf_counter()
     try:
-        fetch_live_model_ids(credentials, capability)
+        await factory.fetch_live_model_ids(credentials, capability)
     except LiveModelListingError as error:
         return ConnectionCheck(
             check_name=capability.value,
@@ -157,17 +164,17 @@ def _live_listing_check(
     )
 
 
-def _capability_check(
+async def _capability_check(
     factory: ProviderFactory,
     credentials: ProviderCredentials,
     capability: ProviderCapability,
     model: str | None,
 ) -> ConnectionCheck:
     if model:
-        return _model_probe_check(factory, credentials, capability, model)
+        return await _model_probe_check(factory, credentials, capability, model)
     spec = provider_type_spec(credentials.connection.provider_type)
     if spec.supports_live_model_listing:
-        return _live_listing_check(credentials, capability)
+        return await _live_listing_check(factory, credentials, capability)
     return ConnectionCheck(
         check_name=capability.value,
         succeeded=False,
@@ -196,53 +203,55 @@ def _model_to_test(
     return next(iter(configured_model_ids(credentials.connection.settings, capability)), None)
 
 
-def probe_connection(
+async def probe_connection(
     credentials: ProviderCredentials,
     factory: ProviderFactory,
     models: Mapping[ProviderCapability, str],
 ) -> ConnectionStatus:
     checks = tuple(
-        _capability_check(
-            factory, credentials, capability, _model_to_test(credentials, capability, models)
-        )
-        for capability in sorted(credentials.connection.enabled_capabilities)
+        [
+            await _capability_check(
+                factory, credentials, capability, _model_to_test(credentials, capability, models)
+            )
+            for capability in sorted(credentials.connection.enabled_capabilities)
+        ]
     )
     return ConnectionStatus(
         state=_aggregate_state(checks), checked_at=datetime.now(UTC), checks=checks
     )
 
 
-def run_connection_test(
+async def run_connection_test(
     connection_id: str,
     requested_models: Mapping[ProviderCapability, str],
     *,
     connections: ProviderConnectionService,
     factory: ProviderFactory,
 ) -> ConnectionStatus:
-    credentials = connections.get_credentials(connection_id)
-    models = {**connections.default_models_for_connection(connection_id), **requested_models}
-    status = probe_connection(credentials, factory, models)
-    connections.save_status(connection_id, status)
+    credentials = await connections.get_credentials(connection_id)
+    models = {**await connections.default_models_for_connection(connection_id), **requested_models}
+    status = await probe_connection(credentials, factory, models)
+    await connections.save_status(connection_id, status)
     logger.info("provider_connection_tested", connection_id=connection_id, state=status.state.value)
     return status
 
 
-def run_draft_connection_test(
+async def run_draft_connection_test(
     request: DraftConnectionTestRequest,
     *,
     connections: ProviderConnectionService,
     factory: ProviderFactory,
 ) -> ConnectionStatus:
     edited_connection_id = request.edited_connection_id
-    credentials = connections.draft_credentials(
+    credentials = await connections.draft_credentials(
         request.draft, edited_connection_id=edited_connection_id
     )
     models = (
-        connections.default_models_for_connection(edited_connection_id)
+        await connections.default_models_for_connection(edited_connection_id)
         if edited_connection_id is not None
         else {}
     )
-    status = probe_connection(credentials, factory, models)
+    status = await probe_connection(credentials, factory, models)
     logger.info(
         "provider_draft_connection_tested",
         provider_type=request.provider_type.value,
@@ -251,48 +260,48 @@ def run_draft_connection_test(
     return status
 
 
-def run_and_store_connection_test(
+async def run_and_store_connection_test(
     connection_id: str, *, connections: ProviderConnectionService, factory: ProviderFactory
 ) -> None:
     try:
-        run_connection_test(connection_id, {}, connections=connections, factory=factory)
+        await run_connection_test(connection_id, {}, connections=connections, factory=factory)
     except PROBE_FAILURES:
         logger.exception("provider_connection_test_failed", connection_id=connection_id)
-        connections.save_status(
+        await connections.save_status(
             connection_id,
             ConnectionStatus(state=ConnectionState.FAILING, checked_at=datetime.now(UTC)),
         )
 
 
-def _is_testable_without_input(
+async def _is_testable_without_input(
     view: ProviderConnectionView, connections: ProviderConnectionService
 ) -> bool:
     if provider_type_spec(view.provider_type).supports_live_model_listing:
         return True
-    default_models = connections.default_models_for_connection(view.connection_id)
+    default_models = await connections.default_models_for_connection(view.connection_id)
     return all(
         capability in default_models or configured_model_ids(view.settings, capability)
         for capability in view.enabled_capabilities
     )
 
 
-def probe_read_only_provider_connections(
+async def probe_read_only_provider_connections(
     *,
     connections: ProviderConnectionService,
     factory: ProviderFactory,
-    stop_requested: threading.Event,
+    stop_requested: asyncio.Event,
 ) -> int:
     tested_connection_ids = [
         view.connection_id
-        for view in connections.list_connections()
+        for view in await connections.list_connections()
         if not view.editable
         and view.connection_id != LOCAL_CONNECTION_ID
-        and _is_testable_without_input(view, connections)
+        and await _is_testable_without_input(view, connections)
     ]
     tested_count = 0
     for connection_id in tested_connection_ids:
         if stop_requested.is_set():
             break
-        run_and_store_connection_test(connection_id, connections=connections, factory=factory)
+        await run_and_store_connection_test(connection_id, connections=connections, factory=factory)
         tested_count += 1
     return tested_count

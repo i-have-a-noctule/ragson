@@ -17,9 +17,9 @@ from ragson_server.infrastructure.auth.session_tokens import (
     SESSION_TOKEN_ISSUER,
     SessionTokenCodec,
 )
-from ragson_server.infrastructure.auth.sqlite.admin_account_store import SQLiteAdminAccountStore
 from ragson_server.infrastructure.errors import EmptyKeyFileError
 from ragson_server.infrastructure.key_files import read_or_create_key
+from tests.conftest import prepared_admin_account_store
 
 FAST_BCRYPT_COST = 4
 NOW = datetime(2026, 12, 6, 12, 0, tzinfo=UTC)
@@ -60,27 +60,27 @@ def test_a_key_file_is_created_once_with_private_permissions(tmp_path):
     assert stat.S_IMODE(key_path.stat().st_mode) == PRIVATE_FILE_MODE
 
 
-def test_the_admin_account_store_keeps_one_account(tmp_path):
-    store = SQLiteAdminAccountStore(database_path=tmp_path / DATABASE_FILE_NAME)
-    assert store.get() is None
+async def test_the_admin_account_store_keeps_one_account(tmp_path):
+    store = prepared_admin_account_store(tmp_path / DATABASE_FILE_NAME)
+    assert await store.get() is None
 
-    store.create(stored_account())
+    await store.create(stored_account())
     with pytest.raises(AdminAccountExistsError):
-        store.create(stored_account("second"))
+        await store.create(stored_account("second"))
 
-    assert store.get() == stored_account()
+    assert await store.get() == stored_account()
     assert stat.S_IMODE((tmp_path / DATABASE_FILE_NAME).stat().st_mode) == PRIVATE_FILE_MODE
 
 
-def test_a_password_update_and_a_sign_out_increment_the_session_version(tmp_path):
-    store = SQLiteAdminAccountStore(database_path=tmp_path / DATABASE_FILE_NAME)
-    store.create(stored_account())
+async def test_a_password_update_and_a_sign_out_increment_the_session_version(tmp_path):
+    store = prepared_admin_account_store(tmp_path / DATABASE_FILE_NAME)
+    await store.create(stored_account())
 
-    after_sign_out = store.increment_session_version(updated_at=NOW)
-    after_password_change = store.update_password(password_hash="new-hash", updated_at=NOW)
+    after_sign_out = await store.increment_session_version(updated_at=NOW)
+    after_password_change = await store.update_password(password_hash="new-hash", updated_at=NOW)
 
     assert (after_sign_out, after_password_change) == (2, 3)
-    account = store.get()
+    account = await store.get()
     assert account is not None
     assert account.password_hash == "new-hash"
 

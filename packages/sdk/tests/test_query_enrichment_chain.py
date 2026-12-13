@@ -41,40 +41,42 @@ def router_with(probabilities: dict[str, float], settings: RoutingSettings) -> R
     )
 
 
-def test_routing_keeps_the_folders_above_the_threshold():
+async def test_routing_keeps_the_folders_above_the_threshold():
     router = router_with({"policies": 0.9, "research": 0.05, "sales": 0.2}, RoutingSettings())
 
-    result = router.enrich(routing_request())
+    result = await router.enrich(routing_request())
 
     assert result.plan.root_folders == ("policies",)
     assert result.plan.search_queries == (QUESTION,)
 
 
-def test_routing_keeps_the_likeliest_folders_first_up_to_the_limit():
+async def test_routing_keeps_the_likeliest_folders_first_up_to_the_limit():
     router = router_with(
         {"policies": 0.6, "research": 0.9, "sales": 0.9},
         RoutingSettings(maximum_folders=2),
     )
 
-    assert router.enrich(routing_request()).plan.root_folders == ("research", "sales")
+    assert (await router.enrich(routing_request())).plan.root_folders == ("research", "sales")
 
 
-def test_routing_without_a_passing_folder_searches_the_whole_index():
+async def test_routing_without_a_passing_folder_searches_the_whole_index():
     router = router_with({"policies": 0.1, "research": 0.1, "sales": 0.1}, RoutingSettings())
 
-    assert router.enrich(routing_request()).plan.root_folders == ()
+    assert (await router.enrich(routing_request())).plan.root_folders == ()
 
 
-def test_routing_without_folders_asks_nothing():
+async def test_routing_without_folders_asks_nothing():
     decision_model = FakeDecisionModel()
     router = RootFolderRouter(decision_model=decision_model, settings=RoutingSettings())
 
-    router.enrich(EnrichmentRequest(plan=QueryPlan(question=QUESTION, search_queries=(QUESTION,))))
+    await router.enrich(
+        EnrichmentRequest(plan=QueryPlan(question=QUESTION, search_queries=(QUESTION,)))
+    )
 
     assert decision_model.requests == []
 
 
-def test_the_chain_runs_in_the_fixed_order():
+async def test_the_chain_runs_in_the_fixed_order():
     language_model = ScriptedLanguageModel(['["refund duration"]'])
     chain = QueryEnrichmentChain(
         enrichers=[
@@ -83,7 +85,7 @@ def test_the_chain_runs_in_the_fixed_order():
         ]
     )
 
-    outcome = chain.run(question=QUESTION, available_root_folders=FOLDERS)
+    outcome = await chain.run(question=QUESTION, available_root_folders=FOLDERS)
 
     assert chain.techniques == (EnrichmentTechnique.ROUTING, EnrichmentTechnique.REWRITING)
     assert [step.technique for step in outcome.steps] == list(chain.techniques)

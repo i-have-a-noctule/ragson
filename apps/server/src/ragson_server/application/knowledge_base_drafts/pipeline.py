@@ -27,6 +27,7 @@ from ragson_sdk.conversion.schemas import (
     DocumentConverterName,
     SourceDocument,
 )
+from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.progress import ProgressListener, ProgressUpdate
 from ragson_sdk.tracing.base import TracingRuntime
 from ragson_server.application.knowledge_base_drafts.bundle_tree import bundle_tree
@@ -165,7 +166,7 @@ def write_okflint_manifest(paths: KnowledgeBaseUploadPaths) -> None:
     )
 
 
-def compose_bundle(
+async def compose_bundle(
     draft: KnowledgeBaseDraft,
     paths: KnowledgeBaseUploadPaths,
     conversions: Sequence[ConversionResult],
@@ -180,7 +181,7 @@ def compose_bundle(
     composer = build_bundle_composer(
         composer_name, models=models, settings=settings, tracing=tracing
     )
-    composition = composer.compose(
+    composition = await composer.compose(
         CompositionRequest(
             knowledge_base_id=draft.knowledge_base_id,
             title=draft.title,
@@ -192,7 +193,9 @@ def compose_bundle(
     )
     asset_path_of_file = {entry.source_file_name: entry.path for entry in composition.bundle.assets}
     progress(ProgressUpdate(step=DRAFT_STEP_WRITING, done=0, total=SINGLE_STEP_TOTAL))
-    write_asset_bundle(
+    await run_blocking(
+        BlockingPool.FILES_AND_CPU,
+        write_asset_bundle,
         composition.bundle,
         paths.draft_bundle,
         originals={
@@ -211,7 +214,10 @@ def compose_bundle(
         ProgressUpdate(step=DRAFT_STEP_WRITING, done=SINGLE_STEP_TOTAL, total=SINGLE_STEP_TOTAL)
     )
     write_okflint_manifest(paths)
-    return composition, bundle_tree(draft.knowledge_base_id, paths.draft_bundle)
+    tree = await run_blocking(
+        BlockingPool.FILES_AND_CPU, bundle_tree, draft.knowledge_base_id, paths.draft_bundle
+    )
+    return composition, tree
 
 
 def with_asset_paths(

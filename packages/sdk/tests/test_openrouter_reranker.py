@@ -1,3 +1,5 @@
+from unittest.mock import AsyncMock
+
 import httpx
 import pytest
 from pydantic import SecretStr
@@ -27,6 +29,7 @@ def make_chunk(chunk_id: str) -> RetrievedChunk:
 
 def reranker() -> OpenRouterReranker:
     return OpenRouterReranker(
+        http_client=httpx.AsyncClient(),
         api_key=SecretStr(API_KEY),
         model="cohere/rerank-v3.5",
         timeout_seconds=5.0,
@@ -38,14 +41,14 @@ def respond(monkeypatch, *responses: httpx.Response) -> list[dict]:
     sent_payloads: list[dict] = []
     queued = list(responses)
 
-    def fake_post(url, *, json, headers, timeout):
+    async def fake_post(_client, url, *, json, headers, timeout):
         assert url == RERANK_URL
         assert headers == {"Authorization": f"Bearer {API_KEY}"}
         sent_payloads.append(json)
         return queued.pop(0)
 
-    monkeypatch.setattr(reranker_module.httpx, "post", fake_post)
-    monkeypatch.setattr(reranker_module.time, "sleep", lambda seconds: None)
+    monkeypatch.setattr(httpx.AsyncClient, "post", fake_post)
+    monkeypatch.setattr(reranker_module.asyncio, "sleep", AsyncMock())
     return sent_payloads
 
 
@@ -56,7 +59,7 @@ def response(status_code: int, body: dict | str) -> httpx.Response:
     return httpx.Response(status_code, json=body, request=request)
 
 
-def test_reranks_by_openrouter_relevance_and_reports_its_cost(monkeypatch):
+async def test_reranks_by_openrouter_relevance_and_reports_its_cost(monkeypatch):
     sent_payloads = respond(
         monkeypatch,
         response(
@@ -71,7 +74,7 @@ def test_reranks_by_openrouter_relevance_and_reports_its_cost(monkeypatch):
         ),
     )
 
-    result = reranker().rerank(
+    result = await reranker().rerank(
         RerankRequest(query="capital", chunks=(make_chunk("a"), make_chunk("b")), top_k=2)
     )
 
@@ -88,23 +91,23 @@ def test_reranks_by_openrouter_relevance_and_reports_its_cost(monkeypatch):
     ]
 
 
-def test_retries_a_rate_limited_request(monkeypatch):
+async def test_retries_a_rate_limited_request(monkeypatch):
     sent_payloads = respond(
         monkeypatch,
         response(429, "slow down"),
         response(200, {"results": [{"index": 0, "relevance_score": 0.7, "document": {}}]}),
     )
 
-    result = reranker().rerank(RerankRequest(query="q", chunks=(make_chunk("a"),), top_k=1))
+    result = await reranker().rerank(RerankRequest(query="q", chunks=(make_chunk("a"),), top_k=1))
 
     assert result.status is RerankStatus.RERANKED
     assert len(sent_payloads) == 2
 
 
-def test_a_server_failure_falls_back_to_the_original_order(monkeypatch):
+async def test_a_server_failure_falls_back_to_the_original_order(monkeypatch):
     respond(monkeypatch, response(500, "boom"), response(500, "boom"))
 
-    result = reranker().rerank(
+    result = await reranker().rerank(
         RerankRequest(query="q", chunks=(make_chunk("a"), make_chunk("b")), top_k=2)
     )
 
@@ -112,16 +115,16 @@ def test_a_server_failure_falls_back_to_the_original_order(monkeypatch):
     assert [chunk.chunk_id for chunk in result.chunks] == ["a", "b"]
 
 
-def test_a_rejected_key_propagates_without_leaking_it(monkeypatch):
+async def test_a_rejected_key_propagates_without_leaking_it(monkeypatch):
     respond(monkeypatch, response(401, f"invalid key {API_KEY}"))
 
     with pytest.raises(RerankingAuthenticationError) as raised:
-        reranker().rerank(RerankRequest(query="q", chunks=(make_chunk("a"),), top_k=1))
+        await reranker().rerank(RerankRequest(query="q", chunks=(make_chunk("a"),), top_k=1))
 
     assert API_KEY not in str(raised.value)
 
 
-def test_a_rate_limited_request_waits_the_time_the_provider_asks_for(monkeypatch):
+async def test_a_rate_limited_request_waits_the_time_the_provider_asks_for(monkeypatch):
     sent_payloads = respond(
         monkeypatch,
         httpx.Response(
@@ -133,9 +136,9 @@ def test_a_rate_limited_request_waits_the_time_the_provider_asks_for(monkeypatch
         response(200, {"results": [{"index": 0, "relevance_score": 0.7, "document": {}}]}),
     )
     waits: list[float] = []
-    monkeypatch.setattr(reranker_module.time, "sleep", waits.append)
+    monkeypatch.setattr(reranker_module.asyncio, "sleep", AsyncMock(side_effect=waits.append))
 
-    result = reranker().rerank(RerankRequest(query="q", chunks=(make_chunk("a"),), top_k=1))
+    result = await reranker().rerank(RerankRequest(query="q", chunks=(make_chunk("a"),), top_k=1))
 
     assert result.status is RerankStatus.RERANKED
     assert len(sent_payloads) == 2

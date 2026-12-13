@@ -1,11 +1,12 @@
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from unittest.mock import AsyncMock
 from uuid import uuid4
 
 import chromadb
 import pytest
 from pydantic import ValidationError
-from qdrant_client import QdrantClient
+from qdrant_client import AsyncQdrantClient
 
 from ragson_sdk.chunks.building import text_content_hash
 from ragson_sdk.chunks.schemas import (
@@ -109,17 +110,53 @@ def test_concept_filter_matches_every_constraint_and_any_value(
     assert matched == expected_chunk_ids
 
 
+class InProcessChroma:
+    """The async API of the Chroma client over the in-memory one, which has only a sync API."""
+
+    def __init__(self) -> None:
+        self._client = chromadb.EphemeralClient()
+
+    async def get_or_create_collection(self, **options: object) -> "InProcessCollection":
+        return InProcessCollection(self._client.get_or_create_collection(**options))
+
+    async def get_collection(self, **options: object) -> "InProcessCollection":
+        return InProcessCollection(self._client.get_collection(**options))
+
+
+class InProcessCollection:
+    def __init__(self, collection: chromadb.Collection) -> None:
+        self._collection = collection
+
+    @property
+    def metadata(self) -> object:
+        return self._collection.metadata
+
+    async def modify(self, **options: object) -> None:
+        self._collection.modify(**options)
+
+    async def get(self, **options: object) -> object:
+        return self._collection.get(**options)
+
+    async def query(self, **options: object) -> object:
+        return self._collection.query(**options)
+
+    async def upsert(self, **options: object) -> None:
+        self._collection.upsert(**options)
+
+
 def fake_store(_: pytest.MonkeyPatch) -> VectorStore:
     return FakeVectorStore()
 
 
 def chroma_store(monkeypatch: pytest.MonkeyPatch) -> VectorStore:
-    monkeypatch.setattr(chromadb, "HttpClient", lambda **_: chromadb.EphemeralClient())
+    monkeypatch.setattr(chromadb, "AsyncHttpClient", AsyncMock(return_value=InProcessChroma()))
     return ChromaVectorStore(host="localhost", port=0)
 
 
 def qdrant_store(monkeypatch: pytest.MonkeyPatch) -> VectorStore:
-    monkeypatch.setattr(qdrant_vector_store, "QdrantClient", lambda **_: QdrantClient(":memory:"))
+    monkeypatch.setattr(
+        qdrant_vector_store, "AsyncQdrantClient", lambda **_: AsyncQdrantClient(":memory:")
+    )
     return QdrantVectorStore(url="http://localhost:6333")
 
 
@@ -130,18 +167,18 @@ STORE_FACTORIES = [
 ]
 
 
-def upsert(store: VectorStore, collection: str, chunks: tuple[Chunk, ...]) -> None:
-    store.upsert(
+async def upsert(store: VectorStore, collection: str, chunks: tuple[Chunk, ...]) -> None:
+    await store.upsert(
         VectorUpsertRequest(
             collection=collection, chunks=chunks, vectors=tuple(QUERY_VECTOR for _ in chunks)
         )
     )
 
 
-def queried_chunk_ids(
+async def queried_chunk_ids(
     store: VectorStore, collection: str, concept_filter: ConceptFilter, top_k: int = ENOUGH_RESULTS
 ) -> set[str]:
-    retrieved_chunks = store.query(
+    retrieved_chunks = await store.query(
         VectorQueryRequest(
             collection=collection, vector=QUERY_VECTOR, top_k=top_k, concept_filter=concept_filter
         )
@@ -163,28 +200,30 @@ def queried_chunk_ids(
         (ConceptFilter(root_folders=("concepts",), concept_types=("guide",)), {"guide"}),
     ],
 )
-def test_vector_store_query_returns_only_chunks_inside_the_filter(
+async def test_vector_store_query_returns_only_chunks_inside_the_filter(
     build_store: Callable[[pytest.MonkeyPatch], VectorStore],
     monkeypatch: pytest.MonkeyPatch,
     concept_filter: ConceptFilter,
     expected_chunk_ids: set[str],
 ):
     store = build_store(monkeypatch)
+    await store.connect()
     collection = f"concept_filter_{uuid4().hex}"
-    upsert(store, collection, STORED_CHUNKS)
+    await upsert(store, collection, STORED_CHUNKS)
 
-    assert queried_chunk_ids(store, collection, concept_filter) == expected_chunk_ids
+    assert await queried_chunk_ids(store, collection, concept_filter) == expected_chunk_ids
 
 
 @pytest.mark.parametrize("build_store", STORE_FACTORIES)
-def test_filter_applies_before_top_k(
+async def test_filter_applies_before_top_k(
     build_store: Callable[[pytest.MonkeyPatch], VectorStore], monkeypatch: pytest.MonkeyPatch
 ):
     store = build_store(monkeypatch)
+    await store.connect()
     collection = f"concept_filter_{uuid4().hex}"
-    upsert(store, collection, STORED_CHUNKS)
+    await upsert(store, collection, STORED_CHUNKS)
 
-    matched = queried_chunk_ids(
+    matched = await queried_chunk_ids(
         store, collection, ConceptFilter(trust_tiers=("human-reviewed",)), top_k=1
     )
 
@@ -192,17 +231,18 @@ def test_filter_applies_before_top_k(
 
 
 @pytest.mark.parametrize("build_store", STORE_FACTORIES)
-def test_reupserted_chunk_stops_matching_a_removed_tag(
+async def test_reupserted_chunk_stops_matching_a_removed_tag(
     build_store: Callable[[pytest.MonkeyPatch], VectorStore], monkeypatch: pytest.MonkeyPatch
 ):
     store = build_store(monkeypatch)
+    await store.connect()
     collection = f"concept_filter_{uuid4().hex}"
-    upsert(store, collection, (concept_chunk("guide", tags=("retrieval", "bm25")),))
+    await upsert(store, collection, (concept_chunk("guide", tags=("retrieval", "bm25")),))
 
-    upsert(store, collection, (concept_chunk("guide", tags=("bm25",)),))
+    await upsert(store, collection, (concept_chunk("guide", tags=("bm25",)),))
 
-    assert queried_chunk_ids(store, collection, ConceptFilter(tags=("retrieval",))) == set()
-    assert queried_chunk_ids(store, collection, ConceptFilter(tags=("bm25",))) == {"guide"}
+    assert await queried_chunk_ids(store, collection, ConceptFilter(tags=("retrieval",))) == set()
+    assert await queried_chunk_ids(store, collection, ConceptFilter(tags=("bm25",))) == {"guide"}
 
 
 def test_stale_cutoff_uses_query_time_not_ingestion_time():
@@ -214,10 +254,11 @@ def test_stale_cutoff_uses_query_time_not_ingestion_time():
     assert not exclude_stale.matches(chunk, now=soon)
 
 
-def test_chroma_clears_the_parent_and_the_context_that_a_chunk_lost(
+async def test_chroma_clears_the_parent_and_the_context_that_a_chunk_lost(
     monkeypatch: pytest.MonkeyPatch,
 ):
     store = chroma_store(monkeypatch)
+    await store.connect()
     collection = f"rewritten_{uuid4().hex}"
     plain = Chunk(
         chunk_id="refunds.md::0",
@@ -236,8 +277,8 @@ def test_chroma_clears_the_parent_and_the_context_that_a_chunk_lost(
     )
 
     for chunk in (enriched, plain):
-        store.upsert(
+        await store.upsert(
             VectorUpsertRequest(collection=collection, chunks=(chunk,), vectors=(QUERY_VECTOR,))
         )
 
-    assert store.fetch(ChunkFetchRequest(collection=collection)) == (plain,)
+    assert await store.fetch(ChunkFetchRequest(collection=collection)) == (plain,)

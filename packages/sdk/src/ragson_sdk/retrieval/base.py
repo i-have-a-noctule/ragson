@@ -16,7 +16,7 @@ class Retriever(Component):
     name: ClassVar[RetrieverName]
 
     @final
-    def retrieve(self, request: RetrievalRequest) -> RetrievalResult:
+    async def retrieve(self, request: RetrievalRequest) -> RetrievalResult:
         span = SpanRequest(
             name=self.span_name(self.name),
             input=request.query,
@@ -31,7 +31,7 @@ class Retriever(Component):
             },
         )
         with self._tracing.span(span) as observation:
-            ranking = self._retrieve(request)
+            ranking = await self._retrieve(request)
             candidates = ranked_by_relevance(_within_filter(ranking.candidates, request))
             ensure_unit_interval_scores(candidates, component=self.name)
             result = RetrievalResult(
@@ -50,7 +50,7 @@ class Retriever(Component):
             return result
 
     @abstractmethod
-    def _retrieve(self, request: RetrievalRequest) -> Ranking: ...
+    async def _retrieve(self, request: RetrievalRequest) -> Ranking: ...
 
 
 def _within_filter(

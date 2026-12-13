@@ -18,13 +18,13 @@ class ConceptPlanner(Component):
     name: ClassVar[ConceptPlannerName]
 
     @final
-    def plan_folders(self, request: FolderPlanRequest) -> FolderPlan:
+    async def plan_folders(self, request: FolderPlanRequest) -> FolderPlan:
         span = SpanRequest(
             name=self.span_name("plan_folders"),
             metadata={"component": self.name, "files": len(request.files)},
         )
         with self._tracing.span(span) as observation:
-            plan = self._plan_folders(request)
+            plan = await self._plan_folders(request)
             observation.update(
                 ObservationUpdate(
                     metadata={"folders": len(plan.folders)}, usage=observation_usage(plan.usage)
@@ -33,13 +33,13 @@ class ConceptPlanner(Component):
             return plan
 
     @final
-    def catalogue(self, request: FileCatalogueRequest) -> FileCatalogue:
+    async def catalogue(self, request: FileCatalogueRequest) -> FileCatalogue:
         span = SpanRequest(
             name=self.span_name("catalogue"),
             metadata={"component": self.name, "files": len(request.files)},
         )
         with self._tracing.span(span) as observation:
-            catalogue = self._catalogue(request)
+            catalogue = await self._catalogue(request)
             observation.update(
                 ObservationUpdate(
                     metadata={"files": len(catalogue.files)},
@@ -49,7 +49,7 @@ class ConceptPlanner(Component):
             return catalogue
 
     @abstractmethod
-    def _plan_folders(self, request: FolderPlanRequest) -> FolderPlan: ...
+    async def _plan_folders(self, request: FolderPlanRequest) -> FolderPlan: ...
 
     @abstractmethod
-    def _catalogue(self, request: FileCatalogueRequest) -> FileCatalogue: ...
+    async def _catalogue(self, request: FileCatalogueRequest) -> FileCatalogue: ...

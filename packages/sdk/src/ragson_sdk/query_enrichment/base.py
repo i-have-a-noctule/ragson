@@ -27,10 +27,10 @@ class QueryEnricher(ModelBackedComponent):
     name: ClassVar[EnrichmentTechnique]
 
     @final
-    def enrich(self, request: EnrichmentRequest) -> EnrichmentResult:
+    async def enrich(self, request: EnrichmentRequest) -> EnrichmentResult:
         span = SpanRequest(name=self.span_name(self.name), input=request.plan.question)
         with self._tracing.span(span), measure_latency("query_enrichment"):
-            result = self._enrich(request)
+            result = await self._enrich(request)
         if result.plan.question != request.plan.question:
             raise EnrichmentOutputError(
                 technique=self.name, reason="an enricher never changes the original question"
@@ -38,7 +38,7 @@ class QueryEnricher(ModelBackedComponent):
         return result
 
     @abstractmethod
-    def _enrich(self, request: EnrichmentRequest) -> EnrichmentResult: ...
+    async def _enrich(self, request: EnrichmentRequest) -> EnrichmentResult: ...
 
 
 class LanguageModelEnricher(QueryEnricher):

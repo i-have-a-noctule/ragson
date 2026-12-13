@@ -18,7 +18,7 @@ POOL_PARAMETERS: dict[str, dict[str, object]] = {
 
 
 @pytest.fixture
-def harness(tmp_path) -> TestHarness:
+async def harness(tmp_path) -> TestHarness:
     bundle = tmp_path / DEMO_KNOWLEDGE_BASE_ID
     write_demo_bundle(bundle)
     for number in range(COPY_COUNT):
@@ -26,17 +26,17 @@ def harness(tmp_path) -> TestHarness:
             f"---\ntype: concept\ntitle: Vacation\n---\n\n{POLICY}\n", encoding="utf-8"
         )
     demo_harness = build_harness(tmp_path)
-    demo_harness.pipeline().ingest(IngestionRequest(knowledge_base_id=DEMO_KNOWLEDGE_BASE_ID))
+    await demo_harness.pipeline().ingest(IngestionRequest(knowledge_base_id=DEMO_KNOWLEDGE_BASE_ID))
     return demo_harness
 
 
-def ask(harness: TestHarness, strategy: str, diversity: float) -> RAGResult:
+async def ask(harness: TestHarness, strategy: str, diversity: float) -> RAGResult:
     parameters = {
         "top_k": TOP_K,
         "passage_diversity": diversity,
         **POOL_PARAMETERS[strategy],
     }
-    return harness.execute(
+    return await harness.execute(
         RAGQuery(
             query="How many vacation days do employees get?",
             strategy=strategy,
@@ -47,9 +47,9 @@ def ask(harness: TestHarness, strategy: str, diversity: float) -> RAGResult:
 
 
 @pytest.mark.parametrize("strategy", POOL_PARAMETERS)
-def test_every_ranking_architecture_moves_copies_under_the_cut(harness, strategy):
-    plain = ask(harness, strategy, 0.0)
-    diverse = ask(harness, strategy, 0.9)
+async def test_every_ranking_architecture_moves_copies_under_the_cut(harness, strategy):
+    plain = await ask(harness, strategy, 0.0)
+    diverse = await ask(harness, strategy, 0.9)
 
     assert [chunk.text for chunk in plain.chunks] == [POLICY] * TOP_K
     assert len({chunk.text for chunk in diverse.chunks}) == TOP_K
@@ -61,9 +61,9 @@ def test_every_ranking_architecture_moves_copies_under_the_cut(harness, strategy
     assert {drop.reason for drop in stage.dropped} == {"cut_by_top_k"}
 
 
-def test_the_pool_grows_only_with_the_setting(harness):
-    assert retrieved_count(ask(harness, "simple", 0.0)) == TOP_K
-    assert retrieved_count(ask(harness, "simple", 0.3)) == TOP_K * 4
+async def test_the_pool_grows_only_with_the_setting(harness):
+    assert retrieved_count(await ask(harness, "simple", 0.0)) == TOP_K
+    assert retrieved_count(await ask(harness, "simple", 0.3)) == TOP_K * 4
 
 
 def retrieved_count(result: RAGResult) -> int:

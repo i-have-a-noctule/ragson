@@ -56,3 +56,9 @@ def configure_litellm_runtime(config: LiteLLMRuntimeConfig) -> None:
 def get_litellm() -> ModuleType:
     configure_litellm_runtime(LiteLLMRuntimeConfig())
     return importlib.import_module(LITELLM_MODULE_NAME)
+
+
+async def close_litellm_clients() -> None:
+    """Closes the HTTP clients that LiteLLM keeps for its async calls, once per process."""
+    if _RuntimeState.configured:
+        await get_litellm().close_litellm_async_clients()

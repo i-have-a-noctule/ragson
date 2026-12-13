@@ -1,9 +1,9 @@
 import asyncio
-from functools import partial
 from operator import itemgetter
 
 from fastapi import APIRouter, Body, Depends, Query, Response, status
 
+from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_server.api.batch_deletion import BatchDeletion
 from ragson_server.api.dependencies import (
     ensure_knowledge_bases_ready_or_http,
@@ -27,6 +27,7 @@ from ragson_server.api.experiments.schemas import (
 )
 from ragson_server.api.schemas import BatchDeleteResult
 from ragson_server.api.testsets.dependencies import get_testset_service
+from ragson_server.application.connections.client_leases import ClientLeases
 from ragson_server.application.evaluators.service import EvaluatorLibraryService
 from ragson_server.application.experiment_reports.schemas import (
     DuelReport,
@@ -41,7 +42,7 @@ from ragson_server.application.infrastructure.resolution import InfrastructureRe
 from ragson_server.application.jobs.audit import run_audit, without_audits
 from ragson_server.application.jobs.contenders import ensure_tool_calling
 from ragson_server.application.jobs.registry import JobRegistry
-from ragson_server.application.jobs.runtime import ExperimentRuntime
+from ragson_server.application.jobs.runtime import ConnectionGates
 from ragson_server.application.jobs.schemas import (
     ContenderExecution,
     ExecutionForSelections,
@@ -53,7 +54,9 @@ from ragson_server.application.jobs.schemas import (
 )
 from ragson_server.application.jobs.service import (
     build_experiment_comparison,
+    cancel_experiment,
     delete_experiment,
+    experiment_snapshot,
     list_experiment_summaries,
     load_experiment,
     rename_experiment,
@@ -64,7 +67,8 @@ from ragson_server.application.judge_prompts.service import JudgePromptService
 from ragson_server.application.providers.call_settings import ModelCallSettingsService
 from ragson_server.application.testsets.service import TestsetService
 from ragson_server.composition import (
-    get_experiment_runtime,
+    get_client_leases,
+    get_connection_gates,
     get_experiment_store,
     get_experiments_registry,
     get_infrastructure_resolver,
@@ -92,8 +96,9 @@ async def submit_experiment(
     testsets: TestsetService = Depends(get_testset_service),
     store: ExperimentStore = Depends(get_experiment_store),
     resolver: InfrastructureResolver = Depends(get_infrastructure_resolver),
+    leases: ClientLeases = Depends(get_client_leases),
 ) -> ExperimentSubmission:
-    ensure_strategies_available_or_http(
+    await ensure_strategies_available_or_http(
         [contender_execution.contender.strategy for contender_execution in execution.contenders],
         resolver,
     )
@@ -116,16 +121,13 @@ async def submit_experiment(
         for contender_execution in execution.contenders
     }
     readiness_checks = [
-        asyncio.to_thread(
-            partial(
-                ensure_knowledge_bases_ready_or_http,
-                vector_store_name=_vector_store_name_of(contender_execution),
-            ),
+        ensure_knowledge_bases_ready_or_http(
             [request.knowledge_base_id],
             settings,
             contender_execution.components.vector_store,
             embedding_model_name,
             [index_id],
+            vector_store_name=_vector_store_name_of(contender_execution),
         )
         for (embedding_model_name, index_id, _), contender_execution in sorted(
             required_indexes.items(), key=itemgetter(0)
@@ -136,7 +138,7 @@ async def submit_experiment(
         if isinstance(readiness, BaseException):
             raise readiness
     with experiment_errors_to_http():
-        testset = await asyncio.to_thread(testsets.get_testset, request.testset_id)
+        testset = await testsets.get_testset(request.testset_id)
         experiment = submit_experiment_job(
             experiments_registry,
             request,
@@ -144,6 +146,7 @@ async def submit_experiment(
             knowledge_bases_directory=settings.knowledge_bases_directory,
             execution=execution,
             store=store,
+            leases=leases,
         )
     return _submission(experiment)
 
@@ -157,6 +160,12 @@ def _vector_store_name_of(contender_execution: ContenderExecution) -> str | None
     )
 
 
+async def _experiment_response(experiment: Experiment) -> Response:
+    """A large experiment takes a tenth of a second to validate and write, so a pool does it."""
+    payload = await run_blocking(BlockingPool.FILES_AND_CPU, experiment.model_dump_json)
+    return Response(content=payload, media_type="application/json")
+
+
 def _submission(experiment: Experiment) -> ExperimentSubmission:
     return ExperimentSubmission(
         experiment_id=experiment.experiment_id,
@@ -167,13 +176,13 @@ def _submission(experiment: Experiment) -> ExperimentSubmission:
 
 
 @router.get("", response_model=list[ExperimentSummary])
-def list_experiments(
+async def list_experiments(
     limit: int = Query(default=DEFAULT_EXPERIMENT_PAGE_SIZE, ge=1, le=MAXIMUM_EXPERIMENT_PAGE_SIZE),
     experiments_registry: JobRegistry[Experiment] = Depends(get_experiments_registry),
     store: ExperimentStore = Depends(get_experiment_store),
 ) -> list[ExperimentSummary]:
     with experiment_errors_to_http():
-        return list_experiment_summaries(experiments_registry, store, limit)
+        return await list_experiment_summaries(experiments_registry, store, limit)
 
 
 @router.get("/execution-defaults", response_model=ExecutionDefaults)
@@ -190,7 +199,7 @@ def get_execution_defaults(
 
 
 @router.post("/batch-delete", response_model=BatchDeleteResult)
-def batch_delete_experiments(
+async def batch_delete_experiments(
     request: ExperimentBatchDeleteRequest,
     experiments_registry: JobRegistry[Experiment] = Depends(get_experiments_registry),
     store: ExperimentStore = Depends(get_experiment_store),
@@ -198,7 +207,7 @@ def batch_delete_experiments(
     batch = BatchDeletion()
     for experiment_id in request.experiment_ids:
         with batch.deleting(experiment_id), experiment_errors_to_http():
-            delete_experiment(experiments_registry, store, experiment_id)
+            await delete_experiment(experiments_registry, store, experiment_id)
     result = batch.result()
     logger.info(
         "experiments_batch_deleted",
@@ -209,47 +218,49 @@ def batch_delete_experiments(
 
 
 @router.get("/{experiment_id}", response_model=Experiment)
-def get_experiment(
-    experiment_id: str,
-    experiments_registry: JobRegistry[Experiment] = Depends(get_experiments_registry),
-    store: ExperimentStore = Depends(get_experiment_store),
-) -> Experiment:
-    with experiment_errors_to_http():
-        return without_audits(load_experiment(experiments_registry, store, experiment_id))
-
-
-@router.patch("/{experiment_id}", response_model=Experiment)
-def update_experiment(
-    experiment_id: str,
-    rename: ExperimentRename,
-    experiments_registry: JobRegistry[Experiment] = Depends(get_experiments_registry),
-    store: ExperimentStore = Depends(get_experiment_store),
-) -> Experiment:
-    with experiment_errors_to_http():
-        return rename_experiment(experiments_registry, store, experiment_id, rename.name)
-
-
-@router.delete("/{experiment_id}", status_code=status.HTTP_204_NO_CONTENT)
-def remove_experiment(
+async def get_experiment(
     experiment_id: str,
     experiments_registry: JobRegistry[Experiment] = Depends(get_experiments_registry),
     store: ExperimentStore = Depends(get_experiment_store),
 ) -> Response:
     with experiment_errors_to_http():
-        delete_experiment(experiments_registry, store, experiment_id)
+        experiment = await load_experiment(experiments_registry, store, experiment_id)
+    return await _experiment_response(without_audits(experiment))
+
+
+@router.patch("/{experiment_id}", response_model=Experiment)
+async def update_experiment(
+    experiment_id: str,
+    rename: ExperimentRename,
+    experiments_registry: JobRegistry[Experiment] = Depends(get_experiments_registry),
+    store: ExperimentStore = Depends(get_experiment_store),
+) -> Response:
+    with experiment_errors_to_http():
+        renamed = await rename_experiment(experiments_registry, store, experiment_id, rename.name)
+    return await _experiment_response(experiment_snapshot(renamed))
+
+
+@router.delete("/{experiment_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def remove_experiment(
+    experiment_id: str,
+    experiments_registry: JobRegistry[Experiment] = Depends(get_experiments_registry),
+    store: ExperimentStore = Depends(get_experiment_store),
+) -> Response:
+    with experiment_errors_to_http():
+        await delete_experiment(experiments_registry, store, experiment_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/{experiment_id}/comparison", response_model=ExperimentComparison)
-def compare_experiment(
+async def compare_experiment(
     experiment_id: str,
     baseline_experiment_id: str = Query(min_length=1),
     experiments_registry: JobRegistry[Experiment] = Depends(get_experiments_registry),
     store: ExperimentStore = Depends(get_experiment_store),
 ) -> ExperimentComparison:
     with experiment_errors_to_http():
-        comparison = load_experiment(experiments_registry, store, experiment_id)
-        baseline = load_experiment(experiments_registry, store, baseline_experiment_id)
+        comparison = await load_experiment(experiments_registry, store, experiment_id)
+        baseline = await load_experiment(experiments_registry, store, baseline_experiment_id)
     return build_experiment_comparison(baseline, comparison)
 
 
@@ -263,36 +274,44 @@ async def rescore_experiment(
     experiments_registry: JobRegistry[Experiment] = Depends(get_experiments_registry),
     store: ExperimentStore = Depends(get_experiment_store),
     execution_for: ExecutionForSelections = Depends(get_execution_for_selections),
-    runtime: ExperimentRuntime = Depends(get_experiment_runtime),
+    connection_gates: ConnectionGates = Depends(get_connection_gates),
+    leases: ClientLeases = Depends(get_client_leases),
     evaluator_library: EvaluatorLibraryService = Depends(get_evaluator_library),
     judge_prompts: JudgePromptService = Depends(get_judge_prompts),
     rescore: RescoreRequest | None = Body(default=None),
 ) -> ExperimentSubmission:
     with experiment_errors_to_http():
-        experiment = await asyncio.to_thread(
-            load_experiment, experiments_registry, store, experiment_id
-        )
+        experiment = await load_experiment(experiments_registry, store, experiment_id)
     with planning_errors_to_http():
         evaluators = (
             None
             if rescore is None or rescore.evaluators is None
-            else await asyncio.to_thread(
-                partial(evaluator_library.resolve, rescore.evaluators, kept=experiment.evaluators)
-            )
+            else await evaluator_library.resolve(rescore.evaluators, kept=experiment.evaluators)
         )
-    edited_judge_prompts = await asyncio.to_thread(judge_prompts.edited)
+    edited_judge_prompts = await judge_prompts.edited()
     with experiment_errors_to_http():
-        rescoring = submit_rescore_job(
+        rescoring = await submit_rescore_job(
             experiment,
             evaluators=evaluators,
             scoring=None if rescore is None else rescore.scoring,
             judge_prompts=edited_judge_prompts,
             execution_for=execution_for,
-            runtime=runtime,
+            connection_gates=connection_gates,
             experiments_registry=experiments_registry,
             store=store,
+            leases=leases,
         )
     return _submission(rescoring)
+
+
+@router.post("/{experiment_id}/cancel", response_model=ExperimentSubmission)
+async def cancel_running_experiment(
+    experiment_id: str,
+    experiments_registry: JobRegistry[Experiment] = Depends(get_experiments_registry),
+    store: ExperimentStore = Depends(get_experiment_store),
+) -> ExperimentSubmission:
+    with experiment_errors_to_http():
+        return _submission(await cancel_experiment(experiments_registry, store, experiment_id))
 
 
 @router.get("/{experiment_id}/report", response_model=ExperimentReport)
@@ -303,10 +322,10 @@ async def get_experiment_report(
     store: ExperimentStore = Depends(get_experiment_store),
 ) -> ExperimentReport:
     with experiment_errors_to_http():
-        experiment = await asyncio.to_thread(
-            load_experiment, experiments_registry, store, experiment_id
+        experiment = await load_experiment(experiments_registry, store, experiment_id)
+        return await run_blocking(
+            BlockingPool.FILES_AND_CPU, build_experiment_report, experiment, tie_break=tie_break
         )
-        return await asyncio.to_thread(build_experiment_report, experiment, tie_break=tie_break)
 
 
 @router.get("/{experiment_id}/duel", response_model=DuelReport)
@@ -319,10 +338,9 @@ async def get_experiment_duel(
     store: ExperimentStore = Depends(get_experiment_store),
 ) -> DuelReport:
     with experiment_errors_to_http():
-        experiment = await asyncio.to_thread(
-            load_experiment, experiments_registry, store, experiment_id
-        )
-        return await asyncio.to_thread(
+        experiment = await load_experiment(experiments_registry, store, experiment_id)
+        return await run_blocking(
+            BlockingPool.FILES_AND_CPU,
             build_duel_report,
             experiment,
             first_contender_id=first_contender_id,
@@ -340,7 +358,5 @@ async def get_run_audit(
     store: ExperimentStore = Depends(get_experiment_store),
 ) -> RunAudit:
     with experiment_errors_to_http():
-        experiment = await asyncio.to_thread(
-            load_experiment, experiments_registry, store, experiment_id
-        )
+        experiment = await load_experiment(experiments_registry, store, experiment_id)
         return run_audit(experiment, case_id, contender_id)

@@ -63,9 +63,9 @@ class DecisionReranker(Reranker):
         return self._decision_model.model_name
 
     @override
-    def _score(self, request: RerankRequest) -> PassageScoring:
+    async def _score(self, request: RerankRequest) -> PassageScoring:
         try:
-            decision = self._decision_model.decide(
+            decision = await self._decision_model.decide(
                 rerank_decision_request(request.query, request.chunks)
             )
         except DecisionFailedError as error:

@@ -39,7 +39,7 @@ async def test_a_building_index_lists_its_progress():
     )
     registry.track(build, wait_until(release))
 
-    [index] = index_service.list_indexes(
+    [index] = await index_service.list_indexes(
         DEMO_KNOWLEDGE_BASE_ID, fake_vector_store_target(), FAKE_EMBEDDINGS_MODEL_NAME, registry
     )
     release.set()
@@ -48,7 +48,7 @@ async def test_a_building_index_lists_its_progress():
     assert index.progress == ProgressUpdate(step=INGESTION_STEP_EMBEDDING, done=340, total=1200)
 
 
-def test_an_index_build_reports_chunk_counts_and_clears_them_when_ready(tmp_path, mocker):
+async def test_an_index_build_reports_chunk_counts_and_clears_them_when_ready(tmp_path, mocker):
     recorded = mocker.patch.object(
         index_service,
         "_record_build_progress",

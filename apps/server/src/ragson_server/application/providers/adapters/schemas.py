@@ -1,5 +1,7 @@
 from dataclasses import dataclass
 
+import httpx
+
 from ragson_sdk.core.call_attempts import CallAttempts
 from ragson_server.application.providers.schemas import OpenRouterCatalog, VercelAIGatewayCatalog
 from ragson_server.config import Settings
@@ -17,6 +19,7 @@ class ProviderBuildDependencies:
     settings: Settings
     local_models: LocalModelManager
     call_attempts: CallAttempts
+    http_client: httpx.AsyncClient
 
 
 @dataclass(frozen=True, slots=True)
@@ -33,6 +36,7 @@ class ModelListingRequest:
     local_models: LocalModelManager
     settings: Settings
     catalogs: ProviderCatalogs
+    http_client: httpx.AsyncClient
 
     @property
     def spec(self) -> ProviderTypeSpec:

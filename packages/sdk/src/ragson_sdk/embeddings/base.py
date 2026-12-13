@@ -33,7 +33,7 @@ class EmbeddingModel(ModelBackedComponent):
         self._batch_size = batch_size
 
     @final
-    def embed(self, request: EmbeddingRequest) -> EmbeddingResult:
+    async def embed(self, request: EmbeddingRequest) -> EmbeddingResult:
         span = SpanRequest(
             name=self.span_name("embed"),
             input=clip_texts(request.texts),
@@ -46,7 +46,7 @@ class EmbeddingModel(ModelBackedComponent):
         )
         with self._tracing.span(span) as observation:
             batches = [
-                self._embed_batch(batch, request.input_type)
+                await self._embed_batch(batch, request.input_type)
                 for batch in batched(request.texts, self._batch_size)
             ]
             vectors = tuple(vector for batch in batches for vector in batch.vectors)
@@ -65,7 +65,7 @@ class EmbeddingModel(ModelBackedComponent):
         return False
 
     @final
-    def embed_passages(self, request: PassagesEmbeddingRequest) -> EmbeddingResult:
+    async def embed_passages(self, request: PassagesEmbeddingRequest) -> EmbeddingResult:
         """One vector per passage, each pooled from a reading of the whole document."""
         if not self.supports_late_chunking:
             raise LateChunkingUnsupportedError(model_name=self.model_name)
@@ -78,7 +78,7 @@ class EmbeddingModel(ModelBackedComponent):
             },
         )
         with self._tracing.span(span) as observation:
-            batch = self._embed_passages(request.passages)
+            batch = await self._embed_passages(request.passages)
             _ensure_one_vector_per_text(request.passages, batch.vectors)
             dimensions = uniform_dimensions(batch.vectors)
             observation.update(
@@ -88,11 +88,11 @@ class EmbeddingModel(ModelBackedComponent):
             )
             return EmbeddingResult(vectors=batch.vectors, dimensions=dimensions, usage=batch.usage)
 
-    def _embed_passages(self, passages: tuple[str, ...]) -> EmbeddingBatch:
+    async def _embed_passages(self, passages: tuple[str, ...]) -> EmbeddingBatch:
         raise LateChunkingUnsupportedError(model_name=self.model_name)
 
     @abstractmethod
-    def _embed_batch(
+    async def _embed_batch(
         self, texts: tuple[str, ...], input_type: EmbeddingInputType
     ) -> EmbeddingBatch: ...
 

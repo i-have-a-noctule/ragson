@@ -71,7 +71,7 @@ def test_only_a_parent_reaches_the_prompt_whole():
     )
 
 
-def harness_with(tmp_path, chunking: ChunkingConfig) -> TestHarness:
+async def harness_with(tmp_path, chunking: ChunkingConfig) -> TestHarness:
     bundle = tmp_path / DEMO_KNOWLEDGE_BASE_ID
     write_demo_bundle(bundle)
     paragraphs = [
@@ -84,14 +84,14 @@ def harness_with(tmp_path, chunking: ChunkingConfig) -> TestHarness:
         "---\ntype: concept\ntitle: Policies\n---\n\n" + "\n\n".join(paragraphs), encoding="utf-8"
     )
     harness = build_harness(tmp_path)
-    harness.pipeline().ingest(
+    await harness.pipeline().ingest(
         IngestionRequest(knowledge_base_id=DEMO_KNOWLEDGE_BASE_ID, chunking=chunking)
     )
     return harness
 
 
-def ask(harness: TestHarness, strategy: str, **parameters: object) -> RAGResult:
-    return harness.execute(
+async def ask(harness: TestHarness, strategy: str, **parameters: object) -> RAGResult:
+    return await harness.execute(
         RAGQuery(
             query="Rule 3 of the vacation policy",
             strategy=strategy,
@@ -104,8 +104,8 @@ def ask(harness: TestHarness, strategy: str, **parameters: object) -> RAGResult:
 
 
 @pytest.mark.parametrize("strategy", ["simple", "hybrid_bm25"])
-def test_a_parent_index_gives_top_k_different_parents(tmp_path, strategy):
-    result = ask(harness_with(tmp_path, FAMILIES), strategy)
+async def test_a_parent_index_gives_top_k_different_parents(tmp_path, strategy):
+    result = await ask(await harness_with(tmp_path, FAMILIES), strategy)
 
     assert len({chunk.text for chunk in result.chunks}) == TOP_K
     assert all(chunk.signals.matched_text in chunk.text for chunk in result.chunks)
@@ -114,8 +114,8 @@ def test_a_parent_index_gives_top_k_different_parents(tmp_path, strategy):
     assert "same_parent" in drops
 
 
-def test_an_index_without_parents_still_retrieves_only_top_k(tmp_path):
-    result = ask(harness_with(tmp_path, RecursiveChunking()), "simple")
+async def test_an_index_without_parents_still_retrieves_only_top_k(tmp_path):
+    result = await ask(await harness_with(tmp_path, RecursiveChunking()), "simple")
 
     retrieval = next(stage for stage in result.audit if stage.kind == "retrieve")
     assert len(retrieval.passages) == TOP_K
@@ -123,8 +123,8 @@ def test_an_index_without_parents_still_retrieves_only_top_k(tmp_path):
     assert all(chunk.signals.matched_text is None for chunk in result.chunks)
 
 
-def test_two_searches_of_the_answer_model_keep_each_parent_once(tmp_path):
-    harness = harness_with(tmp_path, FAMILIES)
+async def test_two_searches_of_the_answer_model_keep_each_parent_once(tmp_path):
+    harness = await harness_with(tmp_path, FAMILIES)
     harness.language_model.tool_script = [
         CompletionResult(
             content="",
@@ -138,7 +138,7 @@ def test_two_searches_of_the_answer_model_keep_each_parent_once(tmp_path):
         )
     ]
 
-    result = ask(harness, "simple", context_delivery="search_tool")
+    result = await ask(harness, "simple", context_delivery="search_tool")
 
     assert len(result.chunks) >= TOP_K
     assert len({chunk.text for chunk in result.chunks}) == len(result.chunks)

@@ -1,3 +1,4 @@
+import httpx
 from fastapi import APIRouter, BackgroundTasks, Depends, Response, status
 
 from ragson_server.api.batch_deletion import BatchDeletion
@@ -48,6 +49,7 @@ from ragson_server.application.providers.vercel_ai_gateway_catalog import (
 )
 from ragson_server.composition import (
     get_generation_settings_service,
+    get_http_client,
     get_local_model_downloads,
     get_local_model_manager,
     get_model_call_settings_service,
@@ -80,22 +82,22 @@ def get_provider_catalog(
 
 
 @router.get("/connections", response_model=list[ProviderConnectionView])
-def list_provider_connections(
+async def list_provider_connections(
     connections: ProviderConnectionService = Depends(get_provider_connection_service),
 ) -> list[ProviderConnectionView]:
     with provider_errors_to_http():
-        return list(connections.list_connections())
+        return list(await connections.list_connections())
 
 
 @router.post("/connections/batch-delete", response_model=BatchDeleteResult)
-def batch_delete_provider_connections(
+async def batch_delete_provider_connections(
     request: ConnectionBatchDeleteRequest,
     connections: ProviderConnectionService = Depends(get_provider_connection_service),
 ) -> BatchDeleteResult:
     batch = BatchDeletion()
     for connection_id in request.connection_ids:
         with batch.deleting(connection_id), provider_errors_to_http():
-            connections.delete_connection(connection_id)
+            await connections.delete_connection(connection_id)
     result = batch.result()
     logger.info(
         "provider_connections_batch_deleted",
@@ -106,12 +108,12 @@ def batch_delete_provider_connections(
 
 
 @router.get("/connections/{connection_id}", response_model=ProviderConnectionView)
-def get_provider_connection(
+async def get_provider_connection(
     connection_id: str,
     connections: ProviderConnectionService = Depends(get_provider_connection_service),
 ) -> ProviderConnectionView:
     with provider_errors_to_http():
-        return connections.connection_view(connection_id)
+        return await connections.connection_view(connection_id)
 
 
 @router.post(
@@ -119,14 +121,14 @@ def get_provider_connection(
     status_code=status.HTTP_201_CREATED,
     response_model=ProviderConnectionView,
 )
-def create_provider_connection(
+async def create_provider_connection(
     request: CreateProviderConnectionRequest,
     background_tasks: BackgroundTasks,
     connections: ProviderConnectionService = Depends(get_provider_connection_service),
     factory: ProviderFactory = Depends(get_provider_factory),
 ) -> ProviderConnectionView:
     with provider_errors_to_http():
-        created = connections.create_connection(request.draft)
+        created = await connections.create_connection(request.draft)
     background_tasks.add_task(
         run_and_store_connection_test,
         created.connection_id,
@@ -140,7 +142,7 @@ def create_provider_connection(
     "/connections/{connection_id}",
     response_model=ProviderConnectionView,
 )
-def update_provider_connection(
+async def update_provider_connection(
     connection_id: str,
     request: UpdateProviderConnectionRequest,
     background_tasks: BackgroundTasks,
@@ -148,7 +150,7 @@ def update_provider_connection(
     factory: ProviderFactory = Depends(get_provider_factory),
 ) -> ProviderConnectionView:
     with provider_errors_to_http():
-        updated = connections.update_connection(connection_id, request.patch)
+        updated = await connections.update_connection(connection_id, request.patch)
     if request.patch.changes_credentials_or_capabilities:
         background_tasks.add_task(
             run_and_store_connection_test, connection_id, connections=connections, factory=factory
@@ -160,43 +162,43 @@ def update_provider_connection(
     "/connections/{connection_id}",
     status_code=status.HTTP_204_NO_CONTENT,
 )
-def delete_provider_connection(
+async def delete_provider_connection(
     connection_id: str,
     connections: ProviderConnectionService = Depends(get_provider_connection_service),
 ) -> Response:
     with provider_errors_to_http():
-        connections.delete_connection(connection_id)
+        await connections.delete_connection(connection_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post("/connections/draft-test", response_model=ConnectionStatus)
-def run_draft_provider_connection_test(
+async def run_draft_provider_connection_test(
     request: DraftConnectionTestRequest,
     connections: ProviderConnectionService = Depends(get_provider_connection_service),
     factory: ProviderFactory = Depends(get_provider_factory),
 ) -> ConnectionStatus:
     with provider_errors_to_http():
-        return run_draft_connection_test(request, connections=connections, factory=factory)
+        return await run_draft_connection_test(request, connections=connections, factory=factory)
 
 
 @router.post(
     "/connections/{connection_id}/test",
     response_model=ConnectionStatus,
 )
-def run_provider_connection_test(
+async def run_provider_connection_test(
     connection_id: str,
     request: ConnectionTestRequest,
     connections: ProviderConnectionService = Depends(get_provider_connection_service),
     factory: ProviderFactory = Depends(get_provider_factory),
 ) -> ConnectionStatus:
     with provider_errors_to_http():
-        return run_connection_test(
+        return await run_connection_test(
             connection_id, request.models, connections=connections, factory=factory
         )
 
 
 @router.get("/connections/{connection_id}/models", response_model=list[ProviderModelOption])
-def list_provider_connection_models(
+async def list_provider_connection_models(
     connection_id: str,
     capability: ProviderCapability,
     *,
@@ -208,9 +210,10 @@ def list_provider_connection_models(
     vercel_ai_gateway_catalog_cache: VercelAIGatewayCatalogCache = Depends(
         get_vercel_ai_gateway_catalog_cache
     ),
+    http_client: httpx.AsyncClient = Depends(get_http_client),
 ) -> list[ProviderModelOption]:
     with provider_errors_to_http():
-        return list_connection_models(
+        return await list_connection_models(
             connection_id,
             capability,
             live=live,
@@ -219,54 +222,55 @@ def list_provider_connection_models(
             settings=settings,
             openrouter_catalog=openrouter_catalog.catalog(),
             vercel_ai_gateway_catalog_cache=vercel_ai_gateway_catalog_cache,
+            http_client=http_client,
         )
 
 
 @router.get("/defaults", response_model=RoleDefaultsView)
-def get_role_defaults(
+async def get_role_defaults(
     connections: ProviderConnectionService = Depends(get_provider_connection_service),
 ) -> RoleDefaultsView:
     with provider_errors_to_http():
-        return connections.role_defaults_view()
+        return await connections.role_defaults_view()
 
 
 @router.put("/defaults", response_model=RoleDefaultsView)
-def update_role_defaults(
+async def update_role_defaults(
     request: UpdateRoleDefaultsRequest,
     connections: ProviderConnectionService = Depends(get_provider_connection_service),
 ) -> RoleDefaultsView:
     with provider_errors_to_http():
-        return connections.update_role_defaults(request)
+        return await connections.update_role_defaults(request)
 
 
 @router.get("/call-settings", response_model=ModelCallSettings)
-def get_model_call_settings(
+async def get_model_call_settings(
     call_settings: ModelCallSettingsService = Depends(get_model_call_settings_service),
 ) -> ModelCallSettings:
-    return call_settings.settings_view()
+    return await call_settings.settings_view()
 
 
 @router.put("/call-settings", response_model=ModelCallSettings)
-def update_model_call_settings(
+async def update_model_call_settings(
     request: ModelCallSettingsUpdate,
     call_settings: ModelCallSettingsService = Depends(get_model_call_settings_service),
 ) -> ModelCallSettings:
-    return call_settings.update(request)
+    return await call_settings.update(request)
 
 
 @router.get("/default-temperatures", response_model=DefaultTemperatures)
-def get_default_temperatures(
+async def get_default_temperatures(
     generation_settings: GenerationSettingsService = Depends(get_generation_settings_service),
 ) -> DefaultTemperatures:
-    return generation_settings.default_temperatures()
+    return await generation_settings.default_temperatures()
 
 
 @router.put("/default-temperatures", response_model=DefaultTemperatures)
-def update_default_temperatures(
+async def update_default_temperatures(
     request: DefaultTemperatures,
     generation_settings: GenerationSettingsService = Depends(get_generation_settings_service),
 ) -> DefaultTemperatures:
-    return generation_settings.update(request)
+    return await generation_settings.update(request)
 
 
 @router.get("/local-models", response_model=list[LocalModelInfo])
@@ -310,7 +314,7 @@ async def download_local_model(
 
 
 @router.delete("/local-models", status_code=status.HTTP_204_NO_CONTENT)
-def remove_local_model(
+async def remove_local_model(
     model_id: str,
     connections: ProviderConnectionService = Depends(get_provider_connection_service),
     local_models: LocalModelManager = Depends(get_local_model_manager),
@@ -318,7 +322,7 @@ def remove_local_model(
     factory: ProviderFactory = Depends(get_provider_factory),
 ) -> Response:
     with provider_errors_to_http():
-        delete_local_model(
+        await delete_local_model(
             model_id,
             connections=connections,
             manager=local_models,

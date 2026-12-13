@@ -1,8 +1,8 @@
-import threading
 from collections.abc import Iterable, Sequence
 from pathlib import Path
 
 from ragson_sdk.chunks.schemas import KnowledgeBaseVocabulary, root_folder_of
+from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.knowledge.base import KnowledgeBaseLoader
 from ragson_sdk.knowledge.schemas import ConceptDoc, KnowledgeBaseSource
 
@@ -15,11 +15,15 @@ class KnowledgeBaseVocabularies:
     def __init__(self, *, loader: KnowledgeBaseLoader, knowledge_bases_directory: Path) -> None:
         self._loader = loader
         self._knowledge_bases_directory = knowledge_bases_directory
-        self._lock = threading.Lock()
         self._concepts_by_knowledge_base: dict[str, tuple[float, tuple[ConceptDoc, ...]]] = {}
 
-    def vocabulary(self, knowledge_base_ids: Sequence[str]) -> KnowledgeBaseVocabulary:
+    async def vocabulary(self, knowledge_base_ids: Sequence[str]) -> KnowledgeBaseVocabulary:
         """The types, tags, statuses, trust tiers and root folders the concepts really hold."""
+        return await run_blocking(
+            BlockingPool.FILES_AND_CPU, self._vocabulary_from_files, tuple(knowledge_base_ids)
+        )
+
+    def _vocabulary_from_files(self, knowledge_base_ids: Sequence[str]) -> KnowledgeBaseVocabulary:
         concepts = [
             concept
             for knowledge_base_id in knowledge_base_ids
@@ -38,15 +42,13 @@ class KnowledgeBaseVocabularies:
         if not knowledge_base_root.is_dir():
             return ()
         signature = _newest_change(knowledge_base_root)
-        with self._lock:
-            cached = self._concepts_by_knowledge_base.get(knowledge_base_id)
-            if cached is not None and cached[0] == signature:
-                return cached[1]
+        cached = self._concepts_by_knowledge_base.get(knowledge_base_id)
+        if cached is not None and cached[0] == signature:
+            return cached[1]
         concepts = self._loader.load(
             KnowledgeBaseSource(knowledge_base_id=knowledge_base_id, root=knowledge_base_root)
         ).concepts
-        with self._lock:
-            self._concepts_by_knowledge_base[knowledge_base_id] = (signature, concepts)
+        self._concepts_by_knowledge_base[knowledge_base_id] = (signature, concepts)
         return concepts
 
 

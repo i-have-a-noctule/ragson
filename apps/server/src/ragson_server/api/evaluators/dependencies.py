@@ -33,11 +33,11 @@ def get_judge_prompts(
     return JudgePromptService(store=app_database.judge_prompts)
 
 
-def get_default_custom_evaluator(
+async def get_default_custom_evaluator(
     resolver: ProviderSelectionResolver = Depends(get_provider_selection_resolver),
 ) -> CustomEvaluator | None:
     with provider_selection_errors_to_http():
-        return get_custom_evaluator(resolver.resolve_decision(None))
+        return await get_custom_evaluator(await resolver.resolve_decision(None))
 
 
 def get_evaluator_trial(

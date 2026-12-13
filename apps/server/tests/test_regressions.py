@@ -1,6 +1,5 @@
 import asyncio
 import math
-import time
 from collections.abc import Sequence
 from types import SimpleNamespace
 from typing import override
@@ -13,7 +12,6 @@ from ragson_sdk.reranking.schemas import RerankRequest, RerankStatus
 from ragson_sdk.testing.embeddings import FakeEmbeddingModel
 from ragson_sdk.testing.vector_stores import FakeVectorStore
 from ragson_sdk.vector_stores.schemas import VectorMatch, VectorQueryRequest
-from ragson_server.application.connections.client_cache import ClientCache
 from ragson_server.application.jobs.schemas import JobStatus
 from tests.conftest import build_harness
 from tests.test_jobs_registry import experiment_execution, experiment_request, submit
@@ -34,7 +32,7 @@ class RoundingVectorStore(FakeVectorStore):
         self._cosine_similarities = cosine_similarities
 
     @override
-    def _query(self, request: VectorQueryRequest) -> Sequence[VectorMatch]:
+    async def _query(self, request: VectorQueryRequest) -> Sequence[VectorMatch]:
         return [
             VectorMatch(
                 chunk=CHUNK.model_copy(update={"chunk_id": f"c{position}"}), cosine_similarity=value
@@ -43,17 +41,17 @@ class RoundingVectorStore(FakeVectorStore):
         ]
 
 
-def test_float32_rounding_and_nan_similarities_stay_in_the_unit_interval():
+async def test_float32_rounding_and_nan_similarities_stay_in_the_unit_interval():
     vector_store = RoundingVectorStore([1.0000001, -1.0000001, math.nan])
 
-    chunks = vector_store.query(VectorQueryRequest(collection="any", vector=(1.0,), top_k=3))
+    chunks = await vector_store.query(VectorQueryRequest(collection="any", vector=(1.0,), top_k=3))
 
     assert [chunk.score for chunk in chunks] == [1.0, 0.0, 0.0]
 
 
 class ExplodingEmbeddingModel(FakeEmbeddingModel):
     @override
-    def _embed_batch(self, texts, input_type):
+    async def _embed_batch(self, texts, input_type):
         raise ValueError("unexpected bug")
 
 
@@ -61,42 +59,27 @@ async def test_unexpected_error_still_settles_and_saves_the_experiment(tmp_path)
     harness = build_harness(tmp_path, embedding_model=ExplodingEmbeddingModel())
     request = experiment_request("simple")
 
-    experiment = submit(harness, request, experiment_execution(request, harness.batch_execution))
+    experiment = submit(
+        harness, request, await experiment_execution(request, await harness.batch_execution())
+    )
     for _ in range(200):
         if experiment.finished_at is not None:
             break
         await asyncio.sleep(0.01)
     for _ in range(200):
-        if harness.app_database.experiments.list_summaries(1):
+        if await harness.app_database.experiments.list_summaries(1):
             break
         await asyncio.sleep(0.01)
 
     assert experiment.status is JobStatus.FAILED
     assert experiment.finished_at is not None
-    (saved,) = harness.app_database.experiments.list_summaries(1)
+    (saved,) = await harness.app_database.experiments.list_summaries(1)
     assert saved.status == "failed"
 
 
-def test_evicted_clients_are_closed_after_the_grace_period():
-    closed: list[str] = []
-    cache: ClientCache[str, str] = ClientCache(
-        maximum_entries=1, retire=closed.append, retirement_grace_seconds=0.01
-    )
-    cache.get_or_build("first", lambda: "first-client")
-    cache.get_or_build("second", lambda: "second-client")
-    cache.evict(lambda key: key == "second")
-
-    deadline = time.monotonic() + 2
-    while len(closed) < 2 and time.monotonic() < deadline:
-        time.sleep(0.01)
-
-    assert sorted(closed) == ["first-client", "second-client"]
-    assert cache.clear() == ()
-
-
-def test_unreadable_provider_rerank_response_falls_back(mocker):
+async def test_unreadable_provider_rerank_response_falls_back(mocker):
     mocker.patch(
-        "litellm.rerank",
+        "litellm.arerank",
         return_value=SimpleNamespace(results=[{"index": 0, "relevance_score": None}]),
     )
     reranker = LiteLLMReranker(
@@ -108,14 +91,14 @@ def test_unreadable_provider_rerank_response_falls_back(mocker):
     )
     chunk = RetrievedChunk(**CHUNK.model_dump(), score=0.5)
 
-    result = reranker.rerank(RerankRequest(query="q", chunks=(chunk,), top_k=1))
+    result = await reranker.rerank(RerankRequest(query="q", chunks=(chunk,), top_k=1))
 
     assert result.status is RerankStatus.FALLBACK
 
 
-def test_provider_rerank_records_the_reported_cost(mocker):
+async def test_provider_rerank_records_the_reported_cost(mocker):
     mocker.patch(
-        "litellm.rerank",
+        "litellm.arerank",
         return_value=SimpleNamespace(
             results=[{"index": 0, "relevance_score": 0.8}],
             _hidden_params={"response_cost": 0.002},
@@ -130,7 +113,7 @@ def test_provider_rerank_records_the_reported_cost(mocker):
     )
     chunk = RetrievedChunk(**CHUNK.model_dump(), score=0.5)
 
-    result = reranker.rerank(RerankRequest(query="q", chunks=(chunk,), top_k=1))
+    result = await reranker.rerank(RerankRequest(query="q", chunks=(chunk,), top_k=1))
 
     assert result.status is RerankStatus.RERANKED
     assert result.usage.cost_usd == 0.002

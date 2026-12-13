@@ -93,7 +93,7 @@ class FakeProviderFactory:
     def __init__(self, language_model: FakeLanguageModel) -> None:
         self.language_model_for_key = language_model
 
-    def language_model(self, key):
+    async def language_model(self, key):
         return self.language_model_for_key
 
 
@@ -104,7 +104,7 @@ class ToolLessResolver(FakeProviderSelectionResolver):
 
 class FailingAuthenticationModel(FakeLanguageModel):
     @override
-    def _complete(self, request: CompletionRequest) -> CompletionResult:
+    async def _complete(self, request: CompletionRequest) -> CompletionResult:
         raise LanguageModelAuthenticationError("the API key was rejected")
 
 

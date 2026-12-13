@@ -63,34 +63,34 @@ def embedding_model(
     )
 
 
-def passage_vectors(
+async def passage_vectors(
     model: SentenceTransformersEmbeddingModel, *passages: str
 ) -> tuple[EmbeddingVector, ...]:
-    return model.embed_passages(PassagesEmbeddingRequest(passages=passages)).vectors
+    return (await model.embed_passages(PassagesEmbeddingRequest(passages=passages))).vectors
 
 
-def plain_vectors(
+async def plain_vectors(
     model: SentenceTransformersEmbeddingModel, *texts: str
 ) -> tuple[EmbeddingVector, ...]:
-    return model.embed(EmbeddingRequest(texts=texts, input_type="document")).vectors
+    return (await model.embed(EmbeddingRequest(texts=texts, input_type="document"))).vectors
 
 
 @pytest.mark.parametrize("document_prefix", [None, "passage: "])
-def test_a_document_with_one_passage_embeds_as_before(model_directory, document_prefix):
+async def test_a_document_with_one_passage_embeds_as_before(model_directory, document_prefix):
     model = embedding_model(model_directory, document_prefix=document_prefix)
 
-    (late,) = passage_vectors(model, "refund policy")
-    (plain,) = plain_vectors(model, "refund policy")
+    (late,) = await passage_vectors(model, "refund policy")
+    (plain,) = await plain_vectors(model, "refund policy")
 
     assert late == pytest.approx(plain, abs=0.001)
 
 
-def test_the_vector_of_a_passage_depends_on_its_document(model_directory):
+async def test_the_vector_of_a_passage_depends_on_its_document(model_directory):
     model = embedding_model(model_directory)
 
-    in_refunds = passage_vectors(model, "refund policy", "limit thirty days")
-    in_travel = passage_vectors(model, "travel hotel", "limit thirty days")
-    alone = plain_vectors(model, "limit thirty days")
+    in_refunds = await passage_vectors(model, "refund policy", "limit thirty days")
+    in_travel = await passage_vectors(model, "travel hotel", "limit thirty days")
+    alone = await plain_vectors(model, "limit thirty days")
 
     assert len(in_refunds) == 2
     assert {len(vector) for vector in in_refunds} == {HIDDEN_SIZE}
@@ -99,7 +99,7 @@ def test_the_vector_of_a_passage_depends_on_its_document(model_directory):
     assert in_refunds[1] != pytest.approx(alone[0], abs=0.001)
 
 
-def test_each_passage_is_the_mean_of_its_own_tokens(model_directory):
+async def test_each_passage_is_the_mean_of_its_own_tokens(model_directory):
     model = embedding_model(model_directory, document_prefix="passage: ")
     encoder = SentenceTransformer(str(model_directory), device="cpu")
     tokens = encoder.encode(
@@ -109,31 +109,31 @@ def test_each_passage_is_the_mean_of_its_own_tokens(model_directory):
     assert isinstance(tokens, torch.Tensor)
     expected = torch.nn.functional.normalize(tokens[3:5].mean(dim=0), dim=0).tolist()
 
-    first, _ = passage_vectors(model, "refund policy", "limit")
+    first, _ = await passage_vectors(model, "refund policy", "limit")
 
     assert first == pytest.approx(expected, abs=0.001)
 
 
-def test_a_long_document_is_read_in_windows_and_no_passage_is_lost(model_directory):
+async def test_a_long_document_is_read_in_windows_and_no_passage_is_lost(model_directory):
     model = embedding_model(model_directory)
     oversized = " ".join(["refund"] * (MAXIMUM_TOKENS * 2))
     passages = ("limit thirty days", "travel hotel", oversized, "policy", "days")
 
-    vectors = passage_vectors(model, *passages)
+    vectors = await passage_vectors(model, *passages)
 
     assert len(vectors) == len(passages)
-    assert vectors[2] == pytest.approx(plain_vectors(model, oversized)[0], abs=0.001)
+    assert vectors[2] == pytest.approx((await plain_vectors(model, oversized))[0], abs=0.001)
 
 
-def test_a_shift_between_tokens_and_vectors_is_an_error(model_directory, monkeypatch):
+async def test_a_shift_between_tokens_and_vectors_is_an_error(model_directory, monkeypatch):
     model = embedding_model(model_directory)
     monkeypatch.setattr(late_chunking, "_token_spans", lambda _model, _text: [])
 
     with pytest.raises(EmbeddingRequestError, match="0 tokens for"):
-        passage_vectors(model, "refund", "policy")
+        await passage_vectors(model, "refund", "policy")
 
 
-def test_a_model_without_mean_pooling_refuses(model_directory):
+async def test_a_model_without_mean_pooling_refuses(model_directory):
     request = PassagesEmbeddingRequest(passages=("refund",))
 
     for model in (
@@ -142,4 +142,4 @@ def test_a_model_without_mean_pooling_refuses(model_directory):
     ):
         assert not model.supports_late_chunking
         with pytest.raises(LateChunkingUnsupportedError, match="mean pooling"):
-            model.embed_passages(request)
+            await model.embed_passages(request)

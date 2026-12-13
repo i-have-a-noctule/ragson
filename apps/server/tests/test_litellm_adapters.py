@@ -47,8 +47,8 @@ def make_api_error() -> APIError:
     )
 
 
-def test_vendor_errors_are_wrapped_and_secrets_redacted(mocker):
-    mocker.patch("litellm.completion", side_effect=make_api_error())
+async def test_vendor_errors_are_wrapped_and_secrets_redacted(mocker):
+    mocker.patch("litellm.acompletion", side_effect=make_api_error())
     language_model = LiteLLMLanguageModel(
         call_arguments=CALL_ARGUMENTS,
         display_model_name="test-model",
@@ -56,10 +56,10 @@ def test_vendor_errors_are_wrapped_and_secrets_redacted(mocker):
     )
 
     with pytest.raises(LanguageModelRequestError, match="chat request failed") as raised:
-        language_model.complete(CompletionRequest(messages=(ChatMessage.user("hola"),)))
+        await language_model.complete(CompletionRequest(messages=(ChatMessage.user("hola"),)))
     assert SECRET_API_KEY not in str(raised.value)
 
-    mocker.patch("litellm.embedding", side_effect=make_api_error())
+    mocker.patch("litellm.aembedding", side_effect=make_api_error())
     embedding_model = LiteLLMEmbeddingModel(
         call_arguments=CALL_ARGUMENTS,
         display_model_name="test-model",
@@ -68,7 +68,7 @@ def test_vendor_errors_are_wrapped_and_secrets_redacted(mocker):
     )
 
     with pytest.raises(EmbeddingRequestError, match="embedding request failed"):
-        embedding_model.embed(EmbeddingRequest(texts=("texto",), input_type="document"))
+        await embedding_model.embed(EmbeddingRequest(texts=("texto",), input_type="document"))
 
 
 def completion_response() -> SimpleNamespace:
@@ -82,8 +82,8 @@ def completion_response() -> SimpleNamespace:
     )
 
 
-def test_tool_choice_is_forwarded_only_with_tools(mocker):
-    completion = mocker.patch("litellm.completion", return_value=completion_response())
+async def test_tool_choice_is_forwarded_only_with_tools(mocker):
+    completion = mocker.patch("litellm.acompletion", return_value=completion_response())
     language_model = LiteLLMLanguageModel(
         call_arguments=CALL_ARGUMENTS,
         display_model_name="test-model",
@@ -91,12 +91,12 @@ def test_tool_choice_is_forwarded_only_with_tools(mocker):
     )
     search_tool = ToolSpec(name="search", description="Search", parameters_schema={})
 
-    language_model.complete(
+    await language_model.complete(
         CompletionRequest(
             messages=(ChatMessage.user("hola"),), tools=(search_tool,), tool_choice="required"
         )
     )
-    language_model.complete(
+    await language_model.complete(
         CompletionRequest(messages=(ChatMessage.user("hola"),), tool_choice="required")
     )
 
@@ -114,9 +114,9 @@ def test_malformed_tool_arguments_raise_sdk_error():
         to_tool_call(sdk_tool_call)
 
 
-def test_embeddings_rejects_partial_vector_count(mocker):
+async def test_embeddings_rejects_partial_vector_count(mocker):
     mocker.patch(
-        "litellm.embedding",
+        "litellm.aembedding",
         return_value=SimpleNamespace(data=[{"index": 0, "embedding": [0.1, 0.2]}]),
     )
     embedding_model = LiteLLMEmbeddingModel(
@@ -127,7 +127,7 @@ def test_embeddings_rejects_partial_vector_count(mocker):
     )
 
     with pytest.raises(EmbeddingCountMismatchError, match="1 vectors"):
-        embedding_model.embed(
+        await embedding_model.embed(
             EmbeddingRequest(texts=("texto uno", "texto dos"), input_type="document")
         )
 
@@ -162,10 +162,10 @@ def make_rate_limit_error(retry_after: str) -> Exception:
     )
 
 
-def test_a_retry_waits_the_time_the_provider_asks_for(mocker):
-    sleep = mocker.patch("ragson_sdk.integrations.litellm.retries.time.sleep")
+async def test_a_retry_waits_the_time_the_provider_asks_for(mocker):
+    sleep = mocker.patch("ragson_sdk.integrations.litellm.retries.asyncio.sleep")
     mocker.patch(
-        "litellm.completion",
+        "litellm.acompletion",
         side_effect=[make_rate_limit_error("3"), completion_response()],
     )
     language_model = LiteLLMLanguageModel(
@@ -174,13 +174,13 @@ def test_a_retry_waits_the_time_the_provider_asks_for(mocker):
         call_attempts=CallAttempts.fixed(2),
     )
 
-    language_model.complete(CompletionRequest(messages=(ChatMessage.user("hola"),)))
+    await language_model.complete(CompletionRequest(messages=(ChatMessage.user("hola"),)))
 
     sleep.assert_called_once_with(3.0)
 
 
-def test_the_last_rate_limit_response_raises_a_rate_limit_error(mocker):
-    mocker.patch("litellm.completion", side_effect=make_rate_limit_error("1"))
+async def test_the_last_rate_limit_response_raises_a_rate_limit_error(mocker):
+    mocker.patch("litellm.acompletion", side_effect=make_rate_limit_error("1"))
     language_model = LiteLLMLanguageModel(
         call_arguments=CALL_ARGUMENTS,
         display_model_name="test-model",
@@ -188,14 +188,14 @@ def test_the_last_rate_limit_response_raises_a_rate_limit_error(mocker):
     )
 
     with pytest.raises(LanguageModelRateLimitError, match="rate limit") as raised:
-        language_model.complete(CompletionRequest(messages=(ChatMessage.user("hola"),)))
+        await language_model.complete(CompletionRequest(messages=(ChatMessage.user("hola"),)))
     assert isinstance(raised.value, LanguageModelRequestError)
     assert SECRET_API_KEY not in str(raised.value)
 
 
-def test_an_out_of_range_decision_probability_fails_the_judgment_not_the_case(mocker):
+async def test_an_out_of_range_decision_probability_fails_the_judgment_not_the_case(mocker):
     mocker.patch(
-        "litellm.systemone",
+        "litellm.asystemone",
         return_value=SimpleNamespace(
             answers={
                 "context_faithfulness": SimpleNamespace(type="noul", noul=1.4),
@@ -214,4 +214,4 @@ def test_an_out_of_range_decision_probability_fails_the_judgment_not_the_case(mo
     )
 
     with pytest.raises(AnswerJudgeError, match="invalid probability"):
-        judge.judge(AnswerJudgmentRequest(question="Q?", answer="A", context_texts=("C",)))
+        await judge.judge(AnswerJudgmentRequest(question="Q?", answer="A", context_texts=("C",)))

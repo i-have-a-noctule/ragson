@@ -1,6 +1,7 @@
+import asyncio
+import json
 import random
-import time
-from collections.abc import Iterator
+from collections.abc import AsyncGenerator
 from http import HTTPStatus
 from typing import ClassVar, override
 
@@ -8,6 +9,7 @@ import httpx
 from pydantic import BaseModel, SecretStr, ValidationError
 
 from ragson_sdk.core.backoff import response_wait_seconds
+from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.call_attempts import CallAttempts
 from ragson_sdk.core.redaction import redact_secrets
 from ragson_sdk.core.schemas import JsonObject, ModelUsage
@@ -40,7 +42,9 @@ from ragson_sdk.tracing.base import TracingRuntime
 
 OPENROUTER_API_BASE = "https://openrouter.ai/api/v1"
 BATCHES_PATH = "/batches"
-RESULTS_PAGE_SIZE = 1000
+# A row is one request of many texts, so a page of few rows still holds thousands of vectors.
+RESULTS_PAGE_SIZE = 32
+JSON_CONTENT_TYPE = "application/json"
 OPENROUTER_MAX_ITEMS_PER_BATCH = 50_000
 AUTHENTICATION_FAILURES = frozenset({HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN})
 
@@ -52,6 +56,7 @@ class OpenRouterEmbeddingBatchClient(EmbeddingBatchClient):
     def __init__(
         self,
         *,
+        http_client: httpx.AsyncClient,
         api_key: SecretStr,
         model: str,
         texts_per_request: int,
@@ -62,6 +67,7 @@ class OpenRouterEmbeddingBatchClient(EmbeddingBatchClient):
         tracing: TracingRuntime | None = None,
     ) -> None:
         super().__init__(tracing=tracing)
+        self._http_client = http_client
         self._api_key = api_key
         self._model = model
         self._texts_per_request = texts_per_request
@@ -76,20 +82,12 @@ class OpenRouterEmbeddingBatchClient(EmbeddingBatchClient):
         return self._model
 
     @override
-    def _submit(self, request: EmbeddingBatchSubmission) -> EmbeddingBatchHandle:
-        payload: JsonObject = {
-            "endpoint": EMBEDDINGS_ENDPOINT,
-            "model": self._model,
-            "completion_window": COMPLETION_WINDOW,
-            "requests": [
-                {"custom_id": custom_id, "body": body}
-                for custom_id, body in request_bodies(
-                    request.items, model=self._model, items_per_request=self._texts_per_request
-                )
-            ],
-        }
+    async def _submit(self, request: EmbeddingBatchSubmission) -> EmbeddingBatchHandle:
+        payload = await run_blocking(BlockingPool.FILES_AND_CPU, self._submit_payload, request)
         # One attempt only: a retry after a lost response can create a second paid batch.
-        response = self._send("POST", self._batches_url, json=payload, retries_failures=False)
+        response = await self._send(
+            "POST", self._batches_url, content=payload, retries_failures=False
+        )
         if response.status_code == HTTPStatus.TOO_MANY_REQUESTS:
             raise EmbeddingBatchRateLimitError(self._failure_message("submit", response))
         self._raise_for_failure("submit", response, failure_type=EmbeddingBatchRejectedError)
@@ -102,10 +100,24 @@ class OpenRouterEmbeddingBatchClient(EmbeddingBatchClient):
             items_per_request=self._texts_per_request,
         )
 
+    def _submit_payload(self, request: EmbeddingBatchSubmission) -> bytes:
+        payload: JsonObject = {
+            "endpoint": EMBEDDINGS_ENDPOINT,
+            "model": self._model,
+            "completion_window": COMPLETION_WINDOW,
+            "requests": [
+                {"custom_id": custom_id, "body": body}
+                for custom_id, body in request_bodies(
+                    request.items, model=self._model, items_per_request=self._texts_per_request
+                )
+            ],
+        }
+        return json.dumps(payload).encode()
+
     @override
-    def _poll(self, handle: EmbeddingBatchHandle) -> EmbeddingBatchStatus:
+    async def _poll(self, handle: EmbeddingBatchHandle) -> EmbeddingBatchStatus:
         item_count = len(handle.item_ids)
-        response = self._send("GET", self._batch_url(handle))
+        response = await self._send("GET", self._batch_url(handle))
         if response.status_code == HTTPStatus.GONE:
             return EmbeddingBatchStatus(
                 state="expired", total=item_count, reason="the batch results expired"
@@ -120,25 +132,35 @@ class OpenRouterEmbeddingBatchClient(EmbeddingBatchClient):
         )
 
     @override
-    def _outcome_pages(self, handle: EmbeddingBatchHandle) -> Iterator[EmbeddingBatchPage]:
+    async def _outcome_pages(
+        self, handle: EmbeddingBatchHandle
+    ) -> AsyncGenerator[EmbeddingBatchPage]:
         cursor: str | None = None
         has_more_pages = True
         while has_more_pages:
             params: dict[str, str | int] = {"limit": RESULTS_PAGE_SIZE}
             if cursor is not None:
                 params["cursor"] = cursor
-            response = self._send("GET", f"{self._batch_url(handle)}/results", params=params)
+            response = await self._send("GET", f"{self._batch_url(handle)}/results", params=params)
             self._raise_for_failure("results", response, failure_type=EmbeddingBatchFailedError)
-            page = self._parsed(
-                OpenRouterBatchResultsPage, response, failure_type=EmbeddingBatchFailedError
+            page, outcomes = await run_blocking(
+                BlockingPool.FILES_AND_CPU, self._read_page, handle, response
             )
-            yield read_rows(handle, page.data)
+            yield outcomes
             cursor = page.next_cursor
             has_more_pages = page.has_more and cursor is not None
 
+    def _read_page(
+        self, handle: EmbeddingBatchHandle, response: httpx.Response
+    ) -> tuple[OpenRouterBatchResultsPage, EmbeddingBatchPage]:
+        page = self._parsed(
+            OpenRouterBatchResultsPage, response, failure_type=EmbeddingBatchFailedError
+        )
+        return page, read_rows(handle, page.data)
+
     @override
-    def _usage(self, handle: EmbeddingBatchHandle, prompt_tokens: int) -> ModelUsage:
-        batch = self._batch(self._send("GET", self._batch_url(handle)))
+    async def _usage(self, handle: EmbeddingBatchHandle, prompt_tokens: int) -> ModelUsage:
+        batch = self._batch(await self._send("GET", self._batch_url(handle)))
         return ModelUsage(
             prompt_tokens=prompt_tokens, cost_usd=batch.usage.cost if batch.usage else None
         )
@@ -150,22 +172,22 @@ class OpenRouterEmbeddingBatchClient(EmbeddingBatchClient):
     def _batch_url(self, handle: EmbeddingBatchHandle) -> str:
         return f"{self._batches_url}/{handle.batch_id}"
 
-    def _send(
+    async def _send(
         self,
         method: str,
         url: str,
         *,
-        json: JsonObject | None = None,
+        content: bytes | None = None,
         params: dict[str, str | int] | None = None,
         retries_failures: bool = True,
     ) -> httpx.Response:
         jitter = random.Random(self._random_seed)
-        response = self._send_once(method, url, json=json, params=params)
+        response = await self._send_once(method, url, content=content, params=params)
         attempts = self._call_attempts.current() if retries_failures else 1
         for attempt in range(1, attempts):
             if response.is_success or not is_transient(response.status_code):
                 break
-            time.sleep(
+            await asyncio.sleep(
                 response_wait_seconds(
                     status_code=response.status_code,
                     headers=response.headers,
@@ -173,24 +195,27 @@ class OpenRouterEmbeddingBatchClient(EmbeddingBatchClient):
                     jitter=jitter,
                 )
             )
-            response = self._send_once(method, url, json=json, params=params)
+            response = await self._send_once(method, url, content=content, params=params)
         return response
 
-    def _send_once(
+    async def _send_once(
         self,
         method: str,
         url: str,
         *,
-        json: JsonObject | None,
+        content: bytes | None,
         params: dict[str, str | int] | None,
     ) -> httpx.Response:
         try:
-            return httpx.request(
+            return await self._http_client.request(
                 method,
                 url,
-                json=json,
+                content=content,
                 params=params,
-                headers={"Authorization": f"Bearer {self._api_key.get_secret_value()}"},
+                headers={
+                    "Authorization": f"Bearer {self._api_key.get_secret_value()}",
+                    "Content-Type": JSON_CONTENT_TYPE,
+                },
                 timeout=self._timeout_seconds,
             )
         except httpx.HTTPError as error:

@@ -1,6 +1,6 @@
 import json
-from collections.abc import Callable, Iterable, Iterator
-from contextlib import AbstractContextManager
+from collections.abc import AsyncGenerator, AsyncIterable, Awaitable, Callable
+from contextlib import AbstractContextManager, aclosing
 from functools import partial
 from typing import ClassVar, Literal, override
 
@@ -8,6 +8,7 @@ from openai.types import Batch
 from openai.types.batch import Errors
 from pydantic import ValidationError
 
+from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.call_attempts import CallAttempts
 from ragson_sdk.core.schemas import ModelUsage
 from ragson_sdk.embedding_batches.base import EmbeddingBatchClient
@@ -83,9 +84,7 @@ class LiteLLMEmbeddingBatchClient(EmbeddingBatchClient):
     def _provider_model(self) -> str:
         return self._call_arguments.model.removeprefix(f"{self._batch_provider}/")
 
-    @override
-    def _submit(self, request: EmbeddingBatchSubmission) -> EmbeddingBatchHandle:
-        litellm = get_litellm()
+    def _input_content(self, request: EmbeddingBatchSubmission) -> bytes:
         input_lines = [
             json.dumps(
                 {
@@ -101,6 +100,12 @@ class LiteLLMEmbeddingBatchClient(EmbeddingBatchClient):
                 items_per_request=self._texts_per_request,
             )
         ]
+        return "\n".join(input_lines).encode()
+
+    @override
+    async def _submit(self, request: EmbeddingBatchSubmission) -> EmbeddingBatchHandle:
+        litellm = get_litellm()
+        input_content = await run_blocking(BlockingPool.FILES_AND_CPU, self._input_content, request)
         with translated_litellm_errors(
             operation="embedding batch submit",
             secret_values=self._call_arguments.secret_values,
@@ -108,17 +113,19 @@ class LiteLLMEmbeddingBatchClient(EmbeddingBatchClient):
             rate_limit_error_type=EmbeddingBatchRateLimitError,
             authentication_error_type=EmbeddingBatchAuthenticationError,
         ):
-            input_file = self._with_retries(
+            input_file = await self._with_retries(
                 partial(
-                    litellm.create_file,
-                    file=(INPUT_FILE_NAME, "\n".join(input_lines).encode()),
+                    litellm.acreate_file,
+                    file=(INPUT_FILE_NAME, input_content),
                     purpose=INPUT_FILE_PURPOSE,
                     custom_llm_provider=self._batch_provider,
                     **self._call_arguments.keyword_arguments,
                 )
             )
-            # One attempt only: a retry after a lost response can create a second paid batch.
-            batch = litellm.create_batch(
+            # One attempt only: a retry after a lost response can create a second paid batch, and
+            # the OpenAI client retries twice by default.
+            batch = await litellm.acreate_batch(
+                max_retries=0,
                 completion_window=COMPLETION_WINDOW,
                 endpoint=EMBEDDINGS_ENDPOINT,
                 input_file_id=input_file.id,
@@ -135,8 +142,8 @@ class LiteLLMEmbeddingBatchClient(EmbeddingBatchClient):
         )
 
     @override
-    def _poll(self, handle: EmbeddingBatchHandle) -> EmbeddingBatchStatus:
-        batch = self._retrieve_batch(handle)
+    async def _poll(self, handle: EmbeddingBatchHandle) -> EmbeddingBatchStatus:
+        batch = await self._retrieve_batch(handle)
         item_count = len(handle.item_ids)
         completed_requests = batch.request_counts.completed if batch.request_counts else 0
         return EmbeddingBatchStatus(
@@ -147,48 +154,51 @@ class LiteLLMEmbeddingBatchClient(EmbeddingBatchClient):
         )
 
     @override
-    def _outcome_pages(self, handle: EmbeddingBatchHandle) -> Iterator[EmbeddingBatchPage]:
-        output_file_id = self._retrieve_batch(handle).output_file_id
+    async def _outcome_pages(
+        self, handle: EmbeddingBatchHandle
+    ) -> AsyncGenerator[EmbeddingBatchPage]:
+        output_file_id = (await self._retrieve_batch(handle)).output_file_id
         if output_file_id is None:
             return
         page_rows: list[ResultRow] = []
         page_vector_count = 0
-        for row in self._result_rows(output_file_id):
-            page_rows.append(row)
-            page_vector_count += _vector_count(row)
-            if page_vector_count >= RESULT_PAGE_VECTORS:
-                yield read_rows(handle, page_rows)
-                page_rows = []
-                page_vector_count = 0
+        async with aclosing(self._result_rows(output_file_id)) as rows:
+            async for row in rows:
+                page_rows.append(row)
+                page_vector_count += _vector_count(row)
+                if page_vector_count >= RESULT_PAGE_VECTORS:
+                    yield read_rows(handle, page_rows)
+                    page_rows = []
+                    page_vector_count = 0
         if page_rows:
             yield read_rows(handle, page_rows)
 
     @override
-    def _usage(self, handle: EmbeddingBatchHandle, prompt_tokens: int) -> ModelUsage:
+    async def _usage(self, handle: EmbeddingBatchHandle, prompt_tokens: int) -> ModelUsage:
         price_per_token = batch_input_cost_per_token(self._call_arguments.model)
         return ModelUsage(
             prompt_tokens=prompt_tokens,
             cost_usd=prompt_tokens * price_per_token if price_per_token is not None else None,
         )
 
-    def _retrieve_batch(self, handle: EmbeddingBatchHandle) -> Batch:
+    async def _retrieve_batch(self, handle: EmbeddingBatchHandle) -> Batch:
         litellm = get_litellm()
         with self._read_errors("embedding batch status"):
-            return self._with_retries(
+            return await self._with_retries(
                 partial(
-                    litellm.retrieve_batch,
+                    litellm.aretrieve_batch,
                     batch_id=handle.batch_id,
                     custom_llm_provider=self._batch_provider,
                     **self._call_arguments.keyword_arguments,
                 )
             )
 
-    def _result_rows(self, output_file_id: str) -> Iterator[ResultRow]:
+    async def _result_rows(self, output_file_id: str) -> AsyncGenerator[ResultRow]:
         litellm = get_litellm()
         with self._read_errors("embedding batch results"):
-            content = self._with_retries(
+            content = await self._with_retries(
                 partial(
-                    litellm.file_content,
+                    litellm.afile_content,
                     file_id=output_file_id,
                     custom_llm_provider=self._batch_provider,
                     stream=True,
@@ -196,14 +206,17 @@ class LiteLLMEmbeddingBatchClient(EmbeddingBatchClient):
                 )
             )
             # litellm streams OpenAI files; for Azure it returns the whole file instead.
-            byte_chunks = getattr(content, STREAM_ITERATOR_ATTRIBUTE, None) or (content.content,)
-            for line in _lines(byte_chunks):
-                try:
-                    yield ResultRow.model_validate_json(line)
-                except ValidationError as error:
-                    raise EmbeddingBatchFailedError(
-                        f"embedding batch results unreadable: {error}"
-                    ) from None
+            byte_chunks: AsyncGenerator[bytes] = getattr(
+                content, STREAM_ITERATOR_ATTRIBUTE, None
+            ) or _whole_file(content.content)
+            async with aclosing(byte_chunks), aclosing(_lines(byte_chunks)) as lines:
+                async for line in lines:
+                    try:
+                        yield ResultRow.model_validate_json(line)
+                    except ValidationError as error:
+                        raise EmbeddingBatchFailedError(
+                            f"embedding batch results unreadable: {error}"
+                        ) from None
 
     def _read_errors(self, operation: str) -> AbstractContextManager[None]:
         return translated_litellm_errors(
@@ -214,8 +227,8 @@ class LiteLLMEmbeddingBatchClient(EmbeddingBatchClient):
             authentication_error_type=EmbeddingBatchAuthenticationError,
         )
 
-    def _with_retries[ResultT](self, operation: Callable[[], ResultT]) -> ResultT:
-        return call_with_retries(
+    async def _with_retries[ResultT](self, operation: Callable[[], Awaitable[ResultT]]) -> ResultT:
+        return await call_with_retries(
             operation, call_attempts=self._call_attempts, random_seed=self._random_seed
         )
 
@@ -225,12 +238,18 @@ def _vector_count(row: ResultRow) -> int:
     return len(body.data) if body else 0
 
 
-def _lines(byte_chunks: Iterable[bytes]) -> Iterator[bytes]:
+async def _whole_file(content: bytes) -> AsyncGenerator[bytes]:
+    yield content
+
+
+async def _lines(byte_chunks: AsyncIterable[bytes]) -> AsyncGenerator[bytes]:
     pending = b""
-    for byte_chunk in byte_chunks:
+    async for byte_chunk in byte_chunks:
         pending += byte_chunk
         *complete_lines, pending = pending.split(LINE_SEPARATOR)
-        yield from (line for line in complete_lines if line.strip())
+        for line in complete_lines:
+            if line.strip():
+                yield line
     if pending.strip():
         yield pending
 

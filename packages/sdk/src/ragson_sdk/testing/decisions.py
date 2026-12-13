@@ -31,7 +31,7 @@ class FakeDecisionModel(DecisionModel):
         return FAKE_DECISION_MODEL_NAME
 
     @override
-    def _decide(self, request: DecisionRequest) -> DecisionResult:
+    async def _decide(self, request: DecisionRequest) -> DecisionResult:
         self.requests.append(request)
         if self._failure is not None:
             raise self._failure

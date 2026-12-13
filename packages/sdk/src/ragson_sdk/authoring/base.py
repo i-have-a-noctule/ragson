@@ -23,7 +23,7 @@ class BundleComposer(Component):
     name: ClassVar[BundleComposerName]
 
     @final
-    def compose(
+    async def compose(
         self, request: CompositionRequest, *, progress: ProgressListener = ignore_progress
     ) -> CompositionResult:
         if not request.files:
@@ -41,7 +41,7 @@ class BundleComposer(Component):
             },
         )
         with self._tracing.span(span) as observation:
-            composition = self._compose(canonical_request, progress)
+            composition = await self._compose(canonical_request, progress)
             observation.update(
                 ObservationUpdate(
                     metadata={
@@ -56,6 +56,6 @@ class BundleComposer(Component):
             return composition
 
     @abstractmethod
-    def _compose(
+    async def _compose(
         self, request: CompositionRequest, progress: ProgressListener
     ) -> CompositionResult: ...

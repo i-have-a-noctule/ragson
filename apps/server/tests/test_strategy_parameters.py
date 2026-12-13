@@ -78,7 +78,7 @@ def test_partial_overrides_keep_research_defaults_for_the_rest():
     assert parameter_set.parameters_of("simple") == StrategyParameterSet().parameters_of("simple")
 
 
-def test_a_stored_parameter_set_reads_back_with_every_strategy():
+async def test_a_stored_parameter_set_reads_back_with_every_strategy():
     stored = StrategyParameterSet.model_validate({"simple": {"top_k": 3}}).model_dump(mode="json")
 
     assert list(stored) == list(STRATEGY_PARAMETER_MODELS)
@@ -94,7 +94,7 @@ def test_an_unknown_parameter_names_its_strategy():
     assert raised.value.errors()[0]["loc"] == ("simple", "unknown_setting")
 
 
-def test_catalog_describes_every_strategy_with_defaults_and_sources():
+async def test_catalog_describes_every_strategy_with_defaults_and_sources():
     catalogs = {
         catalog.strategy: catalog
         for catalog in strategy_catalog(satisfied_requirements=ALL_STRATEGY_REQUIREMENTS)
@@ -109,8 +109,8 @@ def test_catalog_describes_every_strategy_with_defaults_and_sources():
         assert all(spec.sources and spec.recommended_range for spec in catalog.parameters)
 
 
-def test_simple_breakdown_separates_embedding_search_and_generation(ingested_harness):
-    result = run_strategy(ingested_harness, "simple")
+async def test_simple_breakdown_separates_embedding_search_and_generation(ingested_harness):
+    result = await run_strategy(ingested_harness, "simple")
 
     assert set(result.latency_breakdown) == {
         "query_embedding",
@@ -120,8 +120,8 @@ def test_simple_breakdown_separates_embedding_search_and_generation(ingested_har
     assert_breakdown_fits_total(result)
 
 
-def test_hybrid_breakdown_adds_lexical_search_and_fusion(ingested_harness):
-    result = run_strategy(ingested_harness, "hybrid_bm25")
+async def test_hybrid_breakdown_adds_lexical_search_and_fusion(ingested_harness):
+    result = await run_strategy(ingested_harness, "hybrid_bm25")
 
     assert set(result.latency_breakdown) >= {
         "query_embedding",
@@ -133,9 +133,9 @@ def test_hybrid_breakdown_adds_lexical_search_and_fusion(ingested_harness):
     assert_breakdown_fits_total(result)
 
 
-def test_llm_stages_are_attributed_to_their_purpose(ingested_harness):
-    reranked = run_strategy(ingested_harness, "hybrid_bm25_rerank")
-    agentic = run_strategy(ingested_harness, "agentic")
+async def test_llm_stages_are_attributed_to_their_purpose(ingested_harness):
+    reranked = await run_strategy(ingested_harness, "hybrid_bm25_rerank")
+    agentic = await run_strategy(ingested_harness, "agentic")
 
     assert "reranking" in reranked.latency_breakdown
     assert {"agent_reasoning", "answer_generation"} <= set(agentic.latency_breakdown)
@@ -143,9 +143,9 @@ def test_llm_stages_are_attributed_to_their_purpose(ingested_harness):
         assert_breakdown_fits_total(result)
 
 
-def test_evidence_judge_keeps_irrelevant_passages_only_when_asked(ingested_harness):
-    dropping = run_strategy(ingested_harness, "evidence_judge")
-    keeping = run_strategy(
+async def test_evidence_judge_keeps_irrelevant_passages_only_when_asked(ingested_harness):
+    dropping = await run_strategy(ingested_harness, "evidence_judge")
+    keeping = await run_strategy(
         ingested_harness,
         "evidence_judge",
         parameters={"evidence_judge": {"drop_irrelevant_passages": False}},
@@ -168,8 +168,8 @@ def test_evidence_judge_keeps_irrelevant_passages_only_when_asked(ingested_harne
     assert "select.context" not in trace_steps_by_name(keeping)
 
 
-def test_knowledge_graph_without_hops_returns_only_seeds(ingested_harness):
-    result = run_strategy(
+async def test_knowledge_graph_without_hops_returns_only_seeds(ingested_harness):
+    result = await run_strategy(
         ingested_harness,
         "knowledge_graph",
         parameters={"knowledge_graph": {"max_hops": 0, "seed_chunk_count": 1}},
@@ -238,7 +238,7 @@ def test_every_staged_parameter_belongs_to_its_strategy():
         assert catalog.label and catalog.short_label and catalog.description
 
 
-def test_the_strategy_registries_name_the_same_strategies():
+async def test_the_strategy_registries_name_the_same_strategies():
     ensure_registries_agree()
 
     assert list(STRATEGY_BUILDERS) == list(STRATEGY_CLASSES)
@@ -256,8 +256,8 @@ def test_a_strategy_without_a_builder_stops_the_server(monkeypatch):
         strategy_registry.ensure_registries_agree()
 
 
-def test_the_answer_style_reaches_the_answer_prompt(ingested_harness):
-    result = run_strategy(
+async def test_the_answer_style_reaches_the_answer_prompt(ingested_harness):
+    result = await run_strategy(
         ingested_harness, "simple", parameters={"simple": {"answer_generator": "cite_first"}}
     )
 
@@ -266,8 +266,8 @@ def test_the_answer_style_reaches_the_answer_prompt(ingested_harness):
     assert ingested_harness.language_model.requests[-1].prompt_name == "answer.cite_first"
 
 
-def test_the_fusion_method_names_the_fusion_step(ingested_harness):
-    result = run_strategy(
+async def test_the_fusion_method_names_the_fusion_step(ingested_harness):
+    result = await run_strategy(
         ingested_harness,
         "hybrid_bm25",
         parameters={"hybrid_bm25": {"rank_fusion": "relative_score_fusion"}},
@@ -278,9 +278,9 @@ def test_the_fusion_method_names_the_fusion_step(ingested_harness):
     assert all(0.0 <= chunk.score <= 1.0 for chunk in result.chunks)
 
 
-def test_the_fusion_weights_reach_the_fusion_step(ingested_harness):
-    default_run = run_strategy(ingested_harness, "hybrid_bm25")
-    weighted_run = run_strategy(
+async def test_the_fusion_weights_reach_the_fusion_step(ingested_harness):
+    default_run = await run_strategy(ingested_harness, "hybrid_bm25")
+    weighted_run = await run_strategy(
         ingested_harness,
         "hybrid_bm25",
         parameters={"hybrid_bm25": {"semantic_fusion_weight": 2, "lexical_fusion_weight": 1}},
@@ -293,9 +293,9 @@ def test_the_fusion_weights_reach_the_fusion_step(ingested_harness):
     assert all(0.0 <= chunk.score <= 1.0 for chunk in weighted_run.chunks)
 
 
-def test_a_minimum_passage_score_filters_before_the_answer(ingested_harness):
-    default_run = run_strategy(ingested_harness, "simple")
-    strict_run = run_strategy(
+async def test_a_minimum_passage_score_filters_before_the_answer(ingested_harness):
+    default_run = await run_strategy(ingested_harness, "simple")
+    strict_run = await run_strategy(
         ingested_harness, "simple", parameters={"simple": {"minimum_passage_score": 0.9}}
     )
 
@@ -315,8 +315,8 @@ def test_parameters_of_the_retired_multi_query_are_dropped_on_read():
     assert parameter_set.parameters_of("simple") == SimpleParameters(top_k=3)
 
 
-def test_retired_bm25_parameters_are_dropped_on_read(ingested_harness):
-    result = run_strategy(
+async def test_retired_bm25_parameters_are_dropped_on_read(ingested_harness):
+    result = await run_strategy(
         ingested_harness,
         "hybrid_bm25",
         parameters={

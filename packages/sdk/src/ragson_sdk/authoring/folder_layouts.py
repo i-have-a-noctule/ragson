@@ -1,5 +1,5 @@
 from collections import Counter, defaultdict
-from collections.abc import Callable, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 
 from ragson_sdk.authoring.descriptions import describe_folder, spoken_list
 from ragson_sdk.authoring.schemas import (
@@ -16,7 +16,7 @@ RECLUSTER_THRESHOLD_FACTOR = 0.8
 MINIMUM_SUBFOLDERS = 2
 ANY_SIMILARITY = 0.0
 
-SubsetClusterer = Callable[[Sequence[int], float], TopicClusteringResult]
+SubsetClusterer = Callable[[Sequence[int], float], Awaitable[TopicClusteringResult]]
 
 
 def _joined_path(parent_path: str, slug: str) -> str:
@@ -92,7 +92,7 @@ class TopicFolderPlanner:
         self._config = config
         self._cluster_subset = cluster_subset
 
-    def root_folder(
+    async def root_folder(
         self, file_indices: Sequence[int], *, title: str, description: str
     ) -> TopicFolder:
         labels = [self._clustering.labels[index] for index in file_indices]
@@ -105,7 +105,7 @@ class TopicFolderPlanner:
             groups.append(leftovers)
         groups.sort(key=min)
         group_terms = [self._group_terms(group, labels, file_indices) for group in groups]
-        subfolders = self._folders(
+        subfolders = await self._folders(
             ROOT_FOLDER_PATH,
             groups,
             group_terms,
@@ -131,7 +131,7 @@ class TopicFolderPlanner:
             return self._clustering.cluster_terms[majority_label]
         return _common_terms(group, self._clustering.document_terms, self._config.folder_name_terms)
 
-    def _folders(
+    async def _folders(
         self,
         parent_path: str,
         groups: Sequence[Sequence[int]],
@@ -143,17 +143,19 @@ class TopicFolderPlanner:
         name_terms = [terms[: self._config.folder_name_terms] for terms in group_terms]
         slugs = unique_slugs(["-".join(terms) for terms in name_terms])
         return tuple(
-            self._folder(
-                _joined_path(parent_path, slug),
-                group,
-                terms,
-                depth=depth,
-                threshold=threshold,
-            )
-            for slug, group, terms in zip(slugs, groups, group_terms, strict=True)
+            [
+                await self._folder(
+                    _joined_path(parent_path, slug),
+                    group,
+                    terms,
+                    depth=depth,
+                    threshold=threshold,
+                )
+                for slug, group, terms in zip(slugs, groups, group_terms, strict=True)
+            ]
         )
 
-    def _folder(
+    async def _folder(
         self,
         path: str,
         group: Sequence[int],
@@ -173,7 +175,7 @@ class TopicFolderPlanner:
         if not (is_oversized and can_nest):
             return folder
         nested_threshold = threshold * RECLUSTER_THRESHOLD_FACTOR
-        subclustering = self._cluster_subset(group, nested_threshold)
+        subclustering = await self._cluster_subset(group, nested_threshold)
         subgroups, leftovers = _absorb_singletons(
             _members_by_label(subclustering.labels, group),
             self._clustering.similarities,
@@ -185,7 +187,7 @@ class TopicFolderPlanner:
             _common_terms(subgroup, self._clustering.document_terms, FOLDER_DESCRIPTION_TERMS)
             for subgroup in subgroups
         ]
-        subfolders = self._folders(
+        subfolders = await self._folders(
             path, subgroups, subgroup_terms, depth=depth + 1, threshold=nested_threshold
         )
         return folder.model_copy(update={"file_indices": (), "subfolders": subfolders})

@@ -37,7 +37,7 @@ class StrategyFactory:
             tracing=tracing,
         )
 
-    def build(self, query: RAGQuery, components: StrategyComponents) -> RAGStrategy:
+    async def build(self, query: RAGQuery, components: StrategyComponents) -> RAGStrategy:
         builder = STRATEGY_BUILDERS.get(query.strategy)
         if builder is None:
             raise UnknownStrategyError(strategy=query.strategy)
@@ -55,4 +55,4 @@ class StrategyFactory:
             ),
             approach_text=query.answer_approach.text if query.answer_approach else "",
         )
-        return builder.build(StrategyBuildContext(query=query, parts=parts))
+        return await builder.build(StrategyBuildContext(query=query, parts=parts))

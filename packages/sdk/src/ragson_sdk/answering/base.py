@@ -32,12 +32,12 @@ class AnswerGenerator(ModelBackedComponent):
         return self._language_model.model_name
 
     @final
-    def generate(self, request: AnswerRequest) -> GeneratedAnswer:
+    async def generate(self, request: AnswerRequest) -> GeneratedAnswer:
         with (
             self._tracing.span(SpanRequest(name=self.span_name(self.name), input=request.question)),
             measure_latency("answer_generation"),
         ):
-            return self._generate(request)
+            return await self._generate(request)
 
     @abstractmethod
-    def _generate(self, request: AnswerRequest) -> GeneratedAnswer: ...
+    async def _generate(self, request: AnswerRequest) -> GeneratedAnswer: ...

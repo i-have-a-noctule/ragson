@@ -18,11 +18,12 @@ INDEX_BUILDING = "building"
 INDEX_READY = "ready"
 JOB_COMPLETED = "completed"
 JOB_FAILED = "failed"
+JOB_CANCELLED = "cancelled"
 INDEX_NOT_LISTED = "not_listed"
 FINISHED_STATUSES: Final[dict[JobKind, frozenset[str]]] = {
     "index_build": frozenset({INDEX_READY, JOB_FAILED, INDEX_NOT_LISTED}),
     "testset_generation": frozenset({JOB_COMPLETED, JOB_FAILED}),
-    "experiment": frozenset({JOB_COMPLETED, JOB_FAILED}),
+    "experiment": frozenset({JOB_COMPLETED, JOB_FAILED, JOB_CANCELLED}),
 }
 EXPERIMENT_PROGRESS_STEP = "runs"
 
@@ -142,6 +143,10 @@ async def _experiment_report(services: AgentServices, experiment_id: str) -> Job
     next_steps = {
         JOB_COMPLETED: "Finished. Call get_experiment for the verdict, and give the user ui_url.",
         JOB_FAILED: "The experiment failed. Call get_experiment for its runs and errors.",
+        JOB_CANCELLED: (
+            "It was cancelled. Its finished answers stay in get_experiment, and "
+            "rescore_experiment scores them."
+        ),
     }
     return JobReport(
         kind="experiment",

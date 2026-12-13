@@ -54,9 +54,11 @@ class ReadConceptTool(AgentTool):
         )
 
     @override
-    def run(self, arguments: Mapping[str, JsonValue], context: AgentToolContext) -> AgentToolOutput:
+    async def run(
+        self, arguments: Mapping[str, JsonValue], context: AgentToolContext
+    ) -> AgentToolOutput:
         concept_arguments = ConceptToolArguments.model_validate(arguments)
-        located_concept = self._concept_lookup.find(
+        located_concept = await self._concept_lookup.find(
             context.knowledge_base_ids, concept_arguments.concept_path
         )
         if located_concept is None:

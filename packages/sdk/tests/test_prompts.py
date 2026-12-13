@@ -181,11 +181,11 @@ def test_every_answer_prompt_shares_the_refusal_sentence():
     assert is_refusal("Esto no está cubierto por la base de conocimiento.")
 
 
-def test_a_completion_records_its_prompt_version():
+async def test_a_completion_records_its_prompt_version():
     prompt = RewritePrompt()
     request = RewriteRequest(query="vpn")
 
     with recording_prompt_versions() as recorder:
-        FakeLanguageModel().complete(prompt.completion_request(request))
+        await FakeLanguageModel().complete(prompt.completion_request(request))
 
     assert recorder.versions() == {"enrich.rewrite": prompt.version(request)}

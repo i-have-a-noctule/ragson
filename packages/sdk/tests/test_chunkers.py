@@ -46,16 +46,18 @@ def make_concept(body: str) -> ConceptDoc:
     )
 
 
-def chunk_body(chunker: Chunker, body: str) -> tuple[Chunk, ...]:
-    return chunker.chunk(
-        ChunkingRequest(knowledge_base_id=KNOWLEDGE_BASE_ID, concept=make_concept(body))
+async def chunk_body(chunker: Chunker, body: str) -> tuple[Chunk, ...]:
+    return (
+        await chunker.chunk(
+            ChunkingRequest(knowledge_base_id=KNOWLEDGE_BASE_ID, concept=make_concept(body))
+        )
     ).chunks
 
 
-def test_whole_doc_chunker_returns_single_stripped_chunk():
+async def test_whole_doc_chunker_returns_single_stripped_chunk():
     concept = make_concept("# Heading\n\nlong body  \n")
 
-    chunks = chunk_body(WholeDocumentChunker(), concept.body)
+    chunks = await chunk_body(WholeDocumentChunker(), concept.body)
 
     assert len(chunks) == 1
     assert chunks[0].chunk_id == "concepts/test.md::0"
@@ -63,11 +65,11 @@ def test_whole_doc_chunker_returns_single_stripped_chunk():
     assert chunks[0].text == concept.body.strip()
 
 
-def test_fixed_size_chunker_slides_windows_with_exact_overlap():
+async def test_fixed_size_chunker_slides_windows_with_exact_overlap():
     body = "".join(chr(ord("a") + position % 26) for position in range(1000))
     config = FixedSizeChunking(chunk_size=300, chunk_overlap=50)
 
-    chunks = chunk_body(FixedSizeChunker(config=config), body)
+    chunks = await chunk_body(FixedSizeChunker(config=config), body)
 
     assert [len(chunk.text) for chunk in chunks[:-1]] == [300] * (len(chunks) - 1)
     assert chunks[1].text.startswith(chunks[0].text[-50:])
@@ -75,36 +77,36 @@ def test_fixed_size_chunker_slides_windows_with_exact_overlap():
 
 
 @given(body=st.text(alphabet=st.sampled_from("ab \n."), min_size=1, max_size=900))
-def test_fixed_size_chunker_covers_whole_text_within_bound(body):
+async def test_fixed_size_chunker_covers_whole_text_within_bound(body):
     config = FixedSizeChunking(chunk_size=120, chunk_overlap=20)
 
-    chunks = chunk_body(FixedSizeChunker(config=config), body)
+    chunks = await chunk_body(FixedSizeChunker(config=config), body)
 
     assert all(len(chunk.text) <= config.chunk_size for chunk in chunks)
     joined = "".join(chunk.text for chunk in chunks)
     assert all(character in joined for character in set(body.strip()) - {" ", "\n"})
 
 
-def test_recursive_chunker_prefers_paragraph_boundaries():
+async def test_recursive_chunker_prefers_paragraph_boundaries():
     paragraphs = [f"paragraph {index} " + "word " * 20 for index in range(8)]
     body = "\n\n".join(paragraphs)
     config = RecursiveChunking(chunk_size=250, chunk_overlap=0)
 
-    chunks = chunk_body(RecursiveChunker(config=config), body)
+    chunks = await chunk_body(RecursiveChunker(config=config), body)
 
     assert len(chunks) > 1
     assert all(len(chunk.text) <= config.chunk_size for chunk in chunks)
     assert all(chunk.text.startswith("paragraph") for chunk in chunks)
 
 
-def test_recursive_chunker_keeps_sentence_punctuation_when_splitting_sentences():
+async def test_recursive_chunker_keeps_sentence_punctuation_when_splitting_sentences():
     body = (
         "Any customer can ask to escalate a ticket to SEV-1. "
         "The Customer Success lead decides within 15 minutes."
     )
     config = RecursiveChunking(chunk_size=100, chunk_overlap=0)
 
-    chunks = chunk_body(RecursiveChunker(config=config), body)
+    chunks = await chunk_body(RecursiveChunker(config=config), body)
 
     assert [chunk.text for chunk in chunks] == [
         "Any customer can ask to escalate a ticket to SEV-1.",
@@ -113,22 +115,22 @@ def test_recursive_chunker_keeps_sentence_punctuation_when_splitting_sentences()
 
 
 @given(paragraphs=st.lists(st.lists(WORDS, min_size=1, max_size=40), min_size=1, max_size=8))
-def test_recursive_chunker_keeps_every_word_within_bound(paragraphs):
+async def test_recursive_chunker_keeps_every_word_within_bound(paragraphs):
     body = "\n\n".join(" ".join(words) for words in paragraphs)
     config = RecursiveChunking(chunk_size=100, chunk_overlap=20)
 
-    chunks = chunk_body(RecursiveChunker(config=config), body)
+    chunks = await chunk_body(RecursiveChunker(config=config), body)
 
     assert all(len(chunk.text) <= config.chunk_size for chunk in chunks)
     chunk_words = {word for chunk in chunks for word in chunk.text.split()}
     assert {word for words in paragraphs for word in words} <= chunk_words
 
 
-def test_sentence_chunker_groups_sentences_with_overlap():
+async def test_sentence_chunker_groups_sentences_with_overlap():
     body = " ".join(f"Sentence number {index}." for index in range(10))
     config = SentenceChunking(sentences_per_chunk=4, sentence_overlap=1)
 
-    chunks = chunk_body(SentenceChunker(config=config), body)
+    chunks = await chunk_body(SentenceChunker(config=config), body)
 
     assert (
         chunks[0].text
@@ -138,7 +140,7 @@ def test_sentence_chunker_groups_sentences_with_overlap():
     assert chunks[-1].text.endswith("Sentence number 9.")
 
 
-def test_markdown_heading_chunker_tracks_headings_and_merges_tiny_sections():
+async def test_markdown_heading_chunker_tracks_headings_and_merges_tiny_sections():
     body = (
         "intro preamble\n\n"
         "# Top\n\n" + "a" * 250 + "\n\n"
@@ -147,7 +149,7 @@ def test_markdown_heading_chunker_tracks_headings_and_merges_tiny_sections():
         "# Tiny\n\nsmall\n"
     )
 
-    chunks = chunk_body(MarkdownHeadingChunker(config=MarkdownHeadingsChunking()), body)
+    chunks = await chunk_body(MarkdownHeadingChunker(config=MarkdownHeadingsChunking()), body)
     heading_paths = [chunk.heading_path for chunk in chunks]
 
     assert None in heading_paths
@@ -158,12 +160,12 @@ def test_markdown_heading_chunker_tracks_headings_and_merges_tiny_sections():
     assert any("small" in chunk.text for chunk in chunks)
 
 
-def test_semantic_chunker_splits_where_topics_change():
+async def test_semantic_chunker_splits_where_topics_change():
     first_topic = " ".join(["Neo4j stores graph nodes and graph edges."] * 4)
     second_topic = " ".join(["Invoices are paid within thirty days."] * 4)
     config = SemanticChunking(breakpoint_percentile=90, sentence_buffer_size=0)
 
-    chunks = chunk_body(
+    chunks = await chunk_body(
         SemanticChunker(config=config, embedding_model=FakeEmbeddingModel()),
         f"{first_topic} {second_topic}",
     )
@@ -212,7 +214,7 @@ TABLE_PROFILE_BODY = "\n".join(
 )
 
 
-def test_router_keeps_a_table_profile_as_one_chunk():
+async def test_router_keeps_a_table_profile_as_one_chunk():
     table_concept = ConceptDoc(
         path="tables/travel_expenses.md",
         concept_type="reference",
@@ -228,12 +230,16 @@ def test_router_keeps_a_table_profile_as_one_chunk():
     assert content_kind_of(table_concept, TabularStrategy.TABLE_PROFILES) is (
         ContentKind.PROFILE_CONCEPT
     )
-    table_chunks = router.chunk(
-        ChunkingRequest(knowledge_base_id=KNOWLEDGE_BASE_ID, concept=table_concept)
+    table_chunks = (
+        await router.chunk(
+            ChunkingRequest(knowledge_base_id=KNOWLEDGE_BASE_ID, concept=table_concept)
+        )
     ).chunks
-    prose_chunks = router.chunk(
-        ChunkingRequest(
-            knowledge_base_id=KNOWLEDGE_BASE_ID, concept=make_concept(TABLE_PROFILE_BODY)
+    prose_chunks = (
+        await router.chunk(
+            ChunkingRequest(
+                knowledge_base_id=KNOWLEDGE_BASE_ID, concept=make_concept(TABLE_PROFILE_BODY)
+            )
         )
     ).chunks
     assert len(table_chunks) == 1
@@ -251,11 +257,17 @@ DECK_CONCEPT = ConceptDoc(
 )
 
 
-def test_breadcrumb_starts_each_chunk_and_changes_its_hash():
+async def test_breadcrumb_starts_each_chunk_and_changes_its_hash():
     chunker = RecursiveChunker(config=RecursiveChunking())
-    plain = chunker.chunk(ChunkingRequest(knowledge_base_id="sales", concept=DECK_CONCEPT)).chunks
-    with_breadcrumb = chunker.chunk(
-        ChunkingRequest(knowledge_base_id="sales", concept=DECK_CONCEPT, include_breadcrumb=True)
+    plain = (
+        await chunker.chunk(ChunkingRequest(knowledge_base_id="sales", concept=DECK_CONCEPT))
+    ).chunks
+    with_breadcrumb = (
+        await chunker.chunk(
+            ChunkingRequest(
+                knowledge_base_id="sales", concept=DECK_CONCEPT, include_breadcrumb=True
+            )
+        )
     ).chunks
     assert plain[0].breadcrumb is None
     assert (
@@ -268,14 +280,16 @@ def test_breadcrumb_starts_each_chunk_and_changes_its_hash():
     assert with_breadcrumb[0].content_hash != plain[0].content_hash
 
 
-def test_breadcrumb_adds_the_heading_path_and_falls_back_to_the_concept_path():
+async def test_breadcrumb_adds_the_heading_path_and_falls_back_to_the_concept_path():
     chunker = MarkdownHeadingChunker(config=MarkdownHeadingsChunking(min_section_characters=0))
     imported_concept = DECK_CONCEPT.model_copy(update={"sources": ()})
     breadcrumbs = [
         chunk.breadcrumb
-        for chunk in chunker.chunk(
-            ChunkingRequest(
-                knowledge_base_id="sales", concept=imported_concept, include_breadcrumb=True
+        for chunk in (
+            await chunker.chunk(
+                ChunkingRequest(
+                    knowledge_base_id="sales", concept=imported_concept, include_breadcrumb=True
+                )
             )
         ).chunks
     ]
@@ -312,7 +326,7 @@ def test_a_spreadsheet_asset_follows_the_table_strategy_of_the_index():
     )
 
 
-def test_a_spreadsheet_gives_one_profile_chunk_per_table_or_a_chunk_per_forty_rows():
+async def test_a_spreadsheet_gives_one_profile_chunk_per_table_or_a_chunk_per_forty_rows():
     spreadsheet = spreadsheet_concept(rows=100)
     profiles = build_chunker_router(RecursiveChunking(), embedding_model=FakeEmbeddingModel())
     rows = build_chunker_router(
@@ -321,8 +335,8 @@ def test_a_spreadsheet_gives_one_profile_chunk_per_table_or_a_chunk_per_forty_ro
     )
     request = ChunkingRequest(knowledge_base_id=KNOWLEDGE_BASE_ID, concept=spreadsheet)
 
-    (profile,) = profiles.chunk(request).chunks
-    row_chunks = rows.chunk(request).chunks
+    (profile,) = (await profiles.chunk(request)).chunks
+    row_chunks = (await rows.chunk(request)).chunks
 
     table_id = f"{asset_table_identifier('finance/budget.xlsx')}__budget"
     assert f"Table `{table_id}` from budget.xlsx" in profile.text

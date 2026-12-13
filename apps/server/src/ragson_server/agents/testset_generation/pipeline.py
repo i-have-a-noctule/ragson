@@ -7,6 +7,7 @@ from pydantic_ai.exceptions import AgentRunError
 from pydantic_ai.usage import UsageLimits
 
 from ragson_sdk.core.batching import batched
+from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.progress import ProgressListener, ProgressUpdate
 from ragson_sdk.core.schemas import ModelUsage
 from ragson_sdk.integrations.pydantic_ai.language_model_adapter import LanguageModelAgentModel
@@ -243,7 +244,9 @@ async def generate_testset(
             step=GENERATION_STEP_READING, done=SINGLE_STEP_TOTAL, total=SINGLE_STEP_TOTAL
         )
     )
-    profile = knowledge_base_profile(bundle, now=now)
+    profile = await run_blocking(
+        BlockingPool.FILES_AND_CPU, knowledge_base_profile, bundle, now=now
+    )
     depth_profile = generation_input.depth_profile
     target_case_count = _target_case_count(depth_profile, profile)
     if target_case_count == 0:

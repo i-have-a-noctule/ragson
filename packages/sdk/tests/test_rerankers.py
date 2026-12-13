@@ -14,7 +14,7 @@ from ragson_sdk.testing.language_models import PASSAGE_ID_PATTERN, FakeLanguageM
 
 class DescendingScoreJudge(FakeLanguageModel):
     @override
-    def _complete(self, request: CompletionRequest) -> CompletionResult:
+    async def _complete(self, request: CompletionRequest) -> CompletionResult:
         user_content = next(
             message.content or "" for message in request.messages if message.role == "user"
         )
@@ -31,19 +31,19 @@ class DescendingScoreJudge(FakeLanguageModel):
 
 class ProseJudge(FakeLanguageModel):
     @override
-    def _complete(self, request: CompletionRequest) -> CompletionResult:
+    async def _complete(self, request: CompletionRequest) -> CompletionResult:
         return CompletionResult(content="I refuse to answer in JSON")
 
 
 class NullScoreJudge(FakeLanguageModel):
     @override
-    def _complete(self, request: CompletionRequest) -> CompletionResult:
+    async def _complete(self, request: CompletionRequest) -> CompletionResult:
         return CompletionResult(content='[{"id": "c1", "score": null}]')
 
 
 class UnreachableJudge(FakeLanguageModel):
     @override
-    def _complete(self, request: CompletionRequest) -> CompletionResult:
+    async def _complete(self, request: CompletionRequest) -> CompletionResult:
         raise LanguageModelRequestError("provider unreachable")
 
 
@@ -63,11 +63,11 @@ def rerank_request(chunks: list[RetrievedChunk], top_k: int) -> RerankRequest:
     return RerankRequest(query="query", chunks=tuple(chunks), top_k=top_k)
 
 
-def test_evidence_judge_falls_back_on_unusable_output():
+async def test_evidence_judge_falls_back_on_unusable_output():
     chunks = [make_chunk("c1"), make_chunk("c2"), make_chunk("c3")]
 
     for judge in (ProseJudge(), NullScoreJudge(), UnreachableJudge()):
-        result = EvidenceJudgeReranker(judge_language_model=judge).rerank(
+        result = await EvidenceJudgeReranker(judge_language_model=judge).rerank(
             rerank_request(chunks, top_k=2)
         )
 
@@ -77,10 +77,10 @@ def test_evidence_judge_falls_back_on_unusable_output():
         assert all(chunk.signals.ranking_fallback for chunk in result.chunks)
 
 
-def test_evidence_judge_writes_verdict_signals():
+async def test_evidence_judge_writes_verdict_signals():
     reranker = EvidenceJudgeReranker(judge_language_model=DescendingScoreJudge())
 
-    result = reranker.rerank(rerank_request([make_chunk("c1"), make_chunk("c2")], top_k=2))
+    result = await reranker.rerank(rerank_request([make_chunk("c1"), make_chunk("c2")], top_k=2))
 
     assert [chunk.chunk_id for chunk in result.chunks] == ["c1", "c2"]
     assert result.chunks[0].signals.evidence_verdict == "unjudged"
@@ -88,27 +88,29 @@ def test_evidence_judge_writes_verdict_signals():
     assert result.chunks[0].signals.retrieval_score == 0.5
 
 
-def test_evidence_judge_falls_back_and_handles_empty_candidates():
+async def test_evidence_judge_falls_back_and_handles_empty_candidates():
     chunks = [make_chunk("c1"), make_chunk("c2")]
 
-    result = EvidenceJudgeReranker(judge_language_model=ProseJudge()).rerank(
+    result = await EvidenceJudgeReranker(judge_language_model=ProseJudge()).rerank(
         rerank_request(chunks, top_k=1)
     )
 
     assert result.status is RerankStatus.FALLBACK
     assert [chunk.chunk_id for chunk in result.chunks] == ["c1"]
     assert result.chunks[0].signals.ranking_fallback is True
-    empty_judge = EvidenceJudgeReranker(judge_language_model=DescendingScoreJudge()).rerank(
+    empty_judge = await EvidenceJudgeReranker(judge_language_model=DescendingScoreJudge()).rerank(
         rerank_request([], top_k=3)
     )
     assert empty_judge.chunks == ()
 
 
-def test_decision_reranker_orders_by_probability_in_one_call():
+async def test_decision_reranker_orders_by_probability_in_one_call():
     decision_model = FakeDecisionModel(probabilities={"passage_1": 0.2, "passage_2": 0.9})
     chunks = [make_chunk("c1", score=0.9), make_chunk("c2", score=0.1)]
 
-    result = DecisionReranker(decision_model=decision_model).rerank(rerank_request(chunks, top_k=2))
+    result = await DecisionReranker(decision_model=decision_model).rerank(
+        rerank_request(chunks, top_k=2)
+    )
 
     assert result.status is RerankStatus.RERANKED
     assert [chunk.chunk_id for chunk in result.chunks] == ["c2", "c1"]
@@ -121,11 +123,13 @@ def test_decision_reranker_orders_by_probability_in_one_call():
     }
 
 
-def test_decision_reranker_falls_back_when_the_decision_fails():
+async def test_decision_reranker_falls_back_when_the_decision_fails():
     decision_model = FakeDecisionModel(failure=DecisionRequestError("provider unreachable"))
     chunks = [make_chunk("c1"), make_chunk("c2")]
 
-    result = DecisionReranker(decision_model=decision_model).rerank(rerank_request(chunks, top_k=1))
+    result = await DecisionReranker(decision_model=decision_model).rerank(
+        rerank_request(chunks, top_k=1)
+    )
 
     assert result.status is RerankStatus.FALLBACK
     assert [chunk.chunk_id for chunk in result.chunks] == ["c1"]

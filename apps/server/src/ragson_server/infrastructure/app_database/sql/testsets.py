@@ -1,11 +1,12 @@
 import json
 from collections import defaultdict
-from collections.abc import Iterator, Sequence
+from collections.abc import AsyncGenerator, Sequence
 from datetime import datetime
 from typing import override
 
-from sqlalchemy import Connection, Engine, RowMapping, delete, func, insert, select, update
+from sqlalchemy import Connection, RowMapping, delete, func, insert, select, update
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.ext.asyncio import AsyncEngine
 
 from ragson_sdk.core.schemas import JsonObject
 from ragson_server.infrastructure.app_database.base import TestsetStore
@@ -180,27 +181,27 @@ def _read_testset(connection: Connection, testset_id: str) -> Testset | None:
 class SqlTestsetStore(TestsetStore):
     vendor_errors = (SQLAlchemyError,)
 
-    def __init__(self, *, engine: Engine) -> None:
+    def __init__(self, *, engine: AsyncEngine) -> None:
         self._engine = engine
 
     @override
-    def _save(self, testset: Testset) -> None:
-        with self._engine.begin() as connection:
-            write_testset(connection, testset)
+    async def _save(self, testset: Testset) -> None:
+        async with self._engine.begin() as connection:
+            await connection.run_sync(write_testset, testset)
 
     @override
-    def _get(self, testset_id: str) -> Testset | None:
-        with self._engine.connect() as connection:
-            return _read_testset(connection, testset_id)
+    async def _get(self, testset_id: str) -> Testset | None:
+        async with self._engine.connect() as connection:
+            return await connection.run_sync(_read_testset, testset_id)
 
     @override
-    def _contains(self, testset_id: str) -> bool:
+    async def _contains(self, testset_id: str) -> bool:
         statement = select(TESTSETS.c.testset_id).where(TESTSETS.c.testset_id == testset_id)
-        with self._engine.connect() as connection:
-            return connection.execute(statement).scalar_one_or_none() is not None
+        async with self._engine.connect() as connection:
+            return (await connection.execute(statement)).scalar_one_or_none() is not None
 
     @override
-    def _list_summaries(self, query: TestsetSummaryQuery) -> Sequence[TestsetSummary]:
+    async def _list_summaries(self, query: TestsetSummaryQuery) -> Sequence[TestsetSummary]:
         case_counts = (
             select(TESTSET_CASES.c.testset_id, func.count().label(CASE_COUNT_LABEL))
             .group_by(TESTSET_CASES.c.testset_id)
@@ -222,18 +223,15 @@ class SqlTestsetStore(TestsetStore):
                 TESTSET_KNOWLEDGE_BASES.c.knowledge_base_id == query.knowledge_base_id
             )
             statement = statement.where(TESTSETS.c.testset_id.in_(assigned_testset_ids))
-        with self._engine.connect() as connection:
-            testset_rows = connection.execute(statement).mappings().all()
+        async with self._engine.connect() as connection:
+            testset_rows = (await connection.execute(statement)).mappings().all()
             listed_testset_ids = [testset_row["testset_id"] for testset_row in testset_rows]
-            assignment_rows = (
-                connection.execute(
-                    select(TESTSET_KNOWLEDGE_BASES)
-                    .where(TESTSET_KNOWLEDGE_BASES.c.testset_id.in_(listed_testset_ids))
-                    .order_by(TESTSET_KNOWLEDGE_BASES.c.knowledge_base_id)
-                )
-                .mappings()
-                .all()
+            assignments = await connection.execute(
+                select(TESTSET_KNOWLEDGE_BASES)
+                .where(TESTSET_KNOWLEDGE_BASES.c.testset_id.in_(listed_testset_ids))
+                .order_by(TESTSET_KNOWLEDGE_BASES.c.knowledge_base_id)
             )
+            assignment_rows = assignments.mappings().all()
         knowledge_base_ids_by_testset: defaultdict[str, list[str]] = defaultdict(list)
         for assignment_row in assignment_rows:
             knowledge_base_ids_by_testset[assignment_row["testset_id"]].append(
@@ -252,20 +250,20 @@ class SqlTestsetStore(TestsetStore):
         ]
 
     @override
-    def _delete(self, testset_id: str) -> bool:
-        with self._engine.begin() as connection:
-            _delete_children(connection, testset_id)
-            deleted = connection.execute(
+    async def _delete(self, testset_id: str) -> bool:
+        async with self._engine.begin() as connection:
+            await connection.run_sync(_delete_children, testset_id)
+            deleted = await connection.execute(
                 delete(TESTSETS).where(TESTSETS.c.testset_id == testset_id)
             )
         return deleted.rowcount > 0
 
     @override
-    def _update_details(
+    async def _update_details(
         self, testset_id: str, *, name: str, description: str, updated_at: datetime
     ) -> bool:
-        with self._engine.begin() as connection:
-            updated = connection.execute(
+        async with self._engine.begin() as connection:
+            updated = await connection.execute(
                 update(TESTSETS)
                 .where(TESTSETS.c.testset_id == testset_id)
                 .values(name=name, description=description, updated_at=updated_at.isoformat())
@@ -273,47 +271,48 @@ class SqlTestsetStore(TestsetStore):
         return updated.rowcount > 0
 
     @override
-    def _assign_knowledge_bases(
+    async def _assign_knowledge_bases(
         self, testset_id: str, knowledge_base_ids: tuple[str, ...], *, updated_at: datetime
     ) -> bool:
-        with self._engine.begin() as connection:
-            if not _touch_testset(connection, testset_id, updated_at):
+        async with self._engine.begin() as connection:
+            if not await connection.run_sync(_touch_testset, testset_id, updated_at):
                 return False
-            _delete_assignments(connection, testset_id)
-            _write_assignments(connection, testset_id, knowledge_base_ids)
+            await connection.run_sync(_delete_assignments, testset_id)
+            await connection.run_sync(_write_assignments, testset_id, knowledge_base_ids)
         return True
 
     @override
-    def _save_case(self, testset_id: str, case: TestsetCase, *, updated_at: datetime) -> bool:
-        with self._engine.begin() as connection:
-            if not _touch_testset(connection, testset_id, updated_at):
+    async def _save_case(self, testset_id: str, case: TestsetCase, *, updated_at: datetime) -> bool:
+        async with self._engine.begin() as connection:
+            if not await connection.run_sync(_touch_testset, testset_id, updated_at):
                 return False
-            position = _case_position(connection, testset_id, case.case_id)
-            upsert_rows(connection, TESTSET_CASES, [_case_row(testset_id, case, position)])
+            position = await connection.run_sync(_case_position, testset_id, case.case_id)
+            await connection.run_sync(
+                upsert_rows, TESTSET_CASES, [_case_row(testset_id, case, position)]
+            )
         return True
 
     @override
-    def _delete_case(self, testset_id: str, case_id: str, *, updated_at: datetime) -> bool:
-        with self._engine.begin() as connection:
-            deleted = connection.execute(
+    async def _delete_case(self, testset_id: str, case_id: str, *, updated_at: datetime) -> bool:
+        async with self._engine.begin() as connection:
+            deleted = await connection.execute(
                 delete(TESTSET_CASES).where(
                     TESTSET_CASES.c.testset_id == testset_id, TESTSET_CASES.c.case_id == case_id
                 )
             )
             if deleted.rowcount == 0:
                 return False
-            _touch_testset(connection, testset_id, updated_at)
+            await connection.run_sync(_touch_testset, testset_id, updated_at)
         return True
 
     @override
-    def _iter_all(self) -> Iterator[Testset]:
-        with self._engine.connect() as connection:
-            testset_ids = list(
-                connection.execute(
-                    select(TESTSETS.c.testset_id).order_by(TESTSETS.c.testset_id)
-                ).scalars()
+    async def _iter_all(self) -> AsyncGenerator[Testset]:
+        async with self._engine.connect() as connection:
+            ordered_ids = await connection.execute(
+                select(TESTSETS.c.testset_id).order_by(TESTSETS.c.testset_id)
             )
+            testset_ids = ordered_ids.scalars().all()
         for testset_id in testset_ids:
-            testset = self._get(testset_id)
+            testset = await self._get(testset_id)
             if testset is not None:
                 yield testset

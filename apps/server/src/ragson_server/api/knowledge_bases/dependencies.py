@@ -1,4 +1,4 @@
-import threading
+import asyncio
 from collections.abc import Generator
 from contextlib import contextmanager
 
@@ -23,6 +23,7 @@ from ragson_server.api.dependencies import (
     vector_store_target_errors_to_http,
 )
 from ragson_server.api.knowledge_bases.schemas import IngestRequestBody
+from ragson_server.application.connections.client_leases import ClientLeases
 from ragson_server.application.indexes.errors import (
     DefaultIndexDeletionError,
     IndexBuildInProgressError,
@@ -57,9 +58,10 @@ from ragson_server.application.providers.role_schemas import ProviderSelection
 from ragson_server.application.providers.schemas import ResolvedRoleKey
 from ragson_server.composition import (
     get_active_infrastructure_key,
+    get_app_database_opener,
     get_bundle_validators,
+    get_client_leases,
     get_document_converter,
-    get_index_build_resume_store,
     get_index_build_stop_requested,
     get_ingestion_pipeline,
     get_knowledge_base_draft_registry,
@@ -70,6 +72,7 @@ from ragson_server.composition import (
     get_vector_store_targets,
 )
 from ragson_server.config import Settings
+from ragson_server.infrastructure.app_database.base import AppDatabaseOpener
 from ragson_server.infrastructure.connections.errors import SecretDecryptionError
 from ragson_server.logging_config import get_logger
 
@@ -109,64 +112,73 @@ DRAFT_CONFLICT_ERRORS = (
 DRAFT_UNPROCESSABLE_ERRORS = (InvalidKnowledgeBaseIdError, EmptyUploadError)
 
 
-def _ingestion_pipeline_or_http(
-    selection: ProviderSelection | None, resolver: ProviderSelectionResolver
+async def _ingestion_pipeline_or_http(
+    selection: ProviderSelection | None,
+    resolver: ProviderSelectionResolver,
+    leases: ClientLeases,
 ) -> IngestionPipeline:
-    embedding_key = resolve_embedding_or_http(selection, resolver)
+    embedding_key = await resolve_embedding_or_http(selection, resolver)
     with provider_selection_errors_to_http():
-        return get_ingestion_pipeline(embedding_key, get_active_infrastructure_key())
+        return await get_ingestion_pipeline(
+            embedding_key, await get_active_infrastructure_key(), leases
+        )
 
 
-def get_requested_ingestion_pipeline(
+async def get_requested_ingestion_pipeline(
     body: IngestRequestBody | None = None,
     resolver: ProviderSelectionResolver = Depends(get_provider_selection_resolver),
+    leases: ClientLeases = Depends(get_client_leases),
 ) -> IngestionPipeline:
-    return _ingestion_pipeline_or_http(body.embedding if body else None, resolver)
+    return await _ingestion_pipeline_or_http(body.embedding if body else None, resolver, leases)
 
 
-def get_index_build_embedding_key(
+async def get_index_build_embedding_key(
     request: IndexBuildRequest,
     resolver: ProviderSelectionResolver = Depends(get_provider_selection_resolver),
 ) -> ResolvedRoleKey:
-    return resolve_embedding_or_http(request.embedding, resolver)
+    return await resolve_embedding_or_http(request.embedding, resolver)
 
 
-def requested_vector_store_target(
+async def requested_vector_store_target(
     vector_store_connection_id: str | None = None,
     targets: VectorStoreTargets = Depends(get_vector_store_targets),
 ) -> VectorStoreTarget:
     with vector_store_target_errors_to_http():
-        return targets.target(vector_store_connection_id)
+        return await targets.target(vector_store_connection_id)
 
 
-def get_every_vector_store_target(
+async def get_every_vector_store_target(
     targets: VectorStoreTargets = Depends(get_vector_store_targets),
 ) -> list[VectorStoreTarget]:
-    return targets.every_target()
+    return await targets.every_target()
 
 
-def get_index_build_target(
+async def get_index_build_target(
     request: IndexBuildRequest, targets: VectorStoreTargets = Depends(get_vector_store_targets)
 ) -> VectorStoreTarget:
     with vector_store_target_errors_to_http():
-        return targets.target(request.vector_store_connection_id)
+        return await targets.target(request.vector_store_connection_id)
 
 
-def get_index_build_pipeline(
+async def get_index_build_pipeline(
     embedding_key: ResolvedRoleKey = Depends(get_index_build_embedding_key),
     target: VectorStoreTarget = Depends(get_index_build_target),
     targets: VectorStoreTargets = Depends(get_vector_store_targets),
+    leases: ClientLeases = Depends(get_client_leases),
 ) -> IngestionPipeline:
     with provider_selection_errors_to_http(), vector_store_target_errors_to_http():
-        return get_ingestion_pipeline(embedding_key, targets.infrastructure_key(target))
+        return await get_ingestion_pipeline(
+            embedding_key, await targets.infrastructure_key(target), leases
+        )
 
 
 def get_index_build_batching(
     embedding_key: ResolvedRoleKey = Depends(get_index_build_embedding_key),
-    stop_requested: threading.Event = Depends(get_index_build_stop_requested),
+    stop_requested: asyncio.Event = Depends(get_index_build_stop_requested),
+    app_database_opener: AppDatabaseOpener = Depends(get_app_database_opener),
 ) -> IndexBuildBatching:
     return IndexBuildBatching(
-        resume_store=get_index_build_resume_store,
+        open_app_database=app_database_opener,
         embedding_connection_id=embedding_key.connection_id,
         stop_requested=stop_requested,
     )
@@ -185,26 +197,26 @@ def requested_embedding_selection(
     return ProviderSelection(connection_id=embedding_connection_id, model=embedding_model)
 
 
-def requested_embedding_model_name(
+async def requested_embedding_model_name(
     selection: ProviderSelection | None = Depends(requested_embedding_selection),
     resolver: ProviderSelectionResolver = Depends(get_provider_selection_resolver),
     settings: Settings = Depends(get_settings),
 ) -> str:
     if selection is not None:
-        return resolve_embedding_or_http(selection, resolver).model
+        return (await resolve_embedding_or_http(selection, resolver)).model
     try:
-        return resolver.resolve_embedding(None).model
+        return (await resolver.resolve_embedding(None)).model
     except DEFAULT_EMBEDDING_FAILURES:
         return settings.embedding_model
 
 
-def get_preview_embedding_model(
+async def get_preview_embedding_model(
     request: ChunkingPreviewRequest,
     resolver: ProviderSelectionResolver = Depends(get_provider_selection_resolver),
 ) -> EmbeddingModel:
-    embedding_key = resolve_embedding_or_http(request.embedding, resolver)
+    embedding_key = await resolve_embedding_or_http(request.embedding, resolver)
     with provider_selection_errors_to_http():
-        return get_provider_factory().embedding_model(embedding_key)
+        return await get_provider_factory().embedding_model(embedding_key)
 
 
 def requested_language_model_selection(

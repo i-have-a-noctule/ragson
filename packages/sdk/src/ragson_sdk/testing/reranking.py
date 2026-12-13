@@ -20,7 +20,7 @@ class FakeReranker(Reranker):
         return FAKE_RERANKER_MODEL_NAME
 
     @override
-    def _score(self, request: RerankRequest) -> PassageScoring:
+    async def _score(self, request: RerankRequest) -> PassageScoring:
         candidate_count = len(request.chunks)
         return PassageScoring(
             judgments={

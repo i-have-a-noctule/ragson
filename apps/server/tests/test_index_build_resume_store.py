@@ -4,7 +4,7 @@ from ragson_sdk.chunking.schemas import FixedSizeChunking
 from ragson_sdk.embedding_batches.schemas import EmbeddingBatchClientName, EmbeddingBatchHandle
 from ragson_sdk.ingestion.schemas import EmbeddingBatchCheckpoint
 from ragson_server.infrastructure.app_database.schemas import PendingIndexBuild
-from ragson_server.infrastructure.app_database.sql.app_database import SqlAppDatabase
+from tests.conftest import connected_app_database
 
 PENDING_BUILD = PendingIndexBuild(
     knowledge_base_id="demo_kb",
@@ -30,29 +30,29 @@ CHECKPOINT = EmbeddingBatchCheckpoint(
 )
 
 
-def test_pending_builds_survive_a_reopen_and_are_deleted_by_key(tmp_path):
+async def test_pending_builds_survive_a_reopen_and_are_deleted_by_key(tmp_path):
     database_path = tmp_path / "rag.sqlite3"
-    SqlAppDatabase.for_sqlite(database_path=database_path).index_builds.save_pending(PENDING_BUILD)
-    store = SqlAppDatabase.for_sqlite(database_path=database_path).index_builds
+    await connected_app_database(database_path).index_builds.save_pending(PENDING_BUILD)
+    store = connected_app_database(database_path).index_builds
 
-    assert store.list_pending() == (PENDING_BUILD,)
+    assert await store.list_pending() == (PENDING_BUILD,)
 
-    store.save_pending(PENDING_BUILD)
-    assert len(store.list_pending()) == 1
-    store.delete_pending(
+    await store.save_pending(PENDING_BUILD)
+    assert len(await store.list_pending()) == 1
+    await store.delete_pending(
         PENDING_BUILD.knowledge_base_id, PENDING_BUILD.embedding_model, PENDING_BUILD.index_id
     )
-    assert store.list_pending() == ()
+    assert await store.list_pending() == ()
 
 
-def test_checkpoints_are_saved_replaced_and_cleared_by_collection(tmp_path):
-    store = SqlAppDatabase.for_sqlite(database_path=tmp_path / "rag.sqlite3").index_builds
+async def test_checkpoints_are_saved_replaced_and_cleared_by_collection(tmp_path):
+    store = connected_app_database(tmp_path / "rag.sqlite3").index_builds
 
-    assert store.load_checkpoint(CHECKPOINT.collection) is None
-    store.save_checkpoint(CHECKPOINT)
+    assert await store.load_checkpoint(CHECKPOINT.collection) is None
+    await store.save_checkpoint(CHECKPOINT)
     replaced = CHECKPOINT.model_copy(update={"chunk_digest": "another-digest"})
-    store.save_checkpoint(replaced)
+    await store.save_checkpoint(replaced)
 
-    assert store.load_checkpoint(CHECKPOINT.collection) == replaced
-    store.clear_checkpoint(CHECKPOINT.collection)
-    assert store.load_checkpoint(CHECKPOINT.collection) is None
+    assert await store.load_checkpoint(CHECKPOINT.collection) == replaced
+    await store.clear_checkpoint(CHECKPOINT.collection)
+    assert await store.load_checkpoint(CHECKPOINT.collection) is None

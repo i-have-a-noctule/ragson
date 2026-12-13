@@ -24,7 +24,7 @@ def _converter() -> DocumentConverter:
     return get_document_converter()
 
 
-def test_an_original_opens_through_a_metadata_file_of_any_name(tmp_path: Path) -> None:
+async def test_an_original_opens_through_a_metadata_file_of_any_name(tmp_path: Path) -> None:
     (tmp_path / "data.csv").write_text("a,b\n1,2\n", encoding="utf-8")
     (tmp_path / "guide.md").write_text(
         '---\ntype: reference\ntitle: "Data"\nresource: "data.csv"\n---\n\nThe data.\n',

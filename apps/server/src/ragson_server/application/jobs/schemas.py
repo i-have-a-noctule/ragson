@@ -1,4 +1,4 @@
-from collections.abc import Callable, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -37,7 +37,7 @@ from ragson_server.application.evaluators.schemas import (
 )
 from ragson_server.application.execution.tuning import ExecutionTuning
 from ragson_server.application.infrastructure.schemas import StoreProvenance
-from ragson_server.application.jobs.runtime import ExperimentRuntime
+from ragson_server.application.jobs.runtime import ConnectionGates
 from ragson_server.application.prompts.schemas import AnswerApproachChoice
 from ragson_server.application.providers.role_schemas import ProviderSelections
 from ragson_server.application.strategies.factory import StrategyFactory
@@ -62,6 +62,7 @@ class JobStatus(StrEnum):
     RUNNING = "running"
     COMPLETED = "completed"
     FAILED = "failed"
+    CANCELLED = "cancelled"
 
 
 class RunStatus(StrEnum):
@@ -69,6 +70,7 @@ class RunStatus(StrEnum):
     RUNNING = "running"
     DONE = "done"
     FAILED = "failed"
+    CANCELLED = "cancelled"
 
 
 class StrategyRun(BaseModel):
@@ -259,11 +261,11 @@ class BatchExecution:
     custom_evaluator: CustomEvaluator | None = None
 
 
-ApproachResolver = Callable[[AnswerApproachChoice | None], AnswerApproach]
-EvaluatorResolver = Callable[[Sequence[EvaluatorChoice]], tuple[StoredEvaluator, ...]]
+ApproachResolver = Callable[[AnswerApproachChoice | None], Awaitable[AnswerApproach]]
+EvaluatorResolver = Callable[[Sequence[EvaluatorChoice]], Awaitable[tuple[StoredEvaluator, ...]]]
 
 # The vector store connection id is None for the active vector store.
-ExecutionForSelections = Callable[[ProviderSelections, str | None], BatchExecution]
+ExecutionForSelections = Callable[[ProviderSelections, str | None], Awaitable[BatchExecution]]
 
 
 @dataclass(frozen=True)
@@ -281,7 +283,7 @@ class ExperimentExecution:
     execution_tuning: ExecutionTuning
     provider_selections: ProviderSelections
     contenders: tuple[ContenderExecution, ...]
-    runtime: ExperimentRuntime
+    connection_gates: ConnectionGates
     stores_used: tuple[StoreProvenance, ...] = ()
     custom_scoring: CustomScoring = NO_CUSTOM_SCORING
     scoring: ScoringSwitches = field(default_factory=ScoringSwitches)

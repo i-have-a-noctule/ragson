@@ -1,5 +1,9 @@
 from functools import partial
+from typing import Protocol
 
+import httpx
+
+from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.call_attempts import CallAttempts
 from ragson_sdk.core.schemas import JsonObject
 from ragson_sdk.decisions.base import DecisionModel
@@ -28,7 +32,15 @@ from ragson_server.infrastructure.local_models.local_model_manager import LocalM
 MAXIMUM_CACHED_CLIENTS_PER_CAPABILITY = 32
 
 
+class ModelBuilder[ModelT](Protocol):
+    def __call__(
+        self, credentials: ProviderCredentials, model: str, *, tracing: TracingRuntime | None
+    ) -> ModelT: ...
+
+
 class ProviderFactory:
+    """Builds run off the event loop: the first local model imports torch for several seconds."""
+
     def __init__(
         self,
         *,
@@ -37,13 +49,18 @@ class ProviderFactory:
         tracing: TracingRuntime,
         settings: Settings,
         call_attempts: CallAttempts,
+        http_client: httpx.AsyncClient,
     ) -> None:
         self._connections = connections
         self._local_models = local_models
         self._tracing = tracing
+        self._http_client = http_client
         self._settings = settings
         self._dependencies = ProviderBuildDependencies(
-            settings=settings, local_models=local_models, call_attempts=call_attempts
+            settings=settings,
+            local_models=local_models,
+            call_attempts=call_attempts,
+            http_client=http_client,
         )
         self._language_models: ClientCache[ResolvedRoleKey, LanguageModel] = ClientCache(
             maximum_entries=MAXIMUM_CACHED_CLIENTS_PER_CAPABILITY
@@ -65,30 +82,40 @@ class ProviderFactory:
         )
         connections.add_change_listener(self.evict_connection)
 
-    def language_model(self, key: ResolvedRoleKey) -> LanguageModel:
-        return self._language_models.get_or_build(key, partial(self._traced_language_model, key))
-
-    def embedding_model(self, key: ResolvedRoleKey) -> EmbeddingModel:
-        return self._embedding_models.get_or_build(key, partial(self._traced_embedding_model, key))
-
-    def embedding_batch_client(self, key: ResolvedRoleKey) -> EmbeddingBatchClient | None:
-        if not self._settings.embedding_batches_enabled:
-            return None
-        return self._embedding_batch_clients.get_or_build(
-            key, partial(self._traced_embedding_batch_client, key)
+    async def language_model(self, key: ResolvedRoleKey) -> LanguageModel:
+        return await self._language_models.get_or_build(
+            key, partial(self._built_for, key, self.build_language_model)
         )
 
-    def reranker(self, key: ResolvedRoleKey) -> Reranker:
-        return self._rerankers.get_or_build(key, partial(self._traced_reranker, key))
+    async def embedding_model(self, key: ResolvedRoleKey) -> EmbeddingModel:
+        return await self._embedding_models.get_or_build(
+            key, partial(self._built_for, key, self.build_embedding_model)
+        )
 
-    def evidence_judge_reranker(self, key: ResolvedRoleKey) -> Reranker:
-        return self._evidence_judges.get_or_build(key, partial(self._evidence_judge, key))
+    async def embedding_batch_client(self, key: ResolvedRoleKey) -> EmbeddingBatchClient | None:
+        if not self._settings.embedding_batches_enabled:
+            return None
+        return await self._embedding_batch_clients.get_or_build(
+            key, partial(self._built_for, key, self.build_embedding_batch_client)
+        )
 
-    def decision_reranker(self, key: ResolvedRoleKey) -> Reranker:
-        return DecisionReranker(decision_model=self.decision_model(key), tracing=self._tracing)
+    async def reranker(self, key: ResolvedRoleKey) -> Reranker:
+        return await self._rerankers.get_or_build(
+            key, partial(self._built_for, key, self.build_reranker)
+        )
 
-    def decision_model(self, key: ResolvedRoleKey) -> DecisionModel:
-        return self._decision_models.get_or_build(key, partial(self._traced_decision_model, key))
+    async def evidence_judge_reranker(self, key: ResolvedRoleKey) -> Reranker:
+        return await self._evidence_judges.get_or_build(key, partial(self._evidence_judge, key))
+
+    async def decision_reranker(self, key: ResolvedRoleKey) -> Reranker:
+        return DecisionReranker(
+            decision_model=await self.decision_model(key), tracing=self._tracing
+        )
+
+    async def decision_model(self, key: ResolvedRoleKey) -> DecisionModel:
+        return await self._decision_models.get_or_build(
+            key, partial(self._built_for, key, self.build_decision_model)
+        )
 
     def build_language_model(
         self,
@@ -140,10 +167,17 @@ class ProviderFactory:
             credentials, model, dependencies=self._dependencies, tracing=tracing
         )
 
+    async def fetch_live_model_ids(
+        self, credentials: ProviderCredentials, capability: ProviderCapability
+    ) -> list[str]:
+        return await self._adapter_for(credentials).fetch_live_model_ids(
+            credentials, capability, self._http_client
+        )
+
     def _adapter_for(self, credentials: ProviderCredentials) -> ProviderAdapter:
         return provider_adapter_for(credentials.connection.provider_type)
 
-    def evict_connection(self, connection_id: str) -> None:
+    async def evict_connection(self, connection_id: str) -> None:
         for cache in (
             self._language_models,
             self._embedding_models,
@@ -152,42 +186,28 @@ class ProviderFactory:
             self._evidence_judges,
             self._decision_models,
         ):
-            cache.evict(partial(_belongs_to_connection, connection_id))
+            await cache.evict(partial(_belongs_to_connection, connection_id))
 
-    def _current_credentials(self, key: ResolvedRoleKey) -> ProviderCredentials:
-        credentials = self._connections.get_credentials(key.connection_id)
+    async def _current_credentials(self, key: ResolvedRoleKey) -> ProviderCredentials:
+        credentials = await self._connections.get_credentials(key.connection_id)
         if credentials.connection.revision != key.revision:
             raise UnknownConnectionError(
                 connection_id=key.connection_id, domain=self._connections.domain
             )
         return credentials
 
-    def _traced_language_model(self, key: ResolvedRoleKey) -> LanguageModel:
-        return self.build_language_model(
-            self._current_credentials(key), key.model, tracing=self._tracing
+    async def _built_for[ModelT](self, key: ResolvedRoleKey, build: ModelBuilder[ModelT]) -> ModelT:
+        return await run_blocking(
+            BlockingPool.FILES_AND_CPU,
+            build,
+            await self._current_credentials(key),
+            key.model,
+            tracing=self._tracing,
         )
 
-    def _traced_embedding_model(self, key: ResolvedRoleKey) -> EmbeddingModel:
-        return self.build_embedding_model(
-            self._current_credentials(key), key.model, tracing=self._tracing
-        )
-
-    def _traced_embedding_batch_client(self, key: ResolvedRoleKey) -> EmbeddingBatchClient | None:
-        return self.build_embedding_batch_client(
-            self._current_credentials(key), key.model, tracing=self._tracing
-        )
-
-    def _traced_reranker(self, key: ResolvedRoleKey) -> Reranker:
-        return self.build_reranker(self._current_credentials(key), key.model, tracing=self._tracing)
-
-    def _evidence_judge(self, key: ResolvedRoleKey) -> Reranker:
+    async def _evidence_judge(self, key: ResolvedRoleKey) -> Reranker:
         return EvidenceJudgeReranker(
-            judge_language_model=self.language_model(key), tracing=self._tracing
-        )
-
-    def _traced_decision_model(self, key: ResolvedRoleKey) -> DecisionModel:
-        return self.build_decision_model(
-            self._current_credentials(key), key.model, tracing=self._tracing
+            judge_language_model=await self.language_model(key), tracing=self._tracing
         )
 
 

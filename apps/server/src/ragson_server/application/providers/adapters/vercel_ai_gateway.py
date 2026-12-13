@@ -1,6 +1,8 @@
 from operator import attrgetter
 from typing import ClassVar, override
 
+import httpx
+
 from ragson_sdk.core.schemas import JsonObject
 from ragson_sdk.integrations.vercel_ai_gateway.reranker import (
     VERCEL_AI_GATEWAY_API_BASE,
@@ -141,6 +143,7 @@ class VercelAIGatewayProviderAdapter(LiteLLMProviderAdapter):
         api_base = credentials.connection.settings.get(API_BASE_FIELD)
         settings = dependencies.settings
         return VercelAIGatewayReranker(
+            http_client=dependencies.http_client,
             api_key=api_key,
             model=model,
             api_base=validate_api_base(api_base) if api_base else VERCEL_AI_GATEWAY_API_BASE,
@@ -151,25 +154,30 @@ class VercelAIGatewayProviderAdapter(LiteLLMProviderAdapter):
         )
 
     @override
-    def listed_options(self, request: ModelListingRequest) -> list[ProviderModelOption]:
+    async def listed_options(self, request: ModelListingRequest) -> list[ProviderModelOption]:
         if not request.live:
             catalog_options = _catalog_options(
                 request.capability, request.catalogs.vercel_ai_gateway
             )
             if catalog_options:
                 return catalog_options
-        return super().listed_options(request)
+        return await super().listed_options(request)
 
     @override
-    def _live_model_ids(
-        self, spec: ProviderTypeSpec, capability: ProviderCapability, listing_arguments: JsonObject
+    async def _live_model_ids(
+        self,
+        spec: ProviderTypeSpec,
+        capability: ProviderCapability,
+        listing_arguments: JsonObject,
+        http_client: httpx.AsyncClient,
     ) -> list[str]:
         api_key = listing_arguments.get(API_KEY_ARGUMENT)
         api_base = listing_arguments.get(API_BASE_ARGUMENT)
         gateway_model_type = VERCEL_AI_GATEWAY_MODEL_TYPE_BY_CAPABILITY.get(capability)
         if gateway_model_type is None or not isinstance(api_key, str):
-            return super()._live_model_ids(spec, capability, listing_arguments)
-        return fetch_vercel_ai_gateway_model_ids(
+            return await super()._live_model_ids(spec, capability, listing_arguments, http_client)
+        return await fetch_vercel_ai_gateway_model_ids(
+            http_client,
             api_key=api_key,
             api_base=api_base if isinstance(api_base, str) else VERCEL_AI_GATEWAY_API_BASE,
             model_type=gateway_model_type,

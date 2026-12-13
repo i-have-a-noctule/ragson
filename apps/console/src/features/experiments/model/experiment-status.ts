@@ -13,7 +13,15 @@ export const EXPERIMENT_STATUS_PILLS: Record<
 	running: { status: "running", label: "Running" },
 	completed: { status: "done", label: "Completed" },
 	failed: { status: "failed", label: "Failed" },
+	cancelled: { status: "cancelled", label: "Cancelled" },
 };
+
+// Mirrors RESCORE_CANCELLED_REASON in ragson_server/application/jobs/service.py.
+const RESCORE_CANCELLED_REASON = "the re-score was cancelled";
+
+export const isRescoreCancelled = (
+	experiment: Pick<Experiment, "rescore_error">,
+) => experiment.rescore_error === RESCORE_CANCELLED_REASON;
 
 export const isExperimentActive = (status: JobStatus) =>
 	status === "pending" || status === "running";

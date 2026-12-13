@@ -42,7 +42,7 @@ class QuestionChangingEnricher(QueryEnricher):
         return "none"
 
     @override
-    def _enrich(self, request: EnrichmentRequest) -> EnrichmentResult:
+    async def _enrich(self, request: EnrichmentRequest) -> EnrichmentResult:
         return EnrichmentResult(plan=QueryPlan(question="other", search_queries=("other",)))
 
 
@@ -60,16 +60,16 @@ def test_an_enricher_without_its_hook_cannot_be_built():
         IncompleteEnricher()  # pyright: ignore[reportAbstractUsage]
 
 
-def test_an_enricher_never_changes_the_original_question():
+async def test_an_enricher_never_changes_the_original_question():
     with pytest.raises(EnrichmentOutputError):
-        QuestionChangingEnricher().enrich(request_for())
+        await QuestionChangingEnricher().enrich(request_for())
 
 
-def test_rewriting_replaces_the_primary_query():
+async def test_rewriting_replaces_the_primary_query():
     language_model = ScriptedLanguageModel(['["Refund eligibility for early cancellation"]'])
     enricher = RewritingEnricher(language_model=language_model, settings=RewritingSettings())
 
-    result = enricher.enrich(request_for())
+    result = await enricher.enrich(request_for())
 
     assert result.plan.question == QUESTION
     assert result.plan.search_queries == ("Refund eligibility for early cancellation",)
@@ -77,28 +77,31 @@ def test_rewriting_replaces_the_primary_query():
     assert language_model.requests[0].prompt_name == PromptName.ENRICH_REWRITE
 
 
-def test_rewriting_can_keep_the_original_query():
+async def test_rewriting_can_keep_the_original_query():
     enricher = RewritingEnricher(
         language_model=ScriptedLanguageModel(['["Refund eligibility"]']),
         settings=RewritingSettings(keep_original_query=True),
     )
 
-    assert enricher.enrich(request_for()).plan.search_queries == ("Refund eligibility", QUESTION)
+    assert (await enricher.enrich(request_for())).plan.search_queries == (
+        "Refund eligibility",
+        QUESTION,
+    )
 
 
-def test_decomposition_writes_at_most_the_allowed_sub_questions():
+async def test_decomposition_writes_at_most_the_allowed_sub_questions():
     language_model = ScriptedLanguageModel(['["one", "two", "three"]'])
     enricher = DecompositionEnricher(
         language_model=language_model, settings=DecompositionSettings(maximum_sub_questions=2)
     )
 
-    result = enricher.enrich(request_for())
+    result = await enricher.enrich(request_for())
 
     assert result.plan.search_queries == ("one", "two")
     assert language_model.requests[0].prompt_name == PromptName.ENRICH_DECOMPOSE
 
 
-def test_expansion_adds_the_terms_of_each_query_in_one_call():
+async def test_expansion_adds_the_terms_of_each_query_in_one_call():
     language_model = ScriptedLanguageModel(
         [
             '[{"query_number": 1, "terms": ["maternity leave", "family leave", "extra"]},'
@@ -109,7 +112,7 @@ def test_expansion_adds_the_terms_of_each_query_in_one_call():
         language_model=language_model, settings=ExpansionSettings(maximum_terms=2)
     )
 
-    result = enricher.enrich(request_for("parental leave", "pay rules"))
+    result = await enricher.enrich(request_for("parental leave", "pay rules"))
 
     assert result.plan.search_queries == (
         "parental leave maternity leave family leave",
@@ -118,45 +121,45 @@ def test_expansion_adds_the_terms_of_each_query_in_one_call():
     assert len(language_model.requests) == 1
 
 
-def test_expansion_without_terms_fails_the_run():
+async def test_expansion_without_terms_fails_the_run():
     enricher = ExpansionEnricher(
         language_model=ScriptedLanguageModel(['[{"query_number": 3, "terms": ["x"]}]']),
         settings=ExpansionSettings(),
     )
 
     with pytest.raises(EnrichmentOutputError):
-        enricher.enrich(request_for("parental leave"))
+        await enricher.enrich(request_for("parental leave"))
 
 
-def test_the_hypothetical_answer_joins_each_query():
+async def test_the_hypothetical_answer_joins_each_query():
     language_model = ScriptedLanguageModel(['["Up to five unused days carry over."]'])
     enricher = HypotheticalAnswerEnricher(
         language_model=language_model, settings=HypotheticalAnswerSettings()
     )
 
-    result = enricher.enrich(request_for())
+    result = await enricher.enrich(request_for())
 
     assert result.plan.search_queries == ("Up to five unused days carry over.", QUESTION)
     assert language_model.requests[0].prompt_name == PromptName.ENRICH_HYPOTHETICAL_ANSWER
 
 
-def test_the_hypothetical_answer_can_replace_the_query():
+async def test_the_hypothetical_answer_can_replace_the_query():
     enricher = HypotheticalAnswerEnricher(
         language_model=ScriptedLanguageModel(['["An answer."]']),
         settings=HypotheticalAnswerSettings(keep_original_query=False),
     )
 
-    assert enricher.enrich(request_for()).plan.search_queries == ("An answer.",)
+    assert (await enricher.enrich(request_for())).plan.search_queries == ("An answer.",)
 
 
 @pytest.mark.parametrize("model_output", ["not json", "[]", '["   "]'])
-def test_a_bad_model_output_fails_the_run(model_output: str):
+async def test_a_bad_model_output_fails_the_run(model_output: str):
     enricher = RewritingEnricher(
         language_model=ScriptedLanguageModel([model_output]), settings=RewritingSettings()
     )
 
     with pytest.raises(EnrichmentOutputError):
-        enricher.enrich(request_for())
+        await enricher.enrich(request_for())
 
 
 def test_repeated_queries_are_searched_once():

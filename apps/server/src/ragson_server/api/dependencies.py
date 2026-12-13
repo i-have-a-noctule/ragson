@@ -103,21 +103,21 @@ def provider_selection_errors_to_http() -> Iterator[None]:
         ) from error
 
 
-def resolve_providers_or_http(
+async def resolve_providers_or_http(
     selections: ProviderSelections, resolver: ProviderSelectionResolver
 ) -> ResolvedProviders:
     with provider_selection_errors_to_http():
-        return resolver.resolve(selections)
+        return await resolver.resolve(selections)
 
 
-def resolve_embedding_or_http(
+async def resolve_embedding_or_http(
     selection: ProviderSelection | None, resolver: ProviderSelectionResolver
 ) -> ResolvedRoleKey:
     with provider_selection_errors_to_http():
-        return resolver.resolve_embedding(selection)
+        return await resolver.resolve_embedding(selection)
 
 
-def ensure_knowledge_bases_ready_or_http(
+async def ensure_knowledge_bases_ready_or_http(
     knowledge_base_ids: Sequence[str],
     settings: Settings,
     vector_store: VectorStore,
@@ -127,7 +127,7 @@ def ensure_knowledge_bases_ready_or_http(
     vector_store_name: str | None = None,
 ) -> None:
     try:
-        ensure_knowledge_bases_ready(
+        await ensure_knowledge_bases_ready(
             knowledge_base_ids,
             settings,
             vector_store,
@@ -157,13 +157,13 @@ def ensure_query_enrichment_possible_or_http(
         ) from error
 
 
-def ensure_strategies_available_or_http(
+async def ensure_strategies_available_or_http(
     strategies: Iterable[StrategyName], resolver: InfrastructureResolver
 ) -> None:
     try:
         ensure_strategies_available(
             strategies,
-            satisfied_requirements=resolver.satisfied_strategy_requirements(),
+            satisfied_requirements=await resolver.satisfied_strategy_requirements(),
         )
     except StrategyUnavailableError as error:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error

@@ -45,11 +45,13 @@ def _catalog_entry(listed_model: VercelAIGatewayListedModel) -> VercelAIGatewayC
     )
 
 
-def fetch_vercel_ai_gateway_model_catalog(
-    *, timeout_seconds: float
+async def fetch_vercel_ai_gateway_model_catalog(
+    http_client: httpx.AsyncClient, *, timeout_seconds: float
 ) -> tuple[VercelAIGatewayCatalogEntry, ...]:
     try:
-        response = httpx.get(VERCEL_AI_GATEWAY_MODEL_CATALOG_URL, timeout=timeout_seconds)
+        response = await http_client.get(
+            VERCEL_AI_GATEWAY_MODEL_CATALOG_URL, timeout=timeout_seconds
+        )
         response.raise_for_status()
         model_list = VercelAIGatewayModelListResponse.model_validate_json(response.content)
     except (httpx.HTTPError, ValidationError) as error:
@@ -57,10 +59,15 @@ def fetch_vercel_ai_gateway_model_catalog(
     return tuple(_catalog_entry(listed_model) for listed_model in model_list.data)
 
 
-def fetch_vercel_ai_gateway_model_ids(
-    *, api_key: str, api_base: str, model_type: str, timeout_seconds: float
+async def fetch_vercel_ai_gateway_model_ids(
+    http_client: httpx.AsyncClient,
+    *,
+    api_key: str,
+    api_base: str,
+    model_type: str,
+    timeout_seconds: float,
 ) -> list[str]:
-    response = httpx.get(
+    response = await http_client.get(
         f"{api_base.rstrip('/')}{MODELS_PATH}",
         params=KEY_VERIFYING_LISTING_PARAMETERS,
         headers={"Authorization": f"Bearer {api_key}"},

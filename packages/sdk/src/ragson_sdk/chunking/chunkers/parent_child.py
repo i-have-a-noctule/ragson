@@ -1,6 +1,6 @@
 from typing import override
 
-from ragson_sdk.chunking.base import Chunker
+from ragson_sdk.chunking.base import LocalChunker
 from ragson_sdk.chunking.schemas import ChunkerName, ParentChildChunking, TextSection, TextSplit
 from ragson_sdk.chunking.text_splitting import RECURSIVE_SEPARATORS, split_recursively
 from ragson_sdk.chunks.schemas import ParentPassage
@@ -10,7 +10,7 @@ from ragson_sdk.tracing.base import TracingRuntime
 NO_OVERLAP = 0
 
 
-class ParentChildChunker(Chunker):
+class ParentChildChunker(LocalChunker):
     name = ChunkerName.PARENT_CHILD
 
     def __init__(
@@ -20,7 +20,7 @@ class ParentChildChunker(Chunker):
         self._config = config
 
     @override
-    def _split(self, concept: ConceptDoc) -> TextSplit:
+    def _split_locally(self, concept: ConceptDoc) -> TextSplit:
         sections: list[TextSection] = []
         for parent_text in _pieces(concept.body, self._config.parent_chunk_characters):
             child_texts = _pieces(parent_text, self._config.child_chunk_characters)

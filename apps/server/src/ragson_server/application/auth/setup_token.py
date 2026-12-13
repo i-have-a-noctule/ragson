@@ -1,9 +1,9 @@
 import hmac
 import os
 import secrets
-import threading
 from pathlib import Path
 
+from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_server.logging_config import get_logger
 
 SETUP_PATH = "/setup"
@@ -18,29 +18,26 @@ logger = get_logger(__name__)
 
 class SetupTokenHolder:
     def __init__(self, *, token_file: Path | None = None) -> None:
-        self._lock = threading.Lock()
         self._token: str | None = None
         self._token_file = token_file
 
-    def issue(self) -> str:
-        with self._lock:
-            self._token = secrets.token_hex(SETUP_TOKEN_BYTES)
-            self._write_token_file(self._token)
-            return self._token
+    async def issue(self) -> str:
+        token = secrets.token_hex(SETUP_TOKEN_BYTES)
+        self._token = token
+        await run_blocking(BlockingPool.FILES_AND_CPU, self._write_token_file, token)
+        return token
 
     def matches(self, claimed_token: str) -> bool:
-        with self._lock:
-            expected_token = self._token
+        expected_token = self._token
         if expected_token is None:
             return False
         return hmac.compare_digest(
             claimed_token.encode(SETUP_TOKEN_ENCODING), expected_token.encode(SETUP_TOKEN_ENCODING)
         )
 
-    def clear(self) -> None:
-        with self._lock:
-            self._token = None
-            self._remove_token_file()
+    async def clear(self) -> None:
+        self._token = None
+        await run_blocking(BlockingPool.FILES_AND_CPU, self._remove_token_file)
 
     def _remove_token_file(self) -> None:
         if self._token_file is None:

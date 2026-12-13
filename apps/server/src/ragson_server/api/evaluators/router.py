@@ -58,31 +58,31 @@ def trial_errors_to_http() -> Generator[None, None, None]:
 
 
 @router.get("", response_model=EvaluatorList)
-def list_evaluators(
+async def list_evaluators(
     library: EvaluatorLibraryService = Depends(get_evaluator_library),
 ) -> EvaluatorList:
-    return library.list()
+    return await library.list()
 
 
 @router.post("", status_code=status.HTTP_201_CREATED, response_model=EvaluatorEntry)
-def create_evaluator(
+async def create_evaluator(
     write: EvaluatorWrite, library: EvaluatorLibraryService = Depends(get_evaluator_library)
 ) -> EvaluatorEntry:
     with evaluator_errors_to_http():
-        created = library.create(write)
+        created = await library.create(write)
     logger.info("evaluator_created", evaluator_id=created.evaluator_id)
     return created
 
 
 @router.post("/batch-delete", response_model=BatchDeleteResult)
-def batch_delete_evaluators(
+async def batch_delete_evaluators(
     request: EvaluatorBatchDeleteRequest,
     library: EvaluatorLibraryService = Depends(get_evaluator_library),
 ) -> BatchDeleteResult:
     batch = BatchDeletion()
     for evaluator_id in request.evaluator_ids:
         with batch.deleting(evaluator_id), evaluator_errors_to_http():
-            library.delete(evaluator_id)
+            await library.delete(evaluator_id)
     result = batch.result()
     logger.info(
         "evaluators_batch_deleted",
@@ -93,37 +93,37 @@ def batch_delete_evaluators(
 
 
 @router.post("/trial", response_model=EvaluatorTrial)
-def try_evaluator(
+async def try_evaluator(
     request: EvaluatorTrialRequest, trial: EvaluatorTrialService = Depends(get_evaluator_trial)
 ) -> EvaluatorTrial:
     with trial_errors_to_http(), experiment_errors_to_http():
-        return trial.trial(request)
+        return await trial.trial(request)
 
 
 @router.get("/{evaluator_id}", response_model=EvaluatorEntry)
-def get_evaluator(
+async def get_evaluator(
     evaluator_id: str, library: EvaluatorLibraryService = Depends(get_evaluator_library)
 ) -> EvaluatorEntry:
     with evaluator_errors_to_http():
-        return library.detail(evaluator_id)
+        return await library.detail(evaluator_id)
 
 
 @router.put("/{evaluator_id}", response_model=EvaluatorEntry)
-def update_evaluator(
+async def update_evaluator(
     evaluator_id: str,
     write: EvaluatorWrite,
     library: EvaluatorLibraryService = Depends(get_evaluator_library),
 ) -> EvaluatorEntry:
     with evaluator_errors_to_http():
-        updated = library.update(evaluator_id, write)
+        updated = await library.update(evaluator_id, write)
     logger.info("evaluator_updated", evaluator_id=evaluator_id)
     return updated
 
 
 @router.delete("/{evaluator_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_evaluator(
+async def delete_evaluator(
     evaluator_id: str, library: EvaluatorLibraryService = Depends(get_evaluator_library)
 ) -> None:
     with evaluator_errors_to_http():
-        library.delete(evaluator_id)
+        await library.delete(evaluator_id)
     logger.info("evaluator_deleted", evaluator_id=evaluator_id)

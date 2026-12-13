@@ -69,11 +69,11 @@ class RootFolderRouter(QueryEnricher):
         return self._decision_model.model_name
 
     @override
-    def _enrich(self, request: EnrichmentRequest) -> EnrichmentResult:
+    async def _enrich(self, request: EnrichmentRequest) -> EnrichmentResult:
         available_root_folders = request.available_root_folders
         if not available_root_folders:
             return EnrichmentResult(plan=request.plan)
-        decision = self._decision_model.decide(
+        decision = await self._decision_model.decide(
             DecisionRequest(
                 context={QUESTION_CONTEXT_KEY: request.plan.question},
                 questions=tuple(map(folder_question, available_root_folders)),

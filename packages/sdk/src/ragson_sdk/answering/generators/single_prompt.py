@@ -15,13 +15,13 @@ class SinglePromptAnswerGenerator(AnswerGenerator):
     prompt_class: ClassVar[type[AnswerPrompt]] = AnswerPrompt
 
     @override
-    def _generate(self, request: AnswerRequest) -> GeneratedAnswer:
+    async def _generate(self, request: AnswerRequest) -> GeneratedAnswer:
         prompt = self.prompt_class(approach_text=self._approach_text)
         prompt_request = answer_prompt_request(request.question, request.chunks)
         completion_request = prompt.completion_request(
             prompt_request, temperature=self._temperature
         )
-        completion = self._language_model.complete(completion_request)
+        completion = await self._language_model.complete(completion_request)
         return GeneratedAnswer(
             text=self._answer_text(completion.text),
             usage=completion.usage,

@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import threading
 import time
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import override
+from unittest.mock import AsyncMock
 
 from fastapi.testclient import TestClient
 
@@ -20,7 +22,7 @@ from ragson_sdk.chunks.schemas import Chunk
 from ragson_sdk.core.progress import ProgressListener, ProgressUpdate, ignore_progress
 from ragson_sdk.evaluation.errors import AnswerJudgeError
 from ragson_sdk.evaluation.schemas import AnswerJudgment, AnswerJudgmentRequest
-from ragson_sdk.ingestion.errors import IngestionError
+from ragson_sdk.ingestion.errors import IngestionError, IngestionInterruptedError
 from ragson_sdk.ingestion.pipeline import IngestionPipeline
 from ragson_sdk.ingestion.schemas import IngestionReport, IngestionRequest
 from ragson_sdk.language_models.errors import LanguageModelRequestError
@@ -41,10 +43,12 @@ from ragson_server.api.knowledge_bases.dependencies import (
     get_requested_ingestion_pipeline,
 )
 from ragson_server.api.rag.dependencies import get_execution_components, get_execution_evaluator
+from ragson_server.application.connections.client_leases import ClientLeases
 from ragson_server.application.indexes.service import index_id_for
+from ragson_server.application.infrastructure.schemas import ResolvedInfrastructureKey
 from ragson_server.application.jobs.schemas import BatchExecution
 from ragson_server.application.providers.role_schemas import ProviderSelections
-from ragson_server.application.providers.schemas import ResolvedProviders
+from ragson_server.application.providers.schemas import ResolvedProviders, ResolvedRoleKey
 from ragson_server.composition import (
     get_graph_store,
     get_ingestion_pipeline,
@@ -106,7 +110,7 @@ def make_client(
     app.dependency_overrides[get_requested_ingestion_pipeline] = lambda: pipeline
     app.dependency_overrides[get_index_build_pipeline] = lambda: pipeline
     app.dependency_overrides[get_preview_embedding_model] = lambda: harness.embedding_model
-    app.dependency_overrides[get_ingestion_pipeline] = lambda embedding, infrastructure: pipeline
+    app.dependency_overrides[get_ingestion_pipeline] = AsyncMock(return_value=pipeline)
     install_app_overrides(app, harness)
     app.dependency_overrides[get_tracing] = NoopTracingRuntime
     return TestClient(app), harness
@@ -136,12 +140,12 @@ def wait_for_index_builds(
 
 class FailingPipeline(IngestionPipeline):
     @override
-    def ingest(
+    async def ingest(
         self,
         request: IngestionRequest,
         *,
         progress: ProgressListener = ignore_progress,
-        stop_requested: threading.Event | None = None,
+        stop_requested: asyncio.Event | None = None,
     ) -> IngestionReport:
         raise IngestionError("stores unreachable")
 
@@ -188,11 +192,11 @@ class UnreachableVectorStore(FakeVectorStore):
     """A store whose server went away after the client connected."""
 
     @override
-    def _describe_collection(self, collection: str) -> VectorCollection | None:
+    async def _describe_collection(self, collection: str) -> VectorCollection | None:
         raise ConnectionError("Connection refused")
 
     @override
-    def _read_manifest(self, collection: str) -> CollectionManifest | None:
+    async def _read_manifest(self, collection: str) -> CollectionManifest | None:
         raise ConnectionError("Connection refused")
 
 
@@ -372,7 +376,7 @@ def test_execute_returns_rag_result_over_http(tmp_path):
 
 class UnreachableLanguageModel(FakeLanguageModel):
     @override
-    def _complete(self, request: CompletionRequest) -> CompletionResult:
+    async def _complete(self, request: CompletionRequest) -> CompletionResult:
         raise LanguageModelRequestError("upstream unavailable")
 
 
@@ -475,16 +479,19 @@ class HeldPipeline(IngestionPipeline):
     release: threading.Event
 
     @override
-    def ingest(
+    async def ingest(
         self,
         request: IngestionRequest,
         *,
         progress: ProgressListener = ignore_progress,
-        stop_requested: threading.Event | None = None,
+        stop_requested: asyncio.Event | None = None,
     ) -> IngestionReport:
-        while not self.release.wait(timeout=HELD_PIPELINE_POLL_SECONDS):
+        while not self.release.is_set():
+            if stop_requested is not None and stop_requested.is_set():
+                raise IngestionInterruptedError(collection="demo")
             progress(ProgressUpdate(step="chunking", done=0, total=1))
-        return super().ingest(request, progress=progress, stop_requested=stop_requested)
+            await asyncio.sleep(HELD_PIPELINE_POLL_SECONDS)
+        return await super().ingest(request, progress=progress, stop_requested=stop_requested)
 
 
 def make_held_pipeline(harness: TestHarness) -> HeldPipeline:
@@ -554,13 +561,19 @@ def make_embedding_aware_client(
     )
     harnesses = {FAKE_EMBEDDINGS_MODEL_NAME: default_harness, BGE_M3_MODEL_ID: local_harness}
     pipelines = {model: harness.pipeline() for model, harness in harnesses.items()}
+
+    async def pipeline_for(
+        embedding_key: ResolvedRoleKey,
+        _infrastructure_key: ResolvedInfrastructureKey,
+        _leases: ClientLeases,
+    ) -> IngestionPipeline:
+        return pipelines[embedding_key.model]
+
     app = create_app()
     app.dependency_overrides[get_settings] = lambda: default_harness.settings
     app.dependency_overrides[get_vector_store] = lambda: default_harness.vector_store
     app.dependency_overrides[get_graph_store] = lambda: default_harness.graph_store
-    app.dependency_overrides[get_ingestion_pipeline] = lambda embedding, infrastructure: pipelines[
-        embedding.model
-    ]
+    app.dependency_overrides[get_ingestion_pipeline] = pipeline_for
     app.dependency_overrides[get_tracing] = NoopTracingRuntime
     install_app_overrides(app, default_harness)
 
@@ -569,7 +582,7 @@ def make_embedding_aware_client(
 
     mocker.patch(
         "ragson_server.api.rag.dependencies.get_strategy_components",
-        side_effect=lambda resolved: harness_for(resolved).components,
+        side_effect=lambda resolved, _infrastructure_key, _leases: harness_for(resolved).components,
     )
     mocker.patch(
         "ragson_server.api.rag.dependencies.get_answer_evaluator",
@@ -577,7 +590,7 @@ def make_embedding_aware_client(
     )
     mocker.patch(
         "ragson_server.api.knowledge_bases.dependencies.get_ingestion_pipeline",
-        side_effect=lambda embedding_key, infrastructure_key: pipelines[embedding_key.model],
+        side_effect=pipeline_for,
     )
     mocker.patch("ragson_server.api.knowledge_bases.dependencies.get_active_infrastructure_key")
     return TestClient(app), harnesses
@@ -864,7 +877,7 @@ def test_replacing_default_index_survives_incremental_reingest(tmp_path):
         assert reingest_report["chunks_upserted"] == 0
 
 
-def test_chunking_preview_pages_through_every_document_without_touching_the_store(tmp_path):
+async def test_chunking_preview_pages_through_every_document_without_touching_the_store(tmp_path):
     write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
     client, harness = make_client(tmp_path)
     recursive_chunking = {"chunker": "recursive", "chunk_size": 100, "chunk_overlap": 20}
@@ -919,7 +932,7 @@ def test_chunking_preview_pages_through_every_document_without_touching_the_stor
             == 404
         )
 
-    assert harness.vector_store.list_collections() == ()
+    assert await harness.vector_store.list_collections() == ()
 
 
 def wait_for_experiment(
@@ -1102,11 +1115,11 @@ def test_a_contender_override_falls_back_to_the_shared_selection_role_by_role(tm
     client, harness = make_experiment_client(tmp_path)
     requested_selections: list[ProviderSelections] = []
 
-    def execution_for(
+    async def execution_for(
         selections: ProviderSelections, _vector_store_connection_id: str | None
     ) -> BatchExecution:
         requested_selections.append(selections)
-        return harness.batch_execution
+        return await harness.batch_execution()
 
     client.app.dependency_overrides[get_execution_for_selections] = lambda: execution_for
     shared = {"llm": FAKE_CHAT_SELECTION, "embedding": FAKE_EMBEDDING_SELECTION}
@@ -1219,7 +1232,7 @@ def test_experiment_requests_are_validated(tmp_path):
     assert unknown_experiment.status_code == 404
 
 
-def save_raw_experiment(harness: TestHarness, experiment_id: str, payload: object) -> None:
+async def save_raw_experiment(harness: TestHarness, experiment_id: str, payload: object) -> None:
     summary = ExperimentSummary(
         experiment_id=experiment_id,
         name="Legacy",
@@ -1228,12 +1241,12 @@ def save_raw_experiment(harness: TestHarness, experiment_id: str, payload: objec
         status="completed",
         created_at=datetime.now(UTC),
     )
-    harness.app_database.experiments.save(
+    await harness.app_database.experiments.save(
         StoredExperiment(summary=summary, payload_json=json.dumps(payload))
     )
 
 
-def test_experiments_compare_matching_contenders_and_read_old_payloads(tmp_path):
+async def test_experiments_compare_matching_contenders_and_read_old_payloads(tmp_path):
     client, harness = make_experiment_client(tmp_path)
     narrow = {"simple": {"top_k": 1}}
     wide = {"simple": {"top_k": 3}}
@@ -1264,8 +1277,8 @@ def test_experiments_compare_matching_contenders_and_read_old_payloads(tmp_path)
             f"/experiments/{comparison_id}/comparison",
             params={"baseline_experiment_id": baseline_id},
         )
-        save_raw_experiment(harness, "legacy", LEGACY_EXPERIMENT_PAYLOAD)
-        save_raw_experiment(harness, "unreadable", {"knowledge_base_ids": ["demo_kb"]})
+        await save_raw_experiment(harness, "legacy", LEGACY_EXPERIMENT_PAYLOAD)
+        await save_raw_experiment(harness, "unreadable", {"knowledge_base_ids": ["demo_kb"]})
         legacy = client.get("/experiments/legacy")
         unreadable = client.get("/experiments/unreadable")
         listed = client.get("/experiments")
@@ -1369,7 +1382,7 @@ def test_an_experiment_stores_its_own_attempts_per_model_call(tmp_path):
 
 class FailingAnswerJudge(FakeAnswerJudge):
     @override
-    def _judge(self, request: AnswerJudgmentRequest) -> AnswerJudgment:
+    async def _judge(self, request: AnswerJudgmentRequest) -> AnswerJudgment:
         raise AnswerJudgeError("judge unavailable")
 
 
@@ -1381,14 +1394,14 @@ def run_demo_experiment(client: TestClient) -> dict:
     return wait_for_experiment(client, experiment_id)
 
 
-def test_a_rescore_evaluates_the_stored_answers_again(tmp_path):
+async def test_a_rescore_evaluates_the_stored_answers_again(tmp_path):
     client, harness = make_experiment_client(tmp_path)
     with client:
         experiment = run_demo_experiment(client)
         judge_calls_after_run = len(harness.answer_judge.calls)
         rescore = client.post(f"/experiments/{experiment['experiment_id']}/rescore")
         rescored = wait_for_experiment(client, experiment["experiment_id"])
-        stored = harness.app_database.experiments.get(experiment["experiment_id"])
+        stored = await harness.app_database.experiments.get(experiment["experiment_id"])
 
     assert rescore.status_code == 202, rescore.text
     assert rescore.json()["status"] == "running"

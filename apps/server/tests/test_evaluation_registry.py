@@ -29,7 +29,7 @@ SCORECARD_METRIC_ORDER = [
 ]
 
 
-def test_each_registered_builder_builds_the_metric_or_gate_it_names(tmp_path):
+async def test_each_registered_builder_builds_the_metric_or_gate_it_names(tmp_path):
     context = EvaluationBuildContext(settings=build_harness(tmp_path).settings)
 
     assert list(METRIC_BUILDERS) == SCORECARD_METRIC_ORDER

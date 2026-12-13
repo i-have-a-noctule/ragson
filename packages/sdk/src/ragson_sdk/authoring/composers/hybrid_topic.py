@@ -29,6 +29,7 @@ from ragson_sdk.authoring.schemas import (
     TopicDocument,
     TopicFolder,
 )
+from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.progress import ProgressListener, ProgressUpdate
 from ragson_sdk.tracing.base import TracingRuntime
 
@@ -108,7 +109,7 @@ class HybridTopicComposer(BundleComposer):
         self._config = config or HybridTopicComposerConfig()
 
     @override
-    def _compose(
+    async def _compose(
         self, request: CompositionRequest, progress: ProgressListener
     ) -> CompositionResult:
         files = request.files
@@ -116,9 +117,34 @@ class HybridTopicComposer(BundleComposer):
             raise CompositionTooLargeError(files=len(files), limit=self._config.max_files)
         text_files = [file for file in files if file.has_text]
         progress(ProgressUpdate(step=COMPOSITION_STEP_CLUSTERING, done=0, total=SINGLE_STEP_TOTAL))
-        clustering = self._cluster(text_files) if text_files else None
+        clustering = await self._cluster(text_files) if text_files else None
         layout = self._layout(text_files, clustering)
-        root_folder = self._root_folder(request, text_files, clustering, layout)
+        root_folder = await self._root_folder(request, text_files, clustering, layout)
+        composition = await run_blocking(
+            BlockingPool.FILES_AND_CPU,
+            self._composition,
+            request,
+            text_files,
+            clustering,
+            root_folder,
+            layout,
+        )
+        progress(
+            ProgressUpdate(
+                step=COMPOSITION_STEP_CLUSTERING, done=SINGLE_STEP_TOTAL, total=SINGLE_STEP_TOTAL
+            )
+        )
+        return composition
+
+    def _composition(
+        self,
+        request: CompositionRequest,
+        text_files: Sequence[FileForComposition],
+        clustering: TopicClusteringResult | None,
+        root_folder: TopicFolder,
+        layout: BundleLayout,
+    ) -> CompositionResult:
+        files = request.files
         directory_of_text_file = {
             text_files[index].file_name: directory
             for index, directory in _directories_of(root_folder).items()
@@ -133,11 +159,6 @@ class HybridTopicComposer(BundleComposer):
         duplicates = self._duplicates(text_files, clustering, paths)
         assets = tuple(
             self._entry(file, paths, text_files, clustering, duplicates) for file in files
-        )
-        progress(
-            ProgressUpdate(
-                step=COMPOSITION_STEP_CLUSTERING, done=SINGLE_STEP_TOTAL, total=SINGLE_STEP_TOTAL
-            )
         )
         bundle = AssetBundle(
             knowledge_base_id=request.knowledge_base_id,
@@ -155,10 +176,10 @@ class HybridTopicComposer(BundleComposer):
             duplicates=duplicates,
         )
 
-    def _cluster(
+    async def _cluster(
         self, text_files: Sequence[FileForComposition], distance_threshold: float | None = None
     ) -> TopicClusteringResult:
-        return self._clusterer.cluster(
+        return await self._clusterer.cluster(
             TopicClusteringRequest(
                 documents=tuple(
                     _topic_document(file, self._config.clustering_text_characters)
@@ -169,13 +190,13 @@ class HybridTopicComposer(BundleComposer):
             )
         )
 
-    def _cluster_subset(
+    async def _cluster_subset(
         self,
         text_files: Sequence[FileForComposition],
         subset: Sequence[int],
         distance_threshold: float,
     ) -> TopicClusteringResult:
-        return self._cluster([text_files[index] for index in subset], distance_threshold)
+        return await self._cluster([text_files[index] for index in subset], distance_threshold)
 
     def _layout(
         self,
@@ -192,7 +213,7 @@ class HybridTopicComposer(BundleComposer):
             return "flat"
         return "topic_clusters"
 
-    def _root_folder(
+    async def _root_folder(
         self,
         request: CompositionRequest,
         text_files: Sequence[FileForComposition],
@@ -214,7 +235,7 @@ class HybridTopicComposer(BundleComposer):
             config=self._config,
             cluster_subset=partial(self._cluster_subset, text_files),
         )
-        return planner.root_folder(
+        return await planner.root_folder(
             range(len(text_files)), title=request.title, description=description
         )
 

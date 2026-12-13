@@ -419,3 +419,32 @@ async def test_an_experiment_in_a_task_waits_for_the_finished_job(fake_api, mcp_
     assert (finished["status"], finished["is_finished"]) == ("completed", True)
     assert finished["ui_url"] == "http://ui.test/experiments/e1?view=overview"
     assert len(fake_api.sent("POST", "/experiments")) == 1
+
+
+async def test_a_cancel_returns_the_settled_job(fake_api, mcp_client):
+    fake_api.answer("POST", "/experiments/e1/cancel", {"experiment_id": "e1"})
+    fake_api.answer("GET", "/experiments/e1/report", REPORT | {"status": "cancelled"})
+
+    async with mcp_client as client:
+        job = (
+            await client.call_tool("cancel_experiment", {"experiment_id": "e1"})
+        ).structured_content
+
+    assert (job["status"], job["is_finished"]) == ("cancelled", True)
+    assert job["progress"] == {"step": "runs", "done": 1, "total": 4}
+    assert "rescore_experiment" in job["next_step"]
+
+
+async def test_a_wait_for_a_cancelled_experiment_ends(fake_api, mcp_client):
+    reports = iter([REPORT, REPORT | {"status": "cancelled"}])
+    fake_api.answer("POST", "/experiments/e1/rescore", {"experiment_id": "e1", "status": "running"})
+    fake_api.routes[("GET", "/experiments/e1/report")] = lambda _: httpx.Response(
+        200, json=next(reports)
+    )
+
+    async with mcp_client as client:
+        finished = (
+            await client.call_tool("rescore_experiment", {"experiment_id": "e1"})
+        ).structured_content
+
+    assert finished["status"] == "cancelled"

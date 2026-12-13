@@ -4,7 +4,9 @@ import shutil
 import unicodedata
 from collections.abc import Collection, Sequence
 from pathlib import Path, PurePath
+from typing import BinaryIO
 
+from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.vector_stores.naming import collection_name_prefix_for
 from ragson_server.application.knowledge_base_drafts.errors import (
     InvalidKnowledgeBaseIdError,
@@ -121,6 +123,16 @@ def _ensure_within_limits(size: int, *, max_file_bytes: int, remaining_total_byt
         )
 
 
+def _opened_for_write(destination: Path) -> BinaryIO:
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    return destination.open("wb")
+
+
+def _write_and_hash(stored_file: BinaryIO, digest: "hashlib._Hash", chunk: bytes) -> None:
+    digest.update(chunk)
+    stored_file.write(chunk)
+
+
 async def store_upload(
     upload: UploadedFileStream,
     destination: Path,
@@ -128,20 +140,21 @@ async def store_upload(
     max_file_bytes: int,
     remaining_total_bytes: int,
 ) -> StoredUpload:
-    destination.parent.mkdir(parents=True, exist_ok=True)
     digest = hashlib.sha256()
     size = 0
+    stored_file = await run_blocking(BlockingPool.FILES_AND_CPU, _opened_for_write, destination)
     try:
-        with destination.open("wb") as stored_file:
+        with stored_file:
             while chunk := await upload.read(COPY_CHUNK_BYTES):
                 size += len(chunk)
                 _ensure_within_limits(
                     size, max_file_bytes=max_file_bytes, remaining_total_bytes=remaining_total_bytes
                 )
-                digest.update(chunk)
-                stored_file.write(chunk)
+                await run_blocking(
+                    BlockingPool.FILES_AND_CPU, _write_and_hash, stored_file, digest, chunk
+                )
     except UploadLimitExceededError:
-        destination.unlink(missing_ok=True)
+        await run_blocking(BlockingPool.FILES_AND_CPU, destination.unlink, missing_ok=True)
         raise
     return StoredUpload(size_bytes=size, sha256=digest.hexdigest())
 

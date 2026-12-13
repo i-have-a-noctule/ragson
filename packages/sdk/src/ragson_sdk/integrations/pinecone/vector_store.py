@@ -1,9 +1,17 @@
-import threading
-from collections.abc import Iterator, Mapping, Sequence
+import asyncio
+from collections import defaultdict
+from collections.abc import AsyncIterator, Mapping, Sequence
 from contextlib import suppress
 from typing import TypedDict, override
 
-from pinecone import Index, NotFoundError, Pinecone, PineconeError, ServerlessSpec
+from pinecone import (
+    AsyncIndex,
+    AsyncPinecone,
+    NotFoundError,
+    PineconeError,
+    ServerlessSpec,
+    Vector,
+)
 from pydantic import JsonValue
 
 from ragson_sdk.chunks.schemas import Chunk, ConceptFilter
@@ -16,7 +24,7 @@ from ragson_sdk.vector_stores.catalog import (
     CATALOG_MANIFEST_FIELD,
     manifest_from_json,
 )
-from ragson_sdk.vector_stores.errors import CollectionNotFoundError, VectorStoreOperationError
+from ragson_sdk.vector_stores.errors import CollectionNotFoundError, VectorStoreWriteError
 from ragson_sdk.vector_stores.records import (
     CONCEPT_TYPE_FIELD,
     ROOT_FOLDER_FIELD,
@@ -69,6 +77,13 @@ def _chunk_from_metadata(chunk_id: str, metadata: Mapping[str, object] | None) -
     )
 
 
+def _stored_vector(stored_vector: Vector) -> StoredVector:
+    return StoredVector(
+        chunk=_chunk_from_metadata(stored_vector.id, stored_vector.metadata),
+        vector=tuple(stored_vector.values),
+    )
+
+
 class PineconeVectorRecord(TypedDict):
     id: str
     values: list[float]
@@ -104,6 +119,7 @@ def _concept_metadata_filter(concept_filter: ConceptFilter) -> JsonObject:
 class PineconeVectorStore(VectorStore):
     name = VectorStoreName.PINECONE
     vendor_errors = (PineconeError,)
+    _catalog: AsyncIndex
 
     def __init__(
         self,
@@ -115,36 +131,36 @@ class PineconeVectorStore(VectorStore):
         tracing: TracingRuntime | None = None,
     ) -> None:
         super().__init__(tracing=tracing)
-        self._client = Pinecone(api_key=api_key)
+        self._client = AsyncPinecone(api_key=api_key)
         self._spec = ServerlessSpec(cloud=cloud, region=region)
         self._index_prefix = index_prefix
-        self._indexes: dict[str, Index] = {}
-        self._index_lock = threading.Lock()
-        try:
-            self._catalog = self._index(
-                f"{index_prefix}-{CATALOG_INDEX_SUFFIX}", len(CATALOG_VECTOR), CATALOG_METRIC
-            )
-        except self.vendor_errors as error:
-            raise VectorStoreOperationError(
-                client=type(self).__name__, operation="connect", cause=str(error)
-            ) from error
+        self._indexes: dict[str, AsyncIndex] = {}
+        self._index_locks: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
 
     @override
-    def _ping(self) -> bool:
-        self._client.list_indexes()
+    async def _connect(self) -> None:
+        self._catalog = await self._index(
+            f"{self._index_prefix}-{CATALOG_INDEX_SUFFIX}", len(CATALOG_VECTOR), CATALOG_METRIC
+        )
+
+    @override
+    async def _ping(self) -> bool:
+        await self._client.list_indexes()
         return True
 
     @override
-    def _server_version(self) -> str | None:
+    async def _server_version(self) -> str | None:
         return None
 
     @override
-    def _close(self) -> None:
-        return None
+    async def _close(self) -> None:
+        for index in self._indexes.values():
+            await index.close()
+        await self._client.close()
 
     @override
-    def _upsert(self, request: VectorUpsertRequest) -> None:
-        catalog_entry = self._catalog_entry(request.collection)
+    async def _upsert(self, request: VectorUpsertRequest) -> None:
+        catalog_entry = await self._catalog_entry(request.collection)
         stored_manifest = catalog_entry.get(CATALOG_MANIFEST_FIELD)
         stored_dimensions = catalog_entry.get(CATALOG_DIMENSIONS_FIELD)
         if request.manifest is not None:
@@ -152,7 +168,8 @@ class PineconeVectorStore(VectorStore):
             stored_dimensions = stored_dimensions or request.manifest.embedding_dimensions
         if request.chunks:
             stored_dimensions = len(request.vectors[0])
-            self._chunk_index(stored_dimensions).upsert(
+            chunk_index = await self._chunk_index(stored_dimensions)
+            response = await chunk_index.upsert(
                 vectors=[
                     _chunk_vector(chunk, vector)
                     for chunk, vector in zip(request.chunks, request.vectors, strict=True)
@@ -161,11 +178,22 @@ class PineconeVectorStore(VectorStore):
                 batch_size=UPSERT_BATCH_SIZE,
                 show_progress=False,
             )
-        self._write_catalog_entry(request.collection, stored_manifest, stored_dimensions)
+            # The client collects the errors of its batches and raises none of them.
+            if response.failed_item_count:
+                raise VectorStoreWriteError(
+                    client=type(self).__name__,
+                    operation="upsert",
+                    cause=(
+                        f"rejected {response.failed_item_count} chunks: "
+                        f"{response.errors[0].error_message}"
+                    ),
+                )
+        await self._write_catalog_entry(request.collection, stored_manifest, stored_dimensions)
 
     @override
-    def _query(self, request: VectorQueryRequest) -> Sequence[VectorMatch]:
-        query_response = self._collection_index(request.collection).query(
+    async def _query(self, request: VectorQueryRequest) -> Sequence[VectorMatch]:
+        chunk_index = await self._collection_index(request.collection)
+        query_response = await chunk_index.query(
             namespace=request.collection,
             vector=list(request.vector),
             top_k=request.top_k,
@@ -183,69 +211,65 @@ class PineconeVectorStore(VectorStore):
         )
 
     @override
-    def _fetch(self, request: ChunkFetchRequest) -> tuple[Chunk, ...]:
-        stored_chunks = self._fetch_all(
-            self._collection_index(request.collection), request.collection
+    async def _fetch(self, request: ChunkFetchRequest) -> tuple[Chunk, ...]:
+        chunk_index = await self._collection_index(request.collection)
+        stored_chunks = tuple(
+            [
+                _chunk_from_metadata(stored_vector.id, stored_vector.metadata)
+                async for stored_vector in self._stored_vectors_of(chunk_index, request.collection)
+            ]
         )
         if request.concept_paths is None:
-            return tuple(stored_chunks)
+            return stored_chunks
         # Pinecone filters metadata only alongside a query vector, so a concept-path lookup
         # scans the namespace; graph seeds are small enough that this stays cheap.
         wanted_paths = set(request.concept_paths)
         return tuple(chunk for chunk in stored_chunks if chunk.concept_path in wanted_paths)
 
     @override
-    def _fetch_vectors(self, collection: str) -> tuple[StoredVector, ...]:
-        chunk_index = self._collection_index(collection)
+    async def _fetch_vectors(self, collection: str) -> tuple[StoredVector, ...]:
+        chunk_index = await self._collection_index(collection)
         return tuple(
-            StoredVector(
-                chunk=_chunk_from_metadata(chunk_id, stored_vector.metadata),
-                vector=tuple(stored_vector.values),
-            )
-            for page in chunk_index.list(namespace=collection, limit=FETCH_BATCH_SIZE)
-            for chunk_id, stored_vector in chunk_index.fetch(
-                ids=[listed.id for listed in page.vectors if listed.id is not None],
-                namespace=collection,
-            ).vectors.items()
+            [
+                _stored_vector(stored_vector)
+                async for stored_vector in self._stored_vectors_of(chunk_index, collection)
+            ]
         )
 
     @override
-    def _vectors_of(self, request: ChunkVectorsRequest) -> tuple[StoredVector, ...]:
-        chunk_index = self._collection_index(request.collection)
-        return tuple(
-            StoredVector(
-                chunk=_chunk_from_metadata(chunk_id, stored_vector.metadata),
-                vector=tuple(stored_vector.values),
-            )
-            for id_batch in batched(request.chunk_ids, FETCH_BATCH_SIZE)
-            for chunk_id, stored_vector in chunk_index.fetch(
-                ids=list(id_batch), namespace=request.collection
-            ).vectors.items()
-        )
+    async def _vectors_of(self, request: ChunkVectorsRequest) -> tuple[StoredVector, ...]:
+        chunk_index = await self._collection_index(request.collection)
+        stored_vectors: list[StoredVector] = []
+        for id_batch in batched(request.chunk_ids, FETCH_BATCH_SIZE):
+            fetched = await chunk_index.fetch(ids=list(id_batch), namespace=request.collection)
+            stored_vectors.extend(_stored_vector(vector) for vector in fetched.vectors.values())
+        return tuple(stored_vectors)
 
     @override
-    def _delete_chunks(self, request: ChunkDeletionRequest) -> None:
-        chunk_index = self._collection_index(request.collection)
+    async def _delete_chunks(self, request: ChunkDeletionRequest) -> None:
+        chunk_index = await self._collection_index(request.collection)
         chunk_ids = list(request.chunk_ids)
         for batch_start in range(0, len(chunk_ids), DELETE_BATCH_SIZE):
-            chunk_index.delete(
+            await chunk_index.delete(
                 ids=chunk_ids[batch_start : batch_start + DELETE_BATCH_SIZE],
                 namespace=request.collection,
             )
 
     @override
-    def _delete_collection(self, collection: str) -> None:
+    async def _delete_collection(self, collection: str) -> None:
         with suppress(CollectionNotFoundError, NotFoundError):
-            self._collection_index(collection).delete(delete_all=True, namespace=collection)
-        self._catalog.delete(ids=[collection])
+            chunk_index = await self._collection_index(collection)
+            await chunk_index.delete(delete_all=True, namespace=collection)
+        await self._catalog.delete(ids=[collection])
 
     @override
-    def _describe_collection(self, collection: str) -> VectorCollection | None:
-        catalog_entry = self._catalog_entry(collection)
+    async def _describe_collection(self, collection: str) -> VectorCollection | None:
+        catalog_entry = await self._catalog_entry(collection)
         if not catalog_entry:
             return None
-        namespaces = self._collection_index(collection).describe_index_stats().namespaces
-        namespace_summary = namespaces.get(collection)
+        chunk_index = await self._collection_index(collection)
+        index_stats = await chunk_index.describe_index_stats()
+        namespace_summary = index_stats.namespaces.get(collection)
         return VectorCollection(
             name=collection,
             chunk_count=namespace_summary.vector_count if namespace_summary else 0,
@@ -253,51 +277,53 @@ class PineconeVectorStore(VectorStore):
         )
 
     @override
-    def _read_manifest(self, collection: str) -> CollectionManifest | None:
-        catalog_entry = self._catalog_entry(collection)
+    async def _read_manifest(self, collection: str) -> CollectionManifest | None:
+        catalog_entry = await self._catalog_entry(collection)
         return manifest_from_json(collection, catalog_entry.get(CATALOG_MANIFEST_FIELD))
 
     @override
-    def _list_collections(self) -> Sequence[str]:
+    async def _list_collections(self) -> Sequence[str]:
         return [
             listed_vector.id
-            for page in self._catalog.list()
+            async for page in self._catalog.list()
             for listed_vector in page.vectors
             if listed_vector.id is not None
         ]
 
-    def _index(self, index_name: str, dimensions: int, metric: str) -> Index:
-        # Serialized so concurrent first uses of a dimension do not both create the index.
-        with self._index_lock:
+    async def _index(self, index_name: str, dimensions: int, metric: str) -> AsyncIndex:
+        # One lock per index, so concurrent first uses of a dimension do not both create it.
+        async with self._index_locks[index_name]:
             cached_index = self._indexes.get(index_name)
             if cached_index is not None:
                 return cached_index
-            if not self._client.has_index(index_name):
-                self._client.create_index(
+            if not await self._client.has_index(index_name):
+                await self._client.create_index(
                     index_name,
                     spec=self._spec,
                     dimension=dimensions,
                     metric=metric,
                     timeout=INDEX_READY_TIMEOUT_SECONDS,
                 )
-            index = self._client.index(name=index_name)
+            index = await self._client.index(name=index_name)
             self._indexes[index_name] = index
             return index
 
-    def _chunk_index(self, dimensions: int) -> Index:
-        return self._index(f"{self._index_prefix}-{dimensions}", dimensions, CHUNK_METRIC)
+    async def _chunk_index(self, dimensions: int) -> AsyncIndex:
+        return await self._index(f"{self._index_prefix}-{dimensions}", dimensions, CHUNK_METRIC)
 
-    def _collection_index(self, collection: str) -> Index:
-        dimensions = self._catalog_entry(collection).get(CATALOG_DIMENSIONS_FIELD)
+    async def _collection_index(self, collection: str) -> AsyncIndex:
+        catalog_entry = await self._catalog_entry(collection)
+        dimensions = catalog_entry.get(CATALOG_DIMENSIONS_FIELD)
         if not isinstance(dimensions, int | float):
             raise CollectionNotFoundError(collection=collection)
-        return self._chunk_index(int(dimensions))
+        return await self._chunk_index(int(dimensions))
 
-    def _catalog_entry(self, collection: str) -> JsonObject:
-        catalog_record = self._catalog.fetch(ids=[collection]).vectors.get(collection)
+    async def _catalog_entry(self, collection: str) -> JsonObject:
+        fetched = await self._catalog.fetch(ids=[collection])
+        catalog_record = fetched.vectors.get(collection)
         return dict(catalog_record.metadata or {}) if catalog_record else {}
 
-    def _write_catalog_entry(
+    async def _write_catalog_entry(
         self, collection: str, manifest_json: object, dimensions: object
     ) -> None:
         catalog_metadata = {
@@ -308,16 +334,18 @@ class PineconeVectorStore(VectorStore):
             )
             if field_value is not None
         }
-        self._catalog.upsert(
+        await self._catalog.upsert(
             vectors=[{"id": collection, "values": CATALOG_VECTOR, "metadata": catalog_metadata}],
             show_progress=False,
         )
 
-    def _fetch_all(self, chunk_index: Index, collection: str) -> Iterator[Chunk]:
-        for page in chunk_index.list(namespace=collection, limit=FETCH_BATCH_SIZE):
+    async def _stored_vectors_of(
+        self, chunk_index: AsyncIndex, collection: str
+    ) -> AsyncIterator[Vector]:
+        async for page in chunk_index.list(namespace=collection, limit=FETCH_BATCH_SIZE):
             page_ids = [
                 listed_vector.id for listed_vector in page.vectors if listed_vector.id is not None
             ]
-            fetched_vectors = chunk_index.fetch(ids=page_ids, namespace=collection).vectors
-            for chunk_id, stored_vector in fetched_vectors.items():
-                yield _chunk_from_metadata(chunk_id, stored_vector.metadata)
+            fetched = await chunk_index.fetch(ids=page_ids, namespace=collection)
+            for stored_vector in fetched.vectors.values():
+                yield stored_vector

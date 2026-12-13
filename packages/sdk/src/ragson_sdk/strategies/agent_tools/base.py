@@ -30,5 +30,7 @@ class AgentTool(ABC):
     def spec(self) -> ToolSpec: ...
 
     @abstractmethod
-    def run(self, arguments: Mapping[str, JsonValue], context: AgentToolContext) -> AgentToolOutput:
+    async def run(
+        self, arguments: Mapping[str, JsonValue], context: AgentToolContext
+    ) -> AgentToolOutput:
         """Raises pydantic.ValidationError when the arguments do not match the spec."""

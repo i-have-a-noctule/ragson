@@ -44,25 +44,25 @@ router = APIRouter(prefix="/rag", tags=["rag"])
 
 
 @router.get("/strategies/parameters", response_model=list[StrategyParameterCatalog])
-def get_strategy_parameters(
+async def get_strategy_parameters(
     resolver: InfrastructureResolver = Depends(get_infrastructure_resolver),
     generation_settings: GenerationSettingsService = Depends(get_generation_settings_service),
 ) -> list[StrategyParameterCatalog]:
     return catalog_with_default_temperatures(
-        strategy_catalog(satisfied_requirements=resolver.satisfied_strategy_requirements()),
-        generation_settings.default_temperatures(),
+        strategy_catalog(satisfied_requirements=await resolver.satisfied_strategy_requirements()),
+        await generation_settings.default_temperatures(),
     )
 
 
 @router.get("/query-enrichment", response_model=list[EnrichmentTechniqueCatalog])
-def get_query_enrichment_catalog(
+async def get_query_enrichment_catalog(
     resolver: ProviderSelectionResolver = Depends(get_provider_selection_resolver),
 ) -> list[EnrichmentTechniqueCatalog]:
-    return enrichment_catalog(decision_model_available=resolver.has_default_decision_model())
+    return enrichment_catalog(decision_model_available=await resolver.has_default_decision_model())
 
 
 @router.post("/execute", response_model=RAGResult)
-def execute_rag(
+async def execute_rag(
     request: ExecuteQueryRequest,
     background_tasks: BackgroundTasks,
     settings: Settings = Depends(get_settings),
@@ -77,13 +77,13 @@ def execute_rag(
     query = request.rag_query.model_copy(
         update={
             "parameters": with_default_temperatures(
-                request.parameters, generation_settings.default_temperatures()
+                request.parameters, await generation_settings.default_temperatures()
             )
         }
     )
-    ensure_strategies_available_or_http([query.strategy], resolver)
+    await ensure_strategies_available_or_http([query.strategy], resolver)
     ensure_query_enrichment_possible_or_http(query.strategy, query.query_enrichment, components)
-    ensure_knowledge_bases_ready_or_http(
+    await ensure_knowledge_bases_ready_or_http(
         query.knowledge_base_ids,
         settings,
         vector_store,
@@ -91,9 +91,9 @@ def execute_rag(
         [query.index_id],
     )
     try:
-        result = execute_query(
+        result = await execute_query(
             query,
-            strategy=strategy_factory.build(query, components),
+            strategy=await strategy_factory.build(query, components),
             provenance=components.provenance,
             tracing=tracing,
         )

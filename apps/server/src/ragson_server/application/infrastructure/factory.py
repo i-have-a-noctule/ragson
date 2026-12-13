@@ -1,9 +1,10 @@
+import asyncio
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
-from threading import Lock
 from typing import TypeVar, assert_never
 
+from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.errors import ManagedClientOperationError
 from ragson_sdk.core.managed_client import ManagedClient
 from ragson_sdk.core.redaction import redact_secrets
@@ -12,6 +13,11 @@ from ragson_sdk.lexical_stores.base import LexicalStore
 from ragson_sdk.tracing.base import TracingRuntime
 from ragson_sdk.vector_stores.base import VectorStore
 from ragson_server.application.connections.client_cache import ClientCache
+from ragson_server.application.connections.client_leases import (
+    ClientLeases,
+    LeasedClient,
+    close_quietly,
+)
 from ragson_server.application.connections.schemas import ConnectionKey
 from ragson_server.application.infrastructure.errors import (
     InfrastructureKindMismatchError,
@@ -339,11 +345,13 @@ def _unavailable(
     return InfrastructureUnavailableError(f"could not connect to {connection_id}: {redacted_error}")
 
 
-def ensure_supported_version(client: ManagedClient, credentials: InfrastructureCredentials) -> None:
+async def ensure_supported_version(
+    client: ManagedClient, credentials: InfrastructureCredentials
+) -> None:
     spec = infrastructure_type_spec(credentials.connection.infrastructure_type)
     if spec.minimum_server_version is None:
         return
-    reported_version = client.server_version() or ""
+    reported_version = await client.server_version() or ""
     found_version = parse_version(reported_version)
     minimum_version = parse_version(spec.minimum_server_version)
     if found_version is None or minimum_version is None:
@@ -361,13 +369,6 @@ def ensure_supported_version(client: ManagedClient, credentials: InfrastructureC
         )
 
 
-def close_quietly(client: ManagedClient) -> None:
-    try:
-        client.close()
-    except ManagedClientOperationError as error:
-        logger.warning("infrastructure_client_close_failed", error=str(error))
-
-
 def _belongs_to_connection(connection_id: str, key: ConnectionKey) -> bool:
     return key.connection_id == connection_id
 
@@ -378,104 +379,116 @@ class InfrastructureFactory:
     ) -> None:
         self._connections = connections
         self._tracing = tracing
-        self._vector_stores: ClientCache[ConnectionKey, VectorStore] = ClientCache(
-            maximum_entries=MAXIMUM_CACHED_CLIENTS_PER_KIND, retire=close_quietly
+        self._vector_stores: ClientCache[ConnectionKey, LeasedClient[VectorStore]] = ClientCache(
+            maximum_entries=MAXIMUM_CACHED_CLIENTS_PER_KIND, on_evict=LeasedClient.retire
         )
-        self._app_databases: ClientCache[ConnectionKey, AppDatabase] = ClientCache(
-            maximum_entries=MAXIMUM_CACHED_CLIENTS_PER_KIND, retire=close_quietly
+        self._app_databases: ClientCache[ConnectionKey, LeasedClient[AppDatabase]] = ClientCache(
+            maximum_entries=MAXIMUM_CACHED_CLIENTS_PER_KIND, on_evict=LeasedClient.retire
         )
-        self._graph_stores: ClientCache[ConnectionKey, GraphStore] = ClientCache(
-            maximum_entries=MAXIMUM_CACHED_CLIENTS_PER_KIND, retire=close_quietly
+        self._graph_stores: ClientCache[ConnectionKey, LeasedClient[GraphStore]] = ClientCache(
+            maximum_entries=MAXIMUM_CACHED_CLIENTS_PER_KIND, on_evict=LeasedClient.retire
         )
-        self._lexical_stores: ClientCache[ConnectionKey, LexicalStore] = ClientCache(
-            maximum_entries=MAXIMUM_CACHED_CLIENTS_PER_KIND, retire=close_quietly
+        self._lexical_stores: ClientCache[ConnectionKey, LeasedClient[LexicalStore]] = ClientCache(
+            maximum_entries=MAXIMUM_CACHED_CLIENTS_PER_KIND, on_evict=LeasedClient.retire
         )
         # Store clients create their catalog on connect with check-then-create, so two connects to
         # one store at once (a connection test beside a request) fail with "already exists".
-        self._connect_locks: dict[str, Lock] = {}
+        self._connect_locks: dict[str, asyncio.Lock] = {}
         connections.add_change_listener(self.evict_connection)
 
-    def vector_store(self, key: ConnectionKey) -> VectorStore:
-        return self._vector_stores.get_or_build(
+    async def vector_store(self, key: ConnectionKey, leases: ClientLeases) -> VectorStore:
+        leased = await self._vector_stores.get_or_build(
             key,
             partial(
                 self._resolved_client, key, InfrastructureKind.VECTOR_STORE, _build_vector_store
             ),
         )
+        return leases.hold(leased)
 
-    def app_database(self, key: ConnectionKey) -> AppDatabase:
-        return self._app_databases.get_or_build(
+    async def app_database(self, key: ConnectionKey, leases: ClientLeases) -> AppDatabase:
+        leased = await self._app_databases.get_or_build(
             key,
             partial(self._resolved_client, key, InfrastructureKind.DATABASE, _build_app_database),
         )
+        return leases.hold(leased)
 
-    def graph_store(self, key: ConnectionKey | None) -> GraphStore | None:
+    async def graph_store(
+        self, key: ConnectionKey | None, leases: ClientLeases
+    ) -> GraphStore | None:
         if key is None:
             return None
-        return self._graph_stores.get_or_build(
+        leased = await self._graph_stores.get_or_build(
             key,
             partial(self._resolved_client, key, InfrastructureKind.GRAPH_STORE, _build_graph_store),
         )
+        return leases.hold(leased)
 
-    def lexical_store(self, key: ConnectionKey) -> LexicalStore:
-        return self._lexical_stores.get_or_build(
+    async def lexical_store(self, key: ConnectionKey, leases: ClientLeases) -> LexicalStore:
+        leased = await self._lexical_stores.get_or_build(
             key,
             partial(
                 self._resolved_client, key, InfrastructureKind.LEXICAL_STORE, _build_lexical_store
             ),
         )
+        return leases.hold(leased)
 
-    def server_version_of(self, kind: InfrastructureKind, key: ConnectionKey) -> str | None:
-        try:
-            client = self._active_client(kind, key)
-        except InfrastructureUnavailableError:
-            return None
-        return client.server_version() if client is not None else None
+    async def server_version_of(self, kind: InfrastructureKind, key: ConnectionKey) -> str | None:
+        async with ClientLeases() as leases:
+            try:
+                client = await self._active_client(kind, key, leases)
+            except InfrastructureUnavailableError:
+                return None
+            return await client.server_version() if client is not None else None
 
-    def _active_client(self, kind: InfrastructureKind, key: ConnectionKey) -> ManagedClient | None:
+    async def _active_client(
+        self, kind: InfrastructureKind, key: ConnectionKey, leases: ClientLeases
+    ) -> ManagedClient | None:
         match kind:
             case InfrastructureKind.VECTOR_STORE:
-                return self.vector_store(key)
+                return await self.vector_store(key, leases)
             case InfrastructureKind.DATABASE:
-                return self.app_database(key)
+                return await self.app_database(key, leases)
             case InfrastructureKind.GRAPH_STORE:
-                return self.graph_store(key)
+                return await self.graph_store(key, leases)
             case InfrastructureKind.LEXICAL_STORE:
-                return self.lexical_store(key)
+                return await self.lexical_store(key, leases)
             case _:
                 assert_never(kind)
 
-    def build_client(self, credentials: InfrastructureCredentials) -> ManagedClient:
+    async def build_client(self, credentials: InfrastructureCredentials) -> ManagedClient:
         kind = credentials.connection.kind
         match kind:
             case InfrastructureKind.VECTOR_STORE:
-                return self._connected(credentials, _build_vector_store, tracing=None)
+                return await self._connected(credentials, _build_vector_store, tracing=None)
             case InfrastructureKind.DATABASE:
-                return self._connected(credentials, _build_app_database, tracing=None)
+                return await self._connected(credentials, _build_app_database, tracing=None)
             case InfrastructureKind.GRAPH_STORE:
-                return self._connected(credentials, _build_graph_store, tracing=None)
+                return await self._connected(credentials, _build_graph_store, tracing=None)
             case InfrastructureKind.LEXICAL_STORE:
-                return self._connected(credentials, _build_lexical_store, tracing=None)
+                return await self._connected(credentials, _build_lexical_store, tracing=None)
             case _:
                 assert_never(kind)
 
-    def evict_connection(self, connection_id: str) -> None:
+    async def evict_connection(self, connection_id: str) -> None:
         should_evict = partial(_belongs_to_connection, connection_id)
-        self._vector_stores.evict(should_evict)
-        self._app_databases.evict(should_evict)
-        self._graph_stores.evict(should_evict)
-        self._lexical_stores.evict(should_evict)
+        await self._vector_stores.evict(should_evict)
+        await self._app_databases.evict(should_evict)
+        await self._graph_stores.evict(should_evict)
+        await self._lexical_stores.evict(should_evict)
 
-    def close_all(self) -> None:
-        self._vector_stores.clear()
-        self._app_databases.clear()
-        self._graph_stores.clear()
-        self._lexical_stores.clear()
+    async def close_all(self) -> None:
+        for leased in (
+            *self._vector_stores.take_all(),
+            *self._app_databases.take_all(),
+            *self._graph_stores.take_all(),
+            *self._lexical_stores.take_all(),
+        ):
+            await close_quietly(leased.client)
 
-    def _current_credentials(
+    async def _current_credentials(
         self, key: ConnectionKey, kind: InfrastructureKind
     ) -> InfrastructureCredentials:
-        credentials = self._connections.get_credentials(key.connection_id)
+        credentials = await self._connections.get_credentials(key.connection_id)
         if credentials.connection.revision != key.revision:
             raise UnknownConnectionError(
                 connection_id=key.connection_id, domain=self._connections.domain
@@ -484,37 +497,41 @@ class InfrastructureFactory:
             raise InfrastructureKindMismatchError(connection_id=key.connection_id, kind=kind)
         return credentials
 
-    def _resolved_client(
+    async def _resolved_client(
         self,
         key: ConnectionKey,
         kind: InfrastructureKind,
         build: ClientBuilder[ClientT],
-    ) -> ClientT:
+    ) -> LeasedClient[ClientT]:
         try:
-            credentials = self._current_credentials(key, kind)
-            return self._connected(credentials, build, tracing=self._tracing)
+            credentials = await self._current_credentials(key, kind)
+            return LeasedClient(await self._connected(credentials, build, tracing=self._tracing))
         except UNUSABLE_CONNECTION_ERRORS as error:
             raise InfrastructureUnavailableError(
                 f"{key.connection_id} cannot be used: {error}"
             ) from None
 
-    def _connected(
+    async def _connected(
         self,
         credentials: InfrastructureCredentials,
         build: ClientBuilder[ClientT],
         *,
         tracing: TracingRuntime | None,
     ) -> ClientT:
-        connect_lock = self._connect_locks.setdefault(credentials.connection.connection_id, Lock())
+        connect_lock = self._connect_locks.setdefault(
+            credentials.connection.connection_id, asyncio.Lock()
+        )
         try:
-            with connect_lock:
-                client = build(credentials, tracing)
+            async with connect_lock:
+                # The first build of a kind imports its vendor SDK, which can take a second.
+                client = await run_blocking(BlockingPool.FILES_AND_CPU, build, credentials, tracing)
+                await client.connect()
         except ManagedClientOperationError as error:
             raise _unavailable(credentials, error) from None
         try:
-            ensure_supported_version(client, credentials)
-        except UnsupportedInfrastructureVersionError:
-            close_quietly(client)
+            await ensure_supported_version(client, credentials)
+        except BaseException:
+            await close_quietly(client)
             raise
         logger.info(
             "infrastructure_client_built", connection_id=credentials.connection.connection_id

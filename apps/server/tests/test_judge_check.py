@@ -35,7 +35,7 @@ class LabelReadingDecisionModel(DecisionModel):
         return "label-reading-decision-model"
 
     @override
-    def _decide(self, request: DecisionRequest) -> DecisionResult:
+    async def _decide(self, request: DecisionRequest) -> DecisionResult:
         case = self._cases_by_answer[request.context["answer"]]
         expected_by_question = {str(criterion): label for criterion, label in case.expected.items()}
         probabilities: dict[str, float] = {}
@@ -58,12 +58,12 @@ def test_the_golden_set_covers_every_label_in_both_languages():
     assert len({case.case_id for case in cases}) == len(cases)
 
 
-def test_one_inverted_answer_shows_as_one_disagreement():
+async def test_one_inverted_answer_shows_as_one_disagreement():
     cases = golden_cases()
     judge = DecisionAnswerJudge(decision_model=LabelReadingDecisionModel(cases))
     report = io.StringIO()
 
-    exit_code = run_check(judge, cases, minimum_accuracy=0.9, output=report)
+    exit_code = await run_check(judge, cases, minimum_accuracy=0.9, output=report)
 
     disagreement_lines = report.getvalue().split("disagreements:\n")[1].strip().splitlines()
     assert exit_code == EXIT_CODE_AGREES
@@ -71,7 +71,7 @@ def test_one_inverted_answer_shows_as_one_disagreement():
     assert INVERTED_CASE_ID in disagreement_lines[0]
     assert INVERTED_CRITERION in disagreement_lines[0]
     assert (
-        run_check(judge, cases, minimum_accuracy=1.0, output=io.StringIO())
+        await run_check(judge, cases, minimum_accuracy=1.0, output=io.StringIO())
         == EXIT_CODE_BELOW_MINIMUM
     )
 

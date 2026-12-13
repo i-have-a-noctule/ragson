@@ -35,9 +35,9 @@ CHUNK = Chunk(
 WITHOUT_CONTEXT = CHUNK.model_copy(update={"context": None})
 
 
-def found_ids(store: LexicalStore, query: str) -> list[str]:
+async def found_ids(store: LexicalStore, query: str) -> list[str]:
     request = LexicalSearchRequest(collection=COLLECTION, query=query, top_k=5)
-    return [found.chunk_id for found in store.search(request)]
+    return [found.chunk_id for found in await store.search(request)]
 
 
 def test_the_search_text_is_the_text_when_there_is_no_context():
@@ -58,7 +58,7 @@ def test_a_record_keeps_the_context_and_a_batch_digest_covers_it():
 
 
 @pytest.mark.parametrize("store_kind", ["sqlite", "fake"])
-def test_bm25_finds_a_chunk_by_a_word_of_its_context_until_it_is_deleted(
+async def test_bm25_finds_a_chunk_by_a_word_of_its_context_until_it_is_deleted(
     tmp_path: Path, store_kind: str
 ):
     store = (
@@ -66,14 +66,17 @@ def test_bm25_finds_a_chunk_by_a_word_of_its_context_until_it_is_deleted(
         if store_kind == "sqlite"
         else FakeLexicalStore()
     )
-    store.upsert(
+    await store.connect()
+    await store.upsert(
         LexicalUpsertRequest(collection=COLLECTION, language=TextLanguage.ENGLISH, chunks=(CHUNK,))
     )
-    found = found_ids(store, "refund")
-    store.delete_chunks(LexicalDeletionRequest(collection=COLLECTION, chunk_ids=(CHUNK.chunk_id,)))
+    found = await found_ids(store, "refund")
+    await store.delete_chunks(
+        LexicalDeletionRequest(collection=COLLECTION, chunk_ids=(CHUNK.chunk_id,))
+    )
 
     assert found == [CHUNK.chunk_id]
-    assert found_ids(store, "refund") == []
+    assert await found_ids(store, "refund") == []
 
 
 def test_a_context_never_shortens_the_passage_that_a_reranker_reads():

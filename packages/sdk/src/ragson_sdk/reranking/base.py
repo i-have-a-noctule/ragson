@@ -30,7 +30,7 @@ class Reranker(ModelBackedComponent):
     unjudged_verdict: ClassVar[EvidenceVerdict | None] = None
 
     @final
-    def rerank(self, request: RerankRequest) -> RerankResult:
+    async def rerank(self, request: RerankRequest) -> RerankResult:
         if not request.chunks:
             return RerankResult(
                 reranker=self.name,
@@ -51,7 +51,7 @@ class Reranker(ModelBackedComponent):
         )
         with self._tracing.span(span) as observation:
             with measure_latency("reranking"):
-                result = self._reranked_or_fallback(request)
+                result = await self._reranked_or_fallback(request)
             observation.update(
                 ObservationUpdate(
                     metadata={
@@ -65,9 +65,9 @@ class Reranker(ModelBackedComponent):
             return result
 
     @final
-    def _reranked_or_fallback(self, request: RerankRequest) -> RerankResult:
+    async def _reranked_or_fallback(self, request: RerankRequest) -> RerankResult:
         try:
-            scoring = self._score(request)
+            scoring = await self._score(request)
         except RerankingFailedError as error:
             logger.warning(
                 "rerank_fallback_applied",
@@ -121,4 +121,4 @@ class Reranker(ModelBackedComponent):
         )
 
     @abstractmethod
-    def _score(self, request: RerankRequest) -> PassageScoring: ...
+    async def _score(self, request: RerankRequest) -> PassageScoring: ...

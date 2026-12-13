@@ -28,12 +28,14 @@ class QueryEnrichmentChain:
     def techniques(self) -> tuple[EnrichmentTechnique, ...]:
         return tuple(enricher.name for enricher in self._enrichers)
 
-    def run(self, *, question: str, available_root_folders: tuple[str, ...]) -> EnrichmentOutcome:
+    async def run(
+        self, *, question: str, available_root_folders: tuple[str, ...]
+    ) -> EnrichmentOutcome:
         plan = QueryPlan(question=question, search_queries=(question,))
         steps: list[EnrichmentStep] = []
         for enricher in self._enrichers:
             started = perf_counter()
-            result = enricher.enrich(
+            result = await enricher.enrich(
                 EnrichmentRequest(plan=plan, available_root_folders=available_root_folders)
             )
             plan = result.plan

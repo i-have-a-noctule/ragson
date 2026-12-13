@@ -70,7 +70,7 @@ class LiteLLMDecisionModel(DecisionModel):
         return min(float(configured_timeout), DECISION_REQUEST_TIMEOUT_SECONDS)
 
     @override
-    def _decide(self, request: DecisionRequest) -> DecisionResult:
+    async def _decide(self, request: DecisionRequest) -> DecisionResult:
         litellm = get_litellm()
         with translated_litellm_errors(
             operation="decision request",
@@ -79,9 +79,9 @@ class LiteLLMDecisionModel(DecisionModel):
             rate_limit_error_type=DecisionRateLimitError,
             authentication_error_type=DecisionAuthenticationError,
         ):
-            response = call_with_retries(
+            response = await call_with_retries(
                 partial(
-                    litellm.systemone,
+                    litellm.asystemone,
                     model=self._call_arguments.model,
                     state=dict(request.context),
                     questions={

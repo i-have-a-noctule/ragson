@@ -1,7 +1,7 @@
-import threading
+import asyncio
 from abc import ABC, abstractmethod
 from collections import defaultdict
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Awaitable, Callable, Iterator, Sequence
 from dataclasses import dataclass
 from functools import partial
 from hashlib import sha256
@@ -11,10 +11,11 @@ from ragson_sdk.chunking.schemas import ChunkingResult, TableChunkerName
 from ragson_sdk.chunks.building import with_context
 from ragson_sdk.chunks.schemas import Chunk
 from ragson_sdk.core.batching import batched
-from ragson_sdk.core.fan_out import MAXIMUM_FAN_OUT_WORKERS, fan_out
+from ragson_sdk.core.blocking import BlockingPool, run_blocking
+from ragson_sdk.core.fan_out import MAXIMUM_FAN_OUT_CALLS, fan_out
 from ragson_sdk.core.progress import ProgressListener, ProgressUpdate
 from ragson_sdk.core.schemas import ModelUsage, summed_usage
-from ragson_sdk.ingestion.errors import IngestionInterruptedError
+from ragson_sdk.ingestion.errors import raise_if_stop_requested
 from ragson_sdk.ingestion.prompts import ChunkContextPrompt, ChunkContextRequest
 from ragson_sdk.ingestion.schemas import INGESTION_STEP_CHUNK_CONTEXT, ContextualChunking
 from ragson_sdk.language_models.base import LanguageModel
@@ -32,10 +33,10 @@ class ChunkContextCache(ABC):
     """Keeps every context a model wrote, so an unchanged chunk is never paid for twice."""
 
     @abstractmethod
-    def load(self, keys: Sequence[str]) -> dict[str, str]: ...
+    async def load(self, keys: Sequence[str]) -> dict[str, str]: ...
 
     @abstractmethod
-    def save(self, key: str, context: str) -> None: ...
+    async def save(self, key: str, context: str) -> None: ...
 
 
 class InMemoryChunkContextCache(ChunkContextCache):
@@ -43,11 +44,11 @@ class InMemoryChunkContextCache(ChunkContextCache):
         self.contexts_by_key: dict[str, str] = {}
 
     @override
-    def load(self, keys: Sequence[str]) -> dict[str, str]:
+    async def load(self, keys: Sequence[str]) -> dict[str, str]:
         return {key: self.contexts_by_key[key] for key in keys if key in self.contexts_by_key}
 
     @override
-    def save(self, key: str, context: str) -> None:
+    async def save(self, key: str, context: str) -> None:
         self.contexts_by_key[key] = context
 
 
@@ -68,7 +69,7 @@ class _ContextRun:
     context_models: tuple[str, ...]
     collection: str
     progress: ProgressListener
-    stop_requested: threading.Event | None
+    stop_requested: asyncio.Event | None
     total: int
     done: int = 0
 
@@ -79,15 +80,14 @@ class _ContextRun:
         )
 
     def stop_if_requested(self) -> None:
-        if self.stop_requested is not None and self.stop_requested.is_set():
-            raise IngestionInterruptedError(collection=self.collection)
+        raise_if_stop_requested(self.stop_requested, collection=self.collection)
 
 
 class ChunkContextWriter:
     def __init__(
         self,
         *,
-        language_model: Callable[[], LanguageModel],
+        language_model: Callable[[], Awaitable[LanguageModel]],
         cache: ChunkContextCache,
         tracing: TracingRuntime | None = None,
     ) -> None:
@@ -96,19 +96,19 @@ class ChunkContextWriter:
         self._prompt = ChunkContextPrompt()
         self._tracing = tracing if tracing is not None else NoopTracingRuntime()
 
-    def with_contexts(
+    async def with_contexts(
         self,
         results: Sequence[ChunkingResult],
         *,
         stored_models: tuple[str, ...],
         collection: str,
         progress: ProgressListener,
-        stop_requested: threading.Event | None,
+        stop_requested: asyncio.Event | None,
     ) -> ContextualChunking:
         total = context_call_count(results)
         if total == 0:
             return ContextualChunking(results=tuple(results), context_models=stored_models)
-        language_model = self._language_model()
+        language_model = await self._language_model()
         run = _ContextRun(
             language_model=language_model,
             context_models=tuple(dict.fromkeys((*stored_models, language_model.model_name))),
@@ -123,29 +123,31 @@ class ChunkContextWriter:
         ):
             return ContextualChunking(
                 results=tuple(
-                    self._contextual(result, run) if needs_contexts(result) else result
-                    for result in results
+                    [
+                        await self._contextual(result, run) if needs_contexts(result) else result
+                        for result in results
+                    ]
                 ),
                 context_models=run.context_models,
             )
 
-    def _contextual(self, result: ChunkingResult, run: _ContextRun) -> ChunkingResult:
+    async def _contextual(self, result: ChunkingResult, run: _ContextRun) -> ChunkingResult:
         chunks: list[Chunk] = []
         usage = result.usage
         for segment in _segments_of(result.chunks):
-            segment_chunks, segment_usage = self._contextual_segment(segment, run)
+            segment_chunks, segment_usage = await self._contextual_segment(segment, run)
             chunks.extend(segment_chunks)
             usage = usage.plus(segment_usage)
         return result.model_copy(update={"chunks": tuple(chunks), "usage": usage})
 
-    def _contextual_segment(
+    async def _contextual_segment(
         self, segment: Sequence[Chunk], run: _ContextRun
     ) -> tuple[list[Chunk], ModelUsage]:
         document = _document_text(segment)
         requests = [
             ChunkContextRequest(document=document, chunk=_chunk_text(chunk)) for chunk in segment
         ]
-        contexts = self._cached_contexts(requests, run)
+        contexts = await self._cached_contexts(requests, run)
         # Repeated chunks of one document are one request, so they are paid once and read the same.
         missing_positions: defaultdict[ChunkContextRequest, list[int]] = defaultdict(list)
         for position, context in enumerate(contexts):
@@ -155,7 +157,9 @@ class ChunkContextWriter:
         usages: list[ModelUsage] = []
         for group in _call_groups(tuple(missing_positions)):
             run.stop_if_requested()
-            written = fan_out([partial(self._written_context, request, run) for request in group])
+            written = await fan_out(
+                [partial(self._written_context, request, run) for request in group]
+            )
             for request, (context, usage) in zip(group, written, strict=True):
                 for position in missing_positions[request]:
                     contexts[position] = context
@@ -167,26 +171,33 @@ class ChunkContextWriter:
         ]
         return chunks, summed_usage(usages)
 
-    def _cached_contexts(
+    async def _cached_contexts(
         self, requests: Sequence[ChunkContextRequest], run: _ContextRun
     ) -> list[str | None]:
-        keys_by_request = [
-            [self._cache_key(model_name, request) for model_name in run.context_models]
-            for request in requests
-        ]
-        cached = self._cache.load([key for keys in keys_by_request for key in keys])
+        keys_by_request = await run_blocking(
+            BlockingPool.FILES_AND_CPU, self._cache_keys, requests, run.context_models
+        )
+        cached = await self._cache.load([key for keys in keys_by_request for key in keys])
         return [
             next((cached[key] for key in keys if key in cached), None) for keys in keys_by_request
         ]
 
-    def _written_context(
+    async def _written_context(
         self, request: ChunkContextRequest, run: _ContextRun
     ) -> tuple[str, ModelUsage]:
-        completion = run.language_model.complete(self._prompt.completion_request(request))
+        completion = await run.language_model.complete(self._prompt.completion_request(request))
         context = completion.text.strip()[:MAXIMUM_CONTEXT_CHARACTERS].strip()
         # Saved as it arrives, so a build that fails later does not pay for it again.
-        self._cache.save(self._cache_key(run.language_model.model_name, request), context)
+        await self._cache.save(self._cache_key(run.language_model.model_name, request), context)
         return context, completion.usage
+
+    def _cache_keys(
+        self, requests: Sequence[ChunkContextRequest], model_names: Sequence[str]
+    ) -> list[list[str]]:
+        return [
+            [self._cache_key(model_name, request) for model_name in model_names]
+            for request in requests
+        ]
 
     def _cache_key(self, model_name: str, request: ChunkContextRequest) -> str:
         key_parts = (model_name, self._prompt.version(request), request.document, request.chunk)
@@ -222,4 +233,4 @@ def _call_groups(
 ) -> Iterator[tuple[ChunkContextRequest, ...]]:
     """The first call goes alone, so the provider has the document cached for the others."""
     yield from batched(requests[:1], 1)
-    yield from batched(requests[1:], MAXIMUM_FAN_OUT_WORKERS)
+    yield from batched(requests[1:], MAXIMUM_FAN_OUT_CALLS)

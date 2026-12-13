@@ -48,7 +48,7 @@ PTO_CASE = EvaluationCase(
 
 class BrokenDetector(FakeHallucinationDetector):
     @override
-    def _detect(self, request: HallucinationDetectionRequest) -> Sequence[FlaggedSpan]:
+    async def _detect(self, request: HallucinationDetectionRequest) -> Sequence[FlaggedSpan]:
         raise HallucinationDetectorError("model weights missing")
 
 
@@ -58,7 +58,7 @@ class RecordingDetector(FakeHallucinationDetector):
         self.answers: list[str] = []
 
     @override
-    def _detect(self, request: HallucinationDetectionRequest) -> Sequence[FlaggedSpan]:
+    async def _detect(self, request: HallucinationDetectionRequest) -> Sequence[FlaggedSpan]:
         self.answers.append(request.answer)
         return []
 
@@ -77,7 +77,7 @@ class ScriptedDecisionModel(DecisionModel):
         return "scripted-decision-model"
 
     @override
-    def _decide(self, request: DecisionRequest) -> DecisionResult:
+    async def _decide(self, request: DecisionRequest) -> DecisionResult:
         self.requests.append(request)
         if self._probability is None:
             raise DecisionRequestError("decision request failed: HTTP 429")
@@ -126,20 +126,20 @@ def evaluator_for(
     ).evaluator(embedding_model=harness.embedding_model, judge=judge)
 
 
-def evaluate(
+async def evaluate(
     evaluator: AnswerEvaluator, answer: str, case: EvaluationCase | None = None
 ) -> AnswerEvaluation:
-    return evaluator.evaluate(AnswerEvaluationRequest(result=make_result(answer), case=case))
+    return await evaluator.evaluate(AnswerEvaluationRequest(result=make_result(answer), case=case))
 
 
 def gate_statuses(evaluation: AnswerEvaluation) -> dict[str, str]:
     return {gate.name: gate.status for gate in evaluation.gates}
 
 
-def test_grounded_answer_passes_every_gate(tmp_path):
+async def test_grounded_answer_passes_every_gate(tmp_path):
     harness = build_harness(tmp_path, evaluation_minimum_context_similarity=-1.0)
 
-    evaluation = evaluate(
+    evaluation = await evaluate(
         harness.evaluator, "Employees receive 26 vacation days [policies/pto.md]."
     )
 
@@ -151,10 +151,10 @@ def test_grounded_answer_passes_every_gate(tmp_path):
     assert evaluation.reference_metrics == {}
 
 
-def test_invented_claim_fails_figure_and_detector_gates(tmp_path):
+async def test_invented_claim_fails_figure_and_detector_gates(tmp_path):
     harness = build_harness(tmp_path, evaluation_minimum_context_similarity=-1.0)
 
-    evaluation = evaluate(
+    evaluation = await evaluate(
         harness.evaluator, f"Employees receive 30 vacation days {INVENTED_CLAIM_MARKER}."
     )
 
@@ -165,11 +165,11 @@ def test_invented_claim_fails_figure_and_detector_gates(tmp_path):
     assert evaluation.flagged_spans[0].text == INVENTED_CLAIM_MARKER
 
 
-def test_detector_never_sees_citation_paths(tmp_path):
+async def test_detector_never_sees_citation_paths(tmp_path):
     harness = build_harness(tmp_path, evaluation_minimum_context_similarity=-1.0)
     detector = RecordingDetector()
 
-    evaluate(
+    await evaluate(
         evaluator_for(harness, hallucination_detector=detector),
         "Employees receive 26 vacation days [policies/pto.md].",
     )
@@ -179,20 +179,20 @@ def test_detector_never_sees_citation_paths(tmp_path):
     assert "26 vacation days" in seen_answer
 
 
-def test_mismatch_gate_fails_confident_answers_but_not_refusals_on_weak_retrieval(tmp_path):
+async def test_mismatch_gate_fails_confident_answers_but_not_refusals_on_weak_retrieval(tmp_path):
     harness = build_harness(tmp_path, evaluation_minimum_context_similarity=0.999)
 
-    confident = evaluate(harness.evaluator, "Employees receive 26 vacation days.")
-    refusal = evaluate(harness.evaluator, "The passages are insufficient to answer.")
+    confident = await evaluate(harness.evaluator, "Employees receive 26 vacation days.")
+    refusal = await evaluate(harness.evaluator, "The passages are insufficient to answer.")
 
     assert gate_statuses(confident)["retrieval_answer_mismatch"] == "failed"
     assert gate_statuses(refusal)["retrieval_answer_mismatch"] == "passed"
 
 
-def test_detector_failure_is_recorded_as_state_not_raised(tmp_path):
+async def test_detector_failure_is_recorded_as_state_not_raised(tmp_path):
     harness = build_harness(tmp_path, evaluation_minimum_context_similarity=-1.0)
 
-    evaluation = evaluate(
+    evaluation = await evaluate(
         evaluator_for(harness, hallucination_detector=BrokenDetector()),
         "Employees receive 26 vacation days.",
     )
@@ -203,12 +203,12 @@ def test_detector_failure_is_recorded_as_state_not_raised(tmp_path):
     assert evaluation.passed
 
 
-def test_reference_metrics_use_the_judge_and_gold_sources(tmp_path):
+async def test_reference_metrics_use_the_judge_and_gold_sources(tmp_path):
     harness = build_harness(tmp_path)
     answer = "Employees receive 26 vacation days [policies/pto.md]."
 
-    with_judge = evaluate(harness.evaluator, answer, PTO_CASE)
-    without_judge = evaluate(evaluator_for(harness), answer, PTO_CASE)
+    with_judge = await evaluate(harness.evaluator, answer, PTO_CASE)
+    without_judge = await evaluate(evaluator_for(harness), answer, PTO_CASE)
 
     assert with_judge.reference_metrics == {
         "correctness_probability": 1.0,
@@ -235,7 +235,7 @@ def test_reference_metrics_use_the_judge_and_gold_sources(tmp_path):
     assert without_judge.judge_usage is None
 
 
-def test_switches_that_are_off_make_no_scoring_call(tmp_path, monkeypatch):
+async def test_switches_that_are_off_make_no_scoring_call(tmp_path, monkeypatch):
     harness = build_harness(tmp_path)
     detector = RecordingDetector()
     embedded: list[EmbeddingRequest] = []
@@ -244,7 +244,7 @@ def test_switches_that_are_off_make_no_scoring_call(tmp_path, monkeypatch):
     )
     evaluator = evaluator_for(harness, hallucination_detector=detector, judge=harness.answer_judge)
 
-    evaluation = evaluator.evaluate(
+    evaluation = await evaluator.evaluate(
         AnswerEvaluationRequest(
             result=make_result("Employees receive 26 vacation days."),
             case=PTO_CASE,
@@ -266,11 +266,11 @@ def test_switches_that_are_off_make_no_scoring_call(tmp_path, monkeypatch):
     }
 
 
-def test_one_evaluation_makes_one_judge_call(tmp_path):
+async def test_one_evaluation_makes_one_judge_call(tmp_path):
     harness = build_harness(tmp_path)
     decision_model = ScriptedDecisionModel(probability=0.8)
 
-    evaluation = evaluate(
+    evaluation = await evaluate(
         evaluator_for(harness, judge=DecisionAnswerJudge(decision_model=decision_model)),
         "Employees receive 26 vacation days.",
         PTO_CASE,
@@ -280,11 +280,11 @@ def test_one_evaluation_makes_one_judge_call(tmp_path):
     assert evaluation.judge_usage is not None
 
 
-def test_decision_judge_asks_four_questions_with_a_case_and_reads_each_probability():
+async def test_decision_judge_asks_four_questions_with_a_case_and_reads_each_probability():
     decision_model = ScriptedDecisionModel(probability=0.87)
     judge = DecisionAnswerJudge(decision_model=decision_model)
 
-    judgment = judge.judge(
+    judgment = await judge.judge(
         AnswerJudgmentRequest(
             question="Q?",
             answer="26 days",
@@ -314,7 +314,7 @@ def test_the_version_of_the_default_judge_prompts_never_changes_by_accident():
     assert judge_prompt_version(()) == "acac2803c502"
 
 
-def test_an_edited_criterion_replaces_only_its_own_question():
+async def test_an_edited_criterion_replaces_only_its_own_question():
     decision_model = ScriptedDecisionModel(probability=0.87)
     strict_relevance = JudgePrompt(
         criterion="question_relevance",
@@ -323,7 +323,7 @@ def test_an_edited_criterion_replaces_only_its_own_question():
         fail_criterion="It names no policy.",
     )
 
-    judgment = DecisionAnswerJudge(decision_model=decision_model).judge(
+    judgment = await DecisionAnswerJudge(decision_model=decision_model).judge(
         AnswerJudgmentRequest(
             question="Q?", answer="26 days", context_texts=(), prompts=(strict_relevance,)
         )
@@ -341,11 +341,11 @@ def test_an_edited_criterion_replaces_only_its_own_question():
     assert judgment.prompt_version != judge_prompt_version(())
 
 
-def test_decision_judge_asks_only_reference_free_questions_without_a_case():
+async def test_decision_judge_asks_only_reference_free_questions_without_a_case():
     decision_model = ScriptedDecisionModel(probability=0.6)
     judge = DecisionAnswerJudge(decision_model=decision_model)
 
-    judgment = judge.judge(AnswerJudgmentRequest(question="Q?", answer="A", context_texts=()))
+    judgment = await judge.judge(AnswerJudgmentRequest(question="Q?", answer="A", context_texts=()))
 
     (request,) = decision_model.requests
     assert [question.question_id for question in request.questions] == [
@@ -357,17 +357,17 @@ def test_decision_judge_asks_only_reference_free_questions_without_a_case():
     assert set(judgment.probabilities) == {"context_faithfulness", "question_relevance"}
 
 
-def test_decision_judge_failures_become_metric_errors_not_crashes(tmp_path):
+async def test_decision_judge_failures_become_metric_errors_not_crashes(tmp_path):
     harness = build_harness(tmp_path)
     failing_judge = DecisionAnswerJudge(decision_model=ScriptedDecisionModel(probability=None))
 
     with pytest.raises(AnswerJudgeError, match="HTTP 429"):
-        failing_judge.judge(
+        await failing_judge.judge(
             AnswerJudgmentRequest(
                 question="Q?", answer="26", context_texts=(), expected_answer="26"
             )
         )
-    evaluation = evaluate(
+    evaluation = await evaluate(
         evaluator_for(harness, judge=failing_judge),
         "Employees receive 26 vacation days.",
         PTO_CASE,

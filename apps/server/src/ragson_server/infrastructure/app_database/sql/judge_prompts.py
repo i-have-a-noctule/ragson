@@ -2,8 +2,9 @@ from collections.abc import Sequence
 from datetime import datetime
 from typing import override
 
-from sqlalchemy import Engine, RowMapping, delete, select
+from sqlalchemy import RowMapping, delete, select
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.ext.asyncio import AsyncEngine
 
 from ragson_sdk.core.schemas import JsonObject
 from ragson_sdk.evaluation.schemas import JudgeCriterion, JudgePrompt
@@ -16,24 +17,26 @@ from ragson_server.infrastructure.app_database.sql.upsert import upsert_rows
 class SqlJudgePromptStore(JudgePromptStore):
     vendor_errors = (SQLAlchemyError,)
 
-    def __init__(self, *, engine: Engine) -> None:
+    def __init__(self, *, engine: AsyncEngine) -> None:
         self._engine = engine
 
     @override
-    def _save(self, judge_prompt: SavedJudgePromptRecord) -> None:
-        with self._engine.begin() as connection:
-            upsert_rows(connection, JUDGE_PROMPTS, [_row_of(judge_prompt)])
+    async def _save(self, judge_prompt: SavedJudgePromptRecord) -> None:
+        async with self._engine.begin() as connection:
+            await connection.run_sync(upsert_rows, JUDGE_PROMPTS, [_row_of(judge_prompt)])
 
     @override
-    def _list_all(self) -> Sequence[SavedJudgePromptRecord]:
-        with self._engine.connect() as connection:
-            rows = connection.execute(select(JUDGE_PROMPTS)).mappings().all()
+    async def _list_all(self) -> Sequence[SavedJudgePromptRecord]:
+        async with self._engine.connect() as connection:
+            rows = (await connection.execute(select(JUDGE_PROMPTS))).mappings().all()
         return [_record_of(row) for row in rows]
 
     @override
-    def _delete(self, criterion: JudgeCriterion) -> None:
-        with self._engine.begin() as connection:
-            connection.execute(delete(JUDGE_PROMPTS).where(JUDGE_PROMPTS.c.criterion == criterion))
+    async def _delete(self, criterion: JudgeCriterion) -> None:
+        async with self._engine.begin() as connection:
+            await connection.execute(
+                delete(JUDGE_PROMPTS).where(JUDGE_PROMPTS.c.criterion == criterion)
+            )
 
 
 def _row_of(judge_prompt: SavedJudgePromptRecord) -> JsonObject:
