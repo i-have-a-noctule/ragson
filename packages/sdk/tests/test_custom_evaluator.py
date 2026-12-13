@@ -86,7 +86,9 @@ def test_answer_variables_keep_the_citations_and_the_source_paths():
 
     assert "[policies/pol-221.md]" not in variables.answer
     assert variables.cited_answer == "Covered [policies/pol-221.md]."
-    assert variables.passages == "[1] (policies/pol-221.md) Fire is covered."
+    assert (
+        variables.passages == "[1] (policies/pol-221.md)\n<passage>\nFire is covered.\n</passage>"
+    )
     assert variables.expected_sources is None
 
 

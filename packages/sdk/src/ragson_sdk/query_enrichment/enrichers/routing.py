@@ -1,4 +1,4 @@
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import ClassVar, override
 
 from ragson_sdk.decisions.base import DecisionModel
@@ -13,23 +13,30 @@ from ragson_sdk.query_enrichment.schemas import (
 from ragson_sdk.tracing.base import TracingRuntime
 
 QUESTION_CONTEXT_KEY = "question"
-FOLDER_QUESTION_PREFIX = "folder:"
+FOLDER_KEY_PREFIX = "folder_"
 
 
-def folder_question_id(root_folder: str) -> str:
-    return f"{FOLDER_QUESTION_PREFIX}{root_folder}"
+def folder_key(position: int) -> str:
+    return f"{FOLDER_KEY_PREFIX}{position}"
 
 
-def folder_question(root_folder: str) -> DecisionQuestion:
+def folder_keys(root_folders: Sequence[str]) -> dict[str, str]:
+    """Each folder by its key, because a folder name is data, never instruction text."""
+    return {
+        folder_key(position): root_folder
+        for position, root_folder in enumerate(root_folders, start=1)
+    }
+
+
+def folder_question(key: str) -> DecisionQuestion:
     return DecisionQuestion(
-        question_id=folder_question_id(root_folder),
+        question_id=key,
         instructions=(
-            f"Does answering `{QUESTION_CONTEXT_KEY}` need documents from the folder "
-            f"'{root_folder}'?"
+            f"Does answering `{QUESTION_CONTEXT_KEY}` need documents from the folder named `{key}`?"
         ),
         criteria={
-            "true": f"The answer is likely written in documents under '{root_folder}'.",
-            "false": f"Documents under '{root_folder}' are about other topics.",
+            "true": f"The answer is likely written in documents under the folder `{key}`.",
+            "false": f"Documents under the folder `{key}` are about other topics.",
         },
     )
 
@@ -73,15 +80,15 @@ class RootFolderRouter(QueryEnricher):
         available_root_folders = request.available_root_folders
         if not available_root_folders:
             return EnrichmentResult(plan=request.plan)
+        folder_by_key = folder_keys(available_root_folders)
         decision = await self._decision_model.decide(
             DecisionRequest(
-                context={QUESTION_CONTEXT_KEY: request.plan.question},
-                questions=tuple(map(folder_question, available_root_folders)),
+                context={QUESTION_CONTEXT_KEY: request.plan.question, **folder_by_key},
+                questions=tuple(map(folder_question, folder_by_key)),
             )
         )
         probability_by_folder = {
-            root_folder: decision.probabilities[folder_question_id(root_folder)]
-            for root_folder in available_root_folders
+            root_folder: decision.probabilities[key] for key, root_folder in folder_by_key.items()
         }
         routed_plan = request.plan.model_copy(
             update={"root_folders": chosen_folders(probability_by_folder, self._settings)}

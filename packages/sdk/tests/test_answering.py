@@ -1,3 +1,4 @@
+from ragson_sdk.answering.contract import REFUSAL_SENTENCE
 from ragson_sdk.answering.factory import build_answer_generator
 from ragson_sdk.answering.schemas import AnswerGeneratorName, AnswerRequest
 from ragson_sdk.chunks.schemas import RetrievedChunk
@@ -51,10 +52,10 @@ async def test_single_prompt_returns_the_model_text_as_it_is():
     assert language_model.requests[0].prompt_name == PromptName.ANSWER_GENERATE
 
 
-async def test_cite_first_keeps_the_text_when_nothing_follows_the_cited_passages():
+async def test_cite_first_stores_the_refusal_when_nothing_follows_the_cited_passages():
     language_model = ScriptedLanguageModel(["Passages used: none"])
     generator = build_answer_generator(
         AnswerGeneratorName.CITE_FIRST, language_model=language_model
     )
 
-    assert (await generator.generate(REQUEST)).text == "Passages used: none"
+    assert (await generator.generate(REQUEST)).text == REFUSAL_SENTENCE

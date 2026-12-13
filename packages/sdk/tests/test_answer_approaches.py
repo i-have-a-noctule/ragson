@@ -26,19 +26,19 @@ from ragson_sdk.strategies.schemas import RAGQuery
 from ragson_sdk.testing.language_models import FakeLanguageModel
 from ragson_sdk.tracing.noop import NoopTracingRuntime
 
-DIRECT_ANSWER_VERSION = "a0a2864750f3"
+DIRECT_ANSWER_VERSION = "b0f24fc1554b"
 ANSWER_REQUEST = AnswerPromptRequest(question="q", passages=())
 NAVIGATION_REQUEST = NavigationRequest(question="q", max_tool_turns=3)
 VERSIONS_BEFORE_APPROACHES: list[tuple[type[AnswerInstructionPrompt], FrozenModel, str]] = [
     (AnswerPrompt, ANSWER_REQUEST, DIRECT_ANSWER_VERSION),
-    (CiteFirstAnswerPrompt, ANSWER_REQUEST, "ad79bd859e04"),
-    (AgentNavigationPrompt, NAVIGATION_REQUEST, "23ed97e03739"),
-    (AgentNavigationWithoutGraphPrompt, NAVIGATION_REQUEST, "33514a33a49f"),
-    (ForcedAnswerPrompt, ForcedAnswerRequest(question="q", messages=()), "19811505cbc0"),
+    (CiteFirstAnswerPrompt, ANSWER_REQUEST, "a4ae47940cd4"),
+    (AgentNavigationPrompt, NAVIGATION_REQUEST, "47e1d436535d"),
+    (AgentNavigationWithoutGraphPrompt, NAVIGATION_REQUEST, "52c984ec3f86"),
+    (ForcedAnswerPrompt, ForcedAnswerRequest(question="q", messages=()), "d0d00cd76301"),
     (
         SearchToolAnswerPrompt,
         SearchToolPromptRequest(question="q", max_searches=3),
-        "603995b87825",
+        "f2c1643f9043",
     ),
 ]
 
