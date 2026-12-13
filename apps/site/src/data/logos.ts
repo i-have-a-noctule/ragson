@@ -66,12 +66,11 @@ export const LOGOS = {
 	ladybug: color("LadybugDB", "ladybug"),
 	claudeCode: color("Claude Code", "claude"),
 	cursor: mono("Cursor", "cursor"),
-	vscode: mono("VS Code", "vscode"),
-	windsurf: mono("Windsurf", "windsurf"),
 	codex: mono("Codex CLI", "openai"),
 	geminiCli: color("Gemini CLI", "gemini"),
-	zed: mono("Zed", "zed"),
 	github: mono("GitHub", "github"),
+	// The mark of the Model Context Protocol, from cdn.simpleicons.org/modelcontextprotocol.
+	mcp: mono("MCP", "mcp"),
 } satisfies Record<string, Logo>;
 
 export type LogoKey = keyof typeof LOGOS;

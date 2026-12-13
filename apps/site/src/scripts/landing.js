@@ -3,7 +3,7 @@
  * chat, the host tabs, the provider rows, the install terminal and the nav. Ported from the landing kit of the design
  * artifact; icons are the Ragson drawings and every model and store shows its vendor mark.
  */
-import { AGENT_PAIRS, setupHtml } from "../data/agent-pairs";
+import { MCP_HOSTS, setupHtml } from "../data/agent-pairs";
 import { logoHtml } from "../data/logos";
 import { iconSvg } from "../icons/render";
 
@@ -549,10 +549,12 @@ const setupAgentPairs = () => {
 	};
 
 	const show = ({ focus = false } = {}) => {
-		const pair = AGENT_PAIRS[index];
-		const mark = `${logoHtml(pair.provider.logo)}<span class="sr-only">${pair.provider.name}</span>`;
+		const pair = MCP_HOSTS[index];
+		// The generic host runs on any provider: it shows the cloud, the mark of the generic endpoints.
+		const provider = pair.provider;
+		const mark = provider ? `${logoHtml(provider.logo)}<span class="sr-only">${provider.name}</span>` : icon("cloud");
 		for (const element of document.querySelectorAll("[data-provider-cycle], [data-provider-mark]")) swapIn(element, mark);
-		if (name) name.textContent = `Any AI provider · ${pair.provider.name}`;
+		if (name) name.textContent = provider ? `Any AI provider · ${provider.name}` : "Any AI provider";
 		swapIn(hostMark, logoHtml(pair.host.logo));
 		hostLabel.textContent = `Connect ${pair.host.label}`;
 		swapIn(setup, setupHtml(pair));
@@ -599,7 +601,7 @@ const setupAgentPairs = () => {
 	area.classList.add("is-playing");
 	timer = setInterval(() => {
 		if (paused) return;
-		index = (index + 1) % AGENT_PAIRS.length;
+		index = (index + 1) % MCP_HOSTS.length;
 		show();
 	}, PAIR_INTERVAL_MS);
 };
