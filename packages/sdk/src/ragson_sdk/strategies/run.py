@@ -57,7 +57,6 @@ class StrategyRun:
         self._tracing = tracing
         self._steps: list[TraceStep] = []
         self._usage = ModelUsage()
-        self._model_calls = 0
         self._started = perf_counter()
         self._last_mark = self._started
         self._enrichment: EnrichmentSummary | None = None
@@ -98,10 +97,7 @@ class StrategyRun:
         self._last_mark += latency_ms / MILLISECONDS_PER_SECOND
 
     def add_usage(self, usage: ModelUsage) -> None:
-        if usage == ModelUsage():
-            return
         self._usage = self._usage.plus(usage)
-        self._model_calls += 1
 
     def record_retrieval(self, result: RetrievalResult) -> None:
         self._ranks_before = {}
@@ -213,8 +209,8 @@ class StrategyRun:
             prompt_tokens=self._usage.prompt_tokens,
             completion_tokens=self._usage.completion_tokens,
             cached_prompt_tokens=self._usage.cached_prompt_tokens,
-            model_calls=self._model_calls,
-            cost_usd=self._usage.cost_usd if self._model_calls else None,
+            model_calls=self._usage.calls,
+            cost_usd=self._usage.cost_usd,
         )
 
     def elapsed_ms(self) -> float:
@@ -257,7 +253,11 @@ class StrategyRun:
         if details.fusion is None:
             self._record_single_search(details, result)
             return
-        for list_index, ranked_list in enumerate(details.fusion.ranked_lists):
+        query_bases = details.query_bases or (None,) * len(details.fusion.ranked_lists)
+        for list_index, (ranked_list, query_base) in enumerate(
+            zip(details.fusion.ranked_lists, query_bases, strict=True)
+        ):
+            self._record_query_base(query_base, list_index, query=ranked_list.label)
             self._record_ranked_list(
                 f"retrieve.{details.base_retriever}:{list_index}",
                 ranked_list.top_k,
@@ -269,6 +269,28 @@ class StrategyRun:
                 ranked_list.chunks, fused=result.chunks, search_queries=(ranked_list.label,)
             )
         self._record_fusion_step(details.fusion, result, lists=len(details.fusion.ranked_lists))
+
+    def _record_query_base(
+        self,
+        query_base: FusionDetails | GraphExpansionDetails | None,
+        list_index: int,
+        *,
+        query: str,
+    ) -> None:
+        """The lists one search query fused on its own, before the fusion of every query."""
+        match query_base:
+            case FusionDetails():
+                for inner_list in query_base.ranked_lists:
+                    self._record_ranked_list(
+                        f"retrieve.{inner_list.label}:{list_index}",
+                        inner_list.top_k,
+                        inner_list.chunks,
+                        query=query,
+                    )
+            case GraphExpansionDetails():
+                self.step(f"graph.seed:{list_index}", {"concepts": list(query_base.seed_paths)})
+            case None:
+                pass
 
     def _record_single_search(self, details: EnrichmentDetails, result: RetrievalResult) -> None:
         match details.base:

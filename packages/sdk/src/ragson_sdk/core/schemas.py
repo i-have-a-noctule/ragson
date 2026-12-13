@@ -36,6 +36,7 @@ class ModelUsage(FrozenModel):
     completion_tokens: int = Field(default=0, ge=0)
     cached_prompt_tokens: int = Field(default=0, ge=0)
     cost_usd: float | None = None
+    calls: int = Field(default=0, ge=0)
 
     @property
     def used_tokens(self) -> bool:
@@ -47,6 +48,7 @@ class ModelUsage(FrozenModel):
             completion_tokens=self.completion_tokens + other.completion_tokens,
             cached_prompt_tokens=self.cached_prompt_tokens + other.cached_prompt_tokens,
             cost_usd=_summed_cost(self, other),
+            calls=self.calls + other.calls,
         )
 
 
@@ -77,7 +79,7 @@ def summed_usage(usages: Iterable[ModelUsage]) -> ModelUsage:
 
 
 def _has_unknown_cost(usage: ModelUsage) -> bool:
-    return usage.cost_usd is None and usage.used_tokens
+    return usage.cost_usd is None and (usage.used_tokens or usage.calls > 0)
 
 
 def _summed_cost(first: ModelUsage, second: ModelUsage) -> float | None:

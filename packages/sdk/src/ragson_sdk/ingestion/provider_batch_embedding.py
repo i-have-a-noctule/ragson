@@ -154,7 +154,7 @@ class ProviderBatchEmbedding:
             logger.warning(
                 "embedding_batch_usage_unreadable", batch_id=handle.batch_id, reason=str(error)
             )
-            return ModelUsage(prompt_tokens=prompt_tokens)
+            return ModelUsage(prompt_tokens=prompt_tokens, calls=1)
 
     async def forget(self, collection: str) -> None:
         await self._checkpoints.clear(collection)

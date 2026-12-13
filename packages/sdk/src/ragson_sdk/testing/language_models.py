@@ -39,7 +39,7 @@ FAKE_FOLDER_ID = "f1"
 FAKE_OUTPUT_CALL_ID = "fake-output"
 FAKE_SCORE_BASE = 10
 RELEVANT_VERDICT_COUNT = 3
-FAKE_USAGE = ModelUsage(prompt_tokens=10, completion_tokens=5)
+FAKE_USAGE = ModelUsage(prompt_tokens=10, completion_tokens=5, calls=1)
 
 
 def _fake_judge_score(position: int) -> float:

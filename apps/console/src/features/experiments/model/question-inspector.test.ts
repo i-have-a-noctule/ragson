@@ -48,6 +48,7 @@ const result: RAGResult = {
 	model: "gpt",
 	providers_used: [],
 	query: "What is the refund window?",
+	refused: false,
 	strategy: "simple",
 	token_usage: {
 		completion_tokens: 0,
@@ -310,6 +311,7 @@ const NO_USAGE = {
 	completion_tokens: 0,
 	cached_prompt_tokens: 0,
 	cost_usd: null,
+	calls: 0,
 };
 
 test("the enrichment view lists each technique with what it searched", () => {

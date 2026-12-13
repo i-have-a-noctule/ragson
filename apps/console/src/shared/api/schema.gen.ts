@@ -2491,6 +2491,7 @@ export interface components {
             /**
              * @default {
              *       "cached_prompt_tokens": 0,
+             *       "calls": 0,
              *       "completion_tokens": 0,
              *       "prompt_tokens": 0
              *     }
@@ -3695,6 +3696,7 @@ export interface components {
             /**
              * @default {
              *       "cached_prompt_tokens": 0,
+             *       "calls": 0,
              *       "completion_tokens": 0,
              *       "prompt_tokens": 0
              *     }
@@ -3833,6 +3835,7 @@ export interface components {
             /**
              * @default {
              *       "cached_prompt_tokens": 0,
+             *       "calls": 0,
              *       "completion_tokens": 0,
              *       "prompt_tokens": 0
              *     }
@@ -4243,6 +4246,11 @@ export interface components {
              * @default 0
              */
             cached_prompt_tokens: number;
+            /**
+             * Calls
+             * @default 0
+             */
+            calls: number;
             /**
              * Completion Tokens
              * @default 0
@@ -4695,6 +4703,11 @@ export interface components {
             providers_used: components["schemas"]["ProviderProvenance"][];
             /** Query */
             query: string;
+            /**
+             * Refused
+             * @default false
+             */
+            refused: boolean;
             /**
              * Strategy
              * @enum {string}
@@ -5593,6 +5606,7 @@ export interface components {
             /**
              * @default {
              *       "cached_prompt_tokens": 0,
+             *       "calls": 0,
              *       "completion_tokens": 0,
              *       "prompt_tokens": 0
              *     }
@@ -5637,6 +5651,7 @@ export interface components {
             /**
              * @default {
              *       "cached_prompt_tokens": 0,
+             *       "calls": 0,
              *       "completion_tokens": 0,
              *       "prompt_tokens": 0
              *     }

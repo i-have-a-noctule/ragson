@@ -107,6 +107,7 @@ class LiteLLMDecisionModel(DecisionModel):
             prompt_tokens=usage.input_tokens if usage else 0,
             completion_tokens=usage.output_tokens if usage else 0,
             cost_usd=reported_cost_usd(response.hidden_params, self._call_arguments.model),
+            calls=1,
         )
         try:
             return DecisionResult(probabilities=probabilities, usage=model_usage)

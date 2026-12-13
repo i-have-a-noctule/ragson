@@ -98,4 +98,4 @@ class FakeEmbeddingBatchClient(EmbeddingBatchClient):
 
     @override
     async def _usage(self, handle: EmbeddingBatchHandle, prompt_tokens: int) -> ModelUsage:
-        return ModelUsage(prompt_tokens=prompt_tokens, cost_usd=0.0)
+        return ModelUsage(prompt_tokens=prompt_tokens, cost_usd=0.0, calls=1)

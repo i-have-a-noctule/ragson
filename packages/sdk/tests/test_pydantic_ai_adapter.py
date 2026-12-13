@@ -103,7 +103,7 @@ def test_function_tool_results_are_sent_back_and_usage_is_summed():
     assert follow_up[-1].role == "tool"
     assert follow_up[-1].tool_call_id == "lookup-1"
     assert follow_up[-1].content == "RAG means retrieval-augmented generation"
-    assert model.usage == ModelUsage(prompt_tokens=20, completion_tokens=10)
+    assert model.usage == ModelUsage(prompt_tokens=20, completion_tokens=10, calls=2)
 
 
 def test_malformed_tool_arguments_make_the_agent_retry():

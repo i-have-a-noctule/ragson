@@ -79,13 +79,19 @@ class LiteLLMReranker(Reranker):
                 call_attempts=self._call_attempts,
                 random_seed=self._random_seed,
             )
+        usage = ModelUsage(
+            cost_usd=reported_cost_usd(
+                getattr(response, "_hidden_params", None), self._call_arguments.model
+            ),
+            calls=1,
+        )
         try:
             rerank_results = rerank_results_adapter.validate_python(
                 response.results or [], from_attributes=True
             )
         except ValidationError as error:
             raise RerankResponseParseError(
-                f"rerank response unreadable: {error}", usage=ModelUsage()
+                f"rerank response unreadable: {error}", usage=usage
             ) from error
         usage = ModelUsage(
             cost_usd=reported_cost_usd(

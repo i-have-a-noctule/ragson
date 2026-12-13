@@ -27,6 +27,7 @@ from ragson_sdk.integrations.sentence_transformers.late_chunking import (
     passage_windows,
     pooled_passage_vectors,
 )
+from ragson_sdk.integrations.sentence_transformers.usage import LOCAL_MODEL_CALL
 from ragson_sdk.tracing.base import TracingRuntime
 
 logger = get_logger(__name__)
@@ -131,7 +132,8 @@ class SentenceTransformersEmbeddingModel(EmbeddingModel):
                 vectors=tuple(
                     embedding_vector_adapter.validate_python(embedding.tolist())
                     for embedding in embeddings
-                )
+                ),
+                usage=LOCAL_MODEL_CALL,
             )
 
     def _load_model(self) -> SentenceTransformer:

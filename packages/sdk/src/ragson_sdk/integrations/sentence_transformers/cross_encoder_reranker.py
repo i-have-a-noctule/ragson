@@ -11,6 +11,7 @@ from ragson_sdk.core.latency import start_measure_here
 from ragson_sdk.core.lazy_loading import LazyLoadedModel
 from ragson_sdk.core.logging import get_logger
 from ragson_sdk.core.ranking import unit_interval
+from ragson_sdk.integrations.sentence_transformers.usage import LOCAL_MODEL_CALL
 from ragson_sdk.reranking.base import Reranker
 from ragson_sdk.reranking.errors import RerankingFailedError
 from ragson_sdk.reranking.schemas import (
@@ -65,7 +66,8 @@ class CrossEncoderReranker(Reranker):
             judgments={
                 chunk.chunk_id: PassageJudgment(score=unit_interval(float(probability)))
                 for chunk, probability in zip(request.chunks, relevance_probabilities, strict=True)
-            }
+            },
+            usage=LOCAL_MODEL_CALL,
         )
 
     def _load_model(self) -> CrossEncoder:

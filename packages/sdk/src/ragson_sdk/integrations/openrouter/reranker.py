@@ -76,7 +76,7 @@ class OpenRouterReranker(Reranker):
             ranking = OpenRouterRerankResponse.model_validate_json(response.content)
         except ValidationError as error:
             raise RerankResponseParseError(
-                f"rerank response unreadable: {error}", usage=ModelUsage()
+                f"rerank response unreadable: {error}", usage=ModelUsage(calls=1)
             ) from error
         return PassageScoring(
             judgments={
@@ -86,7 +86,7 @@ class OpenRouterReranker(Reranker):
                 for result in ranking.results
                 if 0 <= result.index < len(request.chunks)
             },
-            usage=ModelUsage(cost_usd=ranking.usage.cost if ranking.usage else None),
+            usage=ModelUsage(cost_usd=ranking.usage.cost if ranking.usage else None, calls=1),
         )
 
     async def _post_with_retries(self, payload: JsonObject) -> httpx.Response:

@@ -88,5 +88,6 @@ class LiteLLMEmbeddingModel(EmbeddingModel):
                 cost_usd=reported_cost_usd(
                     getattr(response, "_hidden_params", None), self._call_arguments.model
                 ),
+                calls=1,
             ),
         )

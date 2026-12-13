@@ -30,6 +30,7 @@ const result = (
 	model: "gpt",
 	providers_used: [],
 	query: "q",
+	refused: false,
 	strategy: "hybrid_bm25",
 	token_usage: {
 		completion_tokens: 0,
