@@ -1,9 +1,9 @@
 import pytest
 
+from ragson_sdk.answering.citations import extract_cited_paths
 from ragson_sdk.evaluation.text_analysis import (
     content_tokens,
     detect_language,
-    extract_cited_paths,
     extract_figures,
     extract_proper_names,
     is_refusal,

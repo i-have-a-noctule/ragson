@@ -4,6 +4,7 @@ from typing import get_args
 
 from typing_extensions import TypeIs
 
+from ragson_sdk.answering.citations import strip_citations
 from ragson_sdk.answering.prompts import prompt_text
 from ragson_sdk.chunks.schemas import RetrievedChunk
 from ragson_sdk.core.blocking import BlockingPool, run_blocking
@@ -30,7 +31,7 @@ from ragson_sdk.evaluation.schemas import (
     ReferenceMetric,
     ScoringSwitches,
 )
-from ragson_sdk.evaluation.text_analysis import is_refusal, strip_citations
+from ragson_sdk.evaluation.text_analysis import is_refusal
 from ragson_sdk.strategies.schemas import RAGResult
 from ragson_sdk.tracing.base import TracingRuntime
 from ragson_sdk.tracing.noop import NoopTracingRuntime

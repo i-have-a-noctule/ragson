@@ -1630,12 +1630,24 @@ export interface components {
             /** Score */
             score?: number | null;
         };
+        /** AuditInputRank */
+        AuditInputRank: {
+            /** Rank */
+            rank: number;
+            /** Step */
+            step: string;
+        };
         /** AuditPassage */
         AuditPassage: {
             /** Chunk Id */
             chunk_id: string;
             /** Concept Path */
             concept_path: string;
+            /**
+             * Input Ranks
+             * @default []
+             */
+            input_ranks: components["schemas"]["AuditInputRank"][];
             /** Kept */
             kept: boolean;
             /** Previous Rank */
@@ -1652,10 +1664,20 @@ export interface components {
             /** Answer */
             answer?: string | null;
             /**
+             * Cited Chunk Ids
+             * @default []
+             */
+            cited_chunk_ids: string[];
+            /**
              * Dropped
              * @default []
              */
             dropped: components["schemas"]["AuditDrop"][];
+            /**
+             * Input Queries
+             * @default []
+             */
+            input_queries: string[];
             /**
              * Kind
              * @enum {string}
@@ -1663,8 +1685,12 @@ export interface components {
             kind: "query" | "retrieve" | "fuse" | "graph" | "rerank" | "select" | "tool_call" | "prompt" | "answer";
             /** Latency Ms */
             latency_ms?: number | null;
+            /** Model */
+            model?: string | null;
             /** Note */
             note?: string | null;
+            /** Parallel Group */
+            parallel_group?: number | null;
             /**
              * Passages
              * @default []
@@ -1687,6 +1713,7 @@ export interface components {
             tool_arguments?: {
                 [key: string]: components["schemas"]["JsonValue"];
             } | null;
+            usage?: components["schemas"]["ModelUsage"] | null;
         };
         /** AuthSessionResponse */
         AuthSessionResponse: {
@@ -2551,6 +2578,8 @@ export interface components {
         EnrichmentStep: {
             /** Latency Ms */
             latency_ms: number;
+            /** Model */
+            model?: string | null;
             /**
              * Root Folders
              * @default []

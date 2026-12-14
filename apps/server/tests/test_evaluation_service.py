@@ -5,6 +5,7 @@ from typing import ClassVar, override
 
 import pytest
 
+from ragson_sdk.answering.citations import strip_citations
 from ragson_sdk.answering.contract import REFUSAL_SENTENCE
 from ragson_sdk.answering.prompts import MAX_ANSWER_PASSAGE_CHARACTERS
 from ragson_sdk.chunks.schemas import RetrievedChunk
@@ -30,7 +31,6 @@ from ragson_sdk.evaluation.schemas import (
     JudgePrompt,
     ScoringSwitches,
 )
-from ragson_sdk.evaluation.text_analysis import strip_citations
 from ragson_sdk.strategies.schemas import RAGResult, TokenUsage
 from ragson_sdk.testing.evaluation import INVENTED_CLAIM_MARKER, FakeHallucinationDetector
 from ragson_server.application.evaluation.factory import AnswerEvaluatorFactory
