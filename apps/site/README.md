@@ -15,7 +15,13 @@ The landing is option 7, "The pipeline", with the "Marble stage" hero from the d
 | `src/scripts/landing.js` | The interactive parts: experiment builder, verdict, audit, agent chat, install terminal |
 | `src/styles/landing.css` | The landing styles; `docs.css` themes Starlight with the same tokens |
 | `public/logos/` | Official vendor SVGs, copied from `apps/console/public/logos`. The mark of the Model Context Protocol (`mcp.svg`) is not in the console: it comes from Simple Icons |
-| `public/brand/`, `public/img/` | Ragson brand files and the marble renders |
+| `public/brand/`, `public/img/` | Ragson brand files and the marble renders. The icons and `favicon.ico` are copies of `apps/console/public/brand/icons/` |
+| `public/brand/og-image.png` | The 1200 x 630 link preview of every page: the logo and the headline over `img/hats-duel.webp` |
+| `public/robots.txt`, `public/site.webmanifest` | The crawler rules (they name the sitemap) and the web app manifest |
+
+## Search engines
+
+`site` in `astro.config.mjs` is `https://ragson.dev`. With it, the build writes the canonical URL of each page and `sitemap-index.xml` (Starlight adds the sitemap integration). The landing sets its own head: title, description, Open Graph and Twitter card tags, and JSON-LD (`WebSite` and `SoftwareApplication`). The docs pages take the same social image from the `head` option of Starlight. If the domain changes, change `site` and the `Sitemap` line of `robots.txt`.
 
 ## Commands
 
