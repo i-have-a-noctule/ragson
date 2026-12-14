@@ -33,6 +33,9 @@ export type ExperimentDetailSearch = z.infer<
 >;
 
 /** The audit of one answer keeps the Questions filters and the origin of the experiment, for Back. */
+export const AUDIT_TABS = ["output", "input", "dropped", "raw"] as const;
+export type AuditTab = (typeof AUDIT_TABS)[number];
+
 export const runAuditSearchSchema = experimentDetailSearchSchema
 	.pick({
 		fromTestset: true,
@@ -42,6 +45,8 @@ export const runAuditSearchSchema = experimentDetailSearchSchema
 	})
 	.extend({
 		contender: z.string().min(1).optional().catch(undefined),
+		stage: z.coerce.number().int().min(0).optional().catch(undefined),
+		tab: z.enum(AUDIT_TABS).optional().catch(undefined),
 	});
 
 export type RunAuditSearch = z.infer<typeof runAuditSearchSchema>;
