@@ -16,7 +16,7 @@ The landing is option 7, "The pipeline", with the "Marble stage" hero from the d
 | `src/styles/landing.css` | The landing styles; `docs.css` themes Starlight with the same tokens |
 | `public/logos/` | Official vendor SVGs, copied from `apps/console/public/logos`. The mark of the Model Context Protocol (`mcp.svg`) is not in the console: it comes from Simple Icons |
 | `public/brand/`, `public/img/` | Ragson brand files and the marble renders. The icons and `favicon.ico` are copies of `apps/console/public/brand/icons/` |
-| `public/brand/og-image.png` | The 1200 x 630 link preview of every page: the logo and the headline over `img/hats-duel.webp` |
+| `public/brand/og-image.png` | The 1200 x 630 link preview of every page: the logo, the hero title and the hero lede over `img/hats-duel.webp`. Change it when the hero changes |
 | `public/robots.txt`, `public/site.webmanifest` | The crawler rules (they name the sitemap) and the web app manifest |
 
 ## Search engines
