@@ -1,0 +1,51 @@
+.history-toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--spacing-8);
+}
+
+.history-body,
+.history-detail {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--spacing-32);
+}
+
+.history-detail > .btn {
+	justify-self: start;
+}
+
+.history-table {
+	min-width: 720px;
+}
+
+.history-table td,
+.history-table th {
+	vertical-align: top;
+}
+
+/* A row header cell: it stays a table cell (no grid), or its row loses the hairline under it. */
+.history-question {
+	min-width: 24ch;
+	max-width: 48ch;
+	font-weight: var(--font-weight-regular);
+	color: var(--text-strong);
+	overflow-wrap: anywhere;
+}
+
+.history-question .hint {
+	display: block;
+	margin-top: var(--spacing-4);
+}
+
+.history-empty {
+	display: grid;
+	justify-items: start;
+	gap: var(--spacing-16);
+	padding: var(--spacing-32);
+	box-shadow: var(--elevation-card);
+	border-radius: var(--radius-cards);
+	background: var(--surface-nested);
+	font-size: var(--text-body-sm);
+	color: var(--text-muted);
+}

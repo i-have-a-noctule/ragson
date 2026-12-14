@@ -1,0 +1,288 @@
+import random
+from collections import Counter
+from collections.abc import Callable, Sequence
+from datetime import UTC, datetime
+
+from pydantic_ai.exceptions import AgentRunError
+from pydantic_ai.usage import UsageLimits
+
+from ragson_sdk.core.batching import batched
+from ragson_sdk.core.blocking import BlockingPool, run_blocking
+from ragson_sdk.core.progress import ProgressListener, ProgressUpdate
+from ragson_sdk.core.schemas import ModelUsage
+from ragson_sdk.integrations.pydantic_ai.language_model_adapter import LanguageModelAgentModel
+from ragson_sdk.knowledge.schemas import ConceptDoc, KnowledgeBundle
+from ragson_sdk.language_models.base import LanguageModel
+from ragson_server.agents.testset_generation.agents import case_writing_agent, planning_agent
+from ragson_server.agents.testset_generation.concept_trust import current_concept_paths
+from ragson_server.agents.testset_generation.depth import DepthProfile
+from ragson_server.agents.testset_generation.errors import (
+    EmptyKnowledgeBaseError,
+    GenerationRunError,
+    NoUsableCasesError,
+)
+from ragson_server.agents.testset_generation.evidence import (
+    evidence_failure,
+    with_fixed_unanswerable_answer,
+)
+from ragson_server.agents.testset_generation.profiling import knowledge_base_profile
+from ragson_server.agents.testset_generation.prompts import CaseWritingPrompt, TestPlanPrompt
+from ragson_server.agents.testset_generation.quotas import normalised_quotas
+from ragson_server.agents.testset_generation.sampling import seed_sets
+from ragson_server.agents.testset_generation.schemas import (
+    GENERATION_STEP_PLANNING,
+    GENERATION_STEP_READING,
+    GENERATION_STEP_WRITING,
+    CaseWritingPromptRequest,
+    GeneratedCase,
+    GenerationInput,
+    GenerationOutput,
+    KnowledgeBaseProfile,
+    SeedSet,
+    TestPlanPromptRequest,
+)
+from ragson_server.agents.testset_generation.tools import PlanningDeps
+from ragson_server.config import Settings
+from ragson_server.infrastructure.app_database.schemas import QueryTypeQuota, TestPlan
+from ragson_server.logging_config import get_logger
+
+logger = get_logger(__name__)
+
+SEED_REUSES_PER_CONCEPT = 3
+INITIAL_WRITING_ROUNDS = 1
+SINGLE_STEP_TOTAL = 1
+PLANNING_STEP = "plan the test mix"
+
+
+def _target_case_count(depth_profile: DepthProfile, profile: KnowledgeBaseProfile) -> int:
+    return min(depth_profile.case_count, profile.concept_count * SEED_REUSES_PER_CONCEPT)
+
+
+async def _planned_test_mix(
+    profile: KnowledgeBaseProfile,
+    bundle: KnowledgeBundle,
+    target_case_count: int,
+    *,
+    depth_profile: DepthProfile,
+    language_model: LanguageModel,
+    settings: Settings,
+) -> tuple[TestPlan, ModelUsage]:
+    prompt = TestPlanPrompt()
+    prompt_request = TestPlanPromptRequest(
+        profile=profile, case_count=target_case_count, query_types=depth_profile.query_types
+    )
+    model = LanguageModelAgentModel(
+        language_model=language_model,
+        prompt_name=prompt.name,
+        prompt_version=prompt.version(prompt_request),
+    )
+    agent = planning_agent(
+        model,
+        instructions=prompt.instruction(prompt_request),
+        output_retries=settings.agent_output_retries,
+    )
+    try:
+        run = await agent.run(
+            prompt.data(prompt_request),
+            deps=PlanningDeps(
+                bundle=bundle, concept_characters=settings.testset_generation_concept_characters
+            ),
+            usage_limits=UsageLimits(request_limit=settings.agent_request_limit),
+        )
+    except AgentRunError as error:
+        raise GenerationRunError(step=PLANNING_STEP, reason=str(error)) from error
+    quotas = normalised_quotas(
+        run.output.plan, profile, target_case_count, depth_profile.query_types
+    )
+    return run.output.plan.model_copy(update={"quotas": quotas}), model.usage
+
+
+class CaseWriter:
+    def __init__(
+        self,
+        *,
+        bundle: KnowledgeBundle,
+        language_model: LanguageModel,
+        settings: Settings,
+        depth_profile: DepthProfile,
+        target_case_count: int,
+        random_seed: int,
+        now: datetime,
+        progress: ProgressListener,
+    ) -> None:
+        self._bundle = bundle
+        self._language_model = language_model
+        self._settings = settings
+        self._depth_profile = depth_profile
+        self._target_case_count = target_case_count
+        self._rng = random.Random(random_seed)
+        self._now = now
+        self._progress = progress
+        self._concepts_by_path: dict[str, ConceptDoc] = {
+            concept.path: concept for concept in bundle.concepts
+        }
+        self._current_paths = current_concept_paths(bundle.concepts, now)
+        self.kept: list[GeneratedCase] = []
+        self.dropped = 0
+        self.usage = ModelUsage()
+
+    async def write(self, quotas: Sequence[QueryTypeQuota]) -> None:
+        self._report_progress()
+        writing_rounds = INITIAL_WRITING_ROUNDS + self._settings.testset_generation_top_up_rounds
+        for _ in range(writing_rounds):
+            missing_quotas = self._missing_quotas(quotas)
+            if not missing_quotas:
+                return
+            for quota in missing_quotas:
+                await self._write_quota(quota)
+
+    def _missing_quotas(self, quotas: Sequence[QueryTypeQuota]) -> list[QueryTypeQuota]:
+        kept_per_type = Counter(case.query_type for case in self.kept)
+        return [
+            quota.model_copy(update={"count": quota.count - kept_per_type[quota.query_type]})
+            for quota in quotas
+            if quota.count > kept_per_type[quota.query_type]
+        ]
+
+    async def _write_quota(self, quota: QueryTypeQuota) -> None:
+        seeds = seed_sets(
+            quota.query_type,
+            quota.count,
+            self._bundle,
+            rng=self._rng,
+            now=self._now,
+            focus_paths=quota.focus_concept_paths,
+        )
+        wanted_of_type = len(self._kept_of_type(quota)) + quota.count
+        for seed_batch in batched(seeds, self._settings.testset_generation_batch_size):
+            cases = await self._written_cases(seed_batch)
+            for case in cases:
+                self._keep_or_drop(case, quota, wanted_of_type)
+            self._report_progress()
+
+    async def _written_cases(self, seed_batch: tuple[SeedSet, ...]) -> tuple[GeneratedCase, ...]:
+        prompt = CaseWritingPrompt()
+        prompt_request = CaseWritingPromptRequest(
+            seed_sets=seed_batch,
+            concept_characters=self._settings.testset_generation_concept_characters,
+            personas=self._depth_profile.personas,
+            styles=self._depth_profile.styles,
+        )
+        model = LanguageModelAgentModel(
+            language_model=self._language_model,
+            prompt_name=prompt.name,
+            prompt_version=prompt.version(prompt_request),
+        )
+        agent = case_writing_agent(
+            model,
+            instructions=prompt.instruction(prompt_request),
+            output_retries=self._settings.agent_output_retries,
+        )
+        try:
+            run = await agent.run(
+                prompt.data(prompt_request),
+                usage_limits=UsageLimits(request_limit=self._settings.agent_request_limit),
+            )
+        except AgentRunError as error:
+            logger.warning(
+                "testset_case_batch_failed",
+                knowledge_base_id=self._bundle.knowledge_base_id,
+                query_type=seed_batch[0].query_type.value,
+                seeds=len(seed_batch),
+                error=str(error),
+            )
+            self.dropped += len(seed_batch)
+            return ()
+        finally:
+            self.usage = self.usage.plus(model.usage)
+        return run.output.cases
+
+    def _keep_or_drop(self, case: GeneratedCase, quota: QueryTypeQuota, wanted: int) -> None:
+        fixed_case = with_fixed_unanswerable_answer(case)
+        failure = evidence_failure(
+            fixed_case, self._concepts_by_path, current_paths=self._current_paths
+        )
+        is_wanted = fixed_case.query_type is quota.query_type and (
+            len(self._kept_of_type(quota)) < wanted
+        )
+        if failure is None and is_wanted:
+            self.kept.append(fixed_case)
+            return
+        self.dropped += 1
+        logger.info(
+            "testset_case_dropped",
+            knowledge_base_id=self._bundle.knowledge_base_id,
+            query_type=fixed_case.query_type.value,
+            reason=failure or "not the requested query type",
+        )
+
+    def _kept_of_type(self, quota: QueryTypeQuota) -> list[GeneratedCase]:
+        return [case for case in self.kept if case.query_type is quota.query_type]
+
+    def _report_progress(self) -> None:
+        self._progress(
+            ProgressUpdate(
+                step=GENERATION_STEP_WRITING,
+                done=min(len(self.kept), self._target_case_count),
+                total=self._target_case_count,
+            )
+        )
+
+
+async def generate_testset(
+    generation_input: GenerationInput,
+    *,
+    language_model: LanguageModel,
+    settings: Settings,
+    progress: ProgressListener,
+    plan_listener: Callable[[TestPlan], None],
+) -> GenerationOutput:
+    bundle = generation_input.bundle
+    now = datetime.now(UTC)
+    progress(
+        ProgressUpdate(
+            step=GENERATION_STEP_READING, done=SINGLE_STEP_TOTAL, total=SINGLE_STEP_TOTAL
+        )
+    )
+    profile = await run_blocking(
+        BlockingPool.FILES_AND_CPU, knowledge_base_profile, bundle, now=now
+    )
+    depth_profile = generation_input.depth_profile
+    target_case_count = _target_case_count(depth_profile, profile)
+    if target_case_count == 0:
+        raise EmptyKnowledgeBaseError(knowledge_base_id=bundle.knowledge_base_id)
+    progress(ProgressUpdate(step=GENERATION_STEP_PLANNING, done=0, total=SINGLE_STEP_TOTAL))
+    plan, planning_usage = await _planned_test_mix(
+        profile,
+        bundle,
+        target_case_count,
+        depth_profile=depth_profile,
+        language_model=language_model,
+        settings=settings,
+    )
+    plan_listener(plan)
+    writer = CaseWriter(
+        bundle=bundle,
+        language_model=language_model,
+        settings=settings,
+        depth_profile=depth_profile,
+        target_case_count=target_case_count,
+        random_seed=generation_input.random_seed,
+        now=now,
+        progress=progress,
+    )
+    await writer.write(plan.quotas)
+    if not writer.kept:
+        raise NoUsableCasesError(cases_dropped=writer.dropped)
+    logger.info(
+        "testset_cases_written",
+        knowledge_base_id=bundle.knowledge_base_id,
+        cases_kept=len(writer.kept),
+        cases_dropped=writer.dropped,
+    )
+    return GenerationOutput(
+        plan=plan,
+        cases=tuple(writer.kept),
+        cases_dropped=writer.dropped,
+        usage=planning_usage.plus(writer.usage),
+    )

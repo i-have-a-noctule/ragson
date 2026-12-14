@@ -1,8 +1,8 @@
 import pytest
 
-from rag_sdk.embeddings.schemas import EmbeddingBatch, EmbeddingInputType
-from rag_sdk.testing.embeddings import FAKE_EMBEDDINGS_MODEL_NAME, FakeEmbeddingModel
-from rag_sdk.vector_stores.naming import collection_name_for
+from ragson_sdk.embeddings.schemas import EmbeddingBatch, EmbeddingInputType
+from ragson_sdk.testing.embeddings import FAKE_EMBEDDINGS_MODEL_NAME, FakeEmbeddingModel
+from ragson_sdk.vector_stores.naming import collection_name_for
 from tests.conftest import DEMO_KNOWLEDGE_BASE_ID, write_demo_bundle
 from tests.test_api_e2e import make_client, wait_for_index_builds
 from tests.test_knowledge_base_drafts import (
@@ -57,6 +57,25 @@ def test_uploaded_knowledge_bases_take_a_name_and_description_without_changing_t
         assert _listed(client, UPLOADED_ID)["name"] == "Handbook v2"
 
 
+def test_the_text_language_is_saved_and_kept_when_a_rename_leaves_it_out(tmp_path):
+    client, _ = _client(tmp_path)
+    with client:
+        _create_published_knowledge_base(client)
+        assert _listed(client, UPLOADED_ID)["text_language"] == "english"
+
+        spanish = client.patch(
+            f"/knowledge-bases/{UPLOADED_ID}",
+            json={"name": "Manual", "text_language": "spanish"},
+        )
+        renamed = client.patch(f"/knowledge-bases/{UPLOADED_ID}", json={"name": "Manual v2"})
+
+        assert spanish.status_code == 200, spanish.text
+        assert spanish.json()["text_language"] == "spanish"
+        assert renamed.json()["text_language"] == "spanish"
+        assert _listed(client, UPLOADED_ID)["text_language"] == "spanish"
+        assert _listed(client, DEMO_KNOWLEDGE_BASE_ID)["text_language"] == "english"
+
+
 def test_built_in_and_unknown_knowledge_bases_cannot_be_renamed(tmp_path):
     client, _ = _client(tmp_path)
     with client:
@@ -102,12 +121,26 @@ def test_a_ready_index_becomes_the_default_without_embedding_and_keeps_the_old_d
         after = client.get(f"/knowledge-bases/{DEMO_KNOWLEDGE_BASE_ID}/indexes").json()
         new_default, demoted = after
         assert new_default["index_id"] == "default"
-        assert new_default["chunking"] == RECURSIVE_CHUNKING
+        assert new_default["chunking"] == {
+            **RECURSIVE_CHUNKING,
+            "include_breadcrumb": False,
+            "tabular_strategy": "table_profiles",
+            "chunk_context": "none",
+        }
         assert demoted["index_id"] not in ("default", RECURSIVE_INDEX_ID)
         assert demoted["chunking"] == previous_default["chunking"]
         assert demoted["chunks"] == previous_default["chunks"]
         default_collection = collection_name_for(DEMO_KNOWLEDGE_BASE_ID, FAKE_EMBEDDINGS_MODEL_NAME)
         assert harness.vector_store.collections[default_collection].vectors == promoted_vectors
+        assert set(
+            harness.lexical_store.collections[
+                harness.lexical_collection_for(default_collection)
+            ].chunks
+        ) == set(harness.vector_store.collections[default_collection].chunks)
+        demoted_collection = collection_name_for(
+            DEMO_KNOWLEDGE_BASE_ID, FAKE_EMBEDDINGS_MODEL_NAME, demoted["index_id"]
+        )
+        assert harness.lexical_store.chunks_in(harness.lexical_collection_for(demoted_collection))
 
         monkeypatch.undo()
         reingest_report = client.post(f"/knowledge-bases/{DEMO_KNOWLEDGE_BASE_ID}/ingest").json()
@@ -125,3 +158,18 @@ def test_making_an_index_default_refuses_the_default_and_missing_indexes(tmp_pat
         assert client.post(f"{base_path}/default/default").status_code == 409
         assert client.post(f"{base_path}/missing/default").status_code == 404
         assert client.post("/knowledge-bases/unknown_kb/indexes/missing/default").status_code == 404
+
+
+def test_the_chunker_catalog_lists_every_chunker_with_its_parameters(tmp_path):
+    client, _ = _client(tmp_path)
+    with client:
+        response = client.get("/knowledge-bases/chunkers")
+
+    assert response.status_code == 200, response.text
+    catalogs = {catalog["chunker"]: catalog["parameters"] for catalog in response.json()}
+    assert [spec["name"] for spec in catalogs["semantic"]] == [
+        "breakpoint_percentile",
+        "sentence_buffer_size",
+        "max_chunk_characters",
+    ]
+    assert catalogs["whole_doc"] == []

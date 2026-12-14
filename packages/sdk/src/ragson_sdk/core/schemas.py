@@ -1,0 +1,89 @@
+from collections.abc import Iterable
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, JsonValue
+
+DEFAULT_INDEX_ID = "default"
+# A longer question is not a question; the cap also bounds the BM25 query and the prompts.
+MAXIMUM_QUESTION_CHARACTERS = 4000
+
+Score = Annotated[float, Field(ge=0.0, le=1.0)]
+JsonObject = dict[str, JsonValue]
+
+LatencyComponent = Literal[
+    "query_embedding",
+    "vector_search",
+    "vector_fetch",
+    "document_fetch",
+    "lexical_search",
+    "graph_traversal",
+    "candidate_ranking",
+    "passage_diversity",
+    "query_enrichment",
+    "reranking",
+    "agent_reasoning",
+    "tool_read",
+    "answer_generation",
+]
+
+
+class FrozenModel(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+
+class ModelUsage(FrozenModel):
+    prompt_tokens: int = Field(default=0, ge=0)
+    completion_tokens: int = Field(default=0, ge=0)
+    cached_prompt_tokens: int = Field(default=0, ge=0)
+    cost_usd: float | None = None
+    calls: int = Field(default=0, ge=0)
+
+    @property
+    def used_tokens(self) -> bool:
+        return self.prompt_tokens > 0 or self.completion_tokens > 0
+
+    def plus(self, other: "ModelUsage") -> "ModelUsage":
+        return ModelUsage(
+            prompt_tokens=self.prompt_tokens + other.prompt_tokens,
+            completion_tokens=self.completion_tokens + other.completion_tokens,
+            cached_prompt_tokens=self.cached_prompt_tokens + other.cached_prompt_tokens,
+            cost_usd=_summed_cost(self, other),
+            calls=self.calls + other.calls,
+        )
+
+
+class ModelPrice(FrozenModel):
+    input_cost_per_token: float = Field(ge=0)
+    output_cost_per_token: float = Field(ge=0)
+
+    def cost_usd(self, *, prompt_tokens: int, completion_tokens: int) -> float:
+        return (
+            prompt_tokens * self.input_cost_per_token
+            + completion_tokens * self.output_cost_per_token
+        )
+
+
+class TokenUsage(FrozenModel):
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    cached_prompt_tokens: int = 0
+    model_calls: int = 0
+    cost_usd: float | None = None
+
+
+def summed_usage(usages: Iterable[ModelUsage]) -> ModelUsage:
+    total = ModelUsage()
+    for usage in usages:
+        total = total.plus(usage)
+    return total
+
+
+def _has_unknown_cost(usage: ModelUsage) -> bool:
+    return usage.cost_usd is None and (usage.used_tokens or usage.calls > 0)
+
+
+def _summed_cost(first: ModelUsage, second: ModelUsage) -> float | None:
+    if _has_unknown_cost(first) or _has_unknown_cost(second):
+        return None
+    known_costs = [usage.cost_usd for usage in (first, second) if usage.cost_usd is not None]
+    return sum(known_costs) if known_costs else None

@@ -1,0 +1,4 @@
+/* Model ids break at their hyphens and slashes, so the indexes table fits its card. */
+.scoreboard .index-embedding {
+	white-space: normal;
+}

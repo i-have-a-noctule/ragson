@@ -1,37 +1,44 @@
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import ClassVar
+from typing import ClassVar, override
 
 import pytest
-from typing_extensions import override
 
-from rag_sdk.chunks.schemas import RetrievedChunk
-from rag_sdk.decisions.base import DecisionModel
-from rag_sdk.decisions.errors import DecisionRequestError
-from rag_sdk.decisions.schemas import DecisionModelName, DecisionRequest, DecisionResult
-from rag_sdk.evaluation.base import CorrectnessJudge, HallucinationDetector
-from rag_sdk.evaluation.errors import CorrectnessJudgeError, HallucinationDetectorError
-from rag_sdk.evaluation.evaluators.answer_evaluator import AnswerEvaluator
-from rag_sdk.evaluation.evaluators.decision_correctness_judge import (
-    CORRECTNESS_QUESTION_ID,
-    DecisionCorrectnessJudge,
+from ragson_sdk.answering.contract import REFUSAL_SENTENCE
+from ragson_sdk.answering.prompts import MAX_ANSWER_PASSAGE_CHARACTERS
+from ragson_sdk.chunks.schemas import RetrievedChunk
+from ragson_sdk.decisions.base import DecisionModel
+from ragson_sdk.decisions.errors import DecisionRequestError
+from ragson_sdk.decisions.schemas import DecisionModelName, DecisionRequest, DecisionResult
+from ragson_sdk.embeddings.schemas import EmbeddingRequest
+from ragson_sdk.evaluation.base import AnswerJudge, HallucinationDetector
+from ragson_sdk.evaluation.errors import AnswerJudgeError, HallucinationDetectorError
+from ragson_sdk.evaluation.evaluators.answer_evaluator import AnswerEvaluator
+from ragson_sdk.evaluation.evaluators.decision_answer_judge import (
+    JUDGE_QUESTIONS,
+    DecisionAnswerJudge,
+    judge_prompt_version,
 )
-from rag_sdk.evaluation.schemas import (
+from ragson_sdk.evaluation.schemas import (
     AnswerEvaluation,
     AnswerEvaluationRequest,
-    CorrectnessJudgmentRequest,
+    AnswerJudgmentRequest,
     EvaluationCase,
     FlaggedSpan,
     HallucinationDetectionRequest,
+    JudgePrompt,
+    ScoringSwitches,
 )
-from rag_sdk.strategies.schemas import RAGResult, TokenUsage
-from rag_sdk.testing.evaluation import INVENTED_CLAIM_MARKER, FakeHallucinationDetector
-from rag_server.application.evaluation.factory import AnswerEvaluatorFactory
-from rag_server.infrastructure.datasets.dataset_files import read_dataset_files
+from ragson_sdk.evaluation.text_analysis import strip_citations
+from ragson_sdk.strategies.schemas import RAGResult, TokenUsage
+from ragson_sdk.testing.evaluation import INVENTED_CLAIM_MARKER, FakeHallucinationDetector
+from ragson_server.application.evaluation.factory import AnswerEvaluatorFactory
+from ragson_server.infrastructure.testsets.testset_files import read_testset_files
 from tests.conftest import TestHarness, build_harness
 
-SHIPPED_DATASETS_DIRECTORY = Path(__file__).resolve().parents[3] / "evaluation_datasets"
+EXAMPLES_DIRECTORY = Path(__file__).resolve().parents[3] / "examples"
+SHIPPED_TESTSETS_DIRECTORY = EXAMPLES_DIRECTORY / "testsets"
 PTO_POLICY_TEXT = "Full-time employees receive 26 vacation days per year plus 2 personal days."
 PTO_CASE = EvaluationCase(
     case_id="pto",
@@ -43,7 +50,7 @@ PTO_CASE = EvaluationCase(
 
 class BrokenDetector(FakeHallucinationDetector):
     @override
-    def _detect(self, request: HallucinationDetectionRequest) -> Sequence[FlaggedSpan]:
+    async def _detect(self, request: HallucinationDetectionRequest) -> Sequence[FlaggedSpan]:
         raise HallucinationDetectorError("model weights missing")
 
 
@@ -53,7 +60,7 @@ class RecordingDetector(FakeHallucinationDetector):
         self.answers: list[str] = []
 
     @override
-    def _detect(self, request: HallucinationDetectionRequest) -> Sequence[FlaggedSpan]:
+    async def _detect(self, request: HallucinationDetectionRequest) -> Sequence[FlaggedSpan]:
         self.answers.append(request.answer)
         return []
 
@@ -72,11 +79,15 @@ class ScriptedDecisionModel(DecisionModel):
         return "scripted-decision-model"
 
     @override
-    def _decide(self, request: DecisionRequest) -> DecisionResult:
+    async def _decide(self, request: DecisionRequest) -> DecisionResult:
         self.requests.append(request)
         if self._probability is None:
             raise DecisionRequestError("decision request failed: HTTP 429")
-        return DecisionResult(probabilities={CORRECTNESS_QUESTION_ID: self._probability})
+        return DecisionResult(
+            probabilities={
+                question.question_id: self._probability for question in request.questions
+            }
+        )
 
 
 def make_result(answer: str) -> RAGResult:
@@ -108,29 +119,52 @@ def evaluator_for(
     harness: TestHarness,
     *,
     hallucination_detector: HallucinationDetector | None = None,
-    correctness_judge: CorrectnessJudge | None = None,
+    judge: AnswerJudge | None = None,
 ) -> AnswerEvaluator:
     return AnswerEvaluatorFactory(
         settings=harness.settings,
         hallucination_detector=hallucination_detector or FakeHallucinationDetector(),
         tracing=harness.tracing,
-    ).evaluator(embedding_model=harness.embedding_model, correctness_judge=correctness_judge)
+    ).evaluator(embedding_model=harness.embedding_model, judge=judge)
 
 
-def evaluate(
+async def evaluate(
     evaluator: AnswerEvaluator, answer: str, case: EvaluationCase | None = None
 ) -> AnswerEvaluation:
-    return evaluator.evaluate(AnswerEvaluationRequest(result=make_result(answer), case=case))
+    return await evaluator.evaluate(AnswerEvaluationRequest(result=make_result(answer), case=case))
+
+
+async def test_the_judge_reads_every_passage_as_the_answer_model_read_it(tmp_path):
+    harness = build_harness(tmp_path)
+    long_text = "x" * (MAX_ANSWER_PASSAGE_CHARACTERS + 100)
+    concept_read = (
+        make_result("")
+        .chunks[0]
+        .model_copy(update={"chunk_id": "pto::doc", "text": "26 days, read whole."})
+    )
+    result = make_result("Employees receive 26 vacation days.").model_copy(
+        update={
+            "chunks": (make_result("").chunks[0].model_copy(update={"text": long_text}),),
+            "tool_reads": (concept_read,),
+        }
+    )
+
+    await harness.evaluator.evaluate(AnswerEvaluationRequest(result=result, case=PTO_CASE))
+
+    assert harness.answer_judge.calls[-1].context_texts == (
+        long_text[:MAX_ANSWER_PASSAGE_CHARACTERS],
+        "26 days, read whole.",
+    )
 
 
 def gate_statuses(evaluation: AnswerEvaluation) -> dict[str, str]:
     return {gate.name: gate.status for gate in evaluation.gates}
 
 
-def test_grounded_answer_passes_every_gate(tmp_path):
+async def test_grounded_answer_passes_every_gate(tmp_path):
     harness = build_harness(tmp_path, evaluation_minimum_context_similarity=-1.0)
 
-    evaluation = evaluate(
+    evaluation = await evaluate(
         harness.evaluator, "Employees receive 26 vacation days [policies/pto.md]."
     )
 
@@ -142,10 +176,10 @@ def test_grounded_answer_passes_every_gate(tmp_path):
     assert evaluation.reference_metrics == {}
 
 
-def test_invented_claim_fails_figure_and_detector_gates(tmp_path):
+async def test_invented_claim_fails_figure_and_detector_gates(tmp_path):
     harness = build_harness(tmp_path, evaluation_minimum_context_similarity=-1.0)
 
-    evaluation = evaluate(
+    evaluation = await evaluate(
         harness.evaluator, f"Employees receive 30 vacation days {INVENTED_CLAIM_MARKER}."
     )
 
@@ -156,11 +190,11 @@ def test_invented_claim_fails_figure_and_detector_gates(tmp_path):
     assert evaluation.flagged_spans[0].text == INVENTED_CLAIM_MARKER
 
 
-def test_detector_never_sees_citation_paths(tmp_path):
+async def test_detector_never_sees_citation_paths(tmp_path):
     harness = build_harness(tmp_path, evaluation_minimum_context_similarity=-1.0)
     detector = RecordingDetector()
 
-    evaluate(
+    await evaluate(
         evaluator_for(harness, hallucination_detector=detector),
         "Employees receive 26 vacation days [policies/pto.md].",
     )
@@ -170,20 +204,39 @@ def test_detector_never_sees_citation_paths(tmp_path):
     assert "26 vacation days" in seen_answer
 
 
-def test_mismatch_gate_fails_confident_answers_but_not_refusals_on_weak_retrieval(tmp_path):
+async def test_mismatch_gate_fails_confident_answers_but_not_refusals_on_weak_retrieval(tmp_path):
     harness = build_harness(tmp_path, evaluation_minimum_context_similarity=0.999)
 
-    confident = evaluate(harness.evaluator, "Employees receive 26 vacation days.")
-    refusal = evaluate(harness.evaluator, "The passages are insufficient to answer.")
+    confident = await evaluate(harness.evaluator, "Employees receive 26 vacation days.")
+    refusal = await evaluate(harness.evaluator, REFUSAL_SENTENCE)
 
     assert gate_statuses(confident)["retrieval_answer_mismatch"] == "failed"
     assert gate_statuses(refusal)["retrieval_answer_mismatch"] == "passed"
 
 
-def test_detector_failure_is_recorded_as_state_not_raised(tmp_path):
+@pytest.mark.parametrize(
+    ("answer", "expected_status", "expected_passed"),
+    [
+        ("Employees receive 26 vacation days.", "failed", False),
+        (REFUSAL_SENTENCE, "passed", True),
+    ],
+)
+async def test_mismatch_gate_without_any_passage_passes_only_a_refusal(
+    tmp_path, answer, expected_status, expected_passed
+):
+    harness = build_harness(tmp_path)
+    result = make_result(answer).model_copy(update={"chunks": (), "refused": True})
+
+    evaluation = await harness.evaluator.evaluate(AnswerEvaluationRequest(result=result))
+
+    assert gate_statuses(evaluation)["retrieval_answer_mismatch"] == expected_status
+    assert evaluation.passed is expected_passed
+
+
+async def test_detector_failure_is_recorded_as_state_not_raised(tmp_path):
     harness = build_harness(tmp_path, evaluation_minimum_context_similarity=-1.0)
 
-    evaluation = evaluate(
+    evaluation = await evaluate(
         evaluator_for(harness, hallucination_detector=BrokenDetector()),
         "Employees receive 26 vacation days.",
     )
@@ -194,64 +247,199 @@ def test_detector_failure_is_recorded_as_state_not_raised(tmp_path):
     assert evaluation.passed
 
 
-def test_reference_metrics_use_the_judge_and_gold_sources(tmp_path):
+async def test_reference_metrics_use_the_judge_and_gold_sources(tmp_path):
     harness = build_harness(tmp_path)
     answer = "Employees receive 26 vacation days [policies/pto.md]."
 
-    with_judge = evaluate(harness.evaluator, answer, PTO_CASE)
-    without_judge = evaluate(evaluator_for(harness), answer, PTO_CASE)
+    with_judge = await evaluate(harness.evaluator, answer, PTO_CASE)
+    without_judge = await evaluate(evaluator_for(harness), answer, PTO_CASE)
 
     assert with_judge.reference_metrics == {
         "correctness_probability": 1.0,
+        "answer_completeness": 1.0,
         "token_recall": 1.0,
         "source_recall": 1.0,
         "mean_reciprocal_rank": 1.0,
         "normalized_discounted_cumulative_gain": 1.0,
+        "rouge_l_f1": pytest.approx(0.75),
+        "hit_rate_at_k": 1.0,
+        "precision_at_k": 1.0,
     }
-    assert harness.correctness_judge.calls == [
-        CorrectnessJudgmentRequest(
-            question=PTO_CASE.question, expected_answer=PTO_CASE.expected_answer, answer=answer
+    assert with_judge.reference_free_metrics["context_faithfulness"] == 1.0
+    assert with_judge.reference_free_metrics["question_relevance"] == 1.0
+    assert harness.answer_judge.calls == [
+        AnswerJudgmentRequest(
+            question=PTO_CASE.question,
+            answer=strip_citations(answer),
+            context_texts=(PTO_POLICY_TEXT,),
+            expected_answer=PTO_CASE.expected_answer,
         )
     ]
     assert without_judge.reference_metrics["correctness_probability"] is None
+    assert without_judge.judge_usage is None
 
 
-def test_decision_judge_asks_one_question_and_reads_its_probability():
+async def test_switches_that_are_off_make_no_scoring_call(tmp_path, monkeypatch):
+    harness = build_harness(tmp_path)
+    detector = RecordingDetector()
+    embedded: list[EmbeddingRequest] = []
+    monkeypatch.setattr(
+        type(harness.embedding_model), "embed", lambda _model, request: embedded.append(request)
+    )
+    evaluator = evaluator_for(harness, hallucination_detector=detector, judge=harness.answer_judge)
+
+    evaluation = await evaluator.evaluate(
+        AnswerEvaluationRequest(
+            result=make_result("Employees receive 26 vacation days."),
+            case=PTO_CASE,
+            scoring=ScoringSwitches(
+                judge=False, context_similarity=False, hallucination_check=False
+            ),
+        )
+    )
+
+    assert (harness.answer_judge.calls, detector.answers, embedded) == ([], [], [])
+    assert evaluation.evaluation_errors == ()
+    assert evaluation.reference_metrics["correctness_probability"] is None
+    assert evaluation.reference_free_metrics["hallucinated_character_fraction"] is None
+    assert evaluation.reference_free_metrics["question_context_similarity"] is None
+    assert {gate.name: gate.status for gate in evaluation.gates} == {
+        "unsupported_figures": "passed",
+        "hallucination_detector": "not_evaluated",
+        "retrieval_answer_mismatch": "not_evaluated",
+    }
+
+
+async def test_one_evaluation_makes_one_judge_call(tmp_path):
+    harness = build_harness(tmp_path)
+    decision_model = ScriptedDecisionModel(probability=0.8)
+
+    evaluation = await evaluate(
+        evaluator_for(harness, judge=DecisionAnswerJudge(decision_model=decision_model)),
+        "Employees receive 26 vacation days.",
+        PTO_CASE,
+    )
+
+    assert len(decision_model.requests) == 1
+    assert evaluation.judge_usage is not None
+    assert evaluation.judge_model == "scripted-decision-model"
+    assert evaluation.judge_prompt_version == judge_prompt_version(())
+
+
+async def test_decision_judge_asks_four_questions_with_a_case_and_reads_each_probability():
     decision_model = ScriptedDecisionModel(probability=0.87)
-    judge = DecisionCorrectnessJudge(decision_model=decision_model)
+    judge = DecisionAnswerJudge(decision_model=decision_model)
 
-    judgment = judge.judge(
-        CorrectnessJudgmentRequest(question="Q?", expected_answer="26 days", answer="26 days")
+    judgment = await judge.judge(
+        AnswerJudgmentRequest(
+            question="Q?",
+            answer="26 days",
+            context_texts=("First passage.", "Second passage."),
+            expected_answer="26 days",
+        )
     )
 
     (request,) = decision_model.requests
-    assert judgment.probability_correct == 0.87
-    assert request.context == {"question": "Q?", "expected_answer": "26 days", "answer": "26 days"}
-    assert [question.question_id for question in request.questions] == [CORRECTNESS_QUESTION_ID]
+    assert judgment.prompt_version == judge_prompt_version(())
+    assert judgment.probabilities == {
+        "correctness_probability": 0.87,
+        "answer_completeness": 0.87,
+        "context_faithfulness": 0.87,
+        "question_relevance": 0.87,
+    }
+    assert request.context == {
+        "question": "Q?",
+        "answer": "26 days",
+        "context": (
+            "[1]\n<passage>\nFirst passage.\n</passage>\n\n"
+            "[2]\n<passage>\nSecond passage.\n</passage>"
+        ),
+        "expected_answer": "26 days",
+    }
 
 
-def test_decision_judge_failures_become_metric_errors_not_crashes(tmp_path):
-    harness = build_harness(tmp_path)
-    failing_judge = DecisionCorrectnessJudge(decision_model=ScriptedDecisionModel(probability=None))
+def test_the_version_of_the_default_judge_prompts_never_changes_by_accident():
+    """Another default version marks every comparison with a stored experiment as judge changed."""
+    assert judge_prompt_version(()) == "acac2803c502"
 
-    with pytest.raises(CorrectnessJudgeError, match="HTTP 429"):
-        failing_judge.judge(
-            CorrectnessJudgmentRequest(question="Q?", expected_answer="26", answer="26")
+
+async def test_an_edited_criterion_replaces_only_its_own_question():
+    decision_model = ScriptedDecisionModel(probability=0.87)
+    strict_relevance = JudgePrompt(
+        criterion="question_relevance",
+        instructions="Does `answer` name the policy?",
+        pass_criterion="It names the policy.",
+        fail_criterion="It names no policy.",
+    )
+
+    judgment = await DecisionAnswerJudge(decision_model=decision_model).judge(
+        AnswerJudgmentRequest(
+            question="Q?", answer="26 days", context_texts=(), prompts=(strict_relevance,)
         )
-    evaluation = evaluate(
-        evaluator_for(harness, correctness_judge=failing_judge),
+    )
+
+    (request,) = decision_model.requests
+    faithfulness, relevance = request.questions
+    assert faithfulness == JUDGE_QUESTIONS["context_faithfulness"]
+    assert relevance.instructions == strict_relevance.instructions
+    assert relevance.criteria == {
+        "true": strict_relevance.pass_criterion,
+        "false": strict_relevance.fail_criterion,
+    }
+    assert judgment.prompt_version == judge_prompt_version((strict_relevance,))
+    assert judgment.prompt_version != judge_prompt_version(())
+
+
+async def test_decision_judge_asks_only_reference_free_questions_without_a_case():
+    decision_model = ScriptedDecisionModel(probability=0.6)
+    judge = DecisionAnswerJudge(decision_model=decision_model)
+
+    judgment = await judge.judge(AnswerJudgmentRequest(question="Q?", answer="A", context_texts=()))
+
+    (request,) = decision_model.requests
+    assert [question.question_id for question in request.questions] == [
+        "context_faithfulness",
+        "question_relevance",
+    ]
+    assert "expected_answer" not in request.context
+    assert request.context["context"] == "(no passages were retrieved)"
+    assert set(judgment.probabilities) == {"context_faithfulness", "question_relevance"}
+
+
+async def test_decision_judge_failures_become_metric_errors_not_crashes(tmp_path):
+    harness = build_harness(tmp_path)
+    failing_judge = DecisionAnswerJudge(decision_model=ScriptedDecisionModel(probability=None))
+
+    with pytest.raises(AnswerJudgeError, match="HTTP 429"):
+        await failing_judge.judge(
+            AnswerJudgmentRequest(
+                question="Q?", answer="26", context_texts=(), expected_answer="26"
+            )
+        )
+    evaluation = await evaluate(
+        evaluator_for(harness, judge=failing_judge),
         "Employees receive 26 vacation days.",
         PTO_CASE,
     )
     assert evaluation.reference_metrics["correctness_probability"] is None
     assert "HTTP 429" in evaluation.metric_errors["correctness_probability"]
+    assert "HTTP 429" in evaluation.metric_errors["context_faithfulness"]
+    assert evaluation.judge_usage is None
 
 
-def test_shipped_noctule_dataset_is_valid():
-    datasets_by_id = {
-        dataset.dataset_id: dataset for dataset in read_dataset_files(SHIPPED_DATASETS_DIRECTORY)
+def test_shipped_demo_testset_is_valid():
+    testsets_by_id = {
+        testset.testset_id: testset for testset in read_testset_files(SHIPPED_TESTSETS_DIRECTORY)
     }
-    dataset = datasets_by_id["noctule_corp"]
+    testset = testsets_by_id["demo_noctule_corp"]
+    knowledge_base_root = EXAMPLES_DIRECTORY / "knowledge_bases"
 
-    assert len(dataset.cases) == 27
-    assert dataset.knowledge_base_ids == ("noctule_corp",)
+    assert testset.name == "Demo · Noctule Corp"
+    assert len(testset.cases) == 40
+    assert testset.knowledge_base_ids == ("demo_noctule_corp",)
+    assert all(case.category for case in testset.cases)
+    assert all(
+        (knowledge_base_root / "demo_noctule_corp" / source_path).is_file()
+        for case in testset.cases
+        for source_path in case.expected_source_paths
+    )

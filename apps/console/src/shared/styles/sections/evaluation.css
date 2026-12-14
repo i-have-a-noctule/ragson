@@ -1,0 +1,61 @@
+.matrix {
+	width: 100%;
+	min-width: 720px;
+	border-collapse: collapse;
+	font-size: var(--text-body-sm);
+}
+
+.matrix th,
+.matrix td {
+	padding: var(--spacing-8) var(--spacing-12);
+	border-bottom: 1px solid var(--border-hairline);
+	text-align: center;
+	vertical-align: middle;
+}
+
+.matrix tr > :first-child {
+	padding-left: var(--spacing-24);
+}
+
+.matrix thead th {
+	font-size: var(--text-label);
+	color: var(--text-muted);
+	white-space: nowrap;
+	background: var(--surface-card);
+}
+
+.matrix tbody tr:last-child > * {
+	border-bottom: 0;
+}
+
+.matrix th[scope="row"],
+.matrix thead th:first-child {
+	text-align: left;
+}
+
+/* Gate outcome: a status dot in the same roles as the rest of the app (a violet LED passed, a coral one failed). */
+.check-result {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-8);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.check-result::before {
+	content: "";
+	width: 8px;
+	height: 8px;
+	flex: none;
+	border-radius: var(--radius-round);
+	background: var(--surface-raised);
+}
+
+.check-result[data-status="passed"]::before {
+	background: var(--accent-brand);
+}
+
+.check-result[data-status="failed"]::before {
+	background: var(--status-error);
+	box-shadow: 0 0 0 1px var(--border-emphasis);
+}

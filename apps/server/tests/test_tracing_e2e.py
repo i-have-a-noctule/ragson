@@ -1,37 +1,41 @@
-import time
 from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from rag_sdk.ingestion.schemas import IngestionRequest
-from rag_sdk.testing.tracing import RecordingTracingRuntime
-from rag_server.api.experiments.dependencies import get_experiment_execution
-from rag_server.api.knowledge_bases.dependencies import get_requested_ingestion_pipeline
-from rag_server.api.rag.dependencies import (
-    get_batch_job_execution,
-    get_execution_components,
-    get_execution_evaluator,
-)
-from rag_server.composition import (
+from ragson_sdk.ingestion.schemas import IngestionRequest
+from ragson_sdk.testing.tracing import RecordingTracingRuntime
+from ragson_server.api.experiments.dependencies import get_execution_for_selections
+from ragson_server.api.knowledge_bases.dependencies import get_requested_ingestion_pipeline
+from ragson_server.api.rag.dependencies import get_execution_components, get_execution_evaluator
+from ragson_server.composition import (
     get_graph_store,
     get_ingestion_pipeline,
     get_settings,
     get_tracing,
     get_vector_store,
 )
-from rag_server.main import create_app
+from ragson_server.main import create_app
 from tests.conftest import (
     DEMO_KNOWLEDGE_BASE_ID,
     build_harness,
     install_app_overrides,
     write_demo_bundle,
 )
+from tests.test_api_e2e import (
+    contender,
+    demo_experiment_request,
+    wait_for_experiment,
+    write_demo_testset,
+)
 
 SPANISH_QUERY = "¿Qué es la búsqueda híbrida en RAG?"
 
 
 def make_client(tmp_path: Path, runtime: RecordingTracingRuntime) -> TestClient:
-    harness = build_harness(tmp_path, tracing=runtime)
+    write_demo_testset(tmp_path / "testsets")
+    harness = build_harness(
+        tmp_path, tracing=runtime, evaluation_testsets_directory=tmp_path / "testsets"
+    )
     pipeline = harness.pipeline()
     app = create_app()
     app.dependency_overrides[get_settings] = lambda: harness.settings
@@ -39,8 +43,9 @@ def make_client(tmp_path: Path, runtime: RecordingTracingRuntime) -> TestClient:
     app.dependency_overrides[get_graph_store] = lambda: harness.graph_store
     app.dependency_overrides[get_execution_components] = lambda: harness.components
     app.dependency_overrides[get_execution_evaluator] = lambda: harness.evaluator
-    app.dependency_overrides[get_batch_job_execution] = lambda: harness.batch_execution
-    app.dependency_overrides[get_experiment_execution] = lambda: harness.batch_execution
+    app.dependency_overrides[get_execution_for_selections] = lambda: (
+        harness.execution_for_selections
+    )
     app.dependency_overrides[get_requested_ingestion_pipeline] = lambda: pipeline
     app.dependency_overrides[get_ingestion_pipeline] = lambda embedding, infrastructure: pipeline
     install_app_overrides(app, harness)
@@ -52,16 +57,7 @@ def observation_names(runtime: RecordingTracingRuntime) -> list[str]:
     return [observation.name for observation in runtime.observations]
 
 
-def wait_for_job(client: TestClient, job_id: str) -> dict:
-    for _ in range(200):
-        job = client.get(f"/rag/batch/{job_id}").json()
-        if job["status"] in {"completed", "failed"}:
-            return job
-        time.sleep(0.05)
-    raise AssertionError(f"job {job_id} did not finish")
-
-
-def test_single_execute_emits_full_trace_tree(tmp_path):
+async def test_single_execute_emits_full_trace_tree(tmp_path):
     write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
     runtime = RecordingTracingRuntime()
     client = make_client(tmp_path, runtime)
@@ -94,13 +90,13 @@ def test_single_execute_emits_full_trace_tree(tmp_path):
         "retrieval.vector",
         "retrieval.bm25",
         "vector_store.query",
-        "reranking.llm_listwise",
+        "reranking.cross_encoder",
         "answer.synthesize",
         "embedding.embed",
     ]:
         assert expected in names, names
     generations = [o for o in runtime.observations if o.kind == "generation"]
-    assert [g.name for g in generations].count("language_model.complete") == 2
+    assert [g.name for g in generations].count("language_model.complete") == 1
     assert all(g.usage is not None for g in generations)
     query_embeddings = [
         o for o in runtime.named("embedding.embed") if o.metadata["input_type"] == "query"
@@ -112,42 +108,47 @@ def test_single_execute_emits_full_trace_tree(tmp_path):
     assert vector_span.metadata["chunks"][0]["text"]
 
 
-def test_batch_groups_strategy_traces_in_one_session(tmp_path):
+async def test_experiment_groups_contender_traces_in_one_session_per_case(tmp_path):
     write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
     runtime = RecordingTracingRuntime()
     client = make_client(tmp_path, runtime)
+    strategies = ["simple", "hybrid_bm25", "knowledge_graph"]
     with client:
         client.post(f"/knowledge-bases/{DEMO_KNOWLEDGE_BASE_ID}/ingest")
         runtime.observations.clear()
         submission = client.post(
-            "/rag/batch",
-            json={
-                "query": SPANISH_QUERY,
-                "knowledge_base_ids": [DEMO_KNOWLEDGE_BASE_ID],
-                "strategies": ["simple", "hybrid_bm25", "knowledge_graph"],
-            },
+            "/experiments",
+            json=demo_experiment_request(
+                contenders=[contender(strategy) for strategy in strategies]
+            ),
         ).json()
-        job = wait_for_job(client, submission["job_id"])
+        experiment = wait_for_experiment(client, submission["experiment_id"])
 
-    assert job["status"] == "completed", job
+    assert experiment["status"] == "completed", experiment
+    experiment_id = submission["experiment_id"]
     roots = [o for o in runtime.observations if o.kind == "root"]
-    assert {root.name for root in roots} == {
-        "embedding.warm_up",
-        "rag.simple",
-        "rag.hybrid_bm25",
-        "rag.knowledge_graph",
+    (warm_up,) = [root for root in roots if root.name == "embedding.warm_up"]
+    assert warm_up.session_id == experiment_id
+    strategy_roots_by_session: dict[str | None, set[str]] = {}
+    for root in roots:
+        if root.name.startswith("rag."):
+            strategy_roots_by_session.setdefault(root.session_id, set()).add(root.name)
+    assert strategy_roots_by_session == {
+        f"{experiment_id}:{case_id}": {f"rag.{strategy}" for strategy in strategies}
+        for case_id in ("hybrid", "dog")
     }
-    assert {root.session_id for root in roots} == {submission["job_id"]}
     assert all("batch" in root.tags for root in roots)
     names = observation_names(runtime)
     assert {"retrieval.graph", "graph_store.neighborhood"} <= set(names)
 
 
-def test_ingestion_emits_ingest_trace_with_report(tmp_path):
+async def test_ingestion_emits_ingest_trace_with_report(tmp_path):
     write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
     runtime = RecordingTracingRuntime()
     harness = build_harness(tmp_path, tracing=runtime)
-    report = harness.pipeline().ingest(IngestionRequest(knowledge_base_id=DEMO_KNOWLEDGE_BASE_ID))
+    report = await harness.pipeline().ingest(
+        IngestionRequest(knowledge_base_id=DEMO_KNOWLEDGE_BASE_ID)
+    )
 
     (root,) = [o for o in runtime.observations if o.kind == "root"]
     assert root.name == f"ingest.{DEMO_KNOWLEDGE_BASE_ID}"

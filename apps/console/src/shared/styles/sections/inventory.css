@@ -1,0 +1,474 @@
+/* Inventory and inspector: a grouped list of resources on the left, the selected one in full on the right. */
+.resource-layout {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	gap: var(--spacing-32) var(--spacing-40);
+}
+
+.resource-inventory {
+	display: grid;
+	flex: 1 1 240px;
+	gap: var(--spacing-24);
+	min-width: 0;
+}
+
+@media (min-width: 1024px) {
+	.resource-inventory {
+		flex: 0 0 264px;
+		position: sticky;
+		top: var(--spacing-24);
+	}
+}
+
+.resource-inspector {
+	display: grid;
+	flex: 999 1 560px;
+	align-content: start;
+	gap: var(--spacing-24);
+	min-width: 0;
+}
+
+.inventory-header {
+	display: grid;
+	justify-items: start;
+	gap: var(--spacing-12);
+	padding: 0 var(--spacing-4);
+}
+
+.inventory-group {
+	display: grid;
+	gap: var(--spacing-4);
+}
+
+.inventory-group-title {
+	padding: 0 var(--spacing-16) var(--spacing-4);
+	font-size: var(--text-caption);
+	line-height: var(--leading-caption);
+	font-weight: var(--font-weight-medium);
+	letter-spacing: var(--tracking-eyebrow);
+	text-transform: uppercase;
+	color: var(--text-subtle);
+}
+
+.inventory-items {
+	display: grid;
+	gap: var(--spacing-4);
+}
+
+.inventory-empty {
+	padding: 0 var(--spacing-16);
+}
+
+.inventory-item {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-12);
+	width: 100%;
+	min-height: 40px;
+	padding: 0 var(--spacing-12) 0 var(--spacing-16);
+	border: 0;
+	border-radius: var(--radius-buttons);
+	background: transparent;
+	font-size: var(--text-body-sm);
+	color: var(--text-body);
+	text-align: left;
+	cursor: pointer;
+	transition: background-color 150ms ease;
+}
+
+.inventory-item:hover {
+	background: var(--surface-card);
+}
+
+.inventory-item[aria-current="true"] {
+	background: var(--surface-raised);
+	color: var(--text-strong);
+	box-shadow: var(--elevation-hairline);
+}
+
+.inventory-item:disabled {
+	cursor: not-allowed;
+	opacity: 0.6;
+}
+
+.inventory-item:disabled:hover {
+	background: transparent;
+}
+
+.inventory-group[data-tone="available"] .inventory-item {
+	color: var(--text-muted);
+}
+
+.inventory-group[data-tone="available"] .inventory-item > svg {
+	color: var(--text-subtle);
+}
+
+.inventory-item .index-chip[data-tone="active"] {
+	background: var(--tint-brand);
+	color: var(--text-strong);
+}
+
+.inventory-item:focus-visible {
+	outline: var(--focus-ring);
+	outline-offset: 2px;
+}
+
+.inventory-item > svg {
+	flex: none;
+	color: var(--text-muted);
+}
+
+.inventory-item-label {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.inventory-footer {
+	display: grid;
+	justify-items: start;
+	gap: var(--spacing-16);
+	padding: 0 var(--spacing-4);
+}
+
+/* Connection status as an LED: Live Wire when connected, a hollow ring until tested, Signal Coral on failure. */
+.status-light {
+	width: 8px;
+	height: 8px;
+	flex: none;
+	border-radius: var(--radius-round);
+	box-shadow: inset 0 0 0 1.5px var(--text-subtle);
+}
+
+.status-light[data-state="locked"] {
+	border: 1.5px dashed var(--text-subtle);
+	box-shadow: none;
+}
+
+.status-light[data-state="ok"] {
+	background: var(--accent-action);
+	box-shadow: 0 0 0 3px var(--tint-action);
+}
+
+.status-light[data-state="degraded"],
+.status-light[data-state="failing"],
+.status-light[data-state="unsupported"] {
+	background: var(--status-error);
+	box-shadow: 0 0 0 3px var(--tint-error);
+}
+
+.inspector-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	justify-content: space-between;
+	gap: var(--spacing-16) var(--spacing-24);
+}
+
+.inspector-title {
+	display: grid;
+	gap: var(--spacing-8);
+	min-width: 0;
+}
+
+.inspector-title .display {
+	max-width: 22ch;
+	overflow-wrap: anywhere;
+}
+
+.inspector-eyebrow {
+	font-size: var(--text-caption);
+	line-height: var(--leading-caption);
+	font-weight: var(--font-weight-medium);
+	letter-spacing: var(--tracking-eyebrow);
+	text-transform: uppercase;
+	color: var(--text-subtle);
+}
+
+.inspector-status {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-8) var(--spacing-12);
+}
+
+.inspector-status code {
+	overflow-wrap: anywhere;
+}
+
+.inspector-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-8);
+}
+
+.inspector-grid {
+	display: grid;
+	align-items: start;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+	gap: var(--spacing-24) var(--spacing-40);
+}
+
+/* Inside a drawer (a frame) the groups are unframed: a hairline above each one, no card. */
+.inspector-card {
+	display: grid;
+	align-content: start;
+	gap: var(--spacing-16);
+	padding-top: var(--spacing-16);
+	border-top: 1px solid var(--border-hairline);
+}
+
+.inspector-card-title {
+	font-size: var(--text-caption);
+	line-height: var(--leading-caption);
+	font-weight: var(--font-weight-medium);
+	letter-spacing: var(--tracking-eyebrow);
+	text-transform: uppercase;
+	color: var(--text-subtle);
+}
+
+.inspector-facts {
+	display: grid;
+	grid-template-columns: minmax(96px, max-content) minmax(0, 1fr);
+	font-size: var(--text-body-sm);
+}
+
+.inspector-facts dt,
+.inspector-facts dd {
+	padding: var(--spacing-8) 0;
+	border-bottom: 1px solid var(--border-hairline);
+}
+
+.inspector-facts dt {
+	padding-right: var(--spacing-16);
+	color: var(--text-subtle);
+}
+
+.inspector-facts dd {
+	overflow-wrap: anywhere;
+}
+
+.inspector-facts dt:last-of-type,
+.inspector-facts dd:last-of-type {
+	border-bottom: 0;
+}
+
+.inspector-checks {
+	display: grid;
+}
+
+.inspector-checks li {
+	display: grid;
+	grid-template-columns: minmax(88px, max-content) minmax(0, 1fr) max-content;
+	align-items: center;
+	gap: var(--spacing-12);
+	padding: var(--spacing-8) 0;
+	border-bottom: 1px solid var(--border-hairline);
+	font-size: var(--text-body-sm);
+}
+
+.inspector-checks li:last-child {
+	border-bottom: 0;
+}
+
+.inspector-checks .check-model {
+	overflow-wrap: anywhere;
+	color: var(--text-muted);
+}
+
+.inspector-checks .check-error,
+.inspector-checks .check-answer {
+	grid-column: 1 / -1;
+}
+
+/* The reply of the test question, so the user sees the model answer and not only a latency. */
+.check-answer {
+	display: flex;
+	align-items: start;
+	gap: var(--spacing-8);
+	margin: 0;
+	font-size: var(--text-label);
+	line-height: var(--leading-label);
+	color: var(--text-body);
+	overflow-wrap: anywhere;
+}
+
+.check-answer > svg {
+	flex: none;
+	margin-top: 2px;
+	color: var(--text-subtle);
+}
+
+/* An explanation, so it has no frame (DESIGN.md section 4). */
+.inspector-note {
+	font-size: var(--text-label);
+	line-height: var(--leading-label);
+	color: var(--text-muted);
+}
+
+/* Storage: one unframed section per kind, split by hairlines. Each shows its active store as one
+   row; Change opens a chooser drawer (DESIGN.md, earned containers). */
+.storage-slots {
+	min-width: 0;
+}
+
+.store-row,
+.store-choice {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto auto;
+	align-items: center;
+	gap: var(--spacing-8) var(--spacing-16);
+	min-width: 0;
+}
+
+/* A slot holds one store, so its row is plain: nothing to select, nothing to frame. */
+.store-row {
+	padding: var(--spacing-4) 0;
+}
+
+.store-mark {
+	display: grid;
+	place-items: center;
+	width: 28px;
+	height: 28px;
+}
+
+.store-mark .brand-logo {
+	width: 22px;
+	height: 22px;
+	color: var(--text-strong);
+}
+
+.store-row-text {
+	display: grid;
+	gap: 2px;
+	min-width: 0;
+}
+
+.store-row-name {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-4) var(--spacing-8);
+	min-width: 0;
+}
+
+.store-row-name .tag {
+	font-size: var(--text-caption);
+	line-height: 18px;
+	background: var(--surface-raised);
+}
+
+.store-row-address {
+	overflow: hidden;
+	font-size: var(--text-label-sm);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--text-muted);
+}
+
+.store-status {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-8);
+}
+
+.store-row-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-end;
+	gap: var(--spacing-4);
+}
+
+.store-row > .store-problem,
+.store-row > .row-problem,
+.store-choice > .store-problem {
+	grid-column: 2 / -1;
+}
+
+.standby-problem {
+	display: grid;
+	gap: var(--spacing-8);
+	padding: var(--spacing-12) 0;
+	border-top: 1px solid var(--border-hairline);
+}
+
+.store-problem {
+	display: grid;
+	gap: var(--spacing-4);
+	min-width: 0;
+}
+
+.store-problem-details pre {
+	max-height: 160px;
+	margin: var(--spacing-4) 0 0;
+	overflow: auto;
+	font-size: var(--text-label-sm);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	color: var(--text-muted);
+}
+
+@media (max-width: 720px) {
+	.store-row,
+	.store-choice {
+		grid-template-columns: auto minmax(0, 1fr);
+	}
+
+	.store-row > .store-status,
+	.store-choice > .status-pill {
+		grid-column: 2 / -1;
+	}
+
+	.store-row > .store-row-actions,
+	.store-choice > .store-row-actions {
+		grid-column: 1 / -1;
+		justify-content: flex-start;
+	}
+}
+
+.store-chooser {
+	display: grid;
+	gap: var(--spacing-16);
+}
+
+/* In the chooser drawer the stores are rows; the active one is the current selection (a fill). */
+.store-choices {
+	display: grid;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.store-choice {
+	padding: var(--spacing-12);
+	border-radius: var(--radius-inputs);
+}
+
+.store-choice + .store-choice:not([data-active]) {
+	box-shadow: inset 0 1px 0 var(--border-hairline);
+}
+
+.store-choice[data-active] {
+	background: var(--surface-raised);
+}
+
+.store-choice[data-active] + .store-choice {
+	box-shadow: none;
+}
+
+.tag-active {
+	background: var(--tint-brand);
+	color: var(--accent-brand);
+}
+
+.supported-versions [data-slot="collapsible-content"] {
+	display: grid;
+	gap: var(--spacing-8);
+	padding-top: var(--spacing-8);
+}

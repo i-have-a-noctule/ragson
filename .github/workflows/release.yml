@@ -1,0 +1,50 @@
+# release-please keeps a release pull request open against develop. Merging it tags the
+# release and writes CHANGELOG.md. develop is the target because main only takes pull
+# requests from develop (main-branch-guard.yml).
+name: Release
+
+on:
+  push:
+    branches: [develop]
+
+permissions: {}
+
+jobs:
+  release-please:
+    name: Release pull request
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      pr: ${{ steps.release.outputs.pr }}
+    steps:
+      - id: release
+        uses: googleapis/release-please-action@v4
+        with:
+          target-branch: develop
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  # release-please bumps the pyproject versions but not uv.lock, so the lockfiles are
+  # refreshed on the release branch. Otherwise every uv sync after a release edits uv.lock.
+  lockfiles:
+    name: Refresh the lockfiles
+    needs: release-please
+    if: needs.release-please.outputs.pr
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ fromJSON(needs.release-please.outputs.pr).headBranchName }}
+      - uses: astral-sh/setup-uv@v7
+      - run: uv lock && uv lock --project apps/cli
+      - name: Commit the lockfiles
+        run: |
+          git diff --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "chore: refresh the lockfiles for the release"
+          git push

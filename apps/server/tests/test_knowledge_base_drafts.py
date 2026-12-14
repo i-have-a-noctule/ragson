@@ -1,56 +1,79 @@
 from __future__ import annotations
 
+import asyncio
 import io
 import time
 import zipfile
 from pathlib import Path
+from typing import override
 
 import pytest
 from fastapi.testclient import TestClient
 
-from rag_sdk.authoring.schemas import (
-    COMPOSITION_STEP_ASSEMBLING,
+from ragson_sdk.authoring.schemas import (
     COMPOSITION_STEP_CLUSTERING,
-    COMPOSITION_STEP_SEGMENTING,
+    DRAFT_STEP_WRITING,
     BundleComposerName,
 )
-from rag_sdk.core.progress import ProgressUpdate
-from rag_sdk.graph_stores.errors import GraphStoreOperationError
-from rag_sdk.integrations.okf_schema.bundle_validator import OKFSchemaBundleValidator
-from rag_sdk.knowledge.okf_loader import OKFKnowledgeBaseLoader
-from rag_sdk.knowledge.schemas import KnowledgeBaseSource
-from rag_sdk.testing.embeddings import FakeEmbeddingModel
-from rag_sdk.testing.graph_stores import FakeGraphStore
-from rag_sdk.testing.language_models import FakeLanguageModel
-from rag_sdk.vector_stores.naming import collection_name_prefix_for
-from rag_server.api.knowledge_bases.dependencies import get_organiser_model_resolver
-from rag_server.application.knowledge_base_drafts import service as draft_service
-from rag_server.application.knowledge_base_drafts.errors import (
+from ragson_sdk.conversion.formats import EXTENSION_FORMATS
+from ragson_sdk.core.progress import ProgressUpdate
+from ragson_sdk.graph_stores.errors import GraphStoreOperationError
+from ragson_sdk.integrations.okf_schema.bundle_validator import OKFSchemaBundleValidator
+from ragson_sdk.knowledge.okf_loader import OKFKnowledgeBaseLoader
+from ragson_sdk.knowledge.schemas import KnowledgeBaseSource
+from ragson_sdk.tables.schemas import TabularStrategy
+from ragson_sdk.testing.embeddings import FakeEmbeddingModel
+from ragson_sdk.testing.graph_stores import FakeGraphStore
+from ragson_sdk.testing.language_models import FakeLanguageModel
+from ragson_sdk.testing.schemas import StoredCollection
+from ragson_sdk.testing.vector_stores import FakeVectorStore
+from ragson_sdk.vector_stores.naming import collection_name_for, collection_name_prefix_for
+from ragson_server.api.knowledge_bases.dependencies import get_organiser_model_resolver
+from ragson_server.application.knowledge_base_drafts import service as draft_service
+from ragson_server.application.knowledge_base_drafts.errors import (
+    DraftInProgressError,
     InvalidKnowledgeBaseIdError,
     KnowledgeBaseIdConflictError,
 )
-from rag_server.application.knowledge_base_drafts.organisers import (
+from ragson_server.application.knowledge_base_drafts.organisers import (
     ComposerModels,
     OrganiserModelResolver,
 )
-from rag_server.application.knowledge_base_drafts.schemas import (
+from ragson_server.application.knowledge_base_drafts.registry import KnowledgeBaseDraftRegistry
+from ragson_server.application.knowledge_base_drafts.schemas import (
     DRAFT_STEP_CONVERTING,
     DRAFT_STEP_VALIDATING,
     DraftOrganiser,
     DraftOrganiserInfo,
+    DraftStatus,
+    KnowledgeBaseDraft,
     KnowledgeBaseUploadPaths,
+    UploadManifest,
 )
-from rag_server.application.knowledge_base_drafts.service import discard_stale_drafts
-from rag_server.application.knowledge_base_drafts.storage import (
+from ragson_server.application.knowledge_base_drafts.service import (
+    KnowledgeBaseDraftService,
+    discard_stale_drafts,
+)
+from ragson_server.application.knowledge_base_drafts.storage import (
     ensure_valid_knowledge_base_id,
     read_upload_manifest,
     sanitize_file_name,
 )
-from rag_server.application.providers.role_schemas import ProviderSelection
-from rag_server.application.providers.schemas import ResolvedRoleKey
-from rag_server.composition import get_bundle_validators
-from rag_server.infrastructure.local_models.errors import LocalModelNotDownloadedError
-from tests.conftest import DEMO_KNOWLEDGE_BASE_ID, TestHarness, build_harness, write_demo_bundle
+from ragson_server.application.providers.role_schemas import ProviderSelection
+from ragson_server.application.providers.schemas import ResolvedRoleKey
+from ragson_server.composition import (
+    get_bundle_validators,
+    get_document_converter,
+    get_vector_store_targets,
+)
+from ragson_server.infrastructure.local_models.errors import LocalModelNotDownloadedError
+from tests.conftest import (
+    DEMO_KNOWLEDGE_BASE_ID,
+    TestHarness,
+    build_harness,
+    two_store_targets,
+    write_demo_bundle,
+)
 from tests.test_api_e2e import make_client
 
 DRAFT_POLL_INTERVAL_SECONDS = 0.05
@@ -86,7 +109,8 @@ The buddy programme pairs every newcomer with a colleague for the first month.""
 
 
 class UnreachableGraphStore(FakeGraphStore):
-    def _delete_knowledge_base(self, knowledge_base_id: str) -> None:
+    @override
+    async def _delete_knowledge_base(self, knowledge_base_id: str) -> None:
         raise GraphStoreOperationError(
             client="graph", operation="delete_knowledge_base", cause="connection refused"
         )
@@ -136,13 +160,17 @@ def _upload_paths(harness: TestHarness, knowledge_base_id: str) -> KnowledgeBase
     )
 
 
-def _create_published_knowledge_base(client: TestClient) -> dict:
+def _create_published_knowledge_base(
+    client: TestClient, knowledge_base_id: str = UPLOADED_ID
+) -> dict:
     assert (
-        _upload(client, UPLOADED_ID, [("handbook.md", HANDBOOK_MARKDOWN.encode())]).status_code
+        _upload(
+            client, knowledge_base_id, [("handbook.md", HANDBOOK_MARKDOWN.encode())]
+        ).status_code
         == 202
     )
-    assert _wait_for_draft(client, UPLOADED_ID)["status"] == "ready"
-    return client.post(f"/knowledge-bases/{UPLOADED_ID}/draft/publish").json()
+    assert _wait_for_draft(client, knowledge_base_id)["status"] == "ready"
+    return client.post(f"/knowledge-bases/{knowledge_base_id}/draft/publish").json()
 
 
 def test_upload_previews_validates_and_publishes_an_okf_bundle(tmp_path):
@@ -168,10 +196,11 @@ def test_upload_previews_validates_and_publishes_an_okf_bundle(tmp_path):
         assert "OCR" in outcomes["whiteboard.png"]["limitation_message"]
         assert draft["validators_run"] == ["okf_schema"]
         assert not [finding for finding in draft["findings"] if finding["severity"] == "error"]
-        tree_paths = {entry["path"] for entry in draft["tree"]}
-        assert {"index.md", "log.md"} <= tree_paths
-        guide_entries = [entry for entry in draft["tree"] if entry["concept_type"] == "guide"]
-        assert guide_entries
+        tree = {entry["path"]: entry for entry in draft["tree"]}
+        assert {"index.md", "log.md", "handbook.md", "onboarding_notes.txt"} <= set(tree)
+        assert {entry["kind"] for entry in draft["tree"]} == {"asset", "index", "log"}
+        assert tree["handbook.md"]["concept_type"] == "guide"
+        assert tree["whiteboard.png"]["parsed"] is False
 
         log = client.get(f"/knowledge-bases/{UPLOADED_ID}/draft/files/log.md").json()
         assert "whiteboard.png" in log["content"]
@@ -193,18 +222,23 @@ def test_upload_previews_validates_and_publishes_an_okf_bundle(tmp_path):
             root=harness.settings.knowledge_bases_directory / UPLOADED_ID,
         )
     )
-    assert len(bundle.concepts) >= 1
-    assert all(
-        source.resource.startswith("upload://") for c in bundle.concepts for source in c.sources
-    )
-    paths = _upload_paths(harness, UPLOADED_ID)
-    assert paths.manifest.is_file()
-    assert not paths.draft.exists()
-    assert sorted(path.name for path in paths.originals.iterdir()) == [
+    assert sorted(concept.asset_path or "" for concept in bundle.concepts) == [
         "handbook.md",
         "onboarding_notes.txt",
         "whiteboard.png",
     ]
+    bundle_root = harness.settings.knowledge_bases_directory / UPLOADED_ID
+    assert (bundle_root / "handbook.md").read_bytes() == HANDBOOK_MARKDOWN.encode()
+    assert (bundle_root / ".parsed" / "handbook.md.md").is_file()
+    paths = _upload_paths(harness, UPLOADED_ID)
+    assert sorted(path.name for path in paths.root.iterdir()) == ["upload.json"]
+    manifest = read_upload_manifest(paths)
+    assert manifest is not None
+    assert {document.asset_path for document in manifest.documents} == {
+        "handbook.md",
+        "onboarding_notes.txt",
+        "whiteboard.png",
+    }
 
 
 def test_adding_documents_regenerates_and_reports_duplicates(tmp_path):
@@ -233,10 +267,15 @@ def test_adding_documents_regenerates_and_reports_duplicates(tmp_path):
         assert client.post(f"/knowledge-bases/{UPLOADED_ID}/draft/publish").status_code == 200
         assert client.get(f"/knowledge-bases/{UPLOADED_ID}/draft").status_code == 404
 
-    originals = sorted(
-        path.name for path in _upload_paths(harness, UPLOADED_ID).originals.iterdir()
-    )
-    assert originals == ["handbook.md", "onboarding.txt"]
+    manifest = read_upload_manifest(_upload_paths(harness, UPLOADED_ID))
+    assert manifest is not None
+    assert sorted(document.asset_path or "" for document in manifest.documents) == [
+        "handbook.md",
+        "onboarding.txt",
+    ]
+    bundle_root = harness.settings.knowledge_bases_directory / UPLOADED_ID
+    assert (bundle_root / "onboarding.txt").read_bytes() == ONBOARDING_TEXT.encode()
+    assert (bundle_root / "handbook.md").read_bytes() == HANDBOOK_MARKDOWN.encode()
 
 
 def test_invalid_uploads_are_rejected_with_precise_status_codes(tmp_path):
@@ -268,29 +307,52 @@ def test_upload_over_the_total_limit_is_rejected_before_parsing(tmp_path):
         assert response.status_code == 413
 
 
-def test_draft_with_only_images_fails_and_can_be_discarded(tmp_path):
+def test_a_draft_of_only_images_keeps_them_and_can_be_discarded(tmp_path):
     client, harness = _client(tmp_path)
     with client:
         assert _upload(client, "pictures", [("scan.png", b"png")]).status_code == 202
         draft = _wait_for_draft(client, "pictures")
-        assert draft["status"] == "failed"
-        assert "could be converted" in draft["error"]
+        assert draft["status"] == "ready", draft["error"]
         assert draft["files"][0]["limitation"] == "image_text_extraction_unsupported"
-        assert client.post("/knowledge-bases/pictures/draft/publish").status_code == 409
+        (image,) = [entry for entry in draft["tree"] if entry["kind"] == "asset"]
+        assert (image["path"], image["parsed"]) == ("scan.png", False)
 
         assert client.delete("/knowledge-bases/pictures/draft").status_code == 204
         assert client.get("/knowledge-bases/pictures/draft").status_code == 404
     assert not _upload_paths(harness, "pictures").root.exists()
 
 
-def test_deleting_an_uploaded_knowledge_base_removes_every_trace(tmp_path):
+async def test_deleting_a_knowledge_base_removes_its_collections_from_every_vector_store(tmp_path):
+    client, harness = _client(tmp_path)
+    second_store = FakeVectorStore()
+    second_store.collections[
+        collection_name_for(UPLOADED_ID, "another-model", "recursive-120-20")
+    ] = StoredCollection()
+    client.app.dependency_overrides[get_vector_store_targets] = lambda: two_store_targets(  # pyright: ignore[reportAttributeAccessIssue]
+        harness, second_store
+    )
+    with client:
+        _create_published_knowledge_base(client)
+        assert client.post(f"/knowledge-bases/{UPLOADED_ID}/ingest").status_code == 200
+        assert client.delete(f"/knowledge-bases/{UPLOADED_ID}").status_code == 204
+
+    collection_prefix = f"{collection_name_prefix_for(UPLOADED_ID)}_"
+    for store in (harness.vector_store, second_store):
+        assert not [
+            collection
+            for collection in await store.list_collections()
+            if collection.startswith(collection_prefix)
+        ]
+
+
+async def test_deleting_an_uploaded_knowledge_base_removes_every_trace(tmp_path):
     client, harness = _client(tmp_path)
     with client:
         _create_published_knowledge_base(client)
         ingest = client.post(f"/knowledge-bases/{UPLOADED_ID}/ingest")
         assert ingest.status_code == 200
-        dataset = client.post(
-            "/datasets",
+        testset = client.post(
+            "/testsets",
             json={
                 "name": "Handbook questions",
                 "knowledge_base_ids": [UPLOADED_ID, DEMO_KNOWLEDGE_BASE_ID],
@@ -304,17 +366,69 @@ def test_deleting_an_uploaded_knowledge_base_removes_every_trace(tmp_path):
 
         listing = [item["id"] for item in client.get("/knowledge-bases").json()]
         assert listing == [DEMO_KNOWLEDGE_BASE_ID]
-        remaining = client.get(f"/datasets/{dataset['dataset_id']}").json()
+        remaining = client.get(f"/testsets/{testset['testset_id']}").json()
         assert remaining["knowledge_base_ids"] == [DEMO_KNOWLEDGE_BASE_ID]
 
     collection_prefix = f"{collection_name_prefix_for(UPLOADED_ID)}_"
     assert not [
         collection
-        for collection in harness.vector_store.list_collections()
+        for collection in await harness.vector_store.list_collections()
+        if collection.startswith(collection_prefix)
+    ]
+    assert not [
+        collection
+        for collection in await harness.lexical_store.list_collections()
         if collection.startswith(collection_prefix)
     ]
     assert not (harness.settings.knowledge_bases_directory / UPLOADED_ID).exists()
     assert not _upload_paths(harness, UPLOADED_ID).root.exists()
+
+
+def test_batch_delete_removes_every_uploaded_knowledge_base(tmp_path):
+    second_id = "second_handbook"
+    client, _ = _client(tmp_path)
+    with client:
+        _create_published_knowledge_base(client)
+        _create_published_knowledge_base(client, second_id)
+        response = client.post(
+            "/knowledge-bases/batch-delete", json={"knowledge_base_ids": [UPLOADED_ID, second_id]}
+        )
+        listing = [item["id"] for item in client.get("/knowledge-bases").json()]
+
+    assert response.status_code == 200, response.text
+    assert response.json() == {"deleted": [UPLOADED_ID, second_id], "failures": []}
+    assert listing == [DEMO_KNOWLEDGE_BASE_ID]
+
+
+def test_batch_delete_refuses_built_in_and_unknown_knowledge_bases(tmp_path):
+    client, _ = _client(tmp_path)
+    with client:
+        _create_published_knowledge_base(client)
+        single_built_in = client.delete(f"/knowledge-bases/{DEMO_KNOWLEDGE_BASE_ID}")
+        single_unknown = client.delete("/knowledge-bases/unknown_kb")
+        response = client.post(
+            "/knowledge-bases/batch-delete",
+            json={"knowledge_base_ids": [DEMO_KNOWLEDGE_BASE_ID, "unknown_kb", UPLOADED_ID]},
+        )
+        listing = [item["id"] for item in client.get("/knowledge-bases").json()]
+
+    assert response.status_code == 200, response.text
+    assert response.json() == {
+        "deleted": [UPLOADED_ID],
+        "failures": [
+            {"id": DEMO_KNOWLEDGE_BASE_ID, "detail": single_built_in.json()["detail"]},
+            {"id": "unknown_kb", "detail": single_unknown.json()["detail"]},
+        ],
+    }
+    assert listing == [DEMO_KNOWLEDGE_BASE_ID]
+
+
+def test_batch_delete_rejects_an_empty_knowledge_base_list(tmp_path):
+    client, _ = _client(tmp_path)
+    with client:
+        response = client.post("/knowledge-bases/batch-delete", json={"knowledge_base_ids": []})
+
+    assert response.status_code == 422
 
 
 def test_an_unreachable_graph_store_does_not_block_deletion(tmp_path):
@@ -371,7 +485,7 @@ class FakeOrganisers:
     def __init__(self) -> None:
         self.language_model = FakeLanguageModel()
 
-    def resolved_organiser(
+    async def resolved_organiser(
         self, composer: BundleComposerName, language_model: ProviderSelection | None
     ) -> DraftOrganiser:
         if composer is BundleComposerName.SEMANTIC_TOPIC:
@@ -384,12 +498,12 @@ class FakeOrganisers:
             )
         return DraftOrganiser(composer=composer)
 
-    def models_for(self, organiser: DraftOrganiser) -> ComposerModels:
+    async def models_for(self, organiser: DraftOrganiser) -> ComposerModels:
         return ComposerModels(
             embedding_model=FakeEmbeddingModel(), language_model=self.language_model
         )
 
-    def organisers(self) -> list[DraftOrganiserInfo]:
+    async def organisers(self) -> list[DraftOrganiserInfo]:
         return [
             DraftOrganiserInfo(composer=BundleComposerName.SEMANTIC_TOPIC, available=True),
             DraftOrganiserInfo(
@@ -430,7 +544,7 @@ def _zipped(files: dict[str, bytes]) -> bytes:
     return buffer.getvalue()
 
 
-def _import(client: TestClient, knowledge_base_id: str, files, relative_paths=()):
+async def _import(client: TestClient, knowledge_base_id: str, files, relative_paths=()):
     return client.post(
         f"/knowledge-bases/{knowledge_base_id}/draft/import",
         data={"title": "Imported wiki", "relative_paths": list(relative_paths)},
@@ -469,7 +583,7 @@ def test_semantic_and_agentic_organisers_build_reviewable_drafts(tmp_path):
         assert draft["layout"] == "agent_folders"
         assert draft["language_model"] == {"connection_id": "openrouter", "model": "some-model"}
         assert draft["usage"]["prompt_tokens"] > 0
-        assert any(entry["path"].startswith("topics/") for entry in draft["tree"])
+        assert any(entry["path"] == "topics/handbook.md" for entry in draft["tree"])
 
         published = client.post(f"/knowledge-bases/{UPLOADED_ID}/draft/publish").json()
         assert published["status"] == "published"
@@ -489,42 +603,75 @@ def test_semantic_and_agentic_organisers_build_reviewable_drafts(tmp_path):
         assert client.get("/knowledge-bases/organisers").json()[1]["available"] is False
 
 
-def test_an_okf_zip_is_imported_kept_as_uploaded_and_deletable(tmp_path):
+async def test_an_okf_zip_is_imported_kept_as_uploaded_and_deletable(tmp_path):
     client, harness, _ = _organised_client(tmp_path)
     files = {f"wiki/{name}": content for name, content in _bundle_files(tmp_path).items()}
     files["wiki/diagram.png"] = b"png"
     files["../escape.md"] = b"# Escape"
     with client:
-        response = _import(client, IMPORTED_ID, [("wiki.zip", _zipped(files))])
+        response = await _import(client, IMPORTED_ID, [("wiki.zip", _zipped(files))])
         assert response.status_code == 202
         draft = _wait_for_draft(client, IMPORTED_ID)
         assert draft["status"] == "ready", draft["error"]
         assert draft["mode"] == "import_bundle"
         assert draft["composer"] is None
-        assert set(draft["ignored_files"]) == {"wiki/diagram.png", "../escape.md"}
+        assert set(draft["ignored_files"]) == {"../escape.md"}
         concept_paths = {entry["path"] for entry in draft["tree"] if entry["kind"] == "concept"}
         assert "concepts/reranking.md" in concept_paths
 
         assert client.post(f"/knowledge-bases/{IMPORTED_ID}/draft/publish").status_code == 200
         bundle_root = harness.settings.knowledge_bases_directory / IMPORTED_ID
         assert (bundle_root / "concepts" / "reranking.md").is_file()
-        assert not (bundle_root / "diagram.png").exists()
+        assert (bundle_root / "diagram.png").read_bytes() == b"png"
         origins = {kb["id"]: kb["origin"] for kb in client.get("/knowledge-bases").json()}
         assert origins[IMPORTED_ID] == "imported"
 
         add_documents = _upload(client, IMPORTED_ID, [("handbook.md", HANDBOOK_MARKDOWN.encode())])
         assert add_documents.status_code == 409
-        assert _import(client, IMPORTED_ID, [("wiki.zip", _zipped(files))]).status_code == 409
+        assert (
+            await _import(client, IMPORTED_ID, [("wiki.zip", _zipped(files))])
+        ).status_code == 409
 
         assert client.delete(f"/knowledge-bases/{IMPORTED_ID}").status_code == 204
         assert not bundle_root.exists()
 
 
-def test_a_dropped_folder_is_imported_from_relative_paths(tmp_path):
+NOTES_METADATA = (
+    '---\ntype: reference\ntitle: "Notes"\nresource: "notes.txt"\n---\n\nThe team notes.\n'
+)
+
+
+async def test_an_imported_asset_is_kept_and_parsed_for_the_indexes(tmp_path):
+    client, harness, _ = _organised_client(tmp_path)
+    files = _bundle_files(tmp_path)
+    files["notes café.txt"] = ONBOARDING_TEXT.encode()
+    files["notes.txt.md"] = NOTES_METADATA.replace("notes.txt", "notes café.txt").encode()
+    with client:
+        assert (
+            await _import(client, IMPORTED_ID, [("wiki.zip", _zipped(files))])
+        ).status_code == 202
+        draft = _wait_for_draft(client, IMPORTED_ID)
+        assert draft["status"] == "ready", draft["error"]
+        tree = {entry["path"]: entry for entry in draft["tree"]}
+        assert tree["notes café.txt"]["kind"] == "asset"
+        assert tree["notes café.txt"]["parsed"] is True
+        assert client.post(f"/knowledge-bases/{IMPORTED_ID}/draft/publish").status_code == 200
+
+    bundle_root = harness.settings.knowledge_bases_directory / IMPORTED_ID
+    assert (bundle_root / "notes café.txt").read_bytes() == ONBOARDING_TEXT.encode()
+    bundle = OKFKnowledgeBaseLoader().load(
+        KnowledgeBaseSource(knowledge_base_id=IMPORTED_ID, root=bundle_root)
+    )
+    notes = next(concept for concept in bundle.concepts if concept.path == "notes.txt.md")
+    assert notes.asset_path == "notes café.txt"
+    assert "security briefing" in notes.body
+
+
+async def test_a_dropped_folder_is_imported_from_relative_paths(tmp_path):
     client, _, _ = _organised_client(tmp_path)
     bundle = _bundle_files(tmp_path)
     with client:
-        response = _import(
+        response = await _import(
             client,
             IMPORTED_ID,
             [(name.rsplit("/", 1)[-1], content) for name, content in bundle.items()],
@@ -536,20 +683,20 @@ def test_a_dropped_folder_is_imported_from_relative_paths(tmp_path):
         assert any(entry["path"] == "index.md" for entry in draft["tree"])
 
 
-def test_a_bundle_without_a_root_index_fails_with_a_reason(tmp_path):
+async def test_a_bundle_without_a_root_index_fails_with_a_reason(tmp_path):
     client, _, _ = _organised_client(tmp_path)
     with client:
         archive = _zipped({"a/notes.md": b"# Notes", "b/more.md": b"# More"})
-        assert _import(client, IMPORTED_ID, [("notes.zip", archive)]).status_code == 202
+        assert (await _import(client, IMPORTED_ID, [("notes.zip", archive)])).status_code == 202
         draft = _wait_for_draft(client, IMPORTED_ID)
         assert draft["status"] == "failed"
         assert "no index.md" in draft["error"]
-        not_a_zip = _import(client, "broken_zip", [("broken.zip", b"not a zip")])
+        not_a_zip = await _import(client, "broken_zip", [("broken.zip", b"not a zip")])
         assert not_a_zip.status_code == 202
         assert "not a valid .zip" in _wait_for_draft(client, "broken_zip")["error"]
 
 
-def test_a_draft_reports_converting_then_composing_then_validating_progress(tmp_path, mocker):
+async def test_a_draft_reports_converting_then_composing_then_validating_progress(tmp_path, mocker):
     recorded = mocker.patch.object(
         draft_service,
         "_record_draft_progress",
@@ -568,9 +715,8 @@ def test_a_draft_reports_converting_then_composing_then_validating_progress(tmp_
     steps = list(dict.fromkeys(update.step for update in updates))
     assert steps == [
         DRAFT_STEP_CONVERTING,
-        COMPOSITION_STEP_SEGMENTING,
         COMPOSITION_STEP_CLUSTERING,
-        COMPOSITION_STEP_ASSEMBLING,
+        DRAFT_STEP_WRITING,
         DRAFT_STEP_VALIDATING,
     ]
     assert updates[0] == ProgressUpdate(step=DRAFT_STEP_CONVERTING, done=0, total=1)
@@ -580,14 +726,14 @@ def test_a_draft_reports_converting_then_composing_then_validating_progress(tmp_
 
 
 class StubResolver:
-    def resolve_embedding(self, selection):
+    async def resolve_embedding(self, selection):
         raise LocalModelNotDownloadedError(model_id=selection.model)
 
-    def resolve_tool_calling_language_model(self, selection):
+    async def resolve_tool_calling_language_model(self, selection):
         return ResolvedRoleKey(connection_id="openrouter", revision=1, model="default-chat")
 
 
-def test_organisers_report_why_one_is_unavailable(tmp_path):
+async def test_organisers_report_why_one_is_unavailable(tmp_path):
     harness = build_harness(tmp_path / "knowledge_bases")
     organisers = OrganiserModelResolver(
         resolver=StubResolver(),  # pyright: ignore[reportArgumentType]
@@ -595,10 +741,187 @@ def test_organisers_report_why_one_is_unavailable(tmp_path):
         settings=harness.settings,
     )
 
-    semantic, agentic = organisers.organisers()
+    semantic, agentic = await organisers.organisers()
 
     assert semantic.available is False
     assert semantic.needs_model_download is True
     assert semantic.model == harness.settings.authoring_embedding_model
     assert agentic.available is True
     assert (agentic.model, agentic.connection_id) == ("default-chat", "openrouter")
+
+
+class SlowUpload:
+    filename = "handbook.md"
+
+    def __init__(self, *, failure: Exception | None = None) -> None:
+        self._failure = failure
+        self._chunks = [HANDBOOK_MARKDOWN.encode(), b""]
+
+    async def read(self, _size: int) -> bytes:
+        await asyncio.sleep(0.01)
+        if self._failure is not None:
+            raise self._failure
+        return self._chunks.pop(0)
+
+
+def _draft_service(tmp_path: Path) -> tuple[KnowledgeBaseDraftService, KnowledgeBaseDraftRegistry]:
+    harness = build_harness(tmp_path / "knowledge_bases")
+    registry = KnowledgeBaseDraftRegistry()
+    service = KnowledgeBaseDraftService(
+        settings=harness.settings,
+        registry=registry,
+        converter=get_document_converter(),
+        validators=(OKFSchemaBundleValidator(),),
+        organisers=FakeOrganisers(),  # pyright: ignore[reportArgumentType]
+        tracing=harness.tracing,
+    )
+    return service, registry
+
+
+async def test_two_drafts_at_the_same_time_start_one(tmp_path):
+    service, registry = _draft_service(tmp_path)
+
+    outcomes = await asyncio.gather(
+        *(service.start_draft(UPLOADED_ID, title="T", uploads=[SlowUpload()]) for _ in range(2)),
+        return_exceptions=True,
+    )
+    await registry.cancel_running()
+
+    assert [type(outcome) for outcome in outcomes] == [KnowledgeBaseDraft, DraftInProgressError]
+
+
+async def test_a_ready_draft_is_not_published_while_a_new_upload_replaces_it(tmp_path):
+    service, registry = _draft_service(tmp_path)
+    draft = await service.start_draft(UPLOADED_ID, title="T", uploads=[SlowUpload()])
+    async with asyncio.timeout(30):
+        while draft.status is not DraftStatus.READY:
+            await asyncio.sleep(0.01)
+
+    with registry.reserved(UPLOADED_ID), pytest.raises(DraftInProgressError):
+        await service.publish_draft(UPLOADED_ID, reindex_lock=asyncio.Lock())
+
+    assert draft.status is DraftStatus.READY
+
+
+async def test_a_failed_upload_leaves_the_knowledge_base_free(tmp_path):
+    service, registry = _draft_service(tmp_path)
+
+    with pytest.raises(OSError, match="disk full"):
+        await service.start_draft(
+            UPLOADED_ID, title="T", uploads=[SlowUpload(failure=OSError("disk full"))]
+        )
+    retried = await service.start_draft(UPLOADED_ID, title="T", uploads=[SlowUpload()])
+    await registry.cancel_running()
+
+    assert retried.knowledge_base_id == UPLOADED_ID
+
+
+async def test_a_shutdown_settles_a_draft_that_still_runs(tmp_path):
+    service, registry = _draft_service(tmp_path)
+    draft = await service.start_draft(UPLOADED_ID, title="T", uploads=[SlowUpload()])
+    await asyncio.sleep(0)
+
+    await registry.cancel_running()
+
+    assert draft.status is DraftStatus.FAILED
+    assert registry.is_active(UPLOADED_ID) is False
+
+
+TRAVEL_EXPENSES_CSV = b"""Expense ID,Date,Category,Amount USD,Status
+EXP-1001,2026-03-14,Hotel,412.10,Approved
+EXP-1002,2026-04-02,Taxi,12.40,Pending
+EXP-1003,2026-10-31,Hotel,87.90,Approved
+"""
+
+
+async def test_spreadsheets_are_kept_unchanged_with_a_parse_and_no_tables(tmp_path):
+    client, harness = _client(tmp_path)
+    paths = _upload_paths(harness, UPLOADED_ID)
+    with client:
+        _upload(
+            client,
+            UPLOADED_ID,
+            [("handbook.md", HANDBOOK_MARKDOWN.encode()), ("travel.csv", TRAVEL_EXPENSES_CSV)],
+        )
+        draft = _wait_for_draft(client, UPLOADED_ID)
+        assert draft["status"] == "ready", draft["error"]
+        tree = {entry["path"]: entry for entry in draft["tree"]}
+        assert tree["travel.csv"]["concept_type"] == "reference"
+        assert tree["travel.csv"]["format"] == "csv"
+        assert tree["travel.csv"]["parsed"] is True
+        assert client.post(f"/knowledge-bases/{UPLOADED_ID}/draft/publish").status_code == 200
+        knowledge_bases = {
+            knowledge_base["id"]: knowledge_base
+            for knowledge_base in client.get("/knowledge-bases").json()
+        }
+        published = knowledge_bases[UPLOADED_ID]
+        assert published["composer"] == draft["composer"]
+        assert {source["file_name"] for source in published["source_files"]} == {
+            "handbook.md",
+            "travel.csv",
+        }
+        assert knowledge_bases[DEMO_KNOWLEDGE_BASE_ID]["source_files"] == []
+
+    bundle_root = harness.settings.knowledge_bases_directory / UPLOADED_ID
+    assert (bundle_root / "travel.csv").read_bytes() == TRAVEL_EXPENSES_CSV
+    assert not paths.tables_database.exists()
+    assert not list(bundle_root.rglob("*.sqlite3"))
+
+
+def test_file_handling_sends_each_supported_extension_to_one_route(tmp_path):
+    client, _ = _client(tmp_path)
+    with client:
+        handling = client.get("/knowledge-bases/file-handling").json()
+
+    extensions = {route["name"]: set(route["extensions"]) for route in handling["routes"]}
+    assert {"pdf", "docx", "html", "md", "txt"} <= extensions["documents"]
+    assert {"csv", "xls", "xlsx", "ods"} <= extensions["tables"]
+    assert {"png", "jpg"} <= extensions["images"]
+    every_extension = [
+        extension for route in handling["routes"] for extension in route["extensions"]
+    ]
+    assert sorted(every_extension) == sorted(EXTENSION_FORMATS)
+    assert handling["tabular_strategies"] == ["table_profiles", "rows_as_text"]
+    assert handling["default_tabular_strategy"] == "table_profiles"
+
+
+def test_the_default_table_strategy_comes_from_the_settings(tmp_path):
+    client, _ = _client(tmp_path, default_tabular_strategy=TabularStrategy.ROWS_AS_TEXT)
+    with client:
+        handling = client.get("/knowledge-bases/file-handling").json()
+    assert handling["default_tabular_strategy"] == "rows_as_text"
+
+
+def test_a_draft_and_its_manifest_no_longer_carry_a_table_strategy(tmp_path):
+    client, harness = _client(tmp_path)
+    with client:
+        _upload(client, UPLOADED_ID, [("travel.csv", TRAVEL_EXPENSES_CSV)])
+        draft = _wait_for_draft(client, UPLOADED_ID)
+        assert "tabular_strategy" not in draft
+        assert client.post(f"/knowledge-bases/{UPLOADED_ID}/draft/publish").status_code == 200
+        published = next(
+            knowledge_base
+            for knowledge_base in client.get("/knowledge-bases").json()
+            if knowledge_base["id"] == UPLOADED_ID
+        )
+        assert "tabular_strategy" not in published
+    manifest_text = _upload_paths(harness, UPLOADED_ID).manifest.read_text(encoding="utf-8")
+    assert "tabular_strategy" not in manifest_text
+
+
+def test_manifests_written_with_a_table_strategy_still_load():
+    manifest = UploadManifest.model_validate(
+        {
+            "knowledge_base_id": "legacy",
+            "title": "Legacy",
+            "composer": "hybrid_topic",
+            "tabular_strategy": "rows_as_text",
+            "created_at": "2026-01-01T00:00:00Z",
+            "updated_at": "2026-01-01T00:00:00Z",
+            "documents": [
+                {"file_name": "a.md", "format": "markdown", "sha256": "x", "size_bytes": 1}
+            ],
+            "log": [],
+        }
+    )
+    assert manifest.documents[0].asset_path is None

@@ -1,0 +1,130 @@
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+html {
+	-webkit-text-size-adjust: 100%;
+}
+
+body {
+	margin: 0;
+	background: var(--surface-canvas);
+	color: var(--text-body);
+	font-family: var(--font-ui);
+	font-size: var(--text-body-sm);
+	font-weight: var(--font-weight-regular);
+	line-height: var(--leading-body-sm);
+	letter-spacing: var(--tracking);
+	-webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+h4,
+p,
+dl,
+dd,
+ol,
+ul,
+figure,
+blockquote {
+	margin: 0;
+	font-weight: var(--font-weight-regular);
+}
+
+ol,
+ul {
+	padding: 0;
+	list-style: none;
+}
+
+th,
+strong,
+b {
+	font-weight: var(--font-weight-medium);
+}
+
+button,
+input,
+select,
+textarea {
+	font: inherit;
+	color: inherit;
+	letter-spacing: inherit;
+}
+
+code,
+pre,
+kbd {
+	font-family: var(--font-code);
+	letter-spacing: 0;
+}
+
+:focus-visible {
+	outline: var(--focus-ring);
+	outline-offset: 2px;
+}
+
+[hidden] {
+	display: none !important;
+}
+
+.sr-only {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	margin: -1px;
+	overflow: hidden;
+	clip: rect(0, 0, 0, 0);
+	white-space: nowrap;
+	border: 0;
+}
+
+/*
+ * Scroll areas that hide part of their content keep a visible scrollbar, so readers know there is
+ * more. Styling the WebKit pseudo-elements turns off macOS overlay scrollbars that only show while
+ * scrolling; Chromium ignores them once scrollbar-color is set, so that is left to other engines.
+ */
+.scroll-visible::-webkit-scrollbar {
+	width: 10px;
+	height: 10px;
+}
+
+.scroll-visible::-webkit-scrollbar-track {
+	background: var(--surface-nested);
+}
+
+.scroll-visible::-webkit-scrollbar-thumb {
+	border: 2px solid var(--surface-nested);
+	border-radius: var(--radius-round);
+	background: var(--border-strong);
+}
+
+.scroll-visible::-webkit-scrollbar-thumb:hover {
+	background: var(--text-subtle);
+}
+
+.scroll-visible::-webkit-scrollbar-corner {
+	background: var(--surface-nested);
+}
+
+@supports not selector(::-webkit-scrollbar) {
+	.scroll-visible {
+		scrollbar-color: var(--border-strong) var(--surface-nested);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
+	}
+}

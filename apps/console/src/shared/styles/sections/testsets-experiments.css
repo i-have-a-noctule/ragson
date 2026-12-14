@@ -1,0 +1,1828 @@
+/* A form is not one of the four framed roles, so it sits on the page surface (DESIGN.md section 4). */
+.record-form {
+	display: grid;
+	gap: var(--spacing-16);
+}
+
+.record-form .run-actions {
+	align-items: center;
+}
+
+/*
+ * A step's heading and its actions stay pinned under the workspace bar, so the way forward is on
+ * screen however long the step's details below it get. It is a band of the page canvas with one
+ * hairline under it, not a frame.
+ */
+.step-bar {
+	position: sticky;
+	top: var(--workspace-bar-height);
+	z-index: 4;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--spacing-12) var(--spacing-24);
+	padding: var(--spacing-16) 0;
+	background: var(--surface-canvas);
+	box-shadow: inset 0 -1px 0 var(--border-hairline);
+}
+
+.step-bar > :first-child {
+	flex: 1 1 280px;
+	min-width: 0;
+}
+
+.step-bar-actions {
+	align-items: center;
+}
+
+@media (max-width: 599px) {
+	.step-bar {
+		padding-block: var(--spacing-12);
+	}
+
+	.step-bar .panel-title,
+	.step-bar .block-title {
+		font-size: var(--text-subheading);
+		line-height: var(--leading-subheading);
+		letter-spacing: var(--tracking-subheading);
+	}
+}
+
+.scoreboard .category-row th {
+	background: var(--surface-card);
+	font-size: var(--text-label);
+	color: var(--text-muted);
+	text-align: left;
+}
+
+.metric-value[data-trend]::before {
+	content: "";
+	width: 8px;
+	height: 8px;
+	flex: none;
+	border-radius: var(--radius-round);
+	background: var(--surface-raised);
+}
+
+.metric-value[data-trend="better"]::before {
+	background: var(--accent-brand);
+}
+
+.metric-value[data-trend="worse"]::before {
+	background: var(--status-error);
+	box-shadow: 0 0 0 1px var(--border-emphasis);
+}
+
+.case-text {
+	display: block;
+	min-width: 24ch;
+	max-width: 48ch;
+	overflow-wrap: anywhere;
+}
+
+.history-detail > .inspector-head {
+	align-items: center;
+}
+
+/* Testset case grid: each cell edits in place, a draft row on top adds a case. */
+.case-grid {
+	min-width: 960px;
+}
+
+/* The case grid is the screen's work surface: once scrolled to, it fills the viewport under the top bar. */
+.table-scroll-capped.case-grid-scroll {
+	max-height: max(
+		440px,
+		calc(100dvh - var(--workspace-bar-height) - var(--spacing-24))
+	);
+}
+
+.case-grid td,
+.case-grid th {
+	vertical-align: top;
+}
+
+.case-grid .case-select {
+	width: 48px;
+}
+
+.case-grid .case-category {
+	width: 184px;
+	min-width: 184px;
+}
+
+.case-category [data-slot="select-trigger"] {
+	width: 100%;
+}
+
+.case-grid tr[data-selected] {
+	background: var(--surface-spotlight);
+}
+
+.case-grid tr[data-draft] {
+	background: var(--surface-card);
+}
+
+/* A cell is a bespoke surface, not a basic button: it reads as table text until it is edited. */
+.case-cell {
+	position: relative;
+	display: block;
+	width: calc(100% + 2 * var(--spacing-12));
+	min-width: 20ch;
+	max-width: 48ch;
+	min-height: 40px;
+	padding: var(--spacing-8) var(--spacing-12);
+	margin: calc(var(--spacing-8) * -1) calc(var(--spacing-12) * -1);
+	border: 0;
+	border-radius: var(--radius-inputs);
+	background: transparent;
+	font: inherit;
+	font-size: var(--text-body-sm);
+	line-height: var(--leading-body-sm);
+	color: var(--text-body);
+	text-align: left;
+	overflow-wrap: anywhere;
+	cursor: text;
+	transition: background-color 150ms ease;
+}
+
+.case-cell:hover {
+	background: var(--surface-raised);
+}
+
+.case-cell-edit {
+	position: absolute;
+	inset: 0;
+	padding: 0;
+	border: 0;
+	border-radius: inherit;
+	background: transparent;
+	cursor: text;
+}
+
+.case-cell-edit:focus-visible {
+	outline: var(--focus-ring);
+	outline-offset: 0;
+}
+
+.case-cell.is-question,
+.case-cell.is-question .markdown {
+	color: var(--text-strong);
+	font-weight: var(--font-weight-medium);
+}
+
+.case-cell.is-paths {
+	white-space: pre-wrap;
+	font-family: var(--font-code);
+	font-size: var(--text-label);
+}
+
+.case-grid .field-textarea {
+	min-width: 20ch;
+	min-height: 0;
+}
+
+.case-selection {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-12);
+	padding: var(--spacing-8) var(--spacing-8) var(--spacing-8) var(--spacing-20);
+	border-radius: var(--radius-buttons);
+	background: var(--surface-raised);
+	box-shadow: var(--elevation-card);
+}
+
+.case-selection > :first-child {
+	flex: 1;
+}
+
+.case-selection [data-slot="select-trigger"] {
+	width: 200px;
+}
+
+/* Testsets list: who wrote the testset, then its description, on the quiet line under the name. */
+.data-table .testset-row-meta {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-12);
+	max-width: none;
+}
+
+.testset-row-meta .testset-source {
+	flex: none;
+	font-size: var(--text-label-sm);
+}
+
+.testset-row-meta > span:last-child:not(.testset-source) {
+	min-width: 0;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+.data-table .testset-knowledge-base {
+	max-width: 18ch;
+}
+
+/* Testset editor: the knowledge base a testset asks about, and a No index tag when it cannot run yet. */
+.testset-knowledge-base {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-8);
+}
+
+/* Testsets list and editor: a testset that can not run yet. The reason is the tooltip. */
+.testset-attention {
+	display: inline-flex;
+	flex: none;
+	color: var(--status-error);
+	cursor: help;
+}
+
+.testset-attention svg {
+	width: 14px;
+	height: 14px;
+}
+
+/* Experiments overview panels. */
+.experiment-panel-name {
+	font-weight: var(--font-weight-medium);
+	color: var(--text-strong);
+}
+
+.experiment-panel-error {
+	margin: 0;
+	font-family: var(--font-code);
+	font-size: var(--text-label);
+	color: var(--text-strong);
+	overflow-wrap: anywhere;
+}
+
+.experiment-meter-cell {
+	display: grid;
+	grid-template-columns: minmax(48px, 1fr) 4ch;
+	gap: var(--spacing-12);
+	align-items: center;
+	font-variant-numeric: tabular-nums;
+	color: var(--text-muted);
+}
+
+.experiment-meter-cell[data-best] {
+	color: var(--accent-brand);
+}
+
+.run-blockers {
+	display: grid;
+	gap: var(--spacing-4);
+	margin: 0;
+	padding-left: var(--spacing-16);
+	font-size: var(--text-label);
+	line-height: var(--leading-label);
+	color: var(--text-muted);
+}
+
+.testset-editor-facts {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-8);
+}
+
+.testset-editor-danger {
+	margin-left: var(--spacing-20);
+	padding-left: var(--spacing-20);
+	border-left: 1px solid var(--border-hairline);
+}
+
+.test-plan-why {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+}
+
+/* Experiment header: the status pill, then the facts as one plain line (no framed chips). */
+.experiment-summary-line {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-8) var(--spacing-12);
+}
+
+/* The view tabs, with the control that changes the numbers of the view at the right. */
+.result-tabs-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	justify-content: space-between;
+	gap: var(--spacing-12);
+	border-bottom: 1px solid var(--border-hairline);
+}
+
+.result-tabs-row .view-tabs-line {
+	flex: 1 1 auto;
+	width: auto;
+	min-width: 0;
+	box-shadow: none;
+}
+
+.result-tabs-row > .segmented {
+	margin-bottom: var(--spacing-8);
+}
+
+.page-head-actions .compare-with-trigger {
+	width: auto;
+	min-width: 200px;
+}
+
+.compare-with-trigger .select-trigger-value {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-8);
+}
+
+/* The failed runs named inside the alert: who failed, on which question, and the error. */
+.failed-runs {
+	display: grid;
+	gap: var(--spacing-4);
+	margin: 0;
+	padding-left: var(--spacing-16);
+}
+
+/* The raw provider error can be long: two lines, the whole text in its tooltip. */
+.failed-run-error {
+	display: -webkit-box;
+	overflow: hidden;
+	font-family: var(--font-code);
+	font-size: var(--text-label-sm);
+	color: var(--text-muted);
+	overflow-wrap: anywhere;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+}
+
+/* Details tab: unframed sections, the rename field beside its button. */
+.experiment-details {
+	display: grid;
+	gap: var(--spacing-24);
+}
+
+.experiment-rename {
+	display: grid;
+	gap: var(--spacing-8);
+	max-width: 640px;
+}
+
+.experiment-rename .run-actions > input {
+	flex: 1;
+}
+
+.new-experiment-gate {
+	display: grid;
+	justify-items: end;
+	gap: var(--spacing-4);
+	max-width: 240px;
+	text-align: right;
+}
+
+/* New testset screen: the fields of a case, unframed rows split by hairlines (DESIGN.md, earned containers). */
+/* The columns of an imported file: one line of essentials, the reference folded under it. */
+.case-fields {
+	display: grid;
+	gap: var(--spacing-4);
+}
+
+.case-fields .hint code,
+.case-field-list code {
+	font-family: var(--font-code);
+	font-size: var(--text-label-sm);
+	color: var(--text-body);
+}
+
+/* Both groups share one name column through subgrid, so every description starts on the same line. */
+.case-field-reference {
+	display: grid;
+	grid-template-columns: max-content minmax(0, 1fr);
+	column-gap: var(--spacing-20);
+	row-gap: var(--spacing-16);
+	padding: var(--spacing-8) 0 var(--spacing-4);
+}
+
+.case-field-group {
+	display: grid;
+	grid-column: 1 / -1;
+	grid-template-columns: subgrid;
+	row-gap: var(--spacing-8);
+}
+
+.case-field-group-title {
+	grid-column: 1 / -1;
+}
+
+.case-field-group-title {
+	margin: 0;
+	font-size: var(--text-caption);
+	font-weight: var(--font-weight-medium);
+	letter-spacing: 0.023em;
+	text-transform: uppercase;
+	color: var(--text-subtle);
+}
+
+/* A two-column reference: the column name, then what it holds. No icons, tags or rules between rows. */
+.case-field-list {
+	display: grid;
+	grid-column: 1 / -1;
+	grid-template-columns: subgrid;
+	row-gap: var(--spacing-8);
+	margin: 0;
+	font-size: var(--text-label);
+	line-height: var(--leading-label);
+}
+
+.case-field-list dt {
+	padding-top: 1px;
+}
+
+.case-field-list dd {
+	margin: 0;
+	max-width: 72ch;
+	color: var(--text-muted);
+}
+
+@media (max-width: 599px) {
+	.case-field-reference {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.case-field-list {
+		row-gap: var(--spacing-4);
+	}
+
+	.case-field-list dd + dt {
+		margin-top: var(--spacing-8);
+	}
+}
+
+.file-template {
+	display: grid;
+	justify-items: start;
+	gap: var(--spacing-8);
+}
+
+/* The file check under the file input: a ready line, or the problems with their row numbers. */
+.file-check {
+	display: grid;
+	gap: var(--spacing-8);
+}
+
+.file-check-ready {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-8);
+	font-size: var(--text-body-sm);
+	color: var(--text-strong);
+}
+
+.file-check-ready svg {
+	width: 16px;
+	height: 16px;
+	color: var(--accent-brand);
+}
+
+.file-check-title {
+	color: var(--status-error);
+	font-weight: var(--font-weight-medium);
+}
+
+.file-issues {
+	display: grid;
+	gap: var(--spacing-4);
+	max-height: 168px;
+	margin: var(--spacing-8) 0 0;
+	padding: 0;
+	overflow-y: auto;
+	list-style: none;
+	font-size: var(--text-label);
+	line-height: var(--leading-label);
+}
+
+.file-issue-row {
+	margin-right: var(--spacing-8);
+	font-family: var(--font-code);
+	font-variant-numeric: tabular-nums;
+	color: var(--text-subtle);
+}
+
+/* Write cases by hand: one unframed row per case, split by hairlines; only the fields are controls. */
+.case-drafts {
+	display: grid;
+	gap: var(--spacing-8);
+}
+
+.case-drafts .field-label .tag {
+	font-family: var(--font-code);
+}
+
+.case-draft-list {
+	display: grid;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.case-draft {
+	display: grid;
+	grid-template-columns: 28px minmax(0, 1fr) auto;
+	align-items: start;
+	gap: var(--spacing-12);
+	padding: var(--spacing-16) 0;
+}
+
+.case-draft + .case-draft {
+	border-top: 1px solid var(--border-hairline);
+}
+
+.case-draft-number {
+	display: inline-grid;
+	place-items: center;
+	width: 28px;
+	height: 28px;
+	margin-top: 2px;
+	border-radius: var(--radius-round);
+	background: var(--surface-raised);
+	font-family: var(--font-code);
+	font-size: var(--text-label);
+	font-variant-numeric: tabular-nums;
+	color: var(--text-strong);
+}
+
+.case-draft-fields {
+	display: grid;
+	gap: var(--spacing-12);
+	min-width: 0;
+}
+
+.case-draft-meta {
+	display: grid;
+	grid-template-columns: minmax(0, 200px) minmax(0, 1fr);
+	gap: var(--spacing-12);
+}
+
+@media (max-width: 599px) {
+	.case-draft-meta {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+.case-draft-add {
+	justify-self: start;
+}
+
+/* Two lines per field keep several cases in view; a field still grows when dragged. */
+.case-draft .field-textarea {
+	min-height: 64px;
+}
+
+/* New experiment: the setup fields beside what they fix for every contender, then one row per
+   contender with its pipeline drawn. */
+.experiment-setup-layout {
+	display: grid;
+	gap: var(--spacing-24) var(--spacing-48);
+	grid-template-columns: minmax(0, 1fr) minmax(0, 360px);
+	align-items: start;
+}
+
+.experiment-setup {
+	display: grid;
+	gap: var(--spacing-20) var(--spacing-24);
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	align-items: start;
+}
+
+.experiment-setup-wide {
+	grid-column: 1 / -1;
+}
+
+/* A Panel spans the 12 columns of a PanelGrid, and this grid has only two. */
+.experiment-setup-summary {
+	grid-column: auto;
+}
+
+/* The summary is a data canvas (a Panel): its facts are rows split by hairlines, never boxes. */
+.setup-summary-facts {
+	display: grid;
+	margin: 0;
+}
+
+.setup-summary-fact {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--spacing-12);
+	padding: var(--spacing-8) 0;
+	border-top: 1px solid var(--border-hairline);
+}
+
+.setup-summary-fact dt {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-size: var(--text-label-sm);
+	color: var(--text-subtle);
+}
+
+.setup-summary-fact dt svg {
+	width: 14px;
+	height: 14px;
+}
+
+.setup-summary-fact dd {
+	margin: 0;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: var(--text-label);
+	color: var(--text-strong);
+	font-variant-numeric: tabular-nums;
+}
+
+.setup-summary-skeleton {
+	display: block;
+	width: 48px;
+	height: 14px;
+}
+
+@media (max-width: 1100px) {
+	.experiment-setup-layout {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+@media (max-width: 640px) {
+	.experiment-setup {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+.contender-legend {
+	margin: 0;
+}
+
+.contender-list {
+	display: grid;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.contender-row {
+	display: grid;
+	gap: var(--spacing-12);
+	padding: var(--spacing-12) 0;
+	border-bottom: 1px solid var(--border-hairline);
+}
+
+.contender-row[data-expanded] {
+	padding-bottom: var(--spacing-20);
+}
+
+/* A closed contender is one line: its name says what it changes; the row opens its settings. */
+.contender-toggle {
+	display: inline-flex;
+	flex: 1;
+	align-items: center;
+	gap: var(--spacing-8);
+	min-width: 0;
+	min-height: 36px;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--text-strong);
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+.contender-toggle svg {
+	flex: none;
+	color: var(--text-subtle);
+}
+
+.contender-toggle:hover .contender-name {
+	color: var(--accent-brand);
+}
+
+.contender-toggle:focus-visible {
+	outline: 2px solid var(--accent-brand);
+	outline-offset: 2px;
+	border-radius: var(--radius-badges);
+}
+
+.contender-body {
+	display: grid;
+	gap: var(--spacing-12);
+}
+
+.contender-head .tag {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-4);
+}
+
+.contender-identity {
+	display: grid;
+	grid-template-columns: minmax(0, 260px) minmax(0, 480px);
+	gap: var(--spacing-12) var(--spacing-24);
+	align-items: start;
+}
+
+/* The settings most comparisons change, then each advanced one that differs from its default. */
+.contender-basics {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--spacing-16) var(--spacing-24);
+	align-items: flex-start;
+}
+
+.contender-collapsed-error {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-8);
+	margin: 0;
+}
+
+.contender-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-8) var(--spacing-12);
+	min-height: 36px;
+}
+
+.contenders-aside {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-16);
+}
+
+/* The query techniques of a contender: one toggle per row, each a control on the pipeline canvas. */
+.enrichment-toggles {
+	display: grid;
+	gap: var(--spacing-4);
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.enrichment-toggle-row {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-4);
+}
+
+.enrichment-toggle {
+	display: inline-flex;
+	flex: 1;
+	align-items: center;
+	gap: var(--spacing-8);
+	min-width: 0;
+	height: 32px;
+	padding: 0 var(--spacing-12);
+	border: 0;
+	border-radius: var(--radius-buttons);
+	background: var(--surface-raised);
+	box-shadow: var(--elevation-hairline);
+	color: var(--text-muted);
+	font: inherit;
+	font-size: var(--text-label-sm);
+	font-weight: var(--font-weight-medium);
+	white-space: nowrap;
+	cursor: pointer;
+	transition:
+		background 150ms ease,
+		color 150ms ease;
+}
+
+.enrichment-toggle:hover:not(:disabled) {
+	background: var(--surface-raised-hover);
+	color: var(--text-strong);
+}
+
+.enrichment-toggle[aria-checked="true"] {
+	background: var(--tint-brand);
+	box-shadow: var(--elevation-selected);
+	color: var(--accent-brand);
+}
+
+.enrichment-toggle-label {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	text-align: left;
+}
+
+/* The on and off state as a switch track, so the toggle never reads as a text field. */
+.enrichment-switch {
+	position: relative;
+	flex: none;
+	width: 26px;
+	height: 14px;
+	border-radius: var(--radius-round);
+	background: var(--surface-raised-hover);
+	transition: background-color 150ms ease;
+}
+
+.enrichment-switch::after {
+	content: "";
+	position: absolute;
+	top: 2px;
+	left: 2px;
+	width: 10px;
+	height: 10px;
+	border-radius: var(--radius-round);
+	background: var(--text-muted);
+	transition: transform 150ms ease;
+}
+
+.enrichment-toggle[aria-checked="true"] .enrichment-switch {
+	background: var(--accent-brand);
+}
+
+.enrichment-toggle[aria-checked="true"] .enrichment-switch::after {
+	background: var(--surface-canvas);
+	transform: translateX(12px);
+}
+
+.enrichment-toggle:disabled {
+	opacity: 0.4;
+	cursor: not-allowed;
+}
+
+.enrichment-note {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-4);
+	margin: 0;
+	color: var(--text-subtle);
+	font-size: var(--text-label-sm);
+}
+
+.contender-name {
+	min-width: 0;
+	font-size: var(--text-body-sm);
+	font-weight: var(--font-weight-medium);
+	color: var(--text-strong);
+	overflow-wrap: anywhere;
+}
+
+.contender-actions {
+	display: flex;
+	gap: 2px;
+	margin-left: auto;
+}
+
+/* The pipeline is the row's data canvas (role 4): stages on one Obsidian tone, no stroke. */
+.contender-pipeline {
+	display: grid;
+	min-width: 0;
+	margin: 0;
+	border: 0;
+	grid-auto-flow: column;
+	grid-auto-columns: minmax(196px, 1fr);
+	padding: var(--spacing-16) var(--spacing-8);
+	border-radius: var(--radius-cards);
+	background: var(--surface-card);
+	overflow-x: auto;
+}
+
+.contender-stage {
+	display: grid;
+	grid-template-rows: auto 1fr;
+	gap: var(--spacing-16);
+	min-width: 0;
+	padding: 0 var(--spacing-12);
+}
+
+.contender-stage-nodes {
+	position: relative;
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--spacing-4);
+}
+
+/* The teal connector from the previous column runs through the gap between the two. */
+.contender-stage + .contender-stage .contender-stage-nodes::before {
+	content: "";
+	position: absolute;
+	top: 13px;
+	right: 100%;
+	width: var(--spacing-24);
+	height: 1.5px;
+	background: var(--accent-diagram);
+}
+
+.contender-stage-settings {
+	display: grid;
+	gap: var(--spacing-12);
+	align-content: start;
+}
+
+.contender-stage-empty {
+	font-size: var(--text-label-sm);
+	color: var(--text-subtle);
+}
+
+.contender-select.select-trigger {
+	width: auto;
+	max-width: 100%;
+	min-height: 32px;
+	padding: var(--spacing-4) var(--spacing-12);
+	font-family: var(--font-code);
+	font-size: var(--text-label-sm);
+}
+
+.compact-setting .contender-model-trigger {
+	justify-content: space-between;
+	max-width: 100%;
+	min-height: 32px;
+	height: 32px;
+	padding: 0 var(--spacing-12);
+	background: var(--surface-nested);
+	box-shadow: var(--elevation-hairline);
+	font-family: var(--font-code);
+	font-size: var(--text-label-sm);
+}
+
+.contender-model-name {
+	max-width: 22ch;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.contender-model-name .model-name-id {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.contender-model-popover {
+	width: min(360px, calc(100vw - 32px));
+	padding: var(--spacing-16);
+}
+
+.contender-add {
+	display: grid;
+	justify-items: start;
+	gap: var(--spacing-8);
+	padding-top: var(--spacing-8);
+}
+
+.sweep > button {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-8);
+}
+
+/* The sweep builder: base, setting and values on one line, then its action. */
+.sweep-builder {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+	gap: var(--spacing-12) var(--spacing-16);
+	align-items: end;
+	padding-top: var(--spacing-12);
+}
+
+.form-step-note {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-4);
+	font-size: var(--text-label);
+	color: var(--text-muted);
+}
+
+/* Experiment results: the tie-break switch in a panel head. */
+.segmented-compact label {
+	min-height: 32px;
+	padding: var(--spacing-4) var(--spacing-12);
+	font-size: var(--text-label);
+}
+
+/* Win rate, row against column: each cell is a control tinted by how far the row is from even. */
+.win-rate-matrix .matrix {
+	min-width: 0;
+}
+
+.win-rate-matrix .matrix th,
+.win-rate-matrix .matrix td {
+	padding: var(--spacing-4);
+}
+
+.win-rate-row-label {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-8);
+	max-width: 240px;
+	font-size: var(--text-label);
+	font-weight: var(--font-weight-regular);
+	color: var(--text-body);
+}
+
+.win-rate-row-name {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.win-rate-cell {
+	width: 100%;
+	min-width: 48px;
+	height: 40px;
+	border: 0;
+	border-radius: var(--radius-badges);
+	background: var(--cell-tint);
+	color: var(--text-strong);
+	font: inherit;
+	font-family: var(--font-code);
+	font-size: var(--text-label);
+	font-variant-numeric: tabular-nums;
+	cursor: pointer;
+	transition: filter 150ms ease;
+}
+
+.win-rate-cell:hover {
+	filter: brightness(1.2);
+}
+
+.win-rate-cell[data-result="loss"],
+.win-rate-cell[data-result="even"] {
+	color: var(--text-body);
+}
+
+.win-rate-even {
+	margin-left: var(--spacing-4);
+	font-family: var(--font-ui);
+	font-size: var(--text-label-sm);
+	color: var(--text-subtle);
+}
+
+/* Column heads name the contender; a long name is cut and its title holds the whole name. */
+.win-rate-column-name,
+.matrix-column-name {
+	display: block;
+	max-width: 18ch;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.win-rate-diagonal {
+	display: block;
+	height: 40px;
+	border-radius: var(--radius-badges);
+	background: var(--surface-nested);
+}
+
+.win-rate-empty {
+	font-size: var(--text-label-sm);
+	color: var(--text-subtle);
+}
+
+/* Latency by stage: one stacked bar per contender on a shared scale, each segment with its time. */
+.stage-latency {
+	display: grid;
+	gap: var(--spacing-16);
+}
+
+.stage-latency-rows,
+.stage-latency-legend {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.stage-latency-rows {
+	display: grid;
+	gap: var(--spacing-8);
+}
+
+.stage-latency-row {
+	display: grid;
+	grid-template-columns: minmax(140px, 240px) minmax(0, 1fr) 72px;
+	gap: var(--spacing-12);
+	align-items: center;
+}
+
+.stage-latency-label {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-8);
+	min-width: 0;
+	overflow: hidden;
+	font-family: var(--font-code);
+	font-size: var(--text-label);
+	color: var(--text-body);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.stage-latency-track {
+	display: flex;
+	gap: 2px;
+	min-width: 0;
+	height: 24px;
+}
+
+.stage-latency-segment {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 2px;
+	height: 100%;
+	overflow: hidden;
+	border-radius: 3px;
+	background: var(--latency-color);
+	box-shadow: var(--latency-outline);
+	font-family: var(--font-code);
+	font-size: var(--text-caption);
+	font-variant-numeric: tabular-nums;
+	color: var(--latency-ink);
+	text-overflow: clip;
+	white-space: nowrap;
+}
+
+.stage-latency-total {
+	font-family: var(--font-code);
+	font-size: var(--text-label);
+	font-variant-numeric: tabular-nums;
+	text-align: right;
+	color: var(--text-strong);
+}
+
+.stage-latency-legend {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--spacing-8) var(--spacing-16);
+	font-size: var(--text-label-sm);
+	color: var(--text-muted);
+}
+
+.stage-latency-legend li {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-8);
+}
+
+.stage-latency-swatch {
+	width: 12px;
+	height: 12px;
+	flex: none;
+	border-radius: var(--radius-round);
+	background: var(--latency-color);
+	box-shadow: var(--latency-outline);
+}
+
+/* The duel drawer: the question column wraps, the rest stays on one line. */
+.duel-question {
+	min-width: 24ch;
+	max-width: 48ch;
+	font-weight: var(--font-weight-regular);
+	text-align: left;
+	overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+	.stage-latency-row {
+		grid-template-columns: minmax(0, 1fr) 64px;
+	}
+
+	.stage-latency-track {
+		grid-column: 1 / -1;
+		grid-row: 2;
+	}
+}
+
+/* A form split in steps on one screen (New experiment): the step count above the step title. */
+.form-step-heading {
+	display: grid;
+	gap: var(--spacing-4);
+}
+
+.form-step-number {
+	font-size: var(--text-caption);
+	line-height: var(--leading-caption);
+	font-weight: var(--font-weight-medium);
+	letter-spacing: 0.023em;
+	text-transform: uppercase;
+	color: var(--text-subtle);
+}
+
+.form-step-heading .panel-title:focus-visible {
+	outline: none;
+}
+
+/* The best value of a scoreboard column that has no meter (counts, times, costs). */
+.metric-value[data-best] {
+	color: var(--accent-brand);
+}
+
+/* Overview: the verdict sentences, then every contender ranked by quality. */
+.verdict-text {
+	display: grid;
+	gap: var(--spacing-4);
+	max-width: 80ch;
+}
+
+.verdict-headline {
+	margin: 0;
+	font-size: var(--text-body-md);
+	line-height: var(--leading-body-sm);
+	color: var(--text-strong);
+}
+
+.verdict-details {
+	margin: 0;
+	color: var(--text-muted);
+	max-width: 80ch;
+}
+
+.verdict-table .num {
+	text-align: right;
+	white-space: nowrap;
+}
+
+.verdict-table .num .th-label {
+	justify-content: flex-end;
+}
+
+.verdict-table td[data-best] {
+	color: var(--accent-brand);
+}
+
+.verdict-right-answers {
+	grid-template-columns: minmax(60px, 1fr) 6ch;
+	min-width: 150px;
+}
+
+.verdict-contender {
+	white-space: nowrap;
+	color: var(--text-strong);
+}
+
+/* The failed, unscored and fallback counts under a row's figures, and under a scoreboard name. */
+.run-notes {
+	display: block;
+	margin-top: var(--spacing-4);
+	white-space: nowrap;
+}
+
+.verdict-tags {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--spacing-4);
+}
+
+.verdict-tags .tag {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-4);
+}
+
+.price-steps-table {
+	min-width: 0;
+}
+
+/* Overview: quality against cost or latency, one point per contender, the frontier dashed. */
+.quality-chart {
+	display: block;
+	width: 100%;
+	height: auto;
+	max-height: 380px;
+}
+
+.quality-chart text {
+	font-family: var(--font-ui);
+	font-size: var(--text-label-sm);
+	fill: var(--text-muted);
+	paint-order: stroke;
+	stroke: var(--surface-card);
+	stroke-width: 4px;
+}
+
+.quality-chart .quality-chart-tick {
+	font-family: var(--font-code);
+	font-size: var(--text-caption);
+	fill: var(--text-subtle);
+}
+
+.quality-chart .quality-chart-caption {
+	fill: var(--text-subtle);
+}
+
+.quality-chart-grid {
+	stroke: var(--border-hairline);
+}
+
+.quality-chart-axis {
+	stroke: var(--border-strong);
+}
+
+.quality-chart-frontier {
+	fill: none;
+	stroke: var(--accent-brand);
+	stroke-width: 1.5;
+	stroke-dasharray: 5 4;
+	opacity: 0.8;
+}
+
+.quality-chart-point circle {
+	fill: var(--text-subtle);
+}
+
+.quality-chart-point[data-frontier] circle {
+	fill: var(--accent-brand);
+	stroke: var(--text-strong);
+	stroke-width: 1.5;
+}
+
+.quality-chart-point[data-frontier] text {
+	fill: var(--text-strong);
+	font-weight: 500;
+}
+
+/* The metric picker in the title row of the per-category matrix. */
+.category-metric-picker {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-8);
+}
+
+/* Questions tab: one row per question, the score of each contender, Compare at the end. */
+.question-grid-tools {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--spacing-8);
+	justify-content: flex-end;
+}
+
+.question-grid .question-grid-question {
+	min-width: 280px;
+	color: var(--text-body);
+}
+
+.question-grid th.question-grid-score {
+	text-align: center;
+	white-space: nowrap;
+}
+
+.question-grid td.question-grid-score {
+	text-align: center;
+	white-space: nowrap;
+	font-size: var(--text-label-sm);
+	color: var(--text-muted);
+}
+
+.question-grid td[data-verdict="correct"] {
+	background: var(--tint-brand);
+	color: var(--accent-brand);
+}
+
+/* A wrong answer is a result, not an error: neutral. Only a failed run is coral. */
+.question-grid td[data-verdict="wrong"] {
+	background: var(--surface-raised);
+	color: var(--text-muted);
+}
+
+.question-grid td[data-verdict="failed"] {
+	background: var(--tint-error);
+	color: var(--status-error);
+}
+
+.question-grid td[data-verdict="not_judged"] {
+	background: repeating-linear-gradient(
+		135deg,
+		var(--surface-nested) 0 5px,
+		var(--surface-raised) 5px 10px
+	);
+}
+
+.question-grid tr[data-selected] .question-grid-question {
+	color: var(--text-strong);
+}
+
+.question-grid .question-grid-action {
+	text-align: right;
+	white-space: nowrap;
+}
+
+.question-grid .category-row th {
+	font-size: var(--text-caption);
+	text-transform: uppercase;
+	color: var(--text-subtle);
+}
+
+/* Compare drawer: the answers side by side, split by hairlines, so they read across. */
+.compared-answers {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+	gap: var(--spacing-24);
+}
+
+.compared-answer {
+	display: grid;
+	align-content: start;
+	gap: var(--spacing-8);
+	min-width: 0;
+}
+
+.compared-answer + .compared-answer {
+	padding-left: var(--spacing-24);
+	border-left: 1px solid var(--border-hairline);
+}
+
+@media (max-width: 760px) {
+	.compared-answer + .compared-answer {
+		padding: var(--spacing-16) 0 0;
+		border-left: 0;
+		border-top: 1px solid var(--border-hairline);
+	}
+}
+
+/* A source an answer cites, as a small chip. */
+.answer-citation {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-4);
+	max-width: 100%;
+	margin: 0 2px;
+	padding: 0 var(--spacing-4);
+	border-radius: var(--radius-badges);
+	background: var(--surface-raised);
+	color: var(--text-muted);
+	font-family: var(--font-code);
+	font-size: var(--text-label-sm);
+	vertical-align: baseline;
+	white-space: nowrap;
+}
+
+.compared-answer-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-8);
+}
+
+.compared-answer-title {
+	margin: 0;
+	font-size: var(--text-body-sm);
+	font-weight: 500;
+	color: var(--text-strong);
+}
+
+.compared-answer-score {
+	margin-left: auto;
+	color: var(--text-strong);
+}
+
+.compared-answer-meta {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--spacing-4) var(--spacing-16);
+	margin: 0;
+	font-size: var(--text-label-sm);
+	color: var(--text-subtle);
+}
+
+.compared-answer-meta span,
+.answer-verdict {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-4);
+}
+
+.answer-verdict[data-verdict="correct"] {
+	background: var(--tint-brand);
+	color: var(--accent-brand);
+}
+
+.answer-verdict[data-verdict="wrong"],
+.answer-verdict[data-verdict="failed"] {
+	background: var(--tint-error);
+	color: var(--status-error);
+}
+
+.question-inspector {
+	display: grid;
+	gap: var(--spacing-16);
+	min-width: 0;
+}
+
+.question-inspector .inspector-part + .inspector-part {
+	padding-top: var(--spacing-16);
+	border-top: 1px solid var(--border-hairline);
+}
+
+.inspector-question {
+	margin: 0;
+	font-size: var(--text-body-md);
+	color: var(--text-strong);
+}
+
+.inspector-heading {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-8);
+	margin: 0 0 var(--spacing-8);
+	font-size: var(--text-body-sm);
+	font-weight: 500;
+	color: var(--text-strong);
+}
+
+.inspector-answer {
+	margin: 0;
+	overflow-wrap: anywhere;
+	color: var(--text-body);
+}
+
+.contender-enrichment {
+	display: grid;
+	gap: var(--spacing-12);
+	min-width: 0;
+}
+
+.enrichment-time {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-4);
+	margin-left: var(--spacing-8);
+}
+
+.enrichment-steps {
+	display: grid;
+	gap: var(--spacing-8);
+	margin: 0;
+}
+
+.enrichment-steps > div {
+	display: grid;
+	grid-template-columns: 140px minmax(0, 1fr);
+	gap: var(--spacing-12);
+}
+
+.enrichment-steps dt {
+	font-size: var(--text-label-sm);
+	color: var(--text-muted);
+}
+
+.enrichment-steps dd {
+	margin: 0;
+	overflow-wrap: anywhere;
+	color: var(--text-body);
+}
+
+.enrichment-folders {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--spacing-4);
+	margin: 0;
+}
+
+.enrichment-queries {
+	display: grid;
+	gap: var(--spacing-4);
+	margin: var(--spacing-4) 0 0;
+	padding-left: var(--spacing-20);
+	list-style: disc;
+	overflow-wrap: anywhere;
+}
+
+.inspector-scores {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+	gap: var(--spacing-8) var(--spacing-16);
+	margin: 0;
+}
+
+.inspector-scores > div {
+	display: flex;
+	justify-content: space-between;
+	gap: var(--spacing-8);
+	min-width: 0;
+}
+
+.inspector-scores dt {
+	min-width: 0;
+	overflow-wrap: anywhere;
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-4);
+	font-size: var(--text-label-sm);
+	color: var(--text-muted);
+}
+
+.inspector-scores dd {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-4);
+	margin: 0;
+	color: var(--text-strong);
+}
+
+.inspector-scores dd[data-error] {
+	color: var(--status-error);
+	font-family: inherit;
+	font-size: var(--text-label-sm);
+}
+
+.inspector-passages {
+	display: grid;
+	gap: var(--spacing-12);
+	margin: var(--spacing-8) 0 0;
+	padding-left: var(--spacing-16);
+	max-height: 420px;
+	overflow-y: auto;
+}
+
+/* The small chunk the search found, above the parent passage the model read. */
+.inspector-matched {
+	margin: var(--spacing-4) 0 var(--spacing-8);
+	font-size: var(--text-label);
+	line-height: var(--leading-label);
+	color: var(--text-muted);
+	overflow-wrap: anywhere;
+}
+
+.inspector-matched-label {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-4);
+	font-size: var(--text-label-sm);
+	color: var(--text-subtle);
+}
+
+/* Metric explainer: the drawer of the result screen and the Metrics tab of Architectures. */
+.metric-explainer {
+	display: grid;
+	align-content: start;
+	gap: var(--spacing-24);
+	min-width: 0;
+}
+
+.metric-explainer-picker,
+.metric-explainer-aside,
+.metric-head {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-8);
+}
+
+.metric-explainer-aside {
+	flex-wrap: wrap;
+	gap: var(--spacing-12);
+}
+
+.metric-explainer-body {
+	display: grid;
+	gap: var(--spacing-12);
+	font-size: var(--text-body-sm);
+	line-height: var(--leading-body-sm);
+}
+
+.metric-explainer-formula {
+	color: var(--text-strong);
+	overflow-wrap: anywhere;
+}
+
+/* A header keeps its height: the info button is smaller than the 36px icon rung. */
+.btn-icon.metric-info-button {
+	width: 24px;
+	height: 24px;
+	min-height: 24px;
+}
+
+.btn-icon.metric-info-button svg {
+	width: 14px;
+	height: 14px;
+}
+
+/* Setup tab: the settings of every contender side by side, a change from the baseline in violet. */
+.setup-contender-head {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-8);
+	white-space: nowrap;
+	text-transform: none;
+	letter-spacing: normal;
+	color: var(--text-strong);
+}
+
+.setup-group-row th {
+	padding-top: var(--spacing-16);
+	font-size: var(--text-caption);
+	line-height: var(--leading-caption);
+	font-weight: var(--font-weight-medium);
+	letter-spacing: var(--tracking-eyebrow);
+	text-transform: uppercase;
+	color: var(--text-subtle);
+}
+
+.setup-cell {
+	white-space: nowrap;
+	color: var(--text-body);
+}
+
+.setup-cell[data-tone="changed"] {
+	color: var(--accent-brand);
+}
+
+.setup-cell[data-tone="absent"] {
+	color: var(--text-subtle);
+}
+
+/* The audit of one answer (level 2): the stage flow on its canvas, then one unframed section per stage. */
+.audit-flow {
+	padding: var(--spacing-16) var(--spacing-20);
+	border-radius: var(--radius-cards);
+	background: var(--surface-card);
+	box-shadow: var(--elevation-card);
+}
+
+.audit-stage-meta {
+	font-size: var(--text-label-sm);
+	color: var(--text-subtle);
+}
+
+.audit-stage-line {
+	margin: 0 0 var(--spacing-8);
+	font-size: var(--text-label);
+	color: var(--text-muted);
+}
+
+.audit-passages .audit-passage-text {
+	display: -webkit-box;
+	max-width: 72ch;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	font-size: var(--text-label-sm);
+	color: var(--text-subtle);
+}
+
+.audit-rank-move {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-4);
+}
+
+.audit-status {
+	color: var(--text-muted);
+}
+
+.audit-status[data-kept][data-deciding] {
+	color: var(--accent-brand);
+}
+
+.audit-drops {
+	display: grid;
+	gap: var(--spacing-8);
+	margin: var(--spacing-12) 0 0;
+	padding: 0;
+	list-style: none;
+	font-size: var(--text-label);
+}
+
+.audit-drops li {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--spacing-4) var(--spacing-12);
+	padding-bottom: var(--spacing-8);
+	border-bottom: 1px solid var(--border-hairline);
+	color: var(--text-muted);
+}
+
+.audit-contender-trigger {
+	min-width: 220px;
+	gap: var(--spacing-8);
+}
+
+.scoring-fields {
+	display: grid;
+	gap: var(--spacing-16);
+}
+
+.scoring-switches {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+	gap: var(--spacing-12);
+}

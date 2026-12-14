@@ -1,0 +1,111 @@
+import { Button } from "@/shared/ui/button";
+import { IconButton } from "@/shared/ui/IconButton";
+import {
+	ChevronDownIcon,
+	ChevronUpIcon,
+	CopyIcon,
+	FlagIcon,
+	RotateCcwIcon,
+	XIcon,
+} from "@/shared/ui/icons";
+import {
+	changedSettingCount,
+	contenderParameterErrors,
+	contenderTitle,
+	withDefaults,
+} from "../model/contender-draft";
+import {
+	ContenderSettings,
+	type ContenderSettingsProps,
+} from "./ContenderSettings";
+
+interface ContenderRowProps extends ContenderSettingsProps {
+	canRemove: boolean;
+	isExpanded: boolean;
+	onToggle: () => void;
+	onMakeBaseline: () => void;
+	onDuplicate: () => void;
+	onRemove: () => void;
+}
+
+/** One contender as one line that says what it changes; the row opens its settings. */
+export function ContenderRow({
+	canRemove,
+	isExpanded,
+	onToggle,
+	onMakeBaseline,
+	onDuplicate,
+	onRemove,
+	...settings
+}: ContenderRowProps) {
+	const { position, contender, catalog, onChange } = settings;
+	const title = contenderTitle(contender, catalog);
+	const isBaseline = position === 0;
+	const changedCount = changedSettingCount(contender);
+	const errors = contenderParameterErrors(contender, catalog);
+	return (
+		<li
+			className="contender-row"
+			data-expanded={isExpanded || undefined}
+			aria-label={`${title}${isBaseline ? ", the baseline" : ""}`}
+		>
+			<div className="contender-head">
+				<button
+					type="button"
+					className="contender-toggle"
+					aria-expanded={isExpanded}
+					aria-controls={`${contender.contenderId}-settings`}
+					onClick={onToggle}
+				>
+					{isExpanded ? (
+						<ChevronUpIcon size={16} aria-hidden="true" />
+					) : (
+						<ChevronDownIcon size={16} aria-hidden="true" />
+					)}
+					<span className="contender-name">{title}</span>
+				</button>
+				{isBaseline && (
+					<span className="tag">
+						<FlagIcon size={12} aria-hidden="true" />
+						Baseline
+					</span>
+				)}
+				{changedCount > 0 && (
+					<span className="tag tag-changed">{changedCount} changed</span>
+				)}
+				<span className="contender-actions">
+					{!isBaseline && (
+						<IconButton
+							icon={FlagIcon}
+							label="Set as baseline"
+							onClick={onMakeBaseline}
+						/>
+					)}
+					<IconButton
+						icon={RotateCcwIcon}
+						label="Restore the defaults"
+						disabled={changedCount === 0}
+						onClick={() => onChange(withDefaults(contender))}
+					/>
+					<IconButton icon={CopyIcon} label="Duplicate" onClick={onDuplicate} />
+					<IconButton
+						icon={XIcon}
+						label="Remove contender"
+						disabled={!canRemove}
+						onClick={onRemove}
+					/>
+				</span>
+			</div>
+			{isExpanded && <ContenderSettings {...settings} />}
+			{!isExpanded && Object.keys(errors).length > 0 && (
+				<p className="field-error contender-collapsed-error">
+					{Object.values(errors)[0]}{" "}
+					<Button type="button" variant="text" onClick={onToggle}>
+						<ChevronDownIcon size={14} aria-hidden="true" />
+						Open its settings
+					</Button>
+				</p>
+			)}
+		</li>
+	);
+}

@@ -2,16 +2,16 @@ from collections.abc import Iterable
 
 import pytest
 
-from rag_sdk.chunks.schemas import ConceptFilter, RetrievedChunk
-from rag_sdk.retrieval.errors import ConceptFilterUnsupportedError
-from rag_sdk.retrieval.lexical_index import LexicalIndexCache
-from rag_sdk.retrieval.retrievers.bm25 import BM25Retriever
-from rag_sdk.retrieval.retrievers.graph import GraphRetriever
-from rag_sdk.retrieval.retrievers.vector import VectorRetriever
-from rag_sdk.retrieval.schemas import RetrievalRequest
-from rag_sdk.testing.embeddings import FAKE_EMBEDDINGS_MODEL_NAME
-from rag_sdk.vector_stores.naming import CollectionNamer, collection_name_for
-from rag_sdk.vector_stores.schemas import LEGACY_RECORD_FORMAT_VERSION
+from ragson_sdk.chunks.schemas import ConceptFilter, RetrievedChunk
+from ragson_sdk.lexical_stores.schemas import LexicalColumnWeights
+from ragson_sdk.retrieval.errors import ConceptFilterUnsupportedError
+from ragson_sdk.retrieval.retrievers.bm25 import BM25Retriever
+from ragson_sdk.retrieval.retrievers.graph import GraphRetriever
+from ragson_sdk.retrieval.retrievers.vector import VectorRetriever
+from ragson_sdk.retrieval.schemas import RetrievalRequest
+from ragson_sdk.testing.embeddings import FAKE_EMBEDDINGS_MODEL_NAME
+from ragson_sdk.vector_stores.naming import CollectionNamer, collection_name_for
+from ragson_sdk.vector_stores.schemas import LEGACY_RECORD_FORMAT_VERSION
 from tests.conftest import (
     DEMO_HYBRID_CONCEPT_PATH,
     DEMO_KNOWLEDGE_BASE_ID,
@@ -37,38 +37,43 @@ def vector_retriever(harness: TestHarness) -> VectorRetriever:
 
 
 def collection_namer(harness: TestHarness) -> CollectionNamer:
-    return CollectionNamer(embedding_model_name=harness.embedding_model.model_name)
+    return CollectionNamer(
+        embedding_model_name=harness.embedding_model.model_name,
+        vector_store_connection_id=harness.vector_store_connection_id,
+    )
 
 
 def retrieved_paths(chunks: Iterable[RetrievedChunk]) -> set[str]:
     return {chunk.concept_path for chunk in chunks}
 
 
-def test_vector_retrieval_keeps_only_filtered_concepts(tmp_path):
+async def test_vector_retrieval_keeps_only_filtered_concepts(tmp_path):
     harness, _ = build_ingested_harness(tmp_path)
 
-    result = vector_retriever(harness).retrieve(FILTERED_REQUEST)
+    result = await vector_retriever(harness).retrieve(FILTERED_REQUEST)
 
     assert result.chunks
     assert retrieved_paths(result.chunks) == {DEMO_HYBRID_CONCEPT_PATH}
 
 
-def test_bm25_retrieval_keeps_only_filtered_concepts(tmp_path):
+async def test_bm25_retrieval_keeps_only_filtered_concepts(tmp_path):
     harness, _ = build_ingested_harness(tmp_path)
     retriever = BM25Retriever(
-        vector_store=harness.vector_store,
+        lexical_store=harness.lexical_store,
         collection_namer=collection_namer(harness),
-        lexical_index_cache=LexicalIndexCache(),
+        column_weights=LexicalColumnWeights(),
     )
 
-    unfiltered = retriever.retrieve(FILTERED_REQUEST.model_copy(update={"concept_filter": None}))
-    filtered = retriever.retrieve(FILTERED_REQUEST)
+    unfiltered = await retriever.retrieve(
+        FILTERED_REQUEST.model_copy(update={"concept_filter": None})
+    )
+    filtered = await retriever.retrieve(FILTERED_REQUEST)
 
     assert len(retrieved_paths(unfiltered.chunks)) > 1
     assert retrieved_paths(filtered.chunks) == {DEMO_HYBRID_CONCEPT_PATH}
 
 
-def test_graph_neighbors_outside_the_filter_are_dropped(tmp_path):
+async def test_graph_neighbors_outside_the_filter_are_dropped(tmp_path):
     harness, _ = build_ingested_harness(tmp_path)
     retriever = GraphRetriever(
         seed_retriever=vector_retriever(harness),
@@ -77,12 +82,12 @@ def test_graph_neighbors_outside_the_filter_are_dropped(tmp_path):
         collection_namer=collection_namer(harness),
     )
 
-    result = retriever.retrieve(FILTERED_REQUEST)
+    result = await retriever.retrieve(FILTERED_REQUEST)
 
     assert retrieved_paths(result.chunks) == {DEMO_HYBRID_CONCEPT_PATH}
 
 
-def test_filtering_a_legacy_collection_asks_for_reingestion(tmp_path):
+async def test_filtering_a_legacy_collection_asks_for_reingestion(tmp_path):
     harness, _ = build_ingested_harness(tmp_path)
     stored = harness.vector_store.collections[
         collection_name_for(DEMO_KNOWLEDGE_BASE_ID, FAKE_EMBEDDINGS_MODEL_NAME)
@@ -94,5 +99,7 @@ def test_filtering_a_legacy_collection_asks_for_reingestion(tmp_path):
     retriever = vector_retriever(harness)
 
     with pytest.raises(ConceptFilterUnsupportedError, match="re-ingest"):
-        retriever.retrieve(FILTERED_REQUEST)
-    assert retriever.retrieve(FILTERED_REQUEST.model_copy(update={"concept_filter": None})).chunks
+        await retriever.retrieve(FILTERED_REQUEST)
+    assert (
+        await retriever.retrieve(FILTERED_REQUEST.model_copy(update={"concept_filter": None}))
+    ).chunks

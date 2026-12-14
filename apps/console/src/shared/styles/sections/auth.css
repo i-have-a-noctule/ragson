@@ -1,0 +1,209 @@
+/*
+ * The gate screens (setup, sign-in) render without the console shell: the Ragson bowler fills the
+ * left half and the form sits on the canvas at the right. Neither half is a frame; only the
+ * inputs, the button and the alert are (controls and a status signal).
+ */
+.auth-page {
+	display: flex;
+	flex-wrap: wrap;
+	min-height: 100vh;
+	background: var(--surface-canvas);
+}
+
+.auth-visual {
+	position: relative;
+	flex: 1 1 520px;
+	min-height: 280px;
+	overflow: hidden;
+}
+
+.auth-visual img {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	object-position: center 62%;
+}
+
+.auth-main {
+	display: flex;
+	flex: 1 1 440px;
+	align-items: center;
+	justify-content: center;
+	padding: var(--spacing-40) var(--spacing-64);
+}
+
+.auth-column {
+	display: grid;
+	gap: var(--spacing-24);
+	width: 100%;
+	max-width: 380px;
+}
+
+.auth-brand {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-12);
+}
+
+.auth-brand-logo {
+	width: auto;
+	height: 32px;
+}
+
+.auth-status {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-8);
+	margin-left: auto;
+	font-size: var(--text-label-sm);
+	color: var(--text-subtle);
+}
+
+.auth-heading {
+	display: grid;
+	gap: var(--spacing-8);
+}
+
+.auth-failure-title {
+	font-weight: var(--font-weight-medium);
+	color: var(--status-error);
+}
+
+.auth-token-input {
+	font-family: var(--font-code);
+	font-size: var(--text-label);
+}
+
+.password-input {
+	position: relative;
+}
+
+.password-input .field-input {
+	padding-right: 44px;
+}
+
+.password-input .btn-icon {
+	position: absolute;
+	top: 2px;
+	right: 2px;
+}
+
+.auth-form .option {
+	margin-inline: 0;
+}
+
+.auth-submit {
+	width: 100%;
+	margin-top: var(--spacing-8);
+}
+
+.auth-footnote {
+	display: flex;
+	gap: var(--spacing-8);
+	font-size: var(--text-label-sm);
+	line-height: var(--leading-body-sm);
+	color: var(--text-subtle);
+}
+
+.auth-footnote svg {
+	flex: none;
+	margin-top: 1px;
+}
+
+@media (max-width: 760px) {
+	.auth-main {
+		padding: var(--spacing-40) var(--spacing-16);
+	}
+}
+
+/*
+ * The account row sits at the foot of the section rail. It is a rail item (a control), so it
+ * takes the hover fill of the other items. The avatar is a round mark, like a LED, not a frame.
+ */
+.account-trigger {
+	margin-top: auto;
+	padding: 0 calc(var(--rail-icon-inset) - 5px);
+	color: var(--text-strong);
+}
+
+.account-avatar {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 28px;
+	height: 28px;
+	border-radius: var(--radius-round);
+	background: var(--surface-raised);
+	box-shadow: var(--elevation-hairline);
+	color: var(--text-body);
+	font-size: var(--text-label);
+	font-weight: var(--font-weight-medium);
+}
+
+.account-trigger-name {
+	font-family: var(--font-code);
+	font-size: var(--text-label);
+}
+
+.account-trigger-more {
+	flex: none;
+	width: 16px;
+	height: 16px;
+	color: var(--text-subtle);
+}
+
+@media (max-width: 767px) {
+	.account-trigger {
+		margin: 0 0 0 auto;
+	}
+}
+
+/* The account popover is a floating layer; its rows are text actions, not boxes. */
+.account-menu {
+	display: grid;
+	justify-items: start;
+	gap: var(--spacing-4);
+	min-width: 220px;
+	padding: var(--spacing-8) var(--spacing-12);
+}
+
+.account-menu-identity {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-12);
+	width: 100%;
+	padding-bottom: var(--spacing-8);
+	border-bottom: 1px solid var(--border-hairline);
+}
+
+.account-menu-username {
+	font-family: var(--font-code);
+	font-size: var(--text-body-sm);
+	color: var(--text-muted);
+}
+
+.account-menu-sign-out {
+	width: 100%;
+	padding-top: var(--spacing-4);
+	border-top: 1px solid var(--border-hairline);
+}
+
+.account-password-form {
+	max-width: 480px;
+}
+
+.account-menu-error {
+	display: flex;
+	gap: var(--spacing-8);
+	max-width: 260px;
+	font-size: var(--text-label-sm);
+	line-height: var(--leading-body-sm);
+	color: var(--status-error);
+}
+
+.account-menu-error svg {
+	flex: none;
+	margin-top: 1px;
+}

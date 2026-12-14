@@ -1,0 +1,40 @@
+[data-group] {
+	--latency-ink: var(--text-inverse);
+	--latency-outline: none;
+}
+
+/* Query enrichment runs model calls too, so it shares the violet of the LLM steps as a tinted fill
+with a violet edge, which keeps it apart from them without a new hue. */
+[data-group="query_enrichment"] {
+	--latency-color: var(--latency-query-enrichment);
+	--latency-ink: var(--text-strong);
+	--latency-outline: inset 0 0 0 1.5px var(--accent-brand);
+}
+
+[data-group="embedding"] {
+	--latency-color: var(--latency-embedding);
+}
+
+[data-group="search"] {
+	--latency-color: var(--latency-search);
+}
+
+[data-group="scoring"] {
+	--latency-color: var(--latency-scoring);
+}
+
+[data-group="llm_steps"] {
+	--latency-color: var(--latency-llm-steps);
+}
+
+/* The answer is drawn as an outline, so it reads apart from the filled stages without a sixth hue. */
+[data-group="answer"] {
+	--latency-color: var(--latency-answer);
+	--latency-ink: var(--text-strong);
+	--latency-outline: inset 0 0 0 1.5px var(--text-strong);
+}
+
+[data-group="other"] {
+	--latency-color: var(--latency-other);
+	--latency-ink: var(--text-strong);
+}

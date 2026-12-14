@@ -1,37 +1,49 @@
 [project]
-name = "rag-architectures"
+name = "ragson"
 version = "0.1.0"
-requires-python = ">=3.11"
-dependencies = ["rag-server"]
+requires-python = ">=3.12"
+dependencies = ["ragson-server"]
 
 [tool.uv.workspace]
 members = ["packages/*", "apps/server"]
+# ragson-cli keeps its own lock: fastmcp needs python-dotenv>=1.1 and ragson-sdk[all] pins 1.0.1.
+exclude = ["apps/cli"]
 
 [tool.uv.sources]
-rag-sdk = { workspace = true }
-rag-server = { workspace = true }
+ragson-sdk = { workspace = true }
+ragson-server = { workspace = true }
 
 [dependency-groups]
 dev = [
     "hypothesis>=6.168.5",
-    "okflint>=0.5.0 ; python_version >= '3.12'",
     "pytest>=8.3.0",
     "pytest-asyncio>=1.4.0",
     "pytest-mock>=3.16.0",
     "ruff>=0.9.0",
     "pyright>=1.1.414",
     "import-linter>=2.15",
+    "okflint>=0.5.0",
 ]
 
 [tool.pytest.ini_options]
-testpaths = ["packages/rag-sdk/tests", "apps/server/tests"]
+testpaths = ["packages/sdk/tests", "apps/server/tests"]
 addopts = "--import-mode=importlib"
+# "Testset" starts like a test name: only test_ functions are tests, and classes never are.
+python_functions = ["test_*"]
+python_classes = []
 asyncio_mode = "auto"
 
 [tool.ruff]
-target-version = "py311"
+target-version = "py312"
 line-length = 100
-src = ["packages/rag-sdk/src", "apps/server/src", "packages/rag-sdk/tests", "apps/server/tests"]
+src = [
+    "packages/sdk/src",
+    "apps/server/src",
+    "apps/cli/src",
+    "packages/sdk/tests",
+    "apps/server/tests",
+    "apps/cli/tests",
+]
 
 [tool.ruff.lint]
 select = [
@@ -39,8 +51,9 @@ select = [
     "W",   # pycodestyle warnings
     "F",   # pyflakes: unused imports/variables, undefined names
     "I",   # isort: import ordering
-    "UP",  # pyupgrade: modern syntax for py311
+    "UP",  # pyupgrade: modern syntax for py312
     "B",   # bugbear: common bug patterns
+    "ASYNC", # flake8-async: no blocking call inside a coroutine
     "C4",  # comprehensions: unnecessary list()/len() patterns
     "SIM", # simplify: collapsible if/else, redundant constructs
     "RET", # return: inconsistent/pointless returns
@@ -73,28 +86,36 @@ ban-relative-imports = "all"
     "A002",    # the recording runtime fake mirrors the TracingRuntime `input` kwarg
     "ANN",     # fixtures and fakes stay unannotated
     "FBT",     # test helpers take boolean flags positionally
+    "ASYNC109", # HTTP client fakes mirror the `timeout` argument of httpx
+    "ASYNC110", # tests poll the state that a job shows
 ]
-"apps/server/src/rag_server/okf_check.py" = [
+"apps/server/src/ragson_server/okf_check.py" = [
     "T201", # console command: stdout is its user interface, not application logging
 ]
-"packages/rag-sdk/src/rag_sdk/retrieval/stopwords.py" = [
+"packages/sdk/src/ragson_sdk/retrieval/stopwords.py" = [
     "SIM905", # the stopword lists as split strings read far better than huge list literals
 ]
-"packages/rag-sdk/src/rag_sdk/tracing/*" = [
+"packages/sdk/src/ragson_sdk/tracing/*" = [
     "A002", # `input` mirrors the tracing observation kwarg
 ]
-"packages/rag-sdk/src/rag_sdk/strategies/*" = [
+"packages/sdk/src/ragson_sdk/strategies/*" = [
     "A002", # StrategyRun.stage(input=...) mirrors the tracing runtime kwarg
 ]
-"packages/rag-sdk/src/rag_sdk/strategies/catalog.py" = [
+"packages/sdk/src/ragson_sdk/strategies/catalog.py" = [
     "PLR0911", # one return per strategy in an exhaustive match
 ]
-"apps/server/src/rag_server/application/strategies/factory.py" = [
+"apps/server/src/ragson_server/application/strategies/factory.py" = [
     "PLR0911", # one return per strategy in an exhaustive match
+]
+"apps/server/src/ragson_server/application/providers/role_settings.py" = [
+    "PLR0911", # one return per role in an exhaustive match
+]
+"apps/server/src/ragson_server/application/infrastructure/factory.py" = [
+    "PLR0911", # one return per store type in an exhaustive match
 ]
 
 [tool.ruff.lint.isort]
-known-first-party = ["rag_sdk", "rag_server"]
+known-first-party = ["ragson_sdk", "ragson_server", "ragson_cli"]
 
 [tool.ruff.lint.mccabe]
 max-complexity = 10

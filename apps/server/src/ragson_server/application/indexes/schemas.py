@@ -1,0 +1,93 @@
+import asyncio
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from enum import StrEnum
+
+from pydantic import BaseModel, Field
+
+from ragson_sdk.chunking.schemas import ChunkerName, ChunkingConfig
+from ragson_sdk.core.progress import ProgressUpdate
+from ragson_sdk.core.schemas import FrozenModel
+from ragson_server.application.providers.role_schemas import ProviderSelection
+from ragson_server.infrastructure.app_database.base import AppDatabaseOpener
+from ragson_server.infrastructure.catalogs.schemas import InfrastructureType
+
+
+class IndexStatus(StrEnum):
+    BUILDING = "building"
+    READY = "ready"
+    FAILED = "failed"
+
+
+class IndexBuild(BaseModel):
+    knowledge_base_id: str
+    index_id: str
+    embedding_model: str
+    vector_store_connection_id: str
+    chunking: ChunkingConfig
+    status: IndexStatus = IndexStatus.BUILDING
+    progress: ProgressUpdate | None = None
+    error: str | None = None
+    started_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    finished_at: datetime | None = None
+
+
+class IndexInfo(FrozenModel):
+    knowledge_base_id: str
+    index_id: str
+    is_default: bool
+    status: IndexStatus
+    vector_store_connection_id: str
+    vector_store_name: str
+    vector_store_type: InfrastructureType
+    in_default_vector_store: bool
+    chunker: ChunkerName | None = None
+    chunking: ChunkingConfig | None = None
+    chunks: int = 0
+    average_chunk_characters: float | None = None
+    embedding_model: str | None = None
+    embedding_provider_type: str | None = None
+    last_ingested_at: datetime | None = None
+    progress: ProgressUpdate | None = None
+    error: str | None = None
+    uses_current_embedding_model: bool = False
+
+
+class DefaultIndexLocation(FrozenModel):
+    vector_store_connection_id: str
+    embedding_model: str
+
+
+class DefaultIndexCandidate(DefaultIndexLocation):
+    embedding_provider_type: str
+    is_ready: bool
+    last_ingested_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class DefaultIndexSearch:
+    """Where a search of the default index goes; no embedding when the role default embeds it."""
+
+    vector_store_connection_id: str
+    embedding: ProviderSelection | None
+
+
+class IndexBuildRequest(BaseModel):
+    chunking: ChunkingConfig
+    replace_default: bool = False
+    embedding: ProviderSelection | None = None
+    vector_store_connection_id: str | None = None
+
+
+class IndexBuildSubmission(BaseModel):
+    knowledge_base_id: str
+    index_id: str
+    status: IndexStatus
+    vector_store_connection_id: str
+
+
+@dataclass(frozen=True, slots=True)
+class IndexBuildBatching:
+    open_app_database: AppDatabaseOpener
+    embedding_connection_id: str
+    stop_requested: asyncio.Event

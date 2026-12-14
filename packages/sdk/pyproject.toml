@@ -1,0 +1,105 @@
+[project]
+name = "ragson-sdk"
+version = "0.1.0"
+description = "Interchangeable RAG primitives: retrievers, rerankers, chunkers, stores, models, strategies, evaluation"
+requires-python = ">=3.12"
+dependencies = [
+    "markdown-it-py>=4.0",
+    "pydantic>=2.7",
+    "python-frontmatter>=1.1.0",
+    "pyyaml>=6.0",
+    "structlog>=26.1.0",
+    "typing-extensions>=4.12",
+]
+
+[project.optional-dependencies]
+chroma = [
+    "chromadb>=1.0.0",
+]
+qdrant = [
+    "qdrant-client>=1.19.1",
+]
+pgvector = [
+    "pgvector>=0.5.1",
+    "psycopg[binary]>=3.3.6",
+    "sqlalchemy[asyncio]>=2.1.5",
+]
+pinecone = [
+    "pinecone>=10.0.0",
+]
+weaviate = [
+    "weaviate-client>=4.23.1",
+]
+neo4j = [
+    "neo4j>=5.26.0",
+]
+litellm = [
+    "httpx>=0.28.1",
+    "litellm==1.105.1",
+    "openai>=2.20,<3",
+]
+local-models = [
+    "sentence-transformers>=6.1.0",
+]
+lettucedetect = [
+    "lettucedetect>=0.2.3",
+]
+all = [
+    "ragson-sdk[anydoc,chroma,elasticsearch,falkordb,html,ladybug,lancedb,lettucedetect,litellm,local-models,memgraph,milvus,neo4j,okf-validation,openrouter,opensearch,pgvector,pinecone,pydantic-ai,qdrant,s3-vectors,topic-clustering,vercel-ai-gateway,weaviate]",
+]
+anydoc = [
+    "firecrawl-anydoc==0.2.4",
+]
+html = [
+    "markdownify>=1.2",
+]
+topic-clustering = [
+    "numpy>=2.4",
+    "scikit-learn>=1.9.1,<2",
+]
+okf-validation = [
+    "okf-schema>=0.12.0,<0.13",
+]
+pydantic-ai = [
+    "pydantic-ai-slim==1.107.9",
+]
+openrouter = [
+    "httpx>=0.28.1",
+]
+vercel-ai-gateway = [
+    "httpx>=0.28.1",
+]
+memgraph = [
+    "neo4j>=5.26.0",
+]
+elasticsearch = [
+    "elasticsearch[async]>=9.6.1,<10",
+]
+opensearch = [
+    "opensearch-py[async]>=3.2,<4",
+]
+milvus = [
+    "pymilvus>=3.0.4,<4",
+]
+lancedb = [
+    "lancedb>=0.42.1",
+]
+s3-vectors = [
+    "boto3>=1.43.114",
+]
+falkordb = [
+    "falkordb>=1.8.2,<2",
+]
+ladybug = [
+    "ladybug>=0.23.1,<0.24",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ragson_sdk"]
+
+[tool.uv.sources]
+ragson-sdk = { workspace = true }

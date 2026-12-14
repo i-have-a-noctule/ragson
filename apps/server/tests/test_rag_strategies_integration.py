@@ -8,14 +8,12 @@ synthesis and trace accounting all execute unmocked; only external boundaries
 
 import pytest
 
-from rag_sdk.language_models.schemas import CompletionResult, ToolCall
-from rag_sdk.strategies.schemas import RAGQuery, RAGResult, StrategyName, StrategyParameterSet
-from rag_sdk.testing.language_models import (
+from ragson_sdk.language_models.schemas import CompletionResult, ToolCall
+from ragson_sdk.strategies.schemas import RAGQuery, RAGResult, StrategyName, StrategyParameterSet
+from ragson_sdk.testing.language_models import (
     FAKE_ANSWER,
     FAKE_USAGE,
-    FAKE_VARIANT_TEXTS,
     RELEVANT_VERDICT_COUNT,
-    RERANKER_PROMPT_MARKER,
 )
 from tests.conftest import DEMO_KNOWLEDGE_BASE_ID, TestHarness, build_ingested_harness
 
@@ -29,7 +27,7 @@ def ingested_harness(tmp_path) -> TestHarness:
     return harness
 
 
-def run_strategy(
+async def run_strategy(
     harness: TestHarness,
     strategy_name: StrategyName,
     parameters: dict[str, dict[str, object]] | None = None,
@@ -60,7 +58,7 @@ def run_strategy(
         knowledge_base_ids=(DEMO_KNOWLEDGE_BASE_ID,),
         parameters=StrategyParameterSet.model_validate(parameters or {}),
     )
-    return harness.execute(query)
+    return await harness.execute(query)
 
 
 def trace_steps_by_name(result: RAGResult):
@@ -90,8 +88,8 @@ def assert_answer_cites_first_passage(result: RAGResult) -> None:
     assert result.answer.startswith("Respuesta basada en concepts/")
 
 
-def test_simple_strategy_retrieves_by_vector_and_synthesizes_answer(ingested_harness):
-    result = run_strategy(ingested_harness, "simple")
+async def test_simple_strategy_retrieves_by_vector_and_synthesizes_answer(ingested_harness):
+    result = await run_strategy(ingested_harness, "simple")
 
     assert_common_result_contract(result, "simple")
     assert_answer_cites_first_passage(result)
@@ -101,8 +99,8 @@ def test_simple_strategy_retrieves_by_vector_and_synthesizes_answer(ingested_har
     assert result.token_usage.model_calls == 1
 
 
-def test_hybrid_bm25_strategy_fuses_vector_and_bm25_ranked_lists(ingested_harness):
-    result = run_strategy(ingested_harness, "hybrid_bm25")
+async def test_hybrid_bm25_strategy_fuses_vector_and_bm25_ranked_lists(ingested_harness):
+    result = await run_strategy(ingested_harness, "hybrid_bm25")
 
     assert_common_result_contract(result, "hybrid_bm25")
     assert_answer_cites_first_passage(result)
@@ -131,9 +129,11 @@ def test_hybrid_bm25_strategy_fuses_vector_and_bm25_ranked_lists(ingested_harnes
     assert result.token_usage.model_calls == 1
 
 
-def test_hybrid_bm25_rerank_strategy_reranks_candidates_with_llm(ingested_harness):
+async def test_hybrid_bm25_rerank_strategy_reranks_candidates_with_the_rerank_model(
+    ingested_harness,
+):
     top_k = 3
-    result = run_strategy(
+    result = await run_strategy(
         ingested_harness,
         "hybrid_bm25_rerank",
         parameters={"hybrid_bm25_rerank": {"top_k": top_k}},
@@ -142,38 +142,41 @@ def test_hybrid_bm25_rerank_strategy_reranks_candidates_with_llm(ingested_harnes
     assert_common_result_contract(result, "hybrid_bm25_rerank")
     assert_answer_cites_first_passage(result)
     steps = trace_steps_by_name(result)
-    assert "rerank.llm" in steps
-    assert steps["rerank.llm"].detail["kept"] == len(result.chunks)
+    rerank_step = steps["rerank.cross_encoder"]
+    assert rerank_step.detail["kept"] == len(result.chunks)
     assert len(result.chunks) == top_k
     # The whole candidate pool is scored and exposed; what was kept is its head.
-    scored_candidates = steps["rerank.llm"].detail["scored_candidates"]
-    assert len(scored_candidates) == steps["rerank.llm"].detail["candidates"]
+    scored_candidates = rerank_step.detail["scored_candidates"]
+    assert len(scored_candidates) == rerank_step.detail["candidates"]
     assert len(scored_candidates) > top_k
     assert [candidate["chunk_id"] for candidate in scored_candidates[:top_k]] == [
         chunk.chunk_id for chunk in result.chunks
     ]
-    # LLM scores arrive on the 0-10 scale and are normalized to 0-1.
     assert all(0 < chunk.score <= 1 for chunk in result.chunks)
     assert all(chunk.signals.retrieval_score is not None for chunk in result.chunks)
-    assert steps["rerank.llm"].detail["status"] == "reranked"
+    assert rerank_step.detail["status"] == "reranked"
     scores = [chunk.score for chunk in result.chunks]
     assert scores == sorted(scores, reverse=True)
-    reranker_calls = [
-        messages
-        for messages in ingested_harness.language_model.calls
-        if any(
-            RERANKER_PROMPT_MARKER in (message.content or "")
-            for message in messages
-            if message.role == "user"
-        )
-    ]
-    assert reranker_calls, "the reranker prompt must reach the language model"
-    # The rerank call and the answer call are both accounted to the run's usage.
-    assert result.token_usage.model_calls == 2
+    # Only the answer reaches the language model: the rerank model is not an LLM.
+    assert result.token_usage.model_calls == 1
 
 
-def test_evidence_judge_strategy_attaches_verdicts_from_judge_llm(ingested_harness):
-    result = run_strategy(ingested_harness, "evidence_judge")
+async def test_hybrid_bm25_rerank_strategy_can_rerank_with_the_decision_model(ingested_harness):
+    result = await run_strategy(
+        ingested_harness,
+        "hybrid_bm25_rerank",
+        parameters={"hybrid_bm25_rerank": {"top_k": 3, "reranker": "decision"}},
+    )
+
+    steps = trace_steps_by_name(result)
+    assert steps["rerank.decision"].detail["status"] == "reranked"
+    assert "rerank.cross_encoder" not in steps
+    scores = [chunk.score for chunk in result.chunks]
+    assert scores == sorted(scores, reverse=True)
+
+
+async def test_evidence_judge_strategy_attaches_verdicts_from_judge_llm(ingested_harness):
+    result = await run_strategy(ingested_harness, "evidence_judge")
 
     assert_common_result_contract(result, "evidence_judge")
     assert_answer_cites_first_passage(result)
@@ -199,10 +202,10 @@ def test_evidence_judge_strategy_attaches_verdicts_from_judge_llm(ingested_harne
     assert result.token_usage.model_calls == 2
 
 
-def test_knowledge_graph_strategy_expands_seeds_through_graph_neighborhood(
+async def test_knowledge_graph_strategy_expands_seeds_through_graph_neighborhood(
     ingested_harness,
 ):
-    result = run_strategy(ingested_harness, "knowledge_graph")
+    result = await run_strategy(ingested_harness, "knowledge_graph")
 
     assert_common_result_contract(result, "knowledge_graph")
     assert_answer_cites_first_passage(result)
@@ -222,25 +225,8 @@ def test_knowledge_graph_strategy_expands_seeds_through_graph_neighborhood(
     assert all(isinstance(hop, int) and hop >= 0 for hop in hops)
 
 
-def test_multi_query_strategy_expands_variants_and_fuses_lists(ingested_harness):
-    result = run_strategy(ingested_harness, "multi_query")
-
-    assert_common_result_contract(result, "multi_query")
-    assert_answer_cites_first_passage(result)
-    steps = trace_steps_by_name(result)
-    assert steps["llm.variants"].detail["variants"] == FAKE_VARIANT_TEXTS
-    # Original query plus one retrieval per generated variant.
-    assert "retrieve.vector:0" in steps
-    assert f"retrieve.vector:{len(FAKE_VARIANT_TEXTS)}" in steps
-    for list_index in range(len(FAKE_VARIANT_TEXTS) + 1):
-        detail = steps[f"retrieve.vector:{list_index}"].detail
-        assert len(detail["chunks"]) == detail["retrieved"]
-    assert "fuse.reciprocal_rank_fusion" in steps
-    assert result.token_usage.model_calls == 2
-
-
-def test_agentic_strategy_executes_search_tool_before_answering(ingested_harness):
-    result = run_strategy(ingested_harness, "agentic")
+async def test_agentic_strategy_executes_search_tool_before_answering(ingested_harness):
+    result = await run_strategy(ingested_harness, "agentic")
 
     assert_common_result_contract(result, "agentic")
     steps = trace_steps_by_name(result)

@@ -1,0 +1,53 @@
+from typing import override
+
+from ragson_sdk.reranking.base import Reranker
+from ragson_sdk.strategies.base import RAGStrategy
+from ragson_sdk.strategies.errors import StrategyUnavailableError
+from ragson_sdk.strategies.rag_strategies.hybrid_bm25_rerank import HybridBM25RerankRAGStrategy
+from ragson_sdk.strategies.schemas import HybridBM25RerankParameters, RerankerKind
+from ragson_server.application.strategies.availability import (
+    missing_reranker_reason,
+    reranker_of,
+)
+from ragson_server.application.strategies.builders.base import (
+    StrategyBuildContext,
+    StrategyBuilder,
+    strategy_parameters,
+)
+from ragson_server.application.strategies.schemas import StrategyComponents
+
+
+def chosen_reranker(kind: RerankerKind, components: StrategyComponents) -> Reranker:
+    reranker = reranker_of(kind, components)
+    if reranker is None:
+        raise StrategyUnavailableError(
+            strategy=HybridBM25RerankRAGStrategy.name, reason=missing_reranker_reason(kind)
+        )
+    return reranker
+
+
+class HybridBM25RerankStrategyBuilder(StrategyBuilder):
+    strategy = "hybrid_bm25_rerank"
+
+    @override
+    async def build(self, context: StrategyBuildContext) -> RAGStrategy:
+        parameters = strategy_parameters(context.query, HybridBM25RerankParameters)
+        return HybridBM25RerankRAGStrategy(
+            retriever=context.parts.enriched(
+                context.parts.hybrid_retriever(
+                    parameters=parameters, candidate_count=parameters.rerank_candidate_count
+                ),
+                parameters=parameters,
+                fusion=parameters.rank_fusion_config,
+            ),
+            reranker=chosen_reranker(parameters.reranker, context.parts.components),
+            answer_generator=context.parts.answer_generator(parameters),
+            candidate_count=parameters.rerank_candidate_count,
+            top_k=parameters.top_k,
+            context_selectors=context.parts.context_selectors(parameters),
+            diversifier=context.parts.diversifier(parameters, context.query),
+            search_tool=await context.parts.search_tool(
+                parameters, context.query.knowledge_base_ids
+            ),
+            tracing=context.parts.tracing,
+        )

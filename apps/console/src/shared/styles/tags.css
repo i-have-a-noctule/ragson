@@ -1,0 +1,110 @@
+.tags {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--spacing-4);
+}
+
+.tag {
+	display: inline-block;
+	padding: 0 var(--spacing-8);
+	border-radius: var(--radius-badges);
+	background: var(--surface-card);
+	font-size: var(--text-label);
+	line-height: var(--leading-body-sm);
+	color: var(--text-muted);
+	white-space: nowrap;
+}
+
+.tag-mono {
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
+.tag-warn {
+	background: var(--surface-raised);
+	color: var(--text-strong);
+}
+
+.tag-demo {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-4);
+	background: var(--tint-brand);
+	color: var(--accent-brand);
+}
+
+.disclosure-trigger {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-8);
+	min-height: 32px;
+	padding: var(--spacing-4) var(--spacing-12);
+	margin-left: calc(var(--spacing-12) * -1);
+	border: 0;
+	border-radius: var(--radius-buttons);
+	background: transparent;
+	font: inherit;
+	font-size: var(--text-label);
+	color: var(--text-muted);
+	cursor: pointer;
+	transition: background-color 150ms ease;
+}
+
+.disclosure-trigger::before {
+	content: "+";
+	display: inline-grid;
+	place-items: center;
+	width: 16px;
+	height: 16px;
+	border-radius: var(--radius-round);
+	background: var(--surface-raised);
+	font-size: var(--text-label);
+	line-height: 1;
+}
+
+.disclosure[data-state="open"] .disclosure-trigger::before {
+	content: "−";
+}
+
+.disclosure-trigger:hover {
+	background: var(--surface-card);
+}
+
+.disclosure[data-state="open"] .disclosure-trigger {
+	margin-bottom: var(--spacing-8);
+}
+
+.kv {
+	display: grid;
+	grid-template-columns: max-content minmax(0, 1fr);
+	gap: var(--spacing-4) var(--spacing-16);
+	font-size: var(--text-label);
+}
+
+.kv dt {
+	color: var(--text-muted);
+}
+
+.kv dd {
+	overflow-wrap: anywhere;
+}
+
+.testset-source {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-size: var(--text-label);
+	color: var(--text-muted);
+	white-space: nowrap;
+}
+
+.testset-source svg {
+	width: 14px;
+	height: 14px;
+	flex: none;
+	color: var(--text-subtle);
+}
+
+.testset-source[data-source="generated"] svg {
+	color: var(--accent-brand);
+}

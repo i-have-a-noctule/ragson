@@ -1,6 +1,8 @@
 packages:
-  - apps/web-frontend-ui
+  - apps/console
+  - apps/site
 
 onlyBuiltDependencies:
   - esbuild
   - lightningcss
+  - sharp

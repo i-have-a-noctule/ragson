@@ -1,0 +1,32 @@
+.intro {
+	display: grid;
+	gap: var(--spacing-16);
+}
+
+.composer {
+	display: grid;
+	gap: var(--spacing-8);
+	padding: var(--spacing-24);
+	box-shadow: var(--elevation-card);
+	border-radius: var(--radius-cards);
+	background: var(--surface-nested);
+}
+
+.composer:focus-within {
+	outline: var(--focus-ring);
+	outline-offset: 2px;
+}
+
+.composer-footer {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--spacing-12);
+	padding-top: var(--spacing-12);
+	border-top: 1px solid var(--border-hairline);
+}
+
+#composer-error:empty {
+	display: none;
+}

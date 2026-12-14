@@ -1,0 +1,17 @@
+.git/
+.claude/
+.githooks/
+docs/
+data/
+examples/
+.env
+.env.*
+!.env.example
+**/.venv/
+**/node_modules/
+**/__pycache__/
+**/.pytest_cache/
+**/.ruff_cache/
+**/.import_linter_cache/
+apps/console/dist/
+apps/console/tsconfig.tsbuildinfo

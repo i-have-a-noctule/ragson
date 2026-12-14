@@ -1,0 +1,311 @@
+import {
+	keepPreviousData,
+	queryOptions,
+	useQueries,
+	useQuery,
+} from "@tanstack/react-query";
+
+import type { ProviderSelection } from "@/features/providers";
+import { messageOf } from "@/shared/api/api-error";
+import { api, dataOf } from "@/shared/api/client";
+import { FAST_POLL_INTERVAL_MS } from "@/shared/api/polling";
+import { PREVIEW_DOCUMENTS_PER_PAGE } from "../model/chunking-preview";
+import { holdsSpreadsheetAsset } from "../model/file-routes";
+import { readyIndexCount } from "../model/index-catalog";
+import type {
+	ChunkingConfig,
+	IndexCatalog,
+	IndexInfo,
+} from "../model/knowledge-base-types";
+import { useFileHandling } from "./knowledge-base-draft-queries";
+
+const API_BASE_PATH = "/api";
+
+const encodedPath = (filePath: string) =>
+	filePath.split("/").map(encodeURIComponent).join("/");
+
+/** The original bytes of a published file, for a plain download link. */
+export const knowledgeBaseOriginalUrl = (
+	knowledgeBaseId: string,
+	filePath: string,
+) =>
+	`${API_BASE_PATH}/knowledge-bases/${encodeURIComponent(knowledgeBaseId)}/files/${encodedPath(filePath)}/original`;
+
+/** The original bytes of a file of a draft, for a plain download link. */
+export const draftOriginalUrl = (knowledgeBaseId: string, filePath: string) =>
+	`${API_BASE_PATH}/knowledge-bases/${encodeURIComponent(knowledgeBaseId)}/draft/files/${encodedPath(filePath)}/original`;
+
+export const knowledgeBaseKeys = {
+	all: ["knowledge-bases"] as const,
+	list: () => [...knowledgeBaseKeys.all, "list"] as const,
+	organisers: () => [...knowledgeBaseKeys.all, "organisers"] as const,
+	fileHandling: () => [...knowledgeBaseKeys.all, "file-handling"] as const,
+	chunkers: () => [...knowledgeBaseKeys.all, "chunkers"] as const,
+	draft: (knowledgeBaseId: string) =>
+		[...knowledgeBaseKeys.all, "draft", knowledgeBaseId] as const,
+	draftFile: (knowledgeBaseId: string, filePath: string) =>
+		[...knowledgeBaseKeys.draft(knowledgeBaseId), "file", filePath] as const,
+	files: (knowledgeBaseId: string) =>
+		[...knowledgeBaseKeys.all, "files", knowledgeBaseId] as const,
+	file: (knowledgeBaseId: string, filePath: string) =>
+		[...knowledgeBaseKeys.files(knowledgeBaseId), filePath] as const,
+	status: (knowledgeBaseId: string, embedding: ProviderSelection | null) =>
+		[...knowledgeBaseKeys.all, "status", knowledgeBaseId, embedding] as const,
+	indexes: (knowledgeBaseId: string, embedding: ProviderSelection | null) =>
+		[...knowledgeBaseKeys.all, "indexes", knowledgeBaseId, embedding] as const,
+	indexesOfEveryEmbeddingModel: (knowledgeBaseId: string) =>
+		[
+			...knowledgeBaseKeys.all,
+			"indexes",
+			knowledgeBaseId,
+			"every-embedding-model",
+		] as const,
+	chunkingPreview: (
+		knowledgeBaseId: string,
+		chunking: ChunkingConfig,
+		page: number,
+		embedding: ProviderSelection | null,
+	) =>
+		[
+			...knowledgeBaseKeys.all,
+			"chunking-preview",
+			knowledgeBaseId,
+			chunking,
+			page,
+			embedding,
+		] as const,
+};
+
+const embeddingQuery = (embedding: ProviderSelection | null) =>
+	embedding
+		? {
+				embedding_connection_id: embedding.connection_id,
+				embedding_model: embedding.model,
+			}
+		: {};
+
+export const knowledgeBasesQueryOptions = () =>
+	queryOptions({
+		queryKey: knowledgeBaseKeys.list(),
+		queryFn: async () => dataOf(await api.GET("/knowledge-bases")),
+	});
+
+export const knowledgeBaseFilesQueryOptions = (knowledgeBaseId: string) =>
+	queryOptions({
+		queryKey: knowledgeBaseKeys.files(knowledgeBaseId),
+		queryFn: async () =>
+			dataOf(
+				await api.GET("/knowledge-bases/{knowledge_base_id}/files", {
+					params: { path: { knowledge_base_id: knowledgeBaseId } },
+				}),
+			),
+	});
+
+export const knowledgeBaseFileQueryOptions = (
+	knowledgeBaseId: string,
+	filePath: string,
+) =>
+	queryOptions({
+		queryKey: knowledgeBaseKeys.file(knowledgeBaseId, filePath),
+		queryFn: async () =>
+			dataOf(
+				await api.GET(
+					"/knowledge-bases/{knowledge_base_id}/files/{file_path}",
+					{
+						params: {
+							path: { knowledge_base_id: knowledgeBaseId, file_path: filePath },
+						},
+					},
+				),
+			),
+		retry: false,
+	});
+
+export const knowledgeBaseStatusQueryOptions = (
+	knowledgeBaseId: string,
+	embedding: ProviderSelection | null,
+) =>
+	queryOptions({
+		queryKey: knowledgeBaseKeys.status(knowledgeBaseId, embedding),
+		queryFn: async () =>
+			dataOf(
+				await api.GET("/knowledge-bases/{knowledge_base_id}/status", {
+					params: {
+						path: { knowledge_base_id: knowledgeBaseId },
+						query: embeddingQuery(embedding),
+					},
+				}),
+			),
+	});
+
+export const indexesQueryOptions = (
+	knowledgeBaseId: string,
+	embedding: ProviderSelection | null,
+) =>
+	queryOptions({
+		queryKey: knowledgeBaseKeys.indexes(knowledgeBaseId, embedding),
+		queryFn: async () =>
+			dataOf(
+				await api.GET("/knowledge-bases/{knowledge_base_id}/indexes", {
+					params: {
+						path: { knowledge_base_id: knowledgeBaseId },
+						query: embeddingQuery(embedding),
+					},
+				}),
+			),
+		refetchInterval: (query) =>
+			query.state.data?.some((index) => index.status === "building")
+				? FAST_POLL_INTERVAL_MS
+				: false,
+	});
+
+/** Every index of a knowledge base, with the embedding model each one was built with. */
+export const indexesOfEveryEmbeddingModelQueryOptions = (
+	knowledgeBaseId: string,
+) =>
+	queryOptions({
+		queryKey: knowledgeBaseKeys.indexesOfEveryEmbeddingModel(knowledgeBaseId),
+		queryFn: async () =>
+			dataOf(
+				await api.GET("/knowledge-bases/{knowledge_base_id}/indexes", {
+					params: {
+						path: { knowledge_base_id: knowledgeBaseId },
+						query: { every_embedding_model: true },
+					},
+				}),
+			),
+		refetchInterval: (query) =>
+			query.state.data?.some((index) => index.status === "building")
+				? FAST_POLL_INTERVAL_MS
+				: false,
+	});
+
+/** The ready indexes of each knowledge base, over every embedding model; a failed load has no count. */
+export function useReadyIndexCounts(
+	knowledgeBaseIds: readonly string[],
+): ReadonlyMap<string, number> {
+	return useQueries({
+		queries: knowledgeBaseIds.map((knowledgeBaseId) =>
+			indexesOfEveryEmbeddingModelQueryOptions(knowledgeBaseId),
+		),
+		combine: (results) =>
+			new Map(
+				results.flatMap((result, position) =>
+					result.data
+						? [[knowledgeBaseIds[position], readyIndexCount(result.data)]]
+						: [],
+				),
+			),
+	});
+}
+
+export const chunkingPreviewQueryOptions = (
+	knowledgeBaseId: string,
+	chunking: ChunkingConfig,
+	page: number,
+	embedding: ProviderSelection | null,
+) =>
+	queryOptions({
+		queryKey: knowledgeBaseKeys.chunkingPreview(
+			knowledgeBaseId,
+			chunking,
+			page,
+			embedding,
+		),
+		queryFn: async () =>
+			dataOf(
+				await api.POST(
+					"/knowledge-bases/{knowledge_base_id}/chunking-preview",
+					{
+						params: { path: { knowledge_base_id: knowledgeBaseId } },
+						body: {
+							chunking,
+							page,
+							documents_per_page: PREVIEW_DOCUMENTS_PER_PAGE,
+							embedding,
+						},
+					},
+				),
+			),
+		placeholderData: keepPreviousData,
+		retry: false,
+	});
+
+export function useKnowledgeBases() {
+	return useQuery(knowledgeBasesQueryOptions());
+}
+
+export function useKnowledgeBaseFiles(knowledgeBaseId: string) {
+	return useQuery(knowledgeBaseFilesQueryOptions(knowledgeBaseId));
+}
+
+/** Whether the knowledge base holds a spreadsheet, so its indexes choose a table strategy. */
+export function useHoldsSpreadsheet(knowledgeBaseId: string): boolean {
+	const files = useKnowledgeBaseFiles(knowledgeBaseId);
+	const fileHandling = useFileHandling();
+	return holdsSpreadsheetAsset(
+		files.data ?? [],
+		fileHandling.data?.routes ?? [],
+	);
+}
+
+export function useKnowledgeBaseFile(
+	knowledgeBaseId: string,
+	filePath: string | null,
+) {
+	return useQuery({
+		...knowledgeBaseFileQueryOptions(knowledgeBaseId, filePath ?? ""),
+		enabled: filePath !== null,
+	});
+}
+
+export function useKnowledgeBaseStatus(
+	knowledgeBaseId: string,
+	embedding: ProviderSelection | null,
+) {
+	return useQuery(knowledgeBaseStatusQueryOptions(knowledgeBaseId, embedding));
+}
+
+export function useIndexCatalog(knowledgeBaseIds: string[] | undefined): {
+	catalog: IndexCatalog;
+	isLoaded: boolean;
+} {
+	const ids = knowledgeBaseIds ?? [];
+	return useQueries({
+		queries: ids.map((knowledgeBaseId) =>
+			indexesOfEveryEmbeddingModelQueryOptions(knowledgeBaseId),
+		),
+		combine: (results) => {
+			const indexesByKnowledgeBase = new Map<string, IndexInfo[]>();
+			const loadErrorsByKnowledgeBase = new Map<string, string>();
+			results.forEach((result, position) => {
+				const knowledgeBaseId = ids[position];
+				if (result.data)
+					indexesByKnowledgeBase.set(knowledgeBaseId, result.data);
+				else if (result.isError) {
+					loadErrorsByKnowledgeBase.set(
+						knowledgeBaseId,
+						messageOf(result.error, "Could not load indexes."),
+					);
+				}
+			});
+			return {
+				catalog: {
+					knowledgeBaseIds: ids,
+					indexesByKnowledgeBase,
+					loadErrorsByKnowledgeBase,
+				},
+				isLoaded:
+					knowledgeBaseIds !== undefined &&
+					results.every((result) => !result.isPending),
+			};
+		},
+	});
+}
+
+export const chunkerCatalogQueryOptions = () =>
+	queryOptions({
+		queryKey: knowledgeBaseKeys.chunkers(),
+		queryFn: async () => dataOf(await api.GET("/knowledge-bases/chunkers")),
+		staleTime: Number.POSITIVE_INFINITY,
+	});

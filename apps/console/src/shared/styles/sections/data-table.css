@@ -1,0 +1,379 @@
+/*
+ * The official table (shared/ui/DataTable, DESIGN.md section 7 "Data table"). One data canvas: a
+ * toolbar that turns Graphite into the selection bar, a sticky header, hairline rows, a Carbon
+ * hover and the Graphite selected row. Nothing inside it gets a second frame.
+ */
+.data-table {
+	overflow: hidden;
+	border-radius: var(--radius-cards);
+	background: var(--surface-card);
+	box-shadow: var(--elevation-card);
+}
+
+/* On a dashboard grid the table is a full-width instrument, never a canvas inside a panel. */
+.mc-grid > .data-table {
+	grid-column: 1 / -1;
+}
+
+.data-table-bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-8) var(--spacing-12);
+	min-height: 60px;
+	padding: var(--spacing-12) var(--spacing-16) var(--spacing-12)
+		var(--spacing-20);
+	border-bottom: 1px solid var(--border-hairline);
+	font-size: var(--text-label-sm);
+	color: var(--text-subtle);
+	transition: background-color 150ms ease;
+}
+
+.data-table-bar[data-selecting] {
+	background: var(--surface-raised);
+}
+
+.data-table-summary {
+	margin-left: auto;
+	white-space: nowrap;
+}
+
+.data-table-selected {
+	margin-right: auto;
+	font-size: var(--text-label);
+	font-weight: var(--font-weight-medium);
+	color: var(--text-strong);
+}
+
+.data-table-bar-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-8);
+}
+
+/* Data-sized lists cap their height and scroll in place (project-architecture rule 19). */
+.data-table-scroll {
+	position: relative;
+	max-height: 560px;
+	overflow: auto;
+}
+
+.data-table table {
+	width: 100%;
+	min-width: 720px;
+	border-collapse: separate;
+	border-spacing: 0;
+	font-size: var(--text-label);
+}
+
+.data-table th,
+.data-table td {
+	padding: 10px var(--spacing-12);
+	text-align: left;
+	vertical-align: middle;
+	border-bottom: 1px solid var(--border-hairline);
+}
+
+.data-table tr > :first-child {
+	padding-left: var(--spacing-20);
+}
+
+.data-table tr > :last-child {
+	padding-right: var(--spacing-16);
+}
+
+.data-table :is(th, td)[data-align="end"] {
+	text-align: right;
+}
+
+.data-table thead th {
+	position: sticky;
+	top: 0;
+	z-index: 2;
+	background: var(--surface-card);
+	font-size: var(--text-caption);
+	font-weight: var(--font-weight-medium);
+	line-height: 1.31;
+	letter-spacing: 0.023em;
+	text-transform: uppercase;
+	white-space: nowrap;
+	color: var(--text-subtle);
+}
+
+.data-table tbody tr > * {
+	transition: background-color 150ms ease;
+}
+
+.data-table tbody tr:not(.data-table-state-row):hover > * {
+	background: var(--surface-nested);
+}
+
+.data-table tbody tr[aria-selected="true"] > * {
+	background: var(--surface-raised);
+}
+
+.data-table tbody tr:last-child > * {
+	border-bottom: 0;
+}
+
+.data-table-state-row > td {
+	padding: 0;
+}
+
+.data-table-state-row > td > .alert {
+	margin: var(--spacing-16);
+}
+
+.data-table .th-label,
+.data-table-sort {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.data-table .th-label svg,
+.data-table-sort svg {
+	width: 13px;
+	height: 13px;
+	color: var(--text-subtle);
+}
+
+.data-table-sort {
+	margin: -6px -8px;
+	padding: 6px 8px;
+	border: 0;
+	border-radius: var(--radius-badges);
+	background: none;
+	font: inherit;
+	letter-spacing: inherit;
+	text-transform: inherit;
+	color: inherit;
+	cursor: pointer;
+	transition: background-color 150ms ease;
+}
+
+.data-table-sort:hover {
+	background: var(--surface-raised);
+	color: var(--text-body);
+}
+
+.data-table-sort:focus-visible {
+	outline: var(--focus-ring);
+	outline-offset: 0;
+}
+
+/* The arrow shows on hover, and stays violet on the sorted column. */
+.data-table-sort .data-table-sort-arrow {
+	opacity: 0;
+}
+
+.data-table-sort:hover .data-table-sort-arrow {
+	opacity: 0.6;
+}
+
+[aria-sort] > .data-table-sort {
+	color: var(--text-strong);
+}
+
+[aria-sort] > .data-table-sort .data-table-sort-arrow {
+	opacity: 1;
+	color: var(--accent-brand);
+}
+
+.data-table-select {
+	width: 1%;
+}
+
+.data-table .data-table-select {
+	padding-right: 0;
+}
+
+.data-table-check {
+	justify-content: center;
+	width: 32px;
+	min-height: 32px;
+	padding: 0;
+}
+
+.check-row:has(input:indeterminate) .check-box {
+	border-color: var(--accent-brand);
+	background: var(--tint-brand);
+}
+
+.check-dash {
+	width: 8px;
+	height: 2px;
+	border-radius: var(--radius-round);
+	background: var(--accent-brand);
+}
+
+.data-table-actions {
+	width: 1%;
+	white-space: nowrap;
+	text-align: right;
+}
+
+.data-table td.data-table-actions > * {
+	vertical-align: middle;
+}
+
+.data-table-row-actions {
+	display: inline-flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: var(--spacing-4);
+}
+
+/* Cell content: the name names the row, the meta line under it is quieter. */
+.data-table-name {
+	min-width: 240px;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-8);
+	font-size: var(--text-body-sm);
+	color: var(--text-strong);
+}
+
+.data-table-meta {
+	margin-top: 2px;
+	overflow: hidden;
+	max-width: 64ch;
+	font-size: var(--text-label-sm);
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	color: var(--text-subtle);
+}
+
+.data-table-number {
+	font-family: var(--font-code);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+	color: var(--text-body);
+}
+
+.data-table-muted {
+	white-space: nowrap;
+	color: var(--text-muted);
+}
+
+.data-table-link {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-4);
+	border-radius: var(--radius-badges);
+	color: var(--text-strong);
+	text-decoration: underline;
+	text-decoration-color: transparent;
+	text-underline-offset: 3px;
+	transition: text-decoration-color 150ms ease;
+}
+
+.data-table-link:hover {
+	text-decoration-color: currentColor;
+}
+
+.data-table-link:focus-visible {
+	outline: var(--focus-ring);
+	outline-offset: 2px;
+}
+
+.data-table-link svg {
+	width: 14px;
+	height: 14px;
+	color: var(--text-subtle);
+}
+
+.data-table-meter {
+	display: inline-flex;
+	min-width: 140px;
+	align-items: center;
+	justify-content: flex-end;
+	gap: var(--spacing-8);
+	white-space: nowrap;
+}
+
+.data-table-meter .meter {
+	flex: none;
+	width: 56px;
+}
+
+.data-table-progress,
+.data-table-problems {
+	display: grid;
+	gap: var(--spacing-8);
+	min-width: 260px;
+}
+
+/* Filters in a data table toolbar (Experiments, Testsets): selects that narrow the rows. */
+.table-filters {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-8) var(--spacing-12);
+}
+
+.table-filter-trigger {
+	width: auto;
+	min-width: 220px;
+	min-height: 36px;
+	padding: var(--spacing-4) var(--spacing-12);
+}
+
+.table-filter-trigger .select-trigger-value {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-8);
+}
+
+.table-filter-trigger .lucide {
+	flex: none;
+	color: var(--text-subtle);
+}
+
+/* A fill column takes the width the others leave; its text cuts with an ellipsis instead of widening the table. */
+.data-table :is(th, td)[data-fill] {
+	width: 100%;
+	min-width: 220px;
+	max-width: 0;
+}
+
+.data-table td[data-fill] .data-table-name {
+	min-width: 0;
+	flex-wrap: nowrap;
+}
+
+.data-table td[data-fill] .data-table-link {
+	min-width: 0;
+	max-width: 100%;
+}
+
+.data-table td[data-fill] .data-table-link-text,
+.data-table td[data-fill] .data-table-meta {
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+/* The row actions stay at the right edge when the table scrolls sideways, so they never hide off screen. */
+.data-table-scroll {
+	container-type: scroll-state;
+}
+
+.data-table :is(th, td).data-table-actions {
+	position: sticky;
+	right: 0;
+	z-index: 1;
+	background: var(--surface-card);
+}
+
+.data-table thead th.data-table-actions {
+	z-index: 3;
+}
+
+@container scroll-state(scrollable: right) {
+	.data-table :is(th, td).data-table-actions {
+		box-shadow: inset 1px 0 0 var(--border-hairline);
+	}
+}
