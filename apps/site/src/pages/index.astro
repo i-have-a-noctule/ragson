@@ -13,7 +13,7 @@
  */
 import Icon from "../components/Icon.astro";
 import Logo from "../components/Logo.astro";
-import { AGENT_PAIRS, MCP_HOSTS, MCP_PORT, setupHtml } from "../data/agent-pairs";
+import { MCP_HOSTS, MCP_PORT, setupHtml } from "../data/agent-pairs";
 import { type LogoKey, PROVIDERS, STORES } from "../data/logos";
 import type { IconName } from "../icons/icon-drawings";
 import "../styles/landing.css";
@@ -357,7 +357,7 @@ const SAMPLE_METRICS: readonly { name: string; value: string }[] = [
 				</nav>
 				<div class="stack-band" data-marquee>
 					<div class="stack-head wrap">
-						<p class="stack-label">Works with the providers, stores and coding agents you already use<span class="stack-count">{PROVIDER_VENDORS} model providers · {STORES.length} stores · {AGENT_PAIRS.length} coding agents</span></p>
+						<p class="stack-label">Works with the providers, stores and coding agents you already use</p>
 						<button class="btn btn-quiet btn-sm marquee-toggle" type="button" data-marquee-toggle hidden>
 							<span data-marquee-icon="pause"><Icon name="pause" /></span><span data-marquee-icon="play" hidden><Icon name="play" /></span><span data-marquee-label>Pause</span>
 						</button>

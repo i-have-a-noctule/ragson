@@ -2063,13 +2063,6 @@ pre,
 	margin: 0 auto 20px;
 }
 
-.stack-count {
-	color: var(--text-muted);
-	font-family: var(--font-code);
-	text-transform: none;
-	letter-spacing: 0;
-}
-
 /* The rows keep to the content width of the page, like the label above them. */
 .marquee {
 	--marquee-time: 80s;
