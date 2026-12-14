@@ -32,6 +32,7 @@ from ragson_sdk.core.schemas import (
     FrozenModel,
     JsonObject,
     LatencyComponent,
+    ModelUsage,
     TokenUsage,
 )
 from ragson_sdk.fusion.schemas import (
@@ -935,11 +936,18 @@ AuditStageKind = Literal[
 AuditDropReason = Literal["cut_by_top_k", "below_minimum_score", "judged_irrelevant", "same_parent"]
 
 
+class AuditInputRank(FrozenModel):
+    step: str
+    rank: int = Field(ge=1)
+
+
 class AuditPassage(FrozenModel):
     chunk_id: str
     concept_path: str
     rank: int = Field(ge=1)
     previous_rank: int | None = None
+    # The rank the passage had in each list that a fusion merged.
+    input_ranks: tuple[AuditInputRank, ...] = ()
     score: float | None = None
     kept: bool
     text: str
@@ -957,6 +965,11 @@ class AuditStage(FrozenModel):
     kind: AuditStageKind
     step: str
     latency_ms: float | None = None
+    # Stages of one parallel group ran at the same time; the stage after them merges them.
+    parallel_group: int | None = None
+    model: str | None = None
+    usage: ModelUsage | None = None
+    input_queries: tuple[str, ...] = ()
     search_queries: tuple[str, ...] = ()
     root_folders: tuple[str, ...] = ()
     passages: tuple[AuditPassage, ...] = ()
@@ -964,6 +977,7 @@ class AuditStage(FrozenModel):
     prompt: SentPrompt | None = None
     tool_arguments: JsonObject | None = None
     answer: str | None = None
+    cited_chunk_ids: tuple[str, ...] = ()
     note: str | None = None
 
 

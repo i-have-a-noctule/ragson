@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 
 import pytest
 
+from ragson_sdk.answering.citations import strip_citations
 from ragson_sdk.chunks.schemas import AgentToolName, ChunkSignals, RetrievedChunk
 from ragson_sdk.evaluation.agreement import cross_strategy_agreement
 from ragson_sdk.evaluation.base import Metric
@@ -32,7 +33,6 @@ from ragson_sdk.evaluation.schemas import (
     EvaluationCase,
     EvaluationEvidence,
 )
-from ragson_sdk.evaluation.text_analysis import strip_citations
 from ragson_sdk.strategies.schemas import RAGResult, StrategyName, TokenUsage, TraceStep
 
 PTO_POLICY_TEXT = (

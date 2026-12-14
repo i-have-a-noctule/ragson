@@ -74,6 +74,7 @@ class EnrichmentStep(FrozenModel):
     technique: EnrichmentTechnique
     search_queries: tuple[str, ...]
     root_folders: tuple[str, ...] = ()
+    model: str | None = None
     usage: ModelUsage = ModelUsage()
     latency_ms: float = Field(ge=0)
 

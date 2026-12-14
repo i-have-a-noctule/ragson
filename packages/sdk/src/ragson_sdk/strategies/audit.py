@@ -1,21 +1,23 @@
 from collections.abc import Mapping, Sequence
 
+from ragson_sdk.answering.citations import extract_cited_paths
 from ragson_sdk.answering.schemas import SentPrompt
 from ragson_sdk.chunks.schemas import RetrievedChunk
-from ragson_sdk.query_enrichment.schemas import EnrichmentOutcome
+from ragson_sdk.core.schemas import ModelUsage
+from ragson_sdk.query_enrichment.schemas import EnrichmentOutcome, EnrichmentTechnique
 from ragson_sdk.selection.schemas import ContextSelectorName, SelectionResult
 from ragson_sdk.strategies.schemas import (
     AUDIT_TEXT_CHARACTERS,
     MAXIMUM_AUDIT_PASSAGES,
     AuditDrop,
     AuditDropReason,
+    AuditInputRank,
     AuditPassage,
     AuditStage,
     ContextSelection,
 )
 
 QUERY_AUDIT_STEP = "query"
-ENRICHMENT_AUDIT_STEP = "query.enrichment"
 ROUTE_WIDENED_NOTE = "No passage matched the routed folders, so the search covered every folder."
 JUDGED_IRRELEVANT: AuditDropReason = "judged_irrelevant"
 DROP_REASONS_BY_SELECTOR: Mapping[ContextSelectorName, AuditDropReason] = {
@@ -33,6 +35,7 @@ def audit_passages(
     *,
     kept_chunk_ids: frozenset[str],
     previous_ranks: Mapping[str, int],
+    input_ranks: Sequence[tuple[str, Mapping[str, int]]] = (),
 ) -> tuple[AuditPassage, ...]:
     return tuple(
         AuditPassage(
@@ -40,6 +43,11 @@ def audit_passages(
             concept_path=chunk.concept_path,
             rank=rank,
             previous_rank=previous_ranks.get(chunk.chunk_id),
+            input_ranks=tuple(
+                AuditInputRank(step=step, rank=ranks[chunk.chunk_id])
+                for step, ranks in input_ranks
+                if chunk.chunk_id in ranks
+            ),
             score=chunk.score,
             kept=chunk.chunk_id in kept_chunk_ids,
             text=chunk.text[:AUDIT_TEXT_CHARACTERS],
@@ -56,15 +64,30 @@ def query_stage(question: str) -> AuditStage:
     return AuditStage(kind="query", step=QUERY_AUDIT_STEP, search_queries=(question,))
 
 
-def enrichment_stage(outcome: EnrichmentOutcome, *, route_widened: bool) -> AuditStage:
-    return AuditStage(
-        kind="query",
-        step=ENRICHMENT_AUDIT_STEP,
-        latency_ms=sum(step.latency_ms for step in outcome.steps),
-        search_queries=outcome.plan.search_queries,
-        root_folders=outcome.plan.root_folders,
-        note=ROUTE_WIDENED_NOTE if route_widened else None,
-    )
+def enrichment_stages(outcome: EnrichmentOutcome, *, route_widened: bool) -> tuple[AuditStage, ...]:
+    """One stage per technique: each one reads the search queries of the technique before it."""
+    stages: list[AuditStage] = []
+    input_queries = (outcome.plan.question,)
+    for step in outcome.steps:
+        stages.append(
+            AuditStage(
+                kind="query",
+                step=f"enrich.{step.technique}",
+                latency_ms=step.latency_ms,
+                model=step.model,
+                usage=_used(step.usage),
+                input_queries=input_queries,
+                search_queries=step.search_queries,
+                root_folders=step.root_folders,
+                note=(
+                    ROUTE_WIDENED_NOTE
+                    if route_widened and step.technique is EnrichmentTechnique.ROUTING
+                    else None
+                ),
+            )
+        )
+        input_queries = step.search_queries
+    return tuple(stages)
 
 
 def selection_drops(selection: ContextSelection) -> tuple[AuditDrop, ...]:
@@ -80,8 +103,36 @@ def prompt_stage(sent_prompt: SentPrompt) -> AuditStage:
     return AuditStage(kind="prompt", step=sent_prompt.prompt_name, prompt=sent_prompt)
 
 
-def answer_stage(step: str, answer: str, *, latency_ms: float | None) -> AuditStage:
-    return AuditStage(kind="answer", step=step, latency_ms=latency_ms, answer=answer)
+def answer_stage(
+    step: str,
+    answer: str,
+    *,
+    latency_ms: float | None,
+    evidence: Sequence[RetrievedChunk],
+    model: str | None = None,
+    usage: ModelUsage | None = None,
+) -> AuditStage:
+    return AuditStage(
+        kind="answer",
+        step=step,
+        latency_ms=latency_ms,
+        model=model,
+        usage=_used(usage),
+        answer=answer,
+        cited_chunk_ids=cited_chunk_ids(answer, evidence),
+    )
+
+
+def cited_chunk_ids(answer: str, evidence: Sequence[RetrievedChunk]) -> tuple[str, ...]:
+    """The evidence whose path the answer cites, in the order of the evidence."""
+    cited_paths = frozenset(extract_cited_paths(answer))
+    return tuple(
+        dict.fromkeys(chunk.chunk_id for chunk in evidence if chunk.concept_path in cited_paths)
+    )
+
+
+def _used(usage: ModelUsage | None) -> ModelUsage | None:
+    return usage if usage is not None and (usage.calls or usage.used_tokens) else None
 
 
 def _selector_drops(selection_result: SelectionResult) -> tuple[AuditDrop, ...]:

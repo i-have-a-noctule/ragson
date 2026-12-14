@@ -60,7 +60,7 @@ export function ScoringFields({
 			<fieldset className="field">
 				<legend className="field-label">
 					<ScaleIcon className="field-label-icon" aria-hidden="true" />
-					Evaluators
+					Other evaluators
 				</legend>
 				<p className="hint">
 					Each evaluator scores every answer with one decision call. Its scores

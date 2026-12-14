@@ -19,7 +19,7 @@ from ragson_sdk.retrieval.schemas import (
 from ragson_sdk.strategies.audit import (
     audit_passages,
     chunk_ids_of,
-    enrichment_stage,
+    enrichment_stages,
     query_stage,
     ranks_of,
 )
@@ -63,6 +63,8 @@ class StrategyRun:
         self._enrichment: EnrichmentSummary | None = None
         self._audit: list[AuditStage] = []
         self._ranks_before: dict[str, int] = {}
+        self._fusion_inputs: list[tuple[str, dict[str, int]]] = []
+        self._parallel_groups = 0
         self._fallbacks: list[str] = []
 
     @contextmanager
@@ -104,6 +106,7 @@ class StrategyRun:
 
     def record_retrieval(self, result: RetrievalResult) -> None:
         self._ranks_before = {}
+        self._fusion_inputs = []
         match result.details:
             case EnrichmentDetails():
                 self._record_enriched_search(result.details, result)
@@ -116,7 +119,9 @@ class StrategyRun:
                     "retrieve.vector", result.top_k, result.chunks, latency_ms=result.latency_ms
                 )
                 self._move_mark_past(result.latency_ms)
-                self.audit_ranked_stage("retrieve", result.candidates, kept=result.chunks)
+                self.audit_ranked_stage(
+                    "retrieve", result.candidates, kept=result.chunks, usage=result.usage
+                )
         self.add_usage(result.usage)
 
     def record_reranking(
@@ -142,7 +147,14 @@ class StrategyRun:
             },
             latency_ms=latency_ms,
         )
-        self.audit_ranked_stage("rerank", result.candidates, kept=selected, note=result.error)
+        self.audit_ranked_stage(
+            "rerank",
+            result.candidates,
+            kept=selected,
+            note=result.error,
+            model=result.model,
+            usage=result.usage,
+        )
         self.add_usage(result.usage)
         if result.status is RerankStatus.FALLBACK:
             self._fallbacks.append(f"{step_name}: {result.error}")
@@ -183,7 +195,7 @@ class StrategyRun:
             )
             self.add_usage(enrichment_step.usage)
         self._enrichment = EnrichmentSummary.of(outcome, route_widened=route_widened)
-        self._audit.append(enrichment_stage(outcome, route_widened=route_widened))
+        self._audit.extend(enrichment_stages(outcome, route_widened=route_widened))
 
     @property
     def enrichment(self) -> EnrichmentSummary | None:
@@ -247,6 +259,7 @@ class StrategyRun:
             self._append_measured_step(step_name, detail, latency_ms=latency_ms)
 
     def _record_fusion(self, details: FusionDetails, result: RetrievalResult) -> None:
+        self._parallel_groups += 1
         for ranked_list in details.ranked_lists:
             self._record_ranked_list(
                 f"retrieve.{ranked_list.label}",
@@ -263,6 +276,7 @@ class StrategyRun:
             self._record_single_search(details, result)
             return
         query_bases = details.query_bases or (None,) * len(details.fusion.ranked_lists)
+        self._parallel_groups += 1
         for list_index, (ranked_list, query_base) in enumerate(
             zip(details.fusion.ranked_lists, query_bases, strict=True)
         ):
@@ -351,7 +365,9 @@ class StrategyRun:
             },
             latency_ms=details.latency_ms,
         )
-        self.audit_ranked_stage("fuse", result.candidates, kept=fused)
+        self.audit_ranked_stage(
+            "fuse", result.candidates, kept=fused, input_ranks=tuple(self._fusion_inputs)
+        )
 
     def _record_graph_expansion(
         self, details: GraphExpansionDetails, result: RetrievalResult
@@ -395,16 +411,24 @@ class StrategyRun:
         dropped: tuple[AuditDrop, ...] = (),
         search_queries: tuple[str, ...] = (),
         note: str | None = None,
+        model: str | None = None,
+        usage: ModelUsage | None = None,
+        input_ranks: tuple[tuple[str, dict[str, int]], ...] = (),
     ) -> None:
         """Audits the trace step just recorded; its ranks become the previous ranks of the next."""
         passages = audit_passages(
-            chunks, kept_chunk_ids=chunk_ids_of(kept), previous_ranks=self._ranks_before
+            chunks,
+            kept_chunk_ids=chunk_ids_of(kept),
+            previous_ranks=self._ranks_before,
+            input_ranks=input_ranks,
         )
         self._audit.append(
             AuditStage(
                 kind=kind,
                 step=self._steps[-1].step,
                 latency_ms=self.last_step_latency_ms,
+                model=model,
+                usage=usage if usage is not None and (usage.calls or usage.used_tokens) else None,
                 search_queries=search_queries,
                 passages=passages,
                 dropped=dropped,
@@ -420,14 +444,17 @@ class StrategyRun:
         fused: Sequence[RetrievedChunk],
         search_queries: tuple[str, ...] = (),
     ) -> None:
+        """Audits one list of a fusion; the lists of one fusion share a parallel group."""
+        passages = audit_passages(chunks, kept_chunk_ids=chunk_ids_of(fused), previous_ranks={})
+        step = self._steps[-1].step
         self._audit.append(
             AuditStage(
                 kind="retrieve",
-                step=self._steps[-1].step,
+                step=step,
                 latency_ms=self.last_step_latency_ms,
+                parallel_group=self._parallel_groups,
                 search_queries=search_queries,
-                passages=audit_passages(
-                    chunks, kept_chunk_ids=chunk_ids_of(fused), previous_ranks={}
-                ),
+                passages=passages,
             )
         )
+        self._fusion_inputs.append((step, ranks_of(passages)))

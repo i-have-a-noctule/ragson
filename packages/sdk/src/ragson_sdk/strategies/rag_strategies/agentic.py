@@ -163,7 +163,14 @@ class AgenticRAGStrategy(RAGStrategy):
             stage.detail(
                 {"stop_reason": outcome.stop_reason, "touched": len(toolbox.touched_chunks)}
             )
-        run.audit_stage(answer_stage(AGENT_DONE_STEP_NAME, outcome.answer, latency_ms=None))
+        run.audit_stage(
+            answer_stage(
+                AGENT_DONE_STEP_NAME,
+                outcome.answer,
+                latency_ms=None,
+                evidence=toolbox.touched_chunks,
+            )
+        )
         found_by_search = [
             chunk for chunk in toolbox.touched_chunks if chunk.signals.found_by == SEARCH_TOOL_NAME
         ]

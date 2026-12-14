@@ -26,6 +26,13 @@ async def answer_with(
     if answer.sent_prompt is not None:
         run.audit_stage(prompt_stage(answer.sent_prompt))
     run.audit_stage(
-        answer_stage(ANSWER_STEP_NAME, answer.text, latency_ms=run.last_step_latency_ms)
+        answer_stage(
+            ANSWER_STEP_NAME,
+            answer.text,
+            latency_ms=run.last_step_latency_ms,
+            evidence=selected_chunks,
+            model=answer_generator.model_name,
+            usage=answer.usage,
+        )
     )
     return StrategyOutcome(answer=answer.text, chunks=selected_chunks, refused=not selected_chunks)
