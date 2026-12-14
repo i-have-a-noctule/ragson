@@ -39,6 +39,7 @@ async def bootstrap_knowledge_bases(
     tables: KnowledgeBaseTables,
     default_indexes: DefaultIndexes,
     vector_store_targets: Sequence[VectorStoreTarget],
+    unreachable_vector_store_connection_ids: frozenset[str] = frozenset(),
     rebuild_knowledge_base_ids: frozenset[str] = frozenset(),
     stop_requested: asyncio.Event | None = None,
 ) -> BootstrapSummary:
@@ -62,8 +63,12 @@ async def bootstrap_knowledge_bases(
                 pipeline, knowledge_base_id, tables, stop_requested
             )
             continue
-        if await _default_index_lives_elsewhere(
-            pipeline, knowledge_base_id, default_indexes, vector_store_targets
+        if await _skips_sync(
+            pipeline,
+            knowledge_base_id,
+            default_indexes,
+            vector_store_targets,
+            unreachable_vector_store_connection_ids,
         ):
             continue
         outcomes[knowledge_base_id] = await _sync_knowledge_base(
@@ -100,11 +105,14 @@ def _knowledge_bases_with_outcome(
 
 
 # The default index belongs to the knowledge base, so a new role model or store never re-embeds it.
-async def _default_index_lives_elsewhere(
+# A default the sync cannot see (a stopped store) may still exist, so the sync waits for the next
+# boot instead of building a second default in the active store.
+async def _skips_sync(
     pipeline: IngestionPipeline,
     knowledge_base_id: str,
     default_indexes: DefaultIndexes,
     vector_store_targets: Sequence[VectorStoreTarget],
+    unreachable_vector_store_connection_ids: frozenset[str],
 ) -> bool:
     try:
         default_index = await default_indexes.chosen(
@@ -118,7 +126,19 @@ async def _default_index_lives_elsewhere(
             knowledge_base_id=knowledge_base_id,
             error=str(error),
         )
-        return False
+        # With only the sync's own store, it writes there as before; with another store in play,
+        # the default it could not read may live in that store.
+        return any(
+            target.connection_id != pipeline.vector_store_connection_id
+            for target in vector_store_targets
+        )
+    if default_index is None and unreachable_vector_store_connection_ids:
+        logger.warning(
+            "bootstrap_knowledge_base_waits_for_store",
+            knowledge_base_id=knowledge_base_id,
+            unreachable_vector_store_connection_ids=sorted(unreachable_vector_store_connection_ids),
+        )
+        return True
     lives_elsewhere = default_index is not None and (
         default_index.embedding_model != pipeline.embedding_model_name
         or default_index.vector_store_connection_id != pipeline.vector_store_connection_id

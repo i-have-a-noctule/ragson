@@ -152,6 +152,18 @@ class VectorStoreTargets:
             self._log_skipped(view.connection_id, "the store did not answer")
         return is_reachable
 
+    async def unreachable_connection_ids(self) -> frozenset[str]:
+        """The vector stores that `every_target` left out, read from their saved status."""
+        return frozenset(
+            view.connection_id
+            for view in await self._connections.list_connections()
+            if view.kind is InfrastructureKind.VECTOR_STORE
+            and (
+                view.status.state in SKIPPED_CONNECTION_STATES
+                or view.status.state is ConnectionState.FAILING
+            )
+        )
+
     async def target(self, connection_id: str | None) -> VectorStoreTarget:
         """The named vector store, or the active one for None."""
         active_connection_id = await self._connections.active_connection_id(

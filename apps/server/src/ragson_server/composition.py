@@ -965,6 +965,7 @@ async def _bootstrap(app: FastAPI, settings: Settings, stop_requested: asyncio.E
             ),
             tracing=app.state.tracing,
         )
+        targets = _vector_store_targets(app, leases)
         summary = await bootstrap_knowledge_bases(
             settings=settings,
             pipeline=pipeline,
@@ -978,7 +979,8 @@ async def _bootstrap(app: FastAPI, settings: Settings, stop_requested: asyncio.E
             default_indexes=DefaultIndexes(
                 open_app_database=overridden_provider(app, get_app_database_opener)()
             ),
-            vector_store_targets=await _vector_store_targets(app, leases).every_target(),
+            vector_store_targets=await targets.every_target(),
+            unreachable_vector_store_connection_ids=await targets.unreachable_connection_ids(),
             rebuild_knowledge_base_ids=migrated_knowledge_base_ids,
             stop_requested=stop_requested,
         )
