@@ -1,17 +1,35 @@
-# release-please keeps a release pull request open against develop. Merging it tags the
-# release and writes CHANGELOG.md. develop is the target because main only takes pull
-# requests from develop (main-branch-guard.yml).
+# release-please keeps one release pull request open per release branch. qa cuts the release
+# candidates (v1.2.0-rc.1, GitHub pre-releases) and main cuts the stable releases (v1.2.0). Each
+# has its own config and manifest, and a candidate changes no version file: if qa and main both
+# bumped the same lines, every promotion after the first would conflict on them. Merging a
+# release pull request tags the release and writes its changelog.
 name: Release
 
 on:
   push:
-    branches: [develop]
+    branches: [qa, main]
 
-permissions: {}
+concurrency:
+  group: release-${{ github.ref_name }}
 
 jobs:
-  release-please:
-    name: Release pull request
+  release-candidate:
+    name: Release candidate pull request
+    if: github.ref_name == 'qa'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: googleapis/release-please-action@v4
+        with:
+          target-branch: qa
+          config-file: release-please-config.prerelease.json
+          manifest-file: .release-please-manifest.prerelease.json
+
+  stable-release:
+    name: Stable release pull request
+    if: github.ref_name == 'main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -22,7 +40,7 @@ jobs:
       - id: release
         uses: googleapis/release-please-action@v4
         with:
-          target-branch: develop
+          target-branch: main
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
 
@@ -30,15 +48,15 @@ jobs:
   # refreshed on the release branch. Otherwise every uv sync after a release edits uv.lock.
   lockfiles:
     name: Refresh the lockfiles
-    needs: release-please
-    if: needs.release-please.outputs.pr
+    needs: stable-release
+    if: needs.stable-release.outputs.pr
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ fromJSON(needs.release-please.outputs.pr).headBranchName }}
+          ref: ${{ fromJSON(needs.stable-release.outputs.pr).headBranchName }}
       - uses: astral-sh/setup-uv@v7
       - run: uv lock && uv lock --project apps/cli
       - name: Commit the lockfiles

@@ -56,9 +56,21 @@ CI runs the same checks on every pull request. A new behavior needs a test next 
 ## Pull requests
 
 1. Create a branch from `develop`.
-2. Open the pull request into `develop`. Only `develop` merges into `main`.
+2. Open the pull request into `develop`. It is the only branch that takes a pull request from any branch; see [Branches and releases](#branches-and-releases).
 3. Write the title in [Conventional Commits](https://www.conventionalcommits.org) form, for example `feat(experiments): show the cost of each stage`. The release notes are made from these titles.
 4. Keep one change per pull request.
+
+## Branches and releases
+
+The repository has three fixed branches. `qa` and `main` only take a pull request from the branch before them, and both merges are merge commits:
+
+| Branch | Takes pull requests from | Holds |
+| --- | --- | --- |
+| `develop` | Any branch | Every change, once its checks pass |
+| `qa` | `develop` | The release candidates: `vX.Y.Z-rc.N` tags and GitHub pre-releases |
+| `main` | `qa` | The stable releases: `vX.Y.Z` tags and GitHub releases |
+
+A maintainer promotes a batch with a pull request from `develop` into `qa`, and later from `qa` into `main`. A problem found on `qa` or `main` is fixed on a new branch and goes through `develop` again, so nothing is committed to `qa` or `main` directly. After each push to `qa` or `main`, release-please opens the release pull request of that branch; merging it cuts the tag and the release. After a stable release, a pull request from `main` into `develop` brings the released version numbers back to `develop`.
 
 ## License
 

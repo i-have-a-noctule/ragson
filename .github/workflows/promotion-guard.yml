@@ -1,0 +1,43 @@
+# qa only takes pull requests from develop, and main only from qa. The rulesets require this
+# check, because rulesets can require a pull request but cannot restrict which branch it comes
+# from. release-please opens the release pull request of a branch from a branch of its own, so
+# that pull request is the one exception.
+name: Promotion guard
+
+on:
+  pull_request:
+    branches: [qa, main]
+    # "edited" catches a pull request whose base is switched after it was opened.
+    types: [opened, edited, reopened, synchronize]
+
+permissions: {}
+
+jobs:
+  source-branch:
+    name: Source branch is ${{ github.base_ref == 'qa' && 'develop' || 'qa' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Only ${{ github.base_ref == 'qa' && 'develop' || 'qa' }} can merge into ${{ github.base_ref }}
+        env:
+          BASE: ${{ github.base_ref }}
+          SOURCE: ${{ github.base_ref == 'qa' && 'develop' || 'qa' }}
+          HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+          PULL_REQUEST_AUTHOR: ${{ github.event.pull_request.user.login }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          is_from_this_repository=$([ "$HEAD_REPOSITORY" = "$REPOSITORY" ] && echo true || echo false)
+          is_promotion=$([ "$HEAD_REF" = "$SOURCE" ] && echo true || echo false)
+          is_release_pull_request=false
+          if [ "$PULL_REQUEST_AUTHOR" = "github-actions[bot]" ] && [[ "$HEAD_REF" == release-please--branches--"$BASE"--components--* ]]; then
+            is_release_pull_request=true
+          fi
+          if [ "$is_from_this_repository" != true ] || { [ "$is_promotion" != true ] && [ "$is_release_pull_request" != true ]; }; then
+            hint="Open the pull request into develop instead."
+            if [ "$HEAD_REF" = "develop" ] && [ "$BASE" = "main" ]; then
+              hint="Promote develop into qa first."
+            fi
+            echo "::error::Pull requests into $BASE must come from $SOURCE in $REPOSITORY, not $HEAD_REPOSITORY:$HEAD_REF. $hint"
+            exit 1
+          fi
+          echo "Source is $HEAD_REF."
