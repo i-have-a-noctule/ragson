@@ -297,7 +297,7 @@ function NewTestsetForm({ search }: { search: NewTestsetSearch }) {
 					</div>
 					<div className="field">
 						<Label htmlFor="new-testset-file" icon={FileUpIcon}>
-							File
+							Test set file
 						</Label>
 						<Input
 							id="new-testset-file"
@@ -321,7 +321,7 @@ function NewTestsetForm({ search }: { search: NewTestsetSearch }) {
 					</div>
 					<div className="field">
 						<Label htmlFor="new-testset-import-name" icon={TagIcon}>
-							Name
+							Test set name
 						</Label>
 						<Input
 							id="new-testset-import-name"
@@ -329,8 +329,12 @@ function NewTestsetForm({ search }: { search: NewTestsetSearch }) {
 							maxLength={TESTSET_NAME_MAXIMUM_LENGTH}
 							placeholder="Defaults to the file name"
 							disabled={isWorking}
+							aria-describedby="new-testset-import-name-hint"
 							onChange={(event) => setName(event.target.value)}
 						/>
+						<p className="hint" id="new-testset-import-name-hint">
+							Shows on Test sets and in the test set picker of New experiment.
+						</p>
 					</div>
 					<CaseFieldsGuide />
 				</>
@@ -339,7 +343,7 @@ function NewTestsetForm({ search }: { search: NewTestsetSearch }) {
 				<>
 					<div className="field">
 						<Label htmlFor="new-testset-name" icon={TagIcon}>
-							Name
+							Test set name
 						</Label>
 						<Input
 							id="new-testset-name"
@@ -347,12 +351,16 @@ function NewTestsetForm({ search }: { search: NewTestsetSearch }) {
 							maxLength={TESTSET_NAME_MAXIMUM_LENGTH}
 							required
 							disabled={isWorking}
+							aria-describedby="new-testset-name-hint"
 							onChange={(event) => setName(event.target.value)}
 						/>
+						<p className="hint" id="new-testset-name-hint">
+							Shows on Test sets and in the test set picker of New experiment.
+						</p>
 					</div>
 					<div className="field">
 						<Label htmlFor="new-testset-description" icon={AlignLeftIcon}>
-							Description
+							Test set description
 						</Label>
 						<Textarea
 							id="new-testset-description"

@@ -3,7 +3,7 @@ import {
 	BooleanSetting,
 	ChoiceSetting,
 	NumberSetting,
-} from "@/shared/ui/SettingCard";
+} from "@/shared/ui/SettingRow";
 import {
 	type FieldDraft,
 	formatParameterValue,

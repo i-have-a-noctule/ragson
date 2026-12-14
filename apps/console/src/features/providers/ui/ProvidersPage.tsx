@@ -2,7 +2,12 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { Tabs as TabsPrimitive } from "radix-ui";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
-import { PlugIcon, PlusIcon, UsersIcon } from "@/shared/ui/icons";
+import {
+	PlugIcon,
+	PlusIcon,
+	Settings2Icon,
+	UsersIcon,
+} from "@/shared/ui/icons";
 import { Loader } from "@/shared/ui/Loader";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { type ProvidersState, useProviders } from "../api/provider-queries";
@@ -100,6 +105,10 @@ function ReadyProviders({
 							</>
 						)}
 					</TabsPrimitive.Trigger>
+					<TabsPrimitive.Trigger value="settings" className="view-tab">
+						<Settings2Icon size={14} aria-hidden="true" />
+						Model settings
+					</TabsPrimitive.Trigger>
 				</TabsPrimitive.List>
 				<TabsPrimitive.Content value="defaults" className="models-tab">
 					<DefaultModelsPanel
@@ -108,8 +117,6 @@ function ReadyProviders({
 						onFixConnection={fixConnection}
 						onAddConnection={() => onAdd(null)}
 					/>
-					<ModelCallsSection />
-					<DefaultTemperaturesSection />
 				</TabsPrimitive.Content>
 				<TabsPrimitive.Content value="connections" className="models-tab">
 					<ConnectionsPanel
@@ -117,6 +124,10 @@ function ReadyProviders({
 						onFixConnection={fixConnection}
 						onAddConnection={() => onAdd(null)}
 					/>
+				</TabsPrimitive.Content>
+				<TabsPrimitive.Content value="settings" className="models-tab">
+					<ModelCallsSection />
+					<DefaultTemperaturesSection />
 				</TabsPrimitive.Content>
 			</TabsPrimitive.Root>
 		</>
@@ -139,7 +150,7 @@ export function ProvidersPage({ search }: ProvidersPageProps) {
 			<PageHeader
 				icon={PlugIcon}
 				title="Models"
-				description="Choose the default model for each role, and manage the provider connections behind them. An experiment can still choose its own."
+				description="Choose the default model for each role, manage the provider connections behind them, and set how models are called. An experiment can still choose its own."
 				actions={
 					<Button asChild variant="primary">
 						<Link to="/providers/connections/new" search={{ section }}>

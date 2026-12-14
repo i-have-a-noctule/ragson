@@ -64,7 +64,7 @@ interface CompactNumberSettingProps extends CompactFrameProps {
 
 /**
  * A tunable number in a dense row (a contender pipeline): minus, the exact value, plus. The
- * SettingCard is the full version, with the rail and Restore, for a screen that tunes one item.
+ * SettingRow is the full version, with the hint and Restore, for a screen that tunes one item.
  */
 export function CompactNumberSetting({
 	value,

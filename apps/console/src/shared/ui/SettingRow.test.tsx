@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 
-import { BooleanSetting, ChoiceSetting, NumberSetting } from "./SettingCard";
+import { BooleanSetting, ChoiceSetting, NumberSetting } from "./SettingRow";
 
 const range = { minimum: 1, maximum: 50, step: 1 };
 
@@ -107,4 +107,32 @@ test("picks a choice from its list and offers a restore once it changed", async 
 		}),
 	);
 	expect(onRestore).toHaveBeenCalledOnce();
+});
+
+test("gives a decimal setting a slider and its field instead of the stepper", async () => {
+	const onDraftChange = vi.fn();
+	render(
+		<NumberSetting
+			id="temperature"
+			title="Answer temperature"
+			draft="0.2"
+			value={0.2}
+			defaultValue={0.2}
+			defaultText="0.2"
+			range={{ minimum: 0, maximum: 2, step: 0.1 }}
+			isChanged={false}
+			onDraftChange={onDraftChange}
+			onRestore={() => {}}
+		/>,
+	);
+	expect(
+		screen.queryByRole("button", { name: "Increase Answer temperature" }),
+	).toBeNull();
+	expect(screen.getByRole("slider")).toBeInTheDocument();
+
+	const field = screen.getByLabelText("Answer temperature", {
+		selector: "input",
+	});
+	await userEvent.type(field, "5");
+	expect(onDraftChange).toHaveBeenLastCalledWith("0.25");
 });

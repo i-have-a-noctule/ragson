@@ -126,7 +126,7 @@ Rules:
 A frame is a fill with a radius, a stroke, or both. An element gets a frame only when it has one of these four roles:
 
 1. **Floating layer:** drawer, dialog, popover, menu, toast.
-2. **Control or status signal:** button, input, picker, chip, tag, status pill, segmented control, inline alert, a tunable setting card (`SettingCard`).
+2. **Control or status signal:** button, input, picker, chip, tag, status pill, segmented control, inline alert, a control inside a tunable setting row (`SettingRow`).
 3. **The current selection:** the one selected row or option in a list. A fill, no stroke.
 4. **Data canvas:** a diagram, a chart, a code block, a table scroller, a dashboard instrument panel.
 
@@ -278,7 +278,7 @@ A data canvas (role 4 in "Earned containers"): dashboard instruments and stat gr
 The unframed group for configure and detail screens (Architectures, Models, Storage, drawers). A heading row (14px medium Paper title, 16px icon, optional meta or actions on the right), then the content on the parent surface. Two sections that follow each other are split by one hairline and 24px of space. A section never gets a fill or a stroke.
 
 ### Tabs
-Tabs that switch the whole body of a screen (Models: Default models and Connections; Architectures: Settings and How it works) are underline tabs: a hairline under the row, a 2px violet line under the current tab. The segmented control is for a view switch inside one component. A tab count is a 6px-radius mono badge on Graphite; on the current tab it turns violet on `--tint-brand`. The focus ring sits inside the tab (`outline-offset: -2px`), because the tab row scrolls and clips anything outside it. To narrow one list of records by a value, use filter selects in the data table toolbar, never tabs. A list whose records have a state shows it the same way everywhere: a Status column with a `StatusPill` and a status filter (Knowledge bases by status; Testsets by status, knowledge base and source; Experiments by knowledge base).
+Tabs that switch the whole body of a screen (Models: Default models, Connections and Model settings; Architectures: Settings and How it works) are underline tabs: a hairline under the row, a 2px violet line under the current tab. The segmented control is for a view switch inside one component. A tab count is a 6px-radius mono badge on Graphite; on the current tab it turns violet on `--tint-brand`. The focus ring sits inside the tab (`outline-offset: -2px`), because the tab row scrolls and clips anything outside it. To narrow one list of records by a value, use filter selects in the data table toolbar, never tabs. A list whose records have a state shows it the same way everywhere: a Status column with a `StatusPill` and a status filter (Knowledge bases by status; Testsets by status, knowledge base and source; Experiments by knowledge base).
 
 ### Status pill (`shared/ui/StatusPill`)
 22px high, 6px radius, Graphite fill, 12px medium text, a 13px icon from the status table. Failed pills use `--tint-error` and Coral text.
@@ -334,6 +334,20 @@ Every list of records people open or act on (testsets, knowledge bases, experime
 
 Comparison and visualization tables (scorecards, funnels, matrices, the editable case grid) are not lists of records. They keep `shared/ui/Table`: 13px cells, 11px uppercase headers in Smoke, hairline rows, a light hover. Scores show a 6px meter and a mono value, the best value in a column is violet, and data-sized tables are capped (`table-scroll-capped`).
 
+### Tunable settings (`shared/ui/SettingRow`)
+A setting with a default is one unframed row, never a card: the label, its hint and "Why this default" on the left; the control, its bounds and Restore on the right. Rows stack in `.setting-rows` with one hairline between them, never in a grid of tiles. Pick the control by the kind of value, and use no other:
+
+| Value | Control |
+|---|---|
+| Whole number (attempts, chunk size, `top_k`) | `NumberSetting` with a whole step: minus, a 72px field with a visible edge, plus |
+| Decimal (temperature, minimum score) | `NumberSetting` with a decimal step: a 120px slider beside the field |
+| On or off | `BooleanSetting`: a switch with a track and its On or Off word |
+| One of a fixed list | `ChoiceSetting`: a `Select` |
+| A recommended band (architecture parameters) | The same control, with the 4px band meter under it (`band`) |
+| Several settings in one dense row (a contender pipeline) | `CompactSetting`, never `SettingRow` |
+
+A changed value turns its control violet and shows Restore. The options that were compared before this rule, with the reasons, are in the [Setting card: 12 replacement options](https://claude.ai/artifact/7Ccn185EcHekY9SawfND68) canvas.
+
 ### Inputs and pickers
 Carbon fill, 8px radius, hairline, a violet 1px inset on focus. Labels are 12-13px medium in Cloud. Model and store pickers show the vendor logo before the mono model name.
 
@@ -373,6 +387,7 @@ These rules come from a critique of the whole console: each one fixes a mistake 
 13. **Controls look like what they do.** An on and off choice is a switch (`role="switch"` with a track), never a grey bar that reads as a text field. A choice between more than four options is a `Select`, not a segmented control.
 14. **Unsaved work asks before it is lost.** A form that is not saved warns before a navigation or a reload throws it away (`useBlocker`).
 15. **No frame in a data canvas.** A table inside a `Panel` has no frame of its own; the panel is already the canvas.
+16. **A label says what it names.** A field label names its record ("Experiment name", "Connection name", "Test set description"), never a bare "Name" or "Description", and a name field has one hint line that says where the name shows. A form adds no heading that only repeats the page or step title ("Setup", "Details", "Evaluator").
 
 Self-check before a UI change is done: for each label, number, action and colour you added, check that the same thing has the same name, format, place and tone on every other screen.
 
