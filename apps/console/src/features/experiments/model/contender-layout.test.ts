@@ -4,8 +4,8 @@ import type {
 	PipelineStage,
 	StrategyParameterCatalog,
 } from "@/features/strategies";
-import { newContender, withEnrichment } from "./contender-draft";
-import { contenderLayout, describeAdvanced } from "./contender-layout";
+import { newContender } from "./contender-draft";
+import { contenderLayout, describeStageAdvanced } from "./contender-layout";
 
 const spec = (name: string): ParameterSpec => ({
 	name,
@@ -55,44 +55,38 @@ const namesOf = (specs: readonly ParameterSpec[]) =>
 	specs.map((parameter) => parameter.name);
 
 test("every control has one place, and a parameter the console does not know is advanced", () => {
-	const layout = contenderLayout(contender, CATALOG);
-
-	expect(namesOf(layout.basicParameters)).toEqual(["top_k"]);
-	expect(namesOf(layout.advancedParameters)).toEqual([
-		"retriever_candidate_count",
-		"added_by_backend",
-	]);
-	expect(layout.advancedColumns.flatMap((column) => column.settings)).toEqual([
-		"queryEnrichment",
-	]);
-});
-
-test("every stage stays in the pipeline, and one with only basic settings says so", () => {
-	const withoutUnknown = {
-		...CATALOG,
-		parameters: CATALOG.parameters.slice(0, 2),
-	};
-	const { advancedColumns } = contenderLayout(contender, withoutUnknown);
+	const { stages } = contenderLayout(contender, CATALOG);
 
 	expect(
-		advancedColumns.map((column) => [column.stages[0]?.id, column.isSetAbove]),
+		stages.map((stage) => [
+			stage.key,
+			namesOf(stage.keyParameters),
+			namesOf(stage.advancedParameters),
+			stage.settings,
+		]),
 	).toEqual([
-		["query_enrichment", false],
-		["vector", false],
-		["answer", true],
+		["query_enrichment", [], [], ["queryEnrichment"]],
+		[
+			"vector",
+			[],
+			["retriever_candidate_count"],
+			["index", "languageModel", "answerApproach"],
+		],
+		["answer", ["top_k"], ["added_by_backend"], []],
 	]);
 });
 
-test("the toggle counts the advanced settings and the changed ones", () => {
-	const changed = withEnrichment(
-		{ ...contender, parameters: { top_k: 8, retriever_candidate_count: 20 } },
-		{ rewriting: {} },
-	);
+test("the pipeline counts every advanced setting, and each stage counts its changed ones", () => {
+	const changed = {
+		...contender,
+		parameters: { top_k: 8, retriever_candidate_count: 20 },
+	};
+	const layout = contenderLayout(changed, CATALOG);
 
-	expect(describeAdvanced(contenderLayout(changed, CATALOG))).toBe(
-		"Advanced: 4 settings, 2 changed",
-	);
-	expect(describeAdvanced(contenderLayout(contender, CATALOG))).toBe(
-		"Advanced: 4 settings",
-	);
+	expect(layout.advancedCount).toBe(2);
+	expect(layout.stages.map(describeStageAdvanced)).toEqual([
+		"0 advanced",
+		"1 advanced, 1 changed",
+		"1 advanced",
+	]);
 });
