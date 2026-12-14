@@ -7,89 +7,67 @@ import {
 	type ContenderStageColumn,
 	contenderColumns,
 } from "./contender-pipeline";
-import { changedEnrichmentSettingCount } from "./query-enrichment-draft";
 
-// Every other parameter is advanced, so a new server parameter never makes the form longer.
-const BASIC_PARAMETERS: ReadonlySet<string> = new Set(["top_k"]);
+// Every other parameter is advanced, so a new server parameter never makes the pipeline taller.
+const KEY_PARAMETERS: ReadonlySet<string> = new Set(["top_k"]);
 
-export type BasicSetting = Exclude<ContenderSetting, "queryEnrichment">;
-export const BASIC_SETTINGS: readonly BasicSetting[] = [
-	"index",
-	"languageModel",
-	"answerApproach",
-];
-const BASIC_SETTING_NAMES: ReadonlySet<ContenderSetting> = new Set(
-	BASIC_SETTINGS,
-);
-
-export interface AdvancedStageColumn extends ContenderStageColumn {
-	/** Every setting of the stage is in the basic row, so the stage has none of its own to show. */
-	isSetAbove: boolean;
-}
-
-export interface ContenderLayout {
-	basicParameters: readonly ParameterSpec[];
+export interface StageLayout {
+	/** Joins the ids of the stages, so it names the column. */
+	key: string;
+	stages: ContenderStageColumn["stages"];
+	settings: readonly ContenderSetting[];
+	keyParameters: readonly ParameterSpec[];
 	advancedParameters: readonly ParameterSpec[];
-	advancedColumns: readonly AdvancedStageColumn[];
-	advancedCount: number;
 	changedAdvancedCount: number;
 }
 
-function advancedColumnOf(column: ContenderStageColumn): AdvancedStageColumn {
-	const parameters = column.parameters.filter(
-		(spec) => !BASIC_PARAMETERS.has(spec.name),
-	);
-	const settings = column.settings.filter(
-		(setting) => !BASIC_SETTING_NAMES.has(setting),
-	);
-	const hasOwnSettings = parameters.length + settings.length > 0;
-	const hasAnySetting = column.parameters.length + column.settings.length > 0;
-	return {
-		stages: column.stages,
-		parameters,
-		settings,
-		isSetAbove: hasAnySetting && !hasOwnSettings,
-	};
+export interface ContenderLayout {
+	stages: readonly StageLayout[];
+	advancedCount: number;
 }
 
 /**
- * What an open contender shows at once and what it folds into Advanced. Each control has one
- * place: the basic row, or its stage of the pipeline.
+ * The pipeline of an open contender, always shown: each stage holds the settings most comparisons
+ * change and folds its other parameters into its own advanced list. Each control has one place.
  */
 export function contenderLayout(
 	contender: ContenderDraft,
 	catalog: StrategyParameterCatalog,
 ): ContenderLayout {
-	const columns = contenderColumns(catalog, contender.parameters);
-	const advancedColumns = columns.map(advancedColumnOf);
-	const advancedParameters = advancedColumns.flatMap(
-		(column) => column.parameters,
+	const stages = contenderColumns(catalog, contender.parameters).map(
+		(column): StageLayout => {
+			const advancedParameters = column.parameters.filter(
+				(spec) => !KEY_PARAMETERS.has(spec.name),
+			);
+			return {
+				key: column.stages.map((stage) => stage.id).join("+"),
+				stages: column.stages,
+				settings: column.settings,
+				keyParameters: column.parameters.filter((spec) =>
+					KEY_PARAMETERS.has(spec.name),
+				),
+				advancedParameters,
+				changedAdvancedCount: advancedParameters.filter(
+					(spec) => spec.name in contender.parameters,
+				).length,
+			};
+		},
 	);
-	const changedParameterCount = advancedParameters.filter(
-		(spec) => spec.name in contender.parameters,
-	).length;
-	const changedModelCount = contender.enrichmentModel === null ? 0 : 1;
 	return {
-		basicParameters: columns
-			.flatMap((column) => column.parameters)
-			.filter((spec) => BASIC_PARAMETERS.has(spec.name)),
-		advancedParameters,
-		advancedColumns,
-		advancedCount:
-			advancedParameters.length + (catalog.enrichment_techniques ?? []).length,
-		changedAdvancedCount:
-			changedParameterCount +
-			changedEnrichmentSettingCount(contender.enrichment) +
-			changedModelCount,
+		stages,
+		advancedCount: stages.reduce(
+			(count, stage) => count + stage.advancedParameters.length,
+			0,
+		),
 	};
 }
 
-export function describeAdvanced({
-	advancedCount,
+/** The label of the fold of one stage: its advanced settings and how many of them changed. */
+export function describeStageAdvanced({
+	advancedParameters,
 	changedAdvancedCount,
-}: Pick<ContenderLayout, "advancedCount" | "changedAdvancedCount">): string {
-	const settingWord = advancedCount === 1 ? "setting" : "settings";
-	const total = `Advanced: ${advancedCount} ${settingWord}`;
+}: Pick<StageLayout, "advancedParameters" | "changedAdvancedCount">): string {
+	const total = `${advancedParameters.length} advanced`;
 	return changedAdvancedCount === 0
 		? total
 		: `${total}, ${changedAdvancedCount} changed`;
