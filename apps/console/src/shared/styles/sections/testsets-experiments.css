@@ -1393,9 +1393,14 @@
 	color: var(--text-body);
 }
 
+/* A long contender name wraps in its header, so the score columns stay narrow. */
 .question-grid th.question-grid-score {
+	min-width: 120px;
+	max-width: 180px;
 	text-align: center;
-	white-space: nowrap;
+	white-space: normal;
+	overflow-wrap: break-word;
+	vertical-align: bottom;
 }
 
 .question-grid td.question-grid-score {
@@ -1433,9 +1438,34 @@
 	color: var(--text-strong);
 }
 
-.question-grid .question-grid-action {
+/* Compare and Audit stay at the right edge when the table scrolls sideways. */
+.question-grid-scroll {
+	container-type: scroll-state;
+}
+
+.question-grid :is(th, td).question-grid-action {
+	position: sticky;
+	right: 0;
+	z-index: 1;
 	text-align: right;
 	white-space: nowrap;
+	background: var(--surface-card);
+}
+
+.question-grid-actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: var(--spacing-12);
+}
+
+.table-scroll-capped .question-grid thead th.question-grid-action {
+	z-index: 3;
+}
+
+@container scroll-state(scrollable: right) {
+	.question-grid :is(th, td).question-grid-action {
+		box-shadow: inset 1px 0 0 var(--border-hairline);
+	}
 }
 
 .question-grid .category-row th {
@@ -1444,30 +1474,123 @@
 	color: var(--text-subtle);
 }
 
-/* Compare drawer: the answers side by side, split by hairlines, so they read across. */
-.compared-answers {
+/* Compare drawer: the question and its expected answer sit in one Carbon band across the top of the
+   drawer, so they read as the reference and never as one more result. The answers follow on the drawer surface. */
+.compare-reference {
 	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-	gap: var(--spacing-24);
+	gap: var(--spacing-20);
+	margin: calc(-1 * var(--spacing-24)) calc(-1 * var(--spacing-24)) 0;
+	padding: var(--spacing-24);
+	background: var(--surface-nested);
 }
 
-.compared-answer {
+@media (min-width: 600px) {
+	.compare-reference {
+		margin-inline: calc(-1 * var(--spacing-32));
+		padding-inline: var(--spacing-32);
+	}
+}
+
+.compare-reference-part {
 	display: grid;
-	align-content: start;
 	gap: var(--spacing-8);
 	min-width: 0;
 }
 
+.compare-reference-part + .compare-reference-part {
+	padding-top: var(--spacing-20);
+	border-top: 1px solid var(--border-hairline);
+}
+
+.compare-reference-label {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-8);
+	margin: 0;
+	font-size: var(--text-caption);
+	font-weight: 500;
+	letter-spacing: 0.023em;
+	text-transform: uppercase;
+	color: var(--text-subtle);
+}
+
+.compare-reference-question {
+	margin: 0;
+	max-width: 72ch;
+	font-size: var(--text-subheading);
+	line-height: var(--leading-subheading);
+	font-weight: 500;
+	color: var(--text-strong);
+}
+
+.compare-reference-answer {
+	max-width: 72ch;
+	font-size: var(--text-body-md);
+	line-height: var(--leading-body-md);
+	color: var(--text-strong);
+}
+
+.compare-reference-sources {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--spacing-8);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.compare-reference-sources .tag {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-4);
+	background: var(--surface-raised);
+	font-size: var(--text-label-sm);
+}
+
+/* Compare drawer: one full-width row per answer, split by hairlines.
+   The facts of each answer sit on the left, so every answer starts at the same place and reads down. */
+.compared-answers {
+	display: grid;
+	min-width: 0;
+}
+
+.compared-answer {
+	display: grid;
+	grid-template-columns: 220px minmax(0, 1fr);
+	gap: var(--spacing-24);
+	padding: var(--spacing-20) 0;
+	min-width: 0;
+}
+
+.compared-answer:first-child {
+	padding-top: 0;
+}
+
 .compared-answer + .compared-answer {
-	padding-left: var(--spacing-24);
-	border-left: 1px solid var(--border-hairline);
+	border-top: 1px solid var(--border-hairline);
+}
+
+.compared-answer-side {
+	display: grid;
+	align-content: start;
+	justify-items: start;
+	gap: var(--spacing-8);
+	min-width: 0;
+}
+
+.compared-answer-body {
+	display: grid;
+	align-content: start;
+	gap: var(--spacing-12);
+	min-width: 0;
+	max-width: 72ch;
+	color: var(--text-body);
 }
 
 @media (max-width: 760px) {
-	.compared-answer + .compared-answer {
-		padding: var(--spacing-16) 0 0;
-		border-left: 0;
-		border-top: 1px solid var(--border-hairline);
+	.compared-answer {
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--spacing-12);
 	}
 }
 
@@ -1488,35 +1611,46 @@
 	white-space: nowrap;
 }
 
-.compared-answer-head {
+.compared-answer-title {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-8);
+	margin: 0;
+	font-size: var(--text-body-sm);
+	font-weight: 500;
+	line-height: var(--leading-body-sm);
+	overflow-wrap: anywhere;
+	color: var(--text-strong);
+}
+
+.compared-answer-verdict {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
 	gap: var(--spacing-8);
 }
 
-.compared-answer-title {
-	margin: 0;
-	font-size: var(--text-body-sm);
-	font-weight: 500;
-	color: var(--text-strong);
-}
-
 .compared-answer-score {
-	margin-left: auto;
+	font-size: var(--text-body-sm);
 	color: var(--text-strong);
 }
 
 .compared-answer-meta {
-	display: flex;
-	flex-wrap: wrap;
-	gap: var(--spacing-4) var(--spacing-16);
+	display: grid;
+	gap: var(--spacing-4);
 	margin: 0;
+	padding: 0;
+	list-style: none;
 	font-size: var(--text-label-sm);
 	color: var(--text-subtle);
 }
 
-.compared-answer-meta span,
+.compared-answer-meta li {
+	overflow-wrap: anywhere;
+}
+
+.compared-answer-meta li,
+.compared-answer-verdict .tag,
 .answer-verdict {
 	display: inline-flex;
 	align-items: center;
@@ -1528,7 +1662,12 @@
 	color: var(--accent-brand);
 }
 
-.answer-verdict[data-verdict="wrong"],
+/* A wrong answer is a result, not an error: neutral. Only a failed run is coral. */
+.answer-verdict[data-verdict="wrong"] {
+	background: var(--surface-raised);
+	color: var(--text-muted);
+}
+
 .answer-verdict[data-verdict="failed"] {
 	background: var(--tint-error);
 	color: var(--status-error);

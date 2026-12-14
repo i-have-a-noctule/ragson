@@ -16,6 +16,7 @@ import {
 	ClockIcon,
 	CoinsIcon,
 	DocumentIcon,
+	FlagIcon,
 	GaugeIcon,
 	type IconComponent,
 	ListChecksIcon,
@@ -173,10 +174,12 @@ function RunDetails({ inspected }: { inspected: InspectedRun }) {
 function ContenderAnswer({
 	inspected,
 	title,
+	isBaseline,
 	auditLink,
 }: {
 	inspected: InspectedRun | null;
 	title: string;
+	isBaseline: boolean;
 	auditLink: {
 		experimentId: string;
 		caseId: string;
@@ -188,45 +191,41 @@ function ContenderAnswer({
 	);
 	return (
 		<article className="compared-answer">
-			<header className="compared-answer-head">
+			<header className="compared-answer-side">
 				<h3 className="compared-answer-title">{title}</h3>
-				{inspected && <VerdictTag verdict={inspected.verdict} />}
-				{correctness?.text && (
-					<span className="mc-mono compared-answer-score">
-						{correctness.text}
-					</span>
+				{(inspected || isBaseline) && (
+					<div className="compared-answer-verdict">
+						{inspected && <VerdictTag verdict={inspected.verdict} />}
+						{correctness?.text && (
+							<span className="mc-mono compared-answer-score">
+								{correctness.text}
+							</span>
+						)}
+						{isBaseline && (
+							<span className="tag">
+								<FlagIcon size={12} aria-hidden="true" />
+								Baseline
+							</span>
+						)}
+					</div>
 				)}
-			</header>
-			{!inspected ? (
-				<p className="hint">This contender has no run for this question.</p>
-			) : (
-				<>
-					{inspected.answer === null ? (
-						<p className="hint">
-							No answer: {inspected.runError ?? "the run did not finish"}
-						</p>
-					) : (
-						<AnswerText text={inspected.answer} />
-					)}
-					{inspected.latencyMs !== null && (
-						<p className="compared-answer-meta">
-							<span>
-								<ClockIcon size={12} aria-hidden="true" />
-								{formatStageTime(inspected.latencyMs)}
-							</span>
-							<span>
-								<CoinsIcon size={12} aria-hidden="true" />
-								{formatCost(inspected.costUsd)}
-							</span>
-							<span>
-								<DocumentIcon size={12} aria-hidden="true" />
-								{inspected.passages.length} passages
-							</span>
-						</p>
-					)}
-					{inspected.enrichment && (
-						<ContenderEnrichment enrichment={inspected.enrichment} />
-					)}
+				{inspected && inspected.latencyMs !== null && (
+					<ul className="compared-answer-meta">
+						<li>
+							<ClockIcon size={12} aria-hidden="true" />
+							{formatStageTime(inspected.latencyMs)}
+						</li>
+						<li>
+							<CoinsIcon size={12} aria-hidden="true" />
+							{formatCost(inspected.costUsd)}
+						</li>
+						<li>
+							<DocumentIcon size={12} aria-hidden="true" />
+							{inspected.passages.length} passages
+						</li>
+					</ul>
+				)}
+				{inspected && (
 					<Button asChild variant="text">
 						<Link
 							to="/experiments/$experimentId/cases/$caseId"
@@ -241,20 +240,38 @@ function ContenderAnswer({
 							<ArrowRightIcon size={14} aria-hidden="true" />
 						</Link>
 					</Button>
-					{(inspected.judgeRows.length > 0 ||
-						inspected.metricRows.length > 0 ||
-						inspected.passages.length > 0) && (
-						<Collapsible>
-							<CollapsibleTrigger>
-								Judge, metrics, passages and stage times
-							</CollapsibleTrigger>
-							<CollapsibleContent>
-								<RunDetails inspected={inspected} />
-							</CollapsibleContent>
-						</Collapsible>
-					)}
-				</>
-			)}
+				)}
+			</header>
+			<div className="compared-answer-body">
+				{!inspected ? (
+					<p className="hint">This contender has no run for this question.</p>
+				) : (
+					<>
+						{inspected.answer === null ? (
+							<p className="hint">
+								No answer: {inspected.runError ?? "the run did not finish"}
+							</p>
+						) : (
+							<AnswerText text={inspected.answer} />
+						)}
+						{inspected.enrichment && (
+							<ContenderEnrichment enrichment={inspected.enrichment} />
+						)}
+						{(inspected.judgeRows.length > 0 ||
+							inspected.metricRows.length > 0 ||
+							inspected.passages.length > 0) && (
+							<Collapsible>
+								<CollapsibleTrigger>
+									Judge, metrics, passages and stage times
+								</CollapsibleTrigger>
+								<CollapsibleContent>
+									<RunDetails inspected={inspected} />
+								</CollapsibleContent>
+							</Collapsible>
+						)}
+					</>
+				)}
+			</div>
 		</article>
 	);
 }
@@ -264,18 +281,20 @@ interface CompareAnswersDrawerProps {
 	auditSearch: RunAuditSearch;
 	caseResult: EvaluationCaseResult | null;
 	contenders: readonly Contender[];
+	baselineContenderId: string | null;
 	names: ReadonlyMap<string, string>;
 	rule: ScoringRule;
 	evaluators: readonly StoredEvaluator[];
 	onClose: () => void;
 }
 
-/** Level 3: one question, its expected answer and the answer of every contender, side by side. */
+/** Level 3: one question, then its expected answer and the answer of every contender, one full-width row each. */
 export function CompareAnswersDrawer({
 	experimentId,
 	auditSearch,
 	caseResult,
 	contenders,
+	baselineContenderId,
 	names,
 	rule,
 	evaluators,
@@ -288,31 +307,47 @@ export function CompareAnswersDrawer({
 			isOpen={caseResult !== null}
 			isWide
 			title="Compare answers"
-			description={`${contenders.length} contenders on one question`}
+			description="The question and its expected answer, then the answer of each contender"
 			onClose={onClose}
 		>
 			{caseResult && evaluationCase && (
 				<>
-					<Section
-						icon={MessageSquareIcon}
-						title="Question"
-						titleId="compare-question-title"
+					<section
+						className="compare-reference"
+						aria-label="Question and expected answer"
 					>
-						<p className="inspector-question">{evaluationCase.question}</p>
-					</Section>
-					<Section
-						icon={GaugeIcon}
-						title="Expected answer"
-						titleId="compare-expected-title"
-					>
-						<AnswerText text={evaluationCase.expected_answer} />
-						{expectedSourcePaths.length > 0 && (
-							<p className="hint mc-mono">{expectedSourcePaths.join(" · ")}</p>
-						)}
-					</Section>
+						<div className="compare-reference-part">
+							<p className="compare-reference-label">
+								<MessageSquareIcon size={14} aria-hidden="true" />
+								Question
+							</p>
+							<p className="compare-reference-question">
+								{evaluationCase.question}
+							</p>
+						</div>
+						<div className="compare-reference-part">
+							<p className="compare-reference-label">
+								<GaugeIcon size={14} aria-hidden="true" />
+								Expected answer
+							</p>
+							<div className="compare-reference-answer">
+								<AnswerText text={evaluationCase.expected_answer} />
+							</div>
+							{expectedSourcePaths.length > 0 && (
+								<ul className="compare-reference-sources">
+									{expectedSourcePaths.map((path) => (
+										<li key={path} className="tag tag-mono">
+											<DocumentIcon size={12} aria-hidden="true" />
+											{path}
+										</li>
+									))}
+								</ul>
+							)}
+						</div>
+					</section>
 					<Section
 						icon={ScaleIcon}
-						title="Answers"
+						title={`Answers of ${contenders.length} contenders`}
 						titleId="compare-answers-title"
 					>
 						<div className="compared-answers">
@@ -320,6 +355,7 @@ export function CompareAnswersDrawer({
 								<ContenderAnswer
 									key={contender.contender_id}
 									title={names.get(contender.contender_id) ?? ""}
+									isBaseline={contender.contender_id === baselineContenderId}
 									auditLink={{
 										experimentId,
 										caseId: evaluationCase.case_id,
