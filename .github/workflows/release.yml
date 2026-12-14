@@ -3,6 +3,9 @@
 # has its own config and manifest, and a candidate changes no version file: if qa and main both
 # bumped the same lines, every promotion after the first would conflict on them. Merging a
 # release pull request tags the release and writes its changelog.
+# Secret AUTOMATION_PUSH_TOKEN: a fine-grained PAT with contents:write and pull_requests:write on
+# this repository. The release pull requests run with it, because a pull request opened with
+# GITHUB_TOKEN triggers no workflow, and qa and main require CI and the promotion guard to pass.
 name: Release
 
 on:
@@ -13,8 +16,22 @@ concurrency:
   group: release-${{ github.ref_name }}
 
 jobs:
+  token:
+    name: Check the automation token
+    runs-on: ubuntu-latest
+    steps:
+      - name: Refuse without the token
+        env:
+          TOKEN: ${{ secrets.AUTOMATION_PUSH_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::error::Set the repository secret AUTOMATION_PUSH_TOKEN: a fine-grained PAT with contents:write and pull_requests:write on this repository. A pull request opened with GITHUB_TOKEN triggers no workflow, so the release pull request could never pass its checks."
+            exit 1
+          fi
+
   release-candidate:
     name: Release candidate pull request
+    needs: token
     if: github.ref_name == 'qa'
     runs-on: ubuntu-latest
     permissions:
@@ -23,12 +40,14 @@ jobs:
     steps:
       - uses: googleapis/release-please-action@v4
         with:
+          token: ${{ secrets.AUTOMATION_PUSH_TOKEN }}
           target-branch: qa
           config-file: release-please-config.prerelease.json
           manifest-file: .release-please-manifest.prerelease.json
 
   stable-release:
     name: Stable release pull request
+    needs: token
     if: github.ref_name == 'main'
     runs-on: ubuntu-latest
     permissions:
@@ -40,6 +59,7 @@ jobs:
       - id: release
         uses: googleapis/release-please-action@v4
         with:
+          token: ${{ secrets.AUTOMATION_PUSH_TOKEN }}
           target-branch: main
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
@@ -57,12 +77,17 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ fromJSON(needs.stable-release.outputs.pr).headBranchName }}
+          persist-credentials: false
       - uses: astral-sh/setup-uv@v7
       - run: uv lock && uv lock --project apps/cli
       - name: Commit the lockfiles
+        env:
+          GH_TOKEN: ${{ secrets.AUTOMATION_PUSH_TOKEN }}
         run: |
           git diff --quiet && exit 0
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -am "chore: refresh the lockfiles for the release"
+          # The push runs with the token too, so the pull request sees its new head and runs its checks again.
+          gh auth setup-git
           git push

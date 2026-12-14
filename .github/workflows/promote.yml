@@ -2,9 +2,10 @@
 # mechanical: it collects the promotion metadata, opens the pull request with a conventional
 # title and a body that lists the items, and exits. The rulesets and the promotion guard decide
 # whether the pull request can merge.
-# Secret AUTOMATION_PUSH_TOKEN: a fine-grained PAT with contents:read and pull_requests:write on
-# this repository. The pull request step runs with it, because a pull request opened with
-# GITHUB_TOKEN triggers no workflow, so CI and the guard would never run on it.
+# Secret AUTOMATION_PUSH_TOKEN: a fine-grained PAT with contents:write and pull_requests:write on
+# this repository; release.yml runs with the same token. The pull request step runs with it,
+# because a pull request opened with GITHUB_TOKEN triggers no workflow, so CI and the promotion
+# guard would never run on it.
 # The workflow owns the body while it carries the <!-- promote:generic --> marker: a new run
 # refreshes it. A body without the marker was edited by hand, so a new run changes only the title.
 name: Promote
@@ -39,7 +40,7 @@ jobs:
           TOKEN: ${{ secrets.AUTOMATION_PUSH_TOKEN }}
         run: |
           if [ -z "$TOKEN" ]; then
-            echo "::error::Set the repository secret AUTOMATION_PUSH_TOKEN: a fine-grained PAT with contents:read and pull_requests:write on this repository. A pull request opened with GITHUB_TOKEN triggers no workflow."
+            echo "::error::Set the repository secret AUTOMATION_PUSH_TOKEN: a fine-grained PAT with contents:write and pull_requests:write on this repository. A pull request opened with GITHUB_TOKEN triggers no workflow."
             exit 1
           fi
 
