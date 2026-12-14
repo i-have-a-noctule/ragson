@@ -139,13 +139,22 @@ test("a new architecture keeps the index and drops the old parameters", () => {
 	expect(withStrategy(contender, "hybrid_bm25", hybrid)).toBe(contender);
 });
 
-test("the name lists each changed value after the architecture", () => {
+test("the name shows the first changed value, and the count holds the others", () => {
 	const contender = {
 		...withParameter(newContender([], "hybrid_bm25", hybrid), topK, 8),
 		languageModel: { connection_id: "openai", model: "gpt-4.1" },
 	};
-	expect(contenderName(contender, hybrid)).toBe(
-		"Hybrid BM25 · Top k 8 · gpt-4.1",
+	expect(contenderName(contender, hybrid)).toBe("Hybrid BM25 · Top k 8");
+	expect(changedSettingCount(contender)).toBe(2);
+});
+
+test("a changed index reads by its label in the name, not by its id", () => {
+	const contender = {
+		...newContender([], "simple", simple),
+		indexId: "semantic-p95-buffer1-max2000-contextual",
+	};
+	expect(contenderName(contender, simple)).toBe(
+		"Simple · Semantic p95 · Contextual",
 	);
 });
 
@@ -222,7 +231,7 @@ test("the request sends each contender with only its changes", () => {
 				},
 				{
 					contender_id: "contender-2",
-					name: "Hybrid BM25 · Top k 8 · bge-m3",
+					name: "Hybrid BM25 · Top k 8",
 					strategy: "hybrid_bm25",
 					index_id: "default",
 					parameters: { hybrid_bm25: { top_k: 8 } },

@@ -12,6 +12,7 @@ import { Button } from "@/shared/ui/button";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import { ArrowRightIcon, DatabaseIcon, HammerIcon } from "@/shared/ui/icons";
 import { Section } from "@/shared/ui/Section";
+import { indexLabelText } from "../model/index-label";
 import type {
 	IndexInfo,
 	KnowledgeBaseInfo,
@@ -89,7 +90,7 @@ export function KnowledgeBaseIndexesTab({
 			setNotice({
 				message:
 					deleted.length === 1
-						? `Deleted index ${deleted[0].index_id}.`
+						? `Deleted index ${indexLabelText(deleted[0].index_id, deleted[0].chunking)}.`
 						: `Deleted ${formatInt(deleted.length)} indexes.`,
 				isError: false,
 			});
@@ -105,7 +106,7 @@ export function KnowledgeBaseIndexesTab({
 		try {
 			await onMakeDefaultIndex(index);
 			setNotice({
-				message: `${index.index_id} is now the default index. The previous default is kept as its own index.`,
+				message: `${indexLabelText(index.index_id, index.chunking)} is now the default index. The previous default is kept as its own index.`,
 				isError: false,
 			});
 		} catch (error) {

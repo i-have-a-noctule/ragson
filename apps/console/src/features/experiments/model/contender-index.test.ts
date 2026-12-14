@@ -6,7 +6,6 @@ import {
 	contenderEmbeddingModel,
 	contenderIndexChoices,
 	contenderIndexValue,
-	indexChoiceLabel,
 	withIndexChoice,
 } from "./contender-index";
 
@@ -118,16 +117,14 @@ test("the same index in two vector stores is two choices, and the default store 
 		[connection("env:openrouter", "openrouter")],
 	);
 	expect(
-		choices.map((choice) =>
-			indexChoiceLabel(
-				choice.indexId,
-				choice.embeddingModel,
-				choice.vectorStoreName,
-			),
-		),
+		choices.map((choice) => [
+			choice.indexId,
+			choice.embeddingModel,
+			choice.vectorStoreName,
+		]),
 	).toEqual([
-		`default · ${SMALL} · Chroma`,
-		`default · ${SMALL} · pgvector local`,
+		["default", SMALL, "Chroma"],
+		["default", SMALL, "pgvector local"],
 	]);
 	const [inChroma, inPgvector] = choices;
 

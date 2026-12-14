@@ -3,7 +3,11 @@ import {
 	EMPTY_STRATEGY_DIRECTORY,
 	type StrategyParameterCatalog,
 } from "@/features/strategies";
-import { contenderLabel, contenderNamesOf } from "./contender-labels";
+import {
+	contenderLabel,
+	contenderNamesOf,
+	contenderShortLabel,
+} from "./contender-labels";
 import type { Contender } from "./experiment-types";
 
 const contender = (name: string | null): Contender => ({
@@ -34,14 +38,14 @@ test("a contender without a saved name shows its architecture and index", () => 
 		"Hybrid BM25 · Top k 8",
 	);
 	expect(contenderLabel(contender(null), directory)).toBe(
-		"Hybrid BM25 · semantic",
+		"Hybrid BM25 · Semantic",
 	);
 	expect(contenderLabel(contender(null), EMPTY_STRATEGY_DIRECTORY)).toBe(
-		"hybrid_bm25 · semantic",
+		"hybrid_bm25 · Semantic",
 	);
 });
 
-test("two contenders with one label get a counter", () => {
+test("each contender shows its marker and its short label", () => {
 	const names = contenderNamesOf(
 		[
 			{ ...contender(null), contender_id: "a" },
@@ -51,8 +55,19 @@ test("two contenders with one label get a counter", () => {
 		directory,
 	);
 	expect([...names.values()]).toEqual([
-		"Hybrid BM25 · semantic",
-		"Hybrid BM25 · semantic (2)",
-		"Fast",
+		"● Hybrid BM25",
+		"▲ Hybrid BM25",
+		"■ Fast",
 	]);
+});
+
+test("a long saved name gives way to the architecture and its query techniques", () => {
+	const long = {
+		...contender("Hybrid BM25 · index semantic-p95-buffer1-max2000-contextual"),
+		query_enrichment: { rewriting: { keep_original_query: true } },
+	};
+	expect(contenderShortLabel(long, directory)).toBe("Hybrid BM25 + Rewrite");
+	expect(
+		contenderShortLabel(contender("Simple + Lance + Cohere"), directory),
+	).toBe("Simple + Lance + Cohere");
 });

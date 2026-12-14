@@ -1,4 +1,4 @@
-import { DEFAULT_INDEX_ID } from "@/features/knowledge-bases";
+import { DEFAULT_INDEX_ID, indexLabelOf } from "@/features/knowledge-bases";
 import { DIRECT_APPROACH_ID, type PromptEntry } from "@/features/prompts";
 import type { ProviderSelection } from "@/features/providers";
 import {
@@ -284,9 +284,10 @@ export function changedSettingCount(contender: ContenderDraft): number {
 }
 
 /**
- * A readable name: the architecture with its query techniques, then each changed value, for
- * example "Hybrid BM25 + Rewrite · Top k 8". An index in another vector store adds the store
- * name, so two contenders that differ only by store read "Simple" and "Simple · pgvector local".
+ * A short readable name: the architecture with its query techniques, then the first changed value
+ * only, for example "Hybrid BM25 + Rewrite · Top k 8". The other changes show as the changed count
+ * beside the name, so a long list of changes never makes a long name. An index reads by its label
+ * ("Semantic p95"), never by its id.
  */
 export function contenderName(
 	contender: ContenderDraft,
@@ -299,7 +300,7 @@ export function contenderName(
 				`${spec.title} ${formatParameterValue(spec, contender.parameters[spec.name])}`,
 		);
 	if (contender.indexId !== DEFAULT_INDEX_ID)
-		changes.push(`index ${contender.indexId}`);
+		changes.push(indexLabelOf(contender.indexId).text);
 	for (const model of [
 		contender.languageModel,
 		contender.enrichmentModel,
@@ -316,7 +317,7 @@ export function contenderName(
 			(technique) => ENRICHMENT_COPY[technique].label,
 		),
 	].join(" + ");
-	return [architecture, ...changes].join(" · ");
+	return [architecture, ...changes.slice(0, 1)].join(" · ");
 }
 
 /** The name the contender shows everywhere: the one typed, else the one made from its changes. */

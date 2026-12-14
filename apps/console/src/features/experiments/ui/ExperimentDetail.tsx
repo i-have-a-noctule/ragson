@@ -68,6 +68,7 @@ import {
 } from "../model/verdict";
 import { CategoriesView } from "./CategoriesView";
 import { CompareWithPicker } from "./CompareWithPicker";
+import { ContenderKey } from "./ContenderKey";
 import { ExperimentDetailsView } from "./ExperimentDetailsView";
 import { LatencyView } from "./LatencyView";
 import { MetricExplainerDrawer } from "./MetricExplainerDrawer";
@@ -79,6 +80,7 @@ import { ResultTabs } from "./ResultTabs";
 import { ScoreboardView } from "./ScoreboardView";
 import { SetupView } from "./SetupView";
 import { TieBreakSwitch } from "./TieBreakSwitch";
+import { useContenderIdentities } from "./useContenderIdentities";
 
 const FAILED_STATUS = "failed";
 const CANCELLED_STATUS = "cancelled";
@@ -255,6 +257,11 @@ export function ExperimentDetail({
 	const cancelExperiment = useCancelExperiment(experimentId);
 	const directory = useStrategyDirectory();
 	const experimentQuery = useQuery(experimentQueryOptions(experimentId));
+	const names = contenderNamesOf(
+		experimentQuery.data?.contenders ?? [],
+		directory,
+	);
+	const identities = useContenderIdentities(experimentQuery.data, directory);
 	const tieBreak: TieBreak = search.tie ?? DEFAULT_TIE_BREAK;
 	const reportQuery = useQuery(
 		experimentReportQueryOptions(experimentId, tieBreak),
@@ -324,7 +331,6 @@ export function ExperimentDetail({
 		(experiment.scorecards ?? []).length === 0;
 	const statusPill = EXPERIMENT_STATUS_PILLS[experiment.status];
 	const rule = scoringRuleOf(experiment);
-	const names = contenderNamesOf(contenders, directory);
 	const scoredAnswers = cases
 		.flatMap((caseResult) => caseResult.runs)
 		.filter((run) => run.status === "done").length;
@@ -427,6 +433,7 @@ export function ExperimentDetail({
 					</>
 				)}
 			</ReportGate>
+			{contenders.length > 0 && <ContenderKey identities={identities} />}
 			<ResultTabs
 				view={view}
 				onViewChange={(nextView) => updateSearch({ view: nextView })}
@@ -447,6 +454,7 @@ export function ExperimentDetail({
 						tieBreak={tieBreak}
 						rule={rule}
 						names={names}
+						identities={identities}
 						search={search}
 						onSearch={updateSearch}
 						onExplain={openExplainer}
@@ -456,6 +464,7 @@ export function ExperimentDetail({
 					<ScoreboardView
 						experiment={experiment}
 						names={names}
+						identities={identities}
 						onExplain={openExplainer}
 					/>
 				)}

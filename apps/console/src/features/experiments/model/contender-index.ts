@@ -17,8 +17,11 @@ export interface ContenderIndexChoice {
 	value: string;
 	indexId: string;
 	embeddingModel: string;
+	embeddingProviderType: string | null;
 	vectorStoreConnectionId: string;
 	vectorStoreName: string;
+	vectorStoreType: IndexInfo["vector_store_type"];
+	chunking: IndexInfo["chunking"];
 	inDefaultVectorStore: boolean;
 	/** The default index of the knowledge base, which a contender that picks no index searches. */
 	isDefault: boolean;
@@ -32,12 +35,6 @@ export const indexChoiceValue = (
 	embeddingModel: string,
 	vectorStoreConnectionId: string,
 ) => JSON.stringify([embeddingModel, indexId, vectorStoreConnectionId]);
-
-export const indexChoiceLabel = (
-	indexId: string,
-	embeddingModel: string,
-	vectorStoreName: string,
-) => [indexId, embeddingModel, vectorStoreName].join(" · ");
 
 /** The embedding model a contender searches with: its own pick, else the shared one. */
 export const contenderEmbeddingModel = (
@@ -91,8 +88,11 @@ export function contenderIndexChoices(
 						),
 						indexId: index.index_id,
 						embeddingModel: index.embedding_model,
+						embeddingProviderType: index.embedding_provider_type ?? null,
 						vectorStoreConnectionId: index.vector_store_connection_id,
 						vectorStoreName: index.vector_store_name,
+						vectorStoreType: index.vector_store_type,
+						chunking: index.chunking ?? null,
 						inDefaultVectorStore: index.in_default_vector_store,
 						isDefault: index.is_default,
 						chunks: index.chunks,

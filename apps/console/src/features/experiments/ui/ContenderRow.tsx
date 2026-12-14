@@ -14,6 +14,7 @@ import {
 	contenderTitle,
 	withDefaults,
 } from "../model/contender-draft";
+import { markerAt } from "../model/contender-labels";
 import {
 	ContenderSettings,
 	type ContenderSettingsProps,
@@ -62,7 +63,10 @@ export function ContenderRow({
 					) : (
 						<ChevronDownIcon size={16} aria-hidden="true" />
 					)}
-					<span className="contender-name">{title}</span>
+					<span className="contender-name">
+						<span aria-hidden="true">{markerAt(position)} </span>
+						{title}
+					</span>
 				</button>
 				{isBaseline && (
 					<span className="tag">

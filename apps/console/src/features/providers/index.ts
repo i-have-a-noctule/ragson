@@ -17,6 +17,7 @@ export {
 	providerConnectionSearchSchema,
 	providersSearchSchema,
 } from "./model/provider-inventory";
+export { isProviderType } from "./model/provider-logos";
 export {
 	CAPABILITY_LABELS,
 	isAwaitingBackgroundTest,
