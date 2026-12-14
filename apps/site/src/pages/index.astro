@@ -21,10 +21,13 @@ import "../styles/landing.css";
 const REPOSITORY = "https://github.com/i-have-a-noctule/ragson";
 const LICENSE_URL = `${REPOSITORY}/blob/main/LICENSE`;
 const README_URL = `${REPOSITORY}#readme`;
-const SITE_DESCRIPTION = "Compare RAG pipelines on your documents and get one verdict: the best contender, the latency of each stage, the cost and why a case failed.";
-const SITE_TITLE = "Ragson: compare RAG pipelines on one test set";
+/* The hero title and lede are also the title and the description of every search result and link preview. */
+const HERO_TITLE = "Test RAG pipelines for your documents in minutes, not days.";
+const HERO_LEDE = "Spend your tokens on testing, not on reinventing the wheel.";
+const SITE_TITLE = `Ragson: ${HERO_TITLE}`;
+const SITE_DESCRIPTION = `${HERO_TITLE} ${HERO_LEDE}`;
 const SOCIAL_IMAGE = "/brand/og-image.png";
-const SOCIAL_IMAGE_ALT = "The Ragson logo above two bowler hats on marble pedestals: Compare RAG pipelines on your documents.";
+const SOCIAL_IMAGE_ALT = `The Ragson logo above two bowler hats on marble pedestals: ${HERO_TITLE} ${HERO_LEDE}`;
 const absolute = (path: string) => (Astro.site ? new URL(path, Astro.site).href : path);
 
 /* Search engines read the page as one free, open-source developer application from one project. */
@@ -316,16 +319,16 @@ const SAMPLE_METRICS: readonly { name: string; value: string }[] = [
 		<meta property="og:site_name" content="Ragson" />
 		<meta property="og:locale" content="en_US" />
 		<meta property="og:url" content={absolute("/")} />
-		<meta property="og:title" content={SITE_TITLE} />
-		<meta property="og:description" content={SITE_DESCRIPTION} />
+		<meta property="og:title" content={HERO_TITLE} />
+		<meta property="og:description" content={HERO_LEDE} />
 		<meta property="og:image" content={absolute(SOCIAL_IMAGE)} />
 		<meta property="og:image:type" content="image/png" />
 		<meta property="og:image:width" content="1200" />
 		<meta property="og:image:height" content="630" />
 		<meta property="og:image:alt" content={SOCIAL_IMAGE_ALT} />
 		<meta name="twitter:card" content="summary_large_image" />
-		<meta name="twitter:title" content={SITE_TITLE} />
-		<meta name="twitter:description" content={SITE_DESCRIPTION} />
+		<meta name="twitter:title" content={HERO_TITLE} />
+		<meta name="twitter:description" content={HERO_LEDE} />
 		<meta name="twitter:image" content={absolute(SOCIAL_IMAGE)} />
 		<meta name="twitter:image:alt" content={SOCIAL_IMAGE_ALT} />
 		<script type="application/ld+json" set:html={JSON.stringify(STRUCTURED_DATA)} />
@@ -386,7 +389,7 @@ const SAMPLE_METRICS: readonly { name: string; value: string }[] = [
 					<h1 class="display" id="hero-title">
 						Test RAG pipelines for your documents <span class="nowrap"><span class="minutes">in minutes</span>,</span> <span class="days">not days</span>.
 					</h1>
-					<p class="lede">Spend your tokens on testing, not on reinventing the wheel.</p>
+					<p class="lede">{HERO_LEDE}</p>
 					<div class="cta-row">
 						<a class="btn btn-primary" href="#install"><Icon name="play" />Get started</a>
 						<a class="btn btn-quiet" href={REPOSITORY}><Logo logo="github" />Star on GitHub<Icon name="external-link" /></a>

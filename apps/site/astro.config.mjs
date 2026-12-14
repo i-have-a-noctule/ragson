@@ -4,7 +4,8 @@ import { defineConfig } from "astro/config";
 
 const SITE = "https://ragson.dev";
 const SOCIAL_IMAGE = `${SITE}/brand/og-image.png`;
-const SOCIAL_IMAGE_ALT = "The Ragson logo above two bowler hats on marble pedestals: Compare RAG pipelines on your documents.";
+// The same words as the hero of the landing (src/pages/index.astro), which the social image shows.
+const SOCIAL_IMAGE_ALT = "The Ragson logo above two bowler hats on marble pedestals: Test RAG pipelines for your documents in minutes, not days. Spend your tokens on testing, not on reinventing the wheel.";
 
 // The landing is src/pages/index.astro. Starlight renders the documentation in src/content/docs/.
 // With site set, Starlight writes the canonical URLs, the Open Graph URL tags and sitemap-index.xml.

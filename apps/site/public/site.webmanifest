@@ -1,7 +1,7 @@
 {
   "name": "Ragson",
   "short_name": "Ragson",
-  "description": "Compare RAG pipelines on your documents and get one verdict.",
+  "description": "Test RAG pipelines for your documents in minutes, not days.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#000000",
