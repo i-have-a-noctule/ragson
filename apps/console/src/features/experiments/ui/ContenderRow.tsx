@@ -3,8 +3,8 @@ import { IconButton } from "@/shared/ui/IconButton";
 import {
 	ChevronDownIcon,
 	ChevronUpIcon,
-	CopyIcon,
 	FlagIcon,
+	GitBranchIcon,
 	RotateCcwIcon,
 	XIcon,
 } from "@/shared/ui/icons";
@@ -91,7 +91,11 @@ export function ContenderRow({
 						disabled={changedCount === 0}
 						onClick={() => onChange(withDefaults(contender))}
 					/>
-					<IconButton icon={CopyIcon} label="Duplicate" onClick={onDuplicate} />
+					<IconButton
+						icon={GitBranchIcon}
+						label="Branch contender"
+						onClick={onDuplicate}
+					/>
 					<IconButton
 						icon={XIcon}
 						label="Remove contender"

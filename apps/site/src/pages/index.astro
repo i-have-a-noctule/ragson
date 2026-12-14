@@ -21,8 +21,52 @@ import "../styles/landing.css";
 const REPOSITORY = "https://github.com/i-have-a-noctule/ragson";
 const LICENSE_URL = `${REPOSITORY}/blob/main/LICENSE`;
 const README_URL = `${REPOSITORY}#readme`;
-const SITE_DESCRIPTION = "Compare RAG pipelines on your documents and get one verdict: the best contender, the latency of each stage, the cost and why a case failed.";
+/* The hero title and lede are also the title and the description of every search result and link preview. */
+const HERO_TITLE = "Test RAG pipelines for your documents in minutes, not days.";
+const HERO_LEDE = "Spend your tokens on testing, not on reinventing the wheel.";
+const SITE_TITLE = `Ragson: ${HERO_TITLE}`;
+const SITE_DESCRIPTION = `${HERO_TITLE} ${HERO_LEDE}`;
+const SOCIAL_IMAGE = "/brand/og-image.png";
+const SOCIAL_IMAGE_ALT = `The Ragson logo above two bowler hats on marble pedestals: ${HERO_TITLE} ${HERO_LEDE}`;
 const absolute = (path: string) => (Astro.site ? new URL(path, Astro.site).href : path);
+
+/* Search engines read the page as one free, open-source developer application from one project. */
+const STRUCTURED_DATA = {
+	"@context": "https://schema.org",
+	"@graph": [
+		{
+			"@type": "WebSite",
+			"@id": absolute("/#website"),
+			url: absolute("/"),
+			name: "Ragson",
+			description: SITE_DESCRIPTION,
+			inLanguage: "en",
+		},
+		{
+			"@type": "SoftwareApplication",
+			"@id": absolute("/#software"),
+			name: "Ragson",
+			url: absolute("/"),
+			description: SITE_DESCRIPTION,
+			image: absolute(SOCIAL_IMAGE),
+			applicationCategory: "DeveloperApplication",
+			applicationSubCategory: "RAG evaluation",
+			operatingSystem: "macOS, Linux, Windows (Docker)",
+			license: "https://www.gnu.org/licenses/agpl-3.0.html",
+			isAccessibleForFree: true,
+			offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+			sameAs: [REPOSITORY],
+			featureList: [
+				"Compare RAG architectures on one test set",
+				"Query enrichment, rerank and chunking comparisons",
+				"LLM judge with correctness, completeness and faithfulness",
+				"Latency and cost of each pipeline stage",
+				"Audit of each answer, stage by stage",
+				"MCP server for coding agents",
+			],
+		},
+	],
+};
 
 /* Each stage has one rendered object (Cenini, ragson preset), shown on the rail and on the spine. */
 const stageImage = (id: string) => `/img/stages/stage-${id}.webp`;
@@ -260,16 +304,34 @@ const SAMPLE_METRICS: readonly { name: string; value: string }[] = [
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
-		<title>Ragson: compare RAG pipelines on one test set</title>
+		<title>{SITE_TITLE}</title>
 		<meta name="description" content={SITE_DESCRIPTION} />
+		<meta name="robots" content="index, follow, max-image-preview:large" />
+		<meta name="theme-color" content="#000000" />
+		<meta name="color-scheme" content="dark" />
+		<link rel="canonical" href={absolute("/")} />
+		<link rel="icon" href="/favicon.ico" sizes="32x32" />
 		<link rel="icon" href="/brand/favicon.svg" type="image/svg+xml" />
-		{Astro.site && <link rel="canonical" href={absolute("/")} />}
+		<link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />
+		<link rel="manifest" href="/site.webmanifest" />
+		<link rel="sitemap" href="/sitemap-index.xml" />
 		<meta property="og:type" content="website" />
-		<meta property="og:title" content="Ragson: compare RAG pipelines on one test set" />
-		<meta property="og:description" content={SITE_DESCRIPTION} />
-		<meta property="og:image" content={absolute("/brand/og-image.png")} />
-		{Astro.site && <meta property="og:url" content={absolute("/")} />}
+		<meta property="og:site_name" content="Ragson" />
+		<meta property="og:locale" content="en_US" />
+		<meta property="og:url" content={absolute("/")} />
+		<meta property="og:title" content={HERO_TITLE} />
+		<meta property="og:description" content={HERO_LEDE} />
+		<meta property="og:image" content={absolute(SOCIAL_IMAGE)} />
+		<meta property="og:image:type" content="image/png" />
+		<meta property="og:image:width" content="1200" />
+		<meta property="og:image:height" content="630" />
+		<meta property="og:image:alt" content={SOCIAL_IMAGE_ALT} />
 		<meta name="twitter:card" content="summary_large_image" />
+		<meta name="twitter:title" content={HERO_TITLE} />
+		<meta name="twitter:description" content={HERO_LEDE} />
+		<meta name="twitter:image" content={absolute(SOCIAL_IMAGE)} />
+		<meta name="twitter:image:alt" content={SOCIAL_IMAGE_ALT} />
+		<script type="application/ld+json" set:html={JSON.stringify(STRUCTURED_DATA)} />
 		<link rel="preconnect" href="https://fonts.googleapis.com" />
 		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 		<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap" />
@@ -327,7 +389,7 @@ const SAMPLE_METRICS: readonly { name: string; value: string }[] = [
 					<h1 class="display" id="hero-title">
 						Test RAG pipelines for your documents <span class="nowrap"><span class="minutes">in minutes</span>,</span> <span class="days">not days</span>.
 					</h1>
-					<p class="lede">Spend your tokens on testing, not on reinventing the wheel.</p>
+					<p class="lede">{HERO_LEDE}</p>
 					<div class="cta-row">
 						<a class="btn btn-primary" href="#install"><Icon name="play" />Get started</a>
 						<a class="btn btn-quiet" href={REPOSITORY}><Logo logo="github" />Star on GitHub<Icon name="external-link" /></a>

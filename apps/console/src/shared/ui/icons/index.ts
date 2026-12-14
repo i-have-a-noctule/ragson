@@ -94,6 +94,7 @@ export {
 	Folder as FolderIcon,
 	FolderOpen as FolderOpenIcon,
 	FolderTree as FolderTreeIcon,
+	GitBranch as GitBranchIcon,
 	GitCompare as GitCompareIcon,
 	GitCompareArrows as GitCompareArrowsIcon,
 	Globe as GlobeIcon,
