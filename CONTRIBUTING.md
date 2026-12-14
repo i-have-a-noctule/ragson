@@ -70,7 +70,7 @@ The repository has three fixed branches. `qa` and `main` only take a pull reques
 | `qa` | `develop` | The release candidates: `vX.Y.Z-rc.N` tags and GitHub pre-releases |
 | `main` | `qa` | The stable releases: `vX.Y.Z` tags and GitHub releases |
 
-A maintainer promotes a batch with a pull request from `develop` into `qa`, and later from `qa` into `main`. A problem found on `qa` or `main` is fixed on a new branch and goes through `develop` again, so nothing is committed to `qa` or `main` directly. After each push to `qa` or `main`, release-please opens the release pull request of that branch; merging it cuts the tag and the release. After a stable release, a pull request from `main` into `develop` brings the released version numbers back to `develop`.
+A maintainer promotes a batch from the Actions tab: the Promote workflow, run with `develop-to-qa` or `qa-to-main`, opens the promotion pull request from `develop` into `qa`, or from `qa` into `main`, with the list of its changes. A problem found on `qa` or `main` is fixed on a new branch and goes through `develop` again, so nothing is committed to `qa` or `main` directly. Each merged promotion is recorded by a tag on its merge commit, `qa-promoted/<run number>` or `main-promoted/<run number>`. After each push to `qa` or `main`, release-please opens the release pull request of that branch; merging it cuts the version tag and the release. After a stable release, a pull request from `main` into `develop` brings the released version numbers back to `develop`.
 
 ## License
 

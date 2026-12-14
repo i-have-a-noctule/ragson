@@ -1,0 +1,136 @@
+# Promotes one branch into the next: develop into qa, or qa into main. The workflow is
+# mechanical: it collects the promotion metadata, opens the pull request with a conventional
+# title and a body that lists the items, and exits. The rulesets and the promotion guard decide
+# whether the pull request can merge.
+# Secret AUTOMATION_PUSH_TOKEN: a fine-grained PAT with contents:read and pull_requests:write on
+# this repository. The pull request step runs with it, because a pull request opened with
+# GITHUB_TOKEN triggers no workflow, so CI and the guard would never run on it.
+# The workflow owns the body while it carries the <!-- promote:generic --> marker: a new run
+# refreshes it. A body without the marker was edited by hand, so a new run changes only the title.
+name: Promote
+run-name: 'Promote: ${{ inputs.direction }} by @${{ github.actor }}'
+
+on:
+  workflow_dispatch:
+    inputs:
+      direction:
+        description: Promotion direction
+        type: choice
+        required: true
+        default: develop-to-qa
+        options:
+          - develop-to-qa
+          - qa-to-main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: promote-${{ inputs.direction }}
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Refuse without the token
+        env:
+          TOKEN: ${{ secrets.AUTOMATION_PUSH_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::error::Set the repository secret AUTOMATION_PUSH_TOKEN: a fine-grained PAT with contents:read and pull_requests:write on this repository. A pull request opened with GITHUB_TOKEN triggers no workflow."
+            exit 1
+          fi
+
+      - name: Resolve branches
+        id: branches
+        env:
+          DIRECTION: ${{ inputs.direction }}
+        run: |
+          if [ "$DIRECTION" = "develop-to-qa" ]; then
+            echo "head=develop" >> "$GITHUB_OUTPUT"
+            echo "base=qa" >> "$GITHUB_OUTPUT"
+          else
+            echo "head=qa" >> "$GITHUB_OUTPUT"
+            echo "base=main" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.branches.outputs.head }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Collect promotion metadata
+        id: metadata
+        env:
+          BASE: ${{ steps.branches.outputs.base }}
+          HEAD: ${{ steps.branches.outputs.head }}
+        run: |
+          set -euo pipefail
+          BASE_REF="origin/$BASE"
+          HEAD_REF="origin/$HEAD"
+
+          # Promotions are merge commits, so every non-merge commit in base..head is an item.
+          git log --no-merges --format=%s "$BASE_REF..$HEAD_REF" > promotion-items.txt
+          ITEM_COUNT=$(grep -c . promotion-items.txt || true)
+          if [ "$ITEM_COUNT" -eq 0 ]; then
+            echo "::error::No new changes to promote from $HEAD to $BASE."
+            exit 1
+          fi
+
+          SHORTSTAT=$(git diff --shortstat "$BASE_REF..$HEAD_REF")
+          CHANGED_LINES=$(git diff --numstat "$BASE_REF..$HEAD_REF" -- . \
+            ':(exclude,glob)**/pnpm-lock.yaml' ':(exclude,glob)**/uv.lock' \
+            | awk '{n += $1 + $2} END {print n + 0}')
+          BREAKDOWN=$(sed -nE 's/^([A-Za-z]+)(\(.+\))?!?:.*/\1/p' promotion-items.txt \
+            | tr '[:upper:]' '[:lower:]' | sort | uniq -c | sort -rn \
+            | awk '{printf "%s(%s) ", $2, $1}')
+          MATCHED=$(sed -nE 's/^([A-Za-z]+)(\(.+\))?!?:.*/\1/p' promotion-items.txt | wc -l | tr -d ' ')
+          OTHER=$((ITEM_COUNT - MATCHED))
+          if [ "$OTHER" -gt 0 ]; then
+            BREAKDOWN="$BREAKDOWN other($OTHER)"
+          fi
+          echo "title=chore($BASE): merge $HEAD into $BASE" >> "$GITHUB_OUTPUT"
+
+          {
+            echo "<!-- promote:generic -->"
+            echo "## Summary"
+            echo
+            echo "This pull request promotes \`$HEAD\` to \`$BASE\`. It contains $ITEM_COUNT items and $CHANGED_LINES changed lines without lockfiles."
+            echo
+            echo "## Items"
+            echo
+            sed 's/^/- /' promotion-items.txt
+            echo
+            echo "## Promotion metadata"
+            echo
+            echo "- **Direction:** \`$HEAD -> $BASE\`"
+            echo "- **Items:** $ITEM_COUNT"
+            echo "- **Types:** $BREAKDOWN"
+            echo "- **Diffstat:** $SHORTSTAT"
+            echo "- **Changed lines without lockfiles:** $CHANGED_LINES"
+          } > pr-body.md
+
+      - name: Create or update the pull request
+        env:
+          GH_TOKEN: ${{ secrets.AUTOMATION_PUSH_TOKEN }}
+          BASE: ${{ steps.branches.outputs.base }}
+          HEAD: ${{ steps.branches.outputs.head }}
+          TITLE: ${{ steps.metadata.outputs.title }}
+        run: |
+          set -euo pipefail
+          PR_NUMBER=$(gh pr list --base "$BASE" --head "$HEAD" --state open --json number --jq '.[0].number // empty')
+          if [ -n "$PR_NUMBER" ]; then
+            if gh pr view "$PR_NUMBER" --json body --jq .body | grep -qF '<!-- promote:generic -->'; then
+              gh pr edit "$PR_NUMBER" --title "$TITLE" --body-file pr-body.md
+              echo "Refreshed pull request #$PR_NUMBER: $TITLE"
+            else
+              # A person edited the body; a rewrite here would clobber it.
+              gh pr edit "$PR_NUMBER" --title "$TITLE"
+              echo "Updated the title of pull request #$PR_NUMBER: $TITLE"
+            fi
+          else
+            gh pr create --base "$BASE" --head "$HEAD" --title "$TITLE" --body-file pr-body.md
+          fi
