@@ -945,3 +945,195 @@
 	background: var(--tint-error);
 	box-shadow: none;
 }
+
+/* The guided setup of a connection (Add a connection). */
+.provider-picker {
+	display: grid;
+	gap: var(--spacing-24);
+	min-width: 0;
+}
+
+.provider-picker-group {
+	display: grid;
+	gap: var(--spacing-8);
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.provider-picker-legend {
+	padding: 0;
+	margin-bottom: var(--spacing-8);
+	font-size: var(--text-caption);
+	font-weight: var(--font-weight-medium);
+	letter-spacing: 0.023em;
+	text-transform: uppercase;
+	color: var(--text-subtle);
+}
+
+.provider-picker-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+	gap: var(--spacing-8);
+}
+
+/* An option card in a picker is a control: a hairline at rest, the violet inset when chosen. */
+.provider-pick {
+	position: relative;
+	display: grid;
+	grid-template-columns: 28px minmax(0, 1fr);
+	gap: var(--spacing-12);
+	align-items: center;
+	min-height: 64px;
+	padding: var(--spacing-12) var(--spacing-16);
+	border-radius: var(--radius-inputs);
+	background: var(--surface-card);
+	box-shadow: var(--elevation-hairline);
+	cursor: pointer;
+	transition:
+		background-color 150ms ease,
+		box-shadow 150ms ease;
+}
+
+.provider-pick input {
+	position: absolute;
+	inset: 0;
+	margin: 0;
+	opacity: 0;
+	cursor: pointer;
+}
+
+.provider-pick:hover {
+	background: var(--surface-nested);
+}
+
+.provider-pick:has(input:checked) {
+	background: var(--surface-raised);
+	box-shadow: var(--elevation-selected);
+}
+
+.provider-pick:has(input:focus-visible) {
+	outline: var(--focus-ring);
+	outline-offset: 2px;
+}
+
+.provider-pick-text {
+	display: grid;
+	gap: var(--spacing-4);
+	min-width: 0;
+}
+
+.provider-pick-name {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-8);
+	font-size: var(--text-body-sm);
+	font-weight: var(--font-weight-medium);
+	color: var(--text-strong);
+}
+
+.provider-pick-jobs {
+	font-size: var(--text-label-sm);
+	color: var(--text-subtle);
+}
+
+.setup-connected {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-12);
+	margin: 0;
+	font-size: var(--text-body-sm);
+	font-weight: var(--font-weight-medium);
+	color: var(--text-strong);
+}
+
+.setup-roles {
+	display: grid;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.setup-role {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--spacing-12);
+	padding: var(--spacing-16) 0;
+	border-top: 1px solid var(--border-hairline);
+}
+
+@media (min-width: 900px) {
+	.setup-role {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 420px);
+		gap: var(--spacing-24);
+		align-items: start;
+	}
+}
+
+.setup-role-text,
+.setup-role-pick {
+	display: grid;
+	gap: var(--spacing-4);
+	min-width: 0;
+	justify-items: start;
+}
+
+.setup-role-pick > * {
+	justify-self: stretch;
+}
+
+.setup-role-pick > .text-btn {
+	justify-self: start;
+}
+
+.setup-role-name {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-8);
+	font-size: var(--text-body-sm);
+	font-weight: var(--font-weight-medium);
+	color: var(--text-strong);
+}
+
+.setup-role-current {
+	font-family: var(--font-code);
+	font-size: var(--text-label-sm);
+	color: var(--text-muted);
+	overflow-wrap: anywhere;
+}
+
+.setup-summary {
+	display: grid;
+	margin: 0;
+}
+
+.setup-summary-row {
+	display: grid;
+	grid-template-columns: 140px minmax(0, 1fr);
+	gap: var(--spacing-16);
+	align-items: center;
+	padding: var(--spacing-12) 0;
+	border-bottom: 1px solid var(--border-hairline);
+}
+
+.setup-summary-row dt {
+	font-size: var(--text-label);
+	color: var(--text-muted);
+}
+
+.setup-summary-row dd {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-8);
+	margin: 0;
+	color: var(--text-strong);
+}
+
+.setup-summary-model {
+	font-family: var(--font-code);
+	font-size: var(--text-label);
+}

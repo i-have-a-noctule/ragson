@@ -1,7 +1,6 @@
 import { type SyntheticEvent, useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
-import { BrandLogo } from "@/shared/ui/BrandLogo";
 import { Button } from "@/shared/ui/button";
 import {
 	ActivityIcon,
@@ -18,15 +17,6 @@ import { Label } from "@/shared/ui/label";
 import { Section } from "@/shared/ui/Section";
 import { StepBar } from "@/shared/ui/StepBar";
 import {
-	Select,
-	SelectContent,
-	SelectGroup,
-	SelectItem,
-	SelectLabel,
-	SelectTrigger,
-	SelectValue,
-} from "@/shared/ui/select";
-import {
 	useCreateProviderConnection,
 	useTestDraftProviderConnection,
 	useUpdateProviderConnection,
@@ -35,16 +25,13 @@ import {
 	type ConnectionFormValues,
 	createRequest,
 	draftTestRequest,
-	groupedProviderTypes,
 	initialValues,
 	isSecretField,
 	updateRequest,
-	valuesForProviderType,
 	withCapability,
 	withClearedSecret,
 	withSecret,
 } from "../model/connection-form";
-import { PROVIDER_LOGOS } from "../model/provider-logos";
 import { CAPABILITY_LABELS } from "../model/provider-roles";
 import type {
 	ConnectionStatus,
@@ -63,11 +50,15 @@ const NO_PROVIDER_ERROR = "Pick a provider.";
 
 interface ConnectionFormProps {
 	providerTypes: ProviderTypeView[];
+	/** The connection to edit, or null to add one of initialProviderType. */
 	connection: ProviderConnectionView | null;
 	initialProviderType: ProviderType | null;
-	connectedProviderTypes: ReadonlySet<ProviderType>;
 	secretsStorageAvailable: boolean;
-	onDone: () => void;
+	/** A line above the heading, such as "Step 2 of 4" in the guided setup. */
+	stepHeading?: string;
+	cancelLabel?: string;
+	onCancel: () => void;
+	onSaved: (connection: ProviderConnectionView) => void;
 }
 
 function CapabilityChecks({
@@ -113,73 +104,16 @@ function CapabilityChecks({
 	);
 }
 
-function ProviderTypeField({
-	providerTypes,
-	providerType,
-	connectedProviderTypes,
-	onChange,
-}: {
-	providerTypes: ProviderTypeView[];
-	providerType: ProviderTypeView | undefined;
-	connectedProviderTypes: ReadonlySet<ProviderType>;
-	onChange: (nextProviderType: string) => void;
-}) {
-	return (
-		<div className="field">
-			<Label htmlFor="provider-type" icon={PlugIcon}>
-				Provider
-			</Label>
-			<Select
-				value={providerType?.provider_type ?? ""}
-				onValueChange={onChange}
-			>
-				<SelectTrigger id="provider-type">
-					<SelectValue placeholder="Pick a provider" />
-				</SelectTrigger>
-				<SelectContent>
-					{groupedProviderTypes(providerTypes).map((group) => (
-						<SelectGroup key={group.label}>
-							<SelectLabel>{group.label}</SelectLabel>
-							{group.providerTypes.map((candidate) => (
-								<SelectItem
-									key={candidate.provider_type}
-									value={candidate.provider_type}
-								>
-									<BrandLogo logo={PROVIDER_LOGOS[candidate.provider_type]} />
-									{candidate.display_name}
-									{connectedProviderTypes.has(candidate.provider_type) && (
-										<span className="menu-item-meta"> · connected</span>
-									)}
-								</SelectItem>
-							))}
-						</SelectGroup>
-					))}
-				</SelectContent>
-			</Select>
-			{providerType && (
-				<Button asChild variant="text" className="field-link">
-					<a
-						href={providerType.documentation_url}
-						target="_blank"
-						rel="noreferrer"
-					>
-						{providerType.display_name} documentation
-						<ExternalLinkIcon size={14} aria-hidden="true" />
-					</a>
-				</Button>
-			)}
-		</div>
-	);
-}
-
 /** The body of the add and edit connection screens. */
 export function ConnectionForm({
 	providerTypes,
 	connection,
 	initialProviderType,
-	connectedProviderTypes,
 	secretsStorageAvailable,
-	onDone,
+	stepHeading,
+	cancelLabel = "Cancel",
+	onCancel,
+	onSaved,
 }: ConnectionFormProps) {
 	const createConnection = useCreateProviderConnection();
 	const updateConnection = useUpdateProviderConnection();
@@ -217,14 +151,15 @@ export function ConnectionForm({
 		setError(null);
 		try {
 			if (connection) {
-				await updateConnection.mutateAsync({
-					connectionId: connection.connection_id,
-					changes: updateRequest(values, connection),
-				});
+				onSaved(
+					await updateConnection.mutateAsync({
+						connectionId: connection.connection_id,
+						changes: updateRequest(values, connection),
+					}),
+				);
 			} else if (creation) {
-				await createConnection.mutateAsync(creation);
+				onSaved(await createConnection.mutateAsync(creation));
 			}
-			onDone();
 		} catch (saveError) {
 			setError(messageOf(saveError, "The connection could not be saved."));
 		}
@@ -258,15 +193,22 @@ export function ConnectionForm({
 		>
 			<StepBar
 				heading={
-					<h2 className="panel-title" id="connection-form-title">
-						<PlugIcon className="title-icon" aria-hidden="true" />
-						{connection ? "Change the connection" : "Connect a provider"}
-					</h2>
+					<div className="form-step-heading">
+						{stepHeading && (
+							<span className="form-step-number">{stepHeading}</span>
+						)}
+						<h2 className="panel-title" id="connection-form-title">
+							<PlugIcon className="title-icon" aria-hidden="true" />
+							{connection
+								? "Change the connection"
+								: `Connect ${providerType?.display_name ?? "a provider"}`}
+						</h2>
+					</div>
 				}
 				actions={
 					<>
-						<Button type="button" variant="quiet" onClick={onDone}>
-							Cancel
+						<Button type="button" variant="quiet" onClick={onCancel}>
+							{cancelLabel}
 						</Button>
 						<Button
 							type="button"
@@ -299,15 +241,18 @@ export function ConnectionForm({
 				}
 			/>
 			{error && <Alert>{error}</Alert>}
-			{!connection && (
-				<ProviderTypeField
-					providerTypes={providerTypes}
-					providerType={providerType}
-					connectedProviderTypes={connectedProviderTypes}
-					onChange={(nextProviderType) =>
-						setValues(valuesForProviderType(providerTypes, nextProviderType))
-					}
-				/>
+			{!connection && providerType && (
+				<p className="hint">
+					Ragson keeps the key on its server. To create one, read the{" "}
+					<a
+						href={providerType.documentation_url}
+						target="_blank"
+						rel="noreferrer"
+					>
+						{providerType.display_name} documentation
+						<ExternalLinkIcon size={12} aria-hidden="true" />
+					</a>
+				</p>
 			)}
 			<div className="field">
 				<Label htmlFor="connection-name" icon={TagIcon}>

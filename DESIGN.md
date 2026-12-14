@@ -245,7 +245,7 @@ Current map:
 | Knowledge bases | New knowledge base (primary), build an index (a Build index action on each ready row, or the Indexes tab of the details), knowledge base details (tabs: Files, Indexes, Details) | Default index chooser, file handling explainer, chunking explainer, chunking preview |
 | Testsets | New testset (primary), generate a testset, testset editor (tabs: Cases, How it was made, Experiments, Details) | None (a testset keeps the knowledge base it was written for) |
 | Architectures | None (the selected architecture is a level 1 selection) | None |
-| Models | Add connection (primary), edit a connection, role default, connection details | Local model download confirm |
+| Models | Add connection (primary: a guided setup of Provider, Connect, optional Default models and Done), edit a connection, role default, connection details | Local model download confirm |
 | Storage | Add connection (primary), edit a connection, store chooser, connection details | Database switch confirm |
 | Evals | New evaluator (primary), evaluator details (the instruction, the criteria and the version), new or edit an evaluator (with its Try it region), judge criterion details (its text beside the default), edit a judge criterion | The answer picker of an evaluator trial (Pick an answer on the evaluator form), how a metric works (an info button on the Metrics tab) |
 | MCP | None (the selected host is a level 1 selection, in `?host=`; the screen has no primary action because it creates nothing) | None |

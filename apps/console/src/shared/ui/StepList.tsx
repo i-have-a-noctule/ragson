@@ -1,13 +1,25 @@
 import { CheckIcon } from "@/shared/ui/icons";
-import type { CreationStepView } from "../model/creation-steps";
 
-export function CreationStepper({
-	steps,
-}: {
-	steps: readonly CreationStepView[];
-}) {
+export type StepState = "done" | "current" | "upcoming" | "skipped";
+
+export interface StepListItem {
+	id: string;
+	number: number;
+	label: string;
+	state: StepState;
+	summary: string;
+}
+
+interface StepListProps {
+	/** The accessible name of the list, for example "Steps to add a connection". */
+	label: string;
+	steps: readonly StepListItem[];
+}
+
+/** The steps of a multi-step screen, beside its form: done, current, upcoming or skipped. */
+export function StepList({ label, steps }: StepListProps) {
 	return (
-		<nav aria-label="Steps to create a knowledge base">
+		<nav aria-label={label}>
 			<ol className="creation-steps">
 				{steps.map((step) => (
 					<li

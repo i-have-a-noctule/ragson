@@ -8,6 +8,7 @@ import { Button } from "@/shared/ui/button";
 import { LayersIcon } from "@/shared/ui/icons";
 import { Loader } from "@/shared/ui/Loader";
 import { PageHeader } from "@/shared/ui/PageHeader";
+import { StepList } from "@/shared/ui/StepList";
 import {
 	useStartDraft,
 	useStartImport,
@@ -34,7 +35,7 @@ import {
 import type { ChunkingConfig } from "../model/knowledge-base-types";
 import { organiseReadiness, sourceReadiness } from "../model/step-readiness";
 import { ChunkingStep } from "./ChunkingStep";
-import { CreationStepper } from "./CreationStepper";
+
 import { DraftReview } from "./DraftReview";
 import { IndexStep } from "./IndexStep";
 import { OrganiseStep } from "./OrganiseStep";
@@ -229,7 +230,7 @@ export function KnowledgeBaseCreatePage({
 			)}
 
 			<div className="creation-wizard">
-				<CreationStepper steps={steps} />
+				<StepList label="Steps to create a knowledge base" steps={steps} />
 				<div className="creation-panel">
 					{current === "source" &&
 						(knowledgeBases.isPending ? (

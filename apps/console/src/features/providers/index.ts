@@ -35,6 +35,7 @@ export type {
 	ProviderSelections,
 } from "./model/provider-types";
 export { ConnectionName } from "./ui/ConnectionName";
+export { ConnectionSetupPage } from "./ui/ConnectionSetupPage";
 export { CredentialInput } from "./ui/CredentialInput";
 export { LanguageModelPicker } from "./ui/LanguageModelPicker";
 export { ModelCombobox } from "./ui/ModelCombobox";
