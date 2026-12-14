@@ -25,6 +25,7 @@ import {
 } from "../model/index-catalog";
 import type { IndexInfo } from "../model/knowledge-base-types";
 import { IndexBuildProgress } from "./IndexBuildProgress";
+import { IndexName } from "./IndexName";
 
 const BAR_DECIMAL_PLACES = 1;
 const PERCENT = 100;
@@ -134,7 +135,7 @@ export function KnowledgeBaseIndexes({
 			cell: (index) => (
 				<>
 					<span className="data-table-name">
-						<span className="mc-mono">{index.index_id}</span>
+						<IndexName indexId={index.index_id} chunking={index.chunking} />
 						{isCurrentDefault(index) && (
 							<span className="index-chip">default</span>
 						)}

@@ -222,3 +222,18 @@
 	color: var(--text-muted);
 	white-space: nowrap;
 }
+
+/* An index by its short label; the +N chip counts the parts of its id the label leaves out. */
+.index-name {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-8);
+	min-width: 0;
+}
+
+.index-name-text {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}

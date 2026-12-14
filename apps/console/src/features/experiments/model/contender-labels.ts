@@ -1,13 +1,67 @@
-import { type StrategyDirectory, strategyLabelOf } from "@/features/strategies";
+import { indexLabelText } from "@/features/knowledge-bases";
+import {
+	ENRICHMENT_COPY,
+	ENRICHMENT_ORDER,
+	type StrategyDirectory,
+	strategyLabelOf,
+} from "@/features/strategies";
 import type { Contender, StrategyScorecard } from "./experiment-types";
 
-/** The name a contender was saved with; an older experiment gets its architecture and index. */
+/**
+ * One marker shape per contender, in contender order, so a chart point, a grid head and a sentence
+ * name the same contender with the same mark. The shapes come from the Geometric Shapes block,
+ * which every system font draws, so a marker also works in plain text and hover text. An
+ * experiment holds at most twelve contenders, one per shape.
+ */
+export const CONTENDER_MARKERS = [
+	"●",
+	"▲",
+	"■",
+	"◆",
+	"▼",
+	"★",
+	"○",
+	"△",
+	"□",
+	"◇",
+	"▽",
+	"☆",
+] as const;
+
+export type ContenderMarker = (typeof CONTENDER_MARKERS)[number];
+
+export const markerAt = (position: number): ContenderMarker =>
+	CONTENDER_MARKERS[position % CONTENDER_MARKERS.length] ??
+	CONTENDER_MARKERS[0];
+
+/** A saved name up to this length fits a grid head, a legend and a sentence as it is. */
+export const SHORT_NAME_LIMIT = 28;
+
+/** The full name a contender was saved with; an older experiment gets its architecture and index. */
 export function contenderLabel(
 	contender: Contender,
 	directory: StrategyDirectory,
 ): string {
 	if (contender.name) return contender.name;
-	return `${strategyLabelOf(directory, contender.strategy)} · ${contender.index_id}`;
+	return `${strategyLabelOf(directory, contender.strategy)} · ${indexLabelText(contender.index_id)}`;
+}
+
+/**
+ * The name a contender shows next to its marker: the saved name when it is short, else its
+ * architecture and query techniques. The contender key and the hover text keep the full name.
+ */
+export function contenderShortLabel(
+	contender: Contender,
+	directory: StrategyDirectory,
+): string {
+	const name = contender.name?.trim();
+	if (name && name.length <= SHORT_NAME_LIMIT) return name;
+	return [
+		strategyLabelOf(directory, contender.strategy),
+		...ENRICHMENT_ORDER.filter(
+			(technique) => contender.query_enrichment[technique],
+		).map((technique) => ENRICHMENT_COPY[technique].label),
+	].join(" + ");
 }
 
 export function contenderLabelOf(
@@ -20,24 +74,21 @@ export function contenderLabelOf(
 	);
 	return contender
 		? contenderLabel(contender, directory)
-		: `${strategyLabelOf(directory, scorecard.strategy)} · ${scorecard.index_id}`;
+		: `${strategyLabelOf(directory, scorecard.strategy)} · ${indexLabelText(scorecard.index_id)}`;
 }
 
-/** The label of each contender, with a counter added when two contenders share one. */
+/**
+ * The name each contender shows on every screen: its marker and its short label, for example
+ * "▲ Simple + Rewrite". The marker tells apart two contenders with the same short label.
+ */
 export function contenderNamesOf(
 	contenders: readonly Contender[],
 	directory: StrategyDirectory,
 ): Map<string, string> {
-	const seen = new Map<string, number>();
 	return new Map(
-		contenders.map((contender) => {
-			const label = contenderLabel(contender, directory);
-			const count = (seen.get(label) ?? 0) + 1;
-			seen.set(label, count);
-			return [
-				contender.contender_id,
-				count === 1 ? label : `${label} (${count})`,
-			];
-		}),
+		contenders.map((contender, position) => [
+			contender.contender_id,
+			`${markerAt(position)} ${contenderShortLabel(contender, directory)}`,
+		]),
 	);
 }

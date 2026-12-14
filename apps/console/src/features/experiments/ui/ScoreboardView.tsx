@@ -19,6 +19,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/shared/ui/table";
+import type { ContenderIdentity } from "../model/contender-identity";
 import { contenderLabelOf } from "../model/contender-labels";
 import { evaluatorsOf } from "../model/custom-metrics";
 import type { Experiment, MetricSummary } from "../model/experiment-types";
@@ -31,6 +32,7 @@ import {
 	summaryOf,
 	visibleGroups,
 } from "../model/scoreboard-columns";
+import { ContenderIdentityCell } from "./ContenderIdentityCell";
 import { METRIC_EXPLAINER_TITLE } from "./MetricExplainerDrawer";
 
 const FIRST_EXPLAINED_METRIC = "correctness_probability";
@@ -86,10 +88,12 @@ function ScoreCell({
 export function ScoreboardView({
 	experiment,
 	names,
+	identities,
 	onExplain,
 }: {
 	experiment: Experiment;
 	names: ReadonlyMap<string, string>;
+	identities: ReadonlyMap<string, ContenderIdentity>;
 	onExplain: (metric: string) => void;
 }) {
 	const directory = useStrategyDirectory();
@@ -180,8 +184,13 @@ export function ScoreboardView({
 						{scorecards.map((scorecard) => (
 							<TableRow key={scorecard.contender_id}>
 								<TableHead scope="row" className="sticky-col">
-									{names.get(scorecard.contender_id) ??
-										contenderLabelOf(experiment, scorecard, directory)}
+									<ContenderIdentityCell
+										identity={identities.get(scorecard.contender_id)}
+										fallbackName={
+											names.get(scorecard.contender_id) ??
+											contenderLabelOf(experiment, scorecard, directory)
+										}
+									/>
 									{scorecard.fallback_runs > 0 && (
 										<span
 											className="mc-sub run-notes"

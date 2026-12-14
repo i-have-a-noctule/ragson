@@ -37,8 +37,8 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/shared/ui/select";
-import { chunkerLabelOf } from "../model/chunkers";
 import { isCurrentDefault, lacksDefaultIndex } from "../model/index-catalog";
+import { indexLabelText } from "../model/index-label";
 import { displayNameOf } from "../model/knowledge-base-details";
 import {
 	countOfStage,
@@ -52,6 +52,7 @@ import {
 } from "../model/knowledge-base-stages";
 import { attentionReasons } from "../model/pipeline-stages";
 import { IndexBuildProgress } from "./IndexBuildProgress";
+import { IndexName } from "./IndexName";
 import { KeyRejectedFix } from "./KeyRejectedFix";
 import { KnowledgeBaseStatePill } from "./KnowledgeBaseStatePill";
 
@@ -78,7 +79,7 @@ function ProgressNote({ staged }: { staged: StagedKnowledgeBase }) {
 		return (
 			<span className="data-table-progress">
 				<span className="data-table-meta">
-					Building index {building.index_id}
+					Building index {indexLabelText(building.index_id, building.chunking)}
 				</span>
 				<IndexBuildProgress progress={building.progress} />
 			</span>
@@ -167,10 +168,12 @@ function DefaultIndexPicker({
 			<LayoutGridIcon className="role-picker-icon" aria-hidden="true" />
 			{defaultIndex ? (
 				<>
-					<span className="role-picker-model mc-mono">
-						{defaultIndex.index_id}
-					</span>
-					<span className="mc-sub">{chunkerLabelOf(defaultIndex)}</span>
+					<IndexName
+						indexId={defaultIndex.index_id}
+						chunking={defaultIndex.chunking}
+						className="role-picker-model"
+					/>
+					<span className="mc-sub">{defaultIndex.vector_store_name}</span>
 				</>
 			) : (
 				<span className="role-picker-model">No default index</span>

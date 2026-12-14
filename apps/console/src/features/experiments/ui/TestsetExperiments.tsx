@@ -22,6 +22,7 @@ import { useExperiments } from "../api/experiment-queries";
 import { contendersSummary } from "../model/contender-summary";
 import { EXPERIMENT_STATUS_PILLS } from "../model/experiment-status";
 import type { ExperimentSummary } from "../model/experiment-types";
+import { ContendersCell } from "./ContendersCell";
 
 const columnsFor = (
 	directory: StrategyDirectory,
@@ -49,16 +50,13 @@ const columnsFor = (
 		id: "contenders",
 		header: "Contenders",
 		icon: UsersIcon,
-		cell: (experiment) => {
-			const summary = contendersSummary(experiment, (strategy) =>
-				strategyLabelOf(directory, strategy),
-			);
-			return (
-				<span className="data-table-muted" title={summary}>
-					{summary}
-				</span>
-			);
-		},
+		cell: (experiment) => (
+			<ContendersCell
+				summary={contendersSummary(experiment, (strategy) =>
+					strategyLabelOf(directory, strategy),
+				)}
+			/>
+		),
 	},
 	{
 		id: "status",

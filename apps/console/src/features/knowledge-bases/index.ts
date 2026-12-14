@@ -18,6 +18,11 @@ export {
 	selectableIndexes,
 } from "./model/index-catalog";
 export {
+	type IndexLabel,
+	indexLabelOf,
+	indexLabelText,
+} from "./model/index-label";
+export {
 	describeKnowledgeBaseChoice,
 	NO_INDEX_REASON,
 	orderKnowledgeBaseChoices,
@@ -35,6 +40,8 @@ export type {
 	SelectableIndex,
 } from "./model/knowledge-base-types";
 export { IndexBuildPage } from "./ui/IndexBuildPage";
+export { IndexFacts } from "./ui/IndexFacts";
+export { IndexName } from "./ui/IndexName";
 export { KnowledgeBaseCreatePage } from "./ui/KnowledgeBaseCreatePage";
 export { KnowledgeBaseDetailsPage } from "./ui/KnowledgeBaseDetailsPage";
 export { KnowledgeBasesPage } from "./ui/KnowledgeBasesPage";

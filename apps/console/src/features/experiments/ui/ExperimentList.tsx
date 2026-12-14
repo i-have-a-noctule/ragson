@@ -50,6 +50,7 @@ import {
 	isExperimentActive,
 } from "../model/experiment-status";
 import type { ExperimentSummary } from "../model/experiment-types";
+import { ContendersCell } from "./ContendersCell";
 
 const contendersOf = (
 	experiment: ExperimentSummary,
@@ -112,14 +113,9 @@ const columnsFor = (
 		id: "contenders",
 		header: "Contenders",
 		icon: UsersIcon,
-		sortValue: (experiment) => contendersOf(experiment, directory),
+		sortValue: (experiment) => contendersOf(experiment, directory).text,
 		cell: (experiment) => (
-			<span
-				className="data-table-muted"
-				title={contendersOf(experiment, directory)}
-			>
-				{contendersOf(experiment, directory)}
-			</span>
+			<ContendersCell summary={contendersOf(experiment, directory)} />
 		),
 	},
 	{

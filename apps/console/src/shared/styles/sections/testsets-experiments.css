@@ -1287,8 +1287,134 @@
 	min-width: 150px;
 }
 
-.verdict-contender {
+/* The quiet line of facts under an index or a contender: each fact with its mark, split by dots. It
+   sits after providers.css, so its 14px marks win over the 16px marks of a model name. */
+.index-facts,
+.contender-identity-facts {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-8);
+	min-width: 0;
+	overflow: hidden;
 	white-space: nowrap;
+	font-family: var(--font-code);
+	font-size: var(--text-label-sm);
+	font-weight: var(--font-weight-regular);
+	color: var(--text-subtle);
+}
+
+.index-facts > *,
+.contender-identity-facts > * {
+	flex: 0 1 auto;
+	min-width: 0;
+}
+
+.index-facts > * + *::before,
+.contender-identity-facts > * + *::before {
+	content: "·";
+	margin-right: var(--spacing-8);
+	color: var(--text-disabled);
+}
+
+/* The store name is short, so the model id and the index cut first. */
+.index-facts > .logo-option,
+.contender-identity-facts > .logo-option {
+	flex-shrink: 0;
+}
+
+.index-facts .brand-logo,
+.contender-identity-facts .brand-logo {
+	width: 14px;
+	height: 14px;
+}
+
+.index-facts .model-name-id,
+.contender-identity-facts .model-name-id {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+/* The contender key: each contender once, with its full name and setup, in columns that wrap. */
+.contender-key {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+	gap: var(--spacing-20) var(--spacing-32);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.contender-key-entry {
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+	gap: var(--spacing-4);
+	min-width: 0;
+}
+
+.contender-key-name {
+	font-weight: var(--font-weight-medium);
+	color: var(--text-strong);
+}
+
+/* The key holds the whole setup, so its facts wrap instead of cutting. */
+.contender-key .contender-identity-facts {
+	flex-wrap: wrap;
+	gap: var(--spacing-4) var(--spacing-16);
+	white-space: normal;
+}
+
+.contender-key .contender-identity-facts > * {
+	flex-shrink: 0;
+}
+
+/* A dot would start a wrapped line, so the key splits facts by space alone. */
+.contender-key .contender-identity-facts > * + *::before {
+	content: none;
+}
+
+.contender-key-full-name {
+	font-size: var(--text-label);
+	color: var(--text-muted);
+	overflow-wrap: anywhere;
+}
+
+/* The contenders of a listed experiment: one marker per contender, then the count. */
+.contenders-cell {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-8);
+	white-space: nowrap;
+}
+
+.contender-markers {
+	color: var(--text-body);
+	letter-spacing: 0.08em;
+}
+
+/* A contender on a result row: its short name and tag, then one quiet line of facts with marks. */
+.contender-identity {
+	display: flex;
+	flex-direction: column;
+	gap: var(--spacing-4);
+	align-items: stretch;
+	/* A fixed width, because a table cell grows to its content and never cuts it. */
+	width: 320px;
+}
+
+.contender-identity-name {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-8);
+	min-width: 0;
+}
+
+.contender-identity-title {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-weight: var(--font-weight-medium);
 	color: var(--text-strong);
 }
 

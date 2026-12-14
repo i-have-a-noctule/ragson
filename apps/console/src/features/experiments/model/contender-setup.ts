@@ -1,4 +1,8 @@
-import { describeIndex, type IndexInfo } from "@/features/knowledge-bases";
+import {
+	describeIndex,
+	type IndexInfo,
+	indexLabelText,
+} from "@/features/knowledge-bases";
 import { ROLE_LABELS } from "@/features/providers";
 import {
 	ENRICHMENT_COPY,
@@ -93,7 +97,8 @@ const vectorStoreIdOf = (contender: Contender): string | null =>
 	contender.vector_store_connection_id ??
 	null;
 
-function indexOf(
+/** The index a contender searched, as the knowledge base holds it now. */
+export function contenderIndexOf(
 	indexes: readonly IndexInfo[],
 	contender: Contender,
 ): IndexInfo | undefined {
@@ -163,7 +168,7 @@ function indexGroup(
 ): SetupGroup {
 	const { contenders, indexes } = input;
 	const contenderIndexes = contenders.map((contender) =>
-		indexOf(indexes, contender),
+		contenderIndexOf(indexes, contender),
 	);
 	return {
 		id: "index",
@@ -172,7 +177,12 @@ function indexGroup(
 			rowOf(
 				"index-id",
 				"Index",
-				contenders.map((contender) => contender.index_id),
+				contenders.map((contender, position) =>
+					indexLabelText(
+						contender.index_id,
+						contenderIndexes[position]?.chunking,
+					),
+				),
 				baselinePosition,
 			),
 			rowOf(

@@ -1,5 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { indexesOfEveryEmbeddingModelQueryOptions } from "@/features/knowledge-bases";
+import {
+	IndexFacts,
+	IndexName,
+	indexesOfEveryEmbeddingModelQueryOptions,
+} from "@/features/knowledge-bases";
 import type { ProviderSelection, ProvidersState } from "@/features/providers";
 import type {
 	StrategyDirectory,
@@ -21,7 +25,6 @@ import {
 	contenderEmbeddingModel,
 	contenderIndexChoices,
 	contenderIndexValue,
-	indexChoiceLabel,
 	withIndexChoice,
 } from "../model/contender-index";
 
@@ -138,12 +141,15 @@ export function IndexControl({
 				</SelectTrigger>
 				<SelectContent>
 					{!isKnown && (
-						<SelectItem value={value} disabled>
-							{indexChoiceLabel(
-								contender.indexId,
+						<SelectItem
+							value={value}
+							disabled
+							description={[
 								embeddingModel ?? "Server default",
 								contender.vectorStore?.name ?? "default vector store",
-							)}
+							].join(" · ")}
+						>
+							<IndexName indexId={contender.indexId} />
 						</SelectItem>
 					)}
 					{choices.map((choice) => (
@@ -158,15 +164,17 @@ export function IndexControl({
 										No connection serves this embedding model
 									</span>
 								) : (
-									`${formatInt(choice.chunks)} chunks`
+									<IndexFacts
+										embeddingModel={choice.embeddingModel}
+										embeddingProviderType={choice.embeddingProviderType}
+										vectorStoreName={choice.vectorStoreName}
+										vectorStoreType={choice.vectorStoreType}
+										extra={`${formatInt(choice.chunks)} chunks`}
+									/>
 								)
 							}
 						>
-							{indexChoiceLabel(
-								choice.indexId,
-								choice.embeddingModel,
-								choice.vectorStoreName,
-							)}
+							<IndexName indexId={choice.indexId} chunking={choice.chunking} />
 						</SelectItem>
 					))}
 				</SelectContent>
