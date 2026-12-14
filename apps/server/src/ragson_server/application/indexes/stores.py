@@ -1,9 +1,13 @@
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from functools import partial
 
+from ragson_sdk.core.fan_out import fan_out
 from ragson_sdk.vector_stores.base import VectorStore
 from ragson_sdk.vector_stores.naming import lexical_collection_name_for
 from ragson_server.application.connections.client_leases import ClientLeases
-from ragson_server.application.connections.schemas import ConnectionKey
+from ragson_server.application.connections.schemas import ConnectionKey, ConnectionView
+from ragson_server.application.infrastructure.connection_testing import UNREACHABLE_ERROR
 from ragson_server.application.infrastructure.errors import (
     InfrastructureKindMismatchError,
     InfrastructureUnavailableError,
@@ -21,14 +25,37 @@ from ragson_server.infrastructure.catalogs.schemas import (
     InfrastructureKind,
     InfrastructureType,
 )
-from ragson_server.infrastructure.connections.schemas import ConnectionState
+from ragson_server.infrastructure.connections.schemas import (
+    ConnectionCheck,
+    ConnectionState,
+    ConnectionStatus,
+)
 from ragson_server.logging_config import get_logger
 
 logger = get_logger(__name__)
 
-SKIPPED_CONNECTION_STATES = frozenset(
-    {ConnectionState.FAILING, ConnectionState.LOCKED, ConnectionState.UNSUPPORTED}
-)
+SKIPPED_CONNECTION_STATES = frozenset({ConnectionState.LOCKED, ConnectionState.UNSUPPORTED})
+# A store can stop at any time (a stopped container), so a saved status is trusted only this long;
+# after that one ping, shared by every request, decides again and is saved as the new status.
+STATUS_TRUSTED_FOR = timedelta(seconds=15)
+
+
+def _is_recent(status: ConnectionStatus, now: datetime) -> bool:
+    return status.checked_at is not None and now - status.checked_at < STATUS_TRUSTED_FOR
+
+
+def _reachability_status(*, is_reachable: bool, checked_at: datetime) -> ConnectionStatus:
+    return ConnectionStatus(
+        state=ConnectionState.OK if is_reachable else ConnectionState.FAILING,
+        checked_at=checked_at,
+        checks=(
+            ConnectionCheck(
+                check_name=InfrastructureKind.VECTOR_STORE.value,
+                succeeded=is_reachable,
+                error=None if is_reachable else UNREACHABLE_ERROR,
+            ),
+        ),
+    )
 
 
 @dataclass(frozen=True)
@@ -69,7 +96,12 @@ class VectorStoreTargets:
         self._leases = leases
 
     async def every_target(self) -> list[VectorStoreTarget]:
-        """Every vector store that is not failing, the active one first."""
+        """Every vector store that answers, the active one first.
+
+        A store whose saved status is older than `STATUS_TRUSTED_FOR` is pinged, and the answer is
+        saved, so a stopped store drops out of every listing and shows as failing on Storage, and
+        it comes back once it answers again.
+        """
         active_connection_id = await self._connections.active_connection_id(
             InfrastructureKind.VECTOR_STORE
         )
@@ -81,21 +113,44 @@ class VectorStoreTargets:
             ),
             key=lambda view: view.connection_id != active_connection_id,
         )
-        targets: list[VectorStoreTarget] = []
+        now = datetime.now(UTC)
+        candidates: list[tuple[ConnectionView, VectorStoreTarget]] = []
         for view in views:
-            if view.status.state in SKIPPED_CONNECTION_STATES:
+            is_known_failing = view.status.state is ConnectionState.FAILING and _is_recent(
+                view.status, now
+            )
+            if view.status.state in SKIPPED_CONNECTION_STATES or is_known_failing:
                 self._log_skipped(view.connection_id, f"the connection is {view.status.state}")
                 continue
             try:
-                targets.append(
-                    await self._target(
-                        await self._connections.get_connection(view.connection_id),
-                        is_active=view.connection_id == active_connection_id,
-                    )
+                target = await self._target(
+                    await self._connections.get_connection(view.connection_id),
+                    is_active=view.connection_id == active_connection_id,
                 )
             except InfrastructureUnavailableError as error:
                 self._log_skipped(view.connection_id, str(error))
-        return targets
+                continue
+            candidates.append((view, target))
+        answers = await fan_out(
+            [partial(self._answers, view, target, now) for view, target in candidates]
+        )
+        return [
+            target for (_, target), answered in zip(candidates, answers, strict=True) if answered
+        ]
+
+    async def _answers(
+        self, view: ConnectionView, target: VectorStoreTarget, now: datetime
+    ) -> bool:
+        if view.status.state is ConnectionState.OK and _is_recent(view.status, now):
+            return True
+        is_reachable = await target.store.is_reachable()
+        await self._connections.save_status(
+            view.connection_id,
+            _reachability_status(is_reachable=is_reachable, checked_at=datetime.now(UTC)),
+        )
+        if not is_reachable:
+            self._log_skipped(view.connection_id, "the store did not answer")
+        return is_reachable
 
     async def target(self, connection_id: str | None) -> VectorStoreTarget:
         """The named vector store, or the active one for None."""

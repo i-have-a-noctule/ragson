@@ -1,5 +1,6 @@
 import asyncio
 from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi import Depends
@@ -270,7 +271,8 @@ async def test_a_failing_vector_store_connection_is_left_out_of_the_listing(tmp_
         )
     )
     await connections.save_status(
-        failing.connection_id, ConnectionStatus(state=ConnectionState.FAILING)
+        failing.connection_id,
+        ConnectionStatus(state=ConnectionState.FAILING, checked_at=datetime.now(UTC)),
     )
     targets = VectorStoreTargets(
         connections=connections,
@@ -285,6 +287,89 @@ async def test_a_failing_vector_store_connection_is_left_out_of_the_listing(tmp_
     assert every_target == []
     assert [log["event"] for log in logs] == ["vector_store_skipped_in_index_listing"]
     assert logs[0]["connection_id"] == failing.connection_id
+
+
+class FakeStoreTargets(VectorStoreTargets):
+    """Real target selection over one fake store, so a test controls whether it answers."""
+
+    def __init__(self, harness: TestHarness, store: FakeVectorStore) -> None:
+        connections = harness.infrastructure_connections
+        super().__init__(
+            connections=connections,
+            factory=InfrastructureFactory(connections=connections, tracing=harness.tracing),
+            resolver=InfrastructureResolver(connections=connections),
+            leases=ClientLeases(),
+        )
+        self._store = store
+
+    async def _target(self, connection, *, is_active):
+        return VectorStoreTarget(
+            connection_id=connection.connection_id,
+            display_name=connection.display_name,
+            infrastructure_type=connection.infrastructure_type,
+            is_active=is_active,
+            store=self._store,
+        )
+
+
+async def chroma_connection_with_status(harness: TestHarness, status: ConnectionStatus) -> str:
+    connection = await harness.infrastructure_connections.create_connection(
+        ConnectionDraft(
+            connection_type="chroma", display_name="Stopped Chroma", settings={"host": "chroma"}
+        )
+    )
+    await harness.infrastructure_connections.save_status(connection.connection_id, status)
+    return connection.connection_id
+
+
+async def saved_status(harness: TestHarness, connection_id: str) -> ConnectionStatus:
+    views = await harness.infrastructure_connections.list_connections()
+    return next(view.status for view in views if view.connection_id == connection_id)
+
+
+STALE_CHECK = datetime.now(UTC) - timedelta(minutes=5)
+
+
+async def test_a_stopped_store_with_an_old_ok_status_is_left_out_and_marked_failing(tmp_path):
+    harness = build_harness(tmp_path)
+    store = FakeVectorStore()
+    store.reachable = False
+    connection_id = await chroma_connection_with_status(
+        harness, ConnectionStatus(state=ConnectionState.OK, checked_at=STALE_CHECK)
+    )
+
+    every_target = await FakeStoreTargets(harness, store).every_target()
+
+    assert every_target == []
+    saved = await saved_status(harness, connection_id)
+    assert saved.state is ConnectionState.FAILING
+    assert saved.checks[0].error == "unreachable"
+
+
+async def test_a_failing_store_that_answers_again_comes_back_and_is_marked_ok(tmp_path):
+    harness = build_harness(tmp_path)
+    connection_id = await chroma_connection_with_status(
+        harness, ConnectionStatus(state=ConnectionState.FAILING, checked_at=STALE_CHECK)
+    )
+
+    every_target = await FakeStoreTargets(harness, FakeVectorStore()).every_target()
+
+    assert [target.connection_id for target in every_target] == [connection_id]
+    saved = await saved_status(harness, connection_id)
+    assert saved.state is ConnectionState.OK
+
+
+async def test_a_recent_ok_status_is_trusted_without_a_ping(tmp_path):
+    harness = build_harness(tmp_path)
+    store = FakeVectorStore()
+    store.reachable = False
+    connection_id = await chroma_connection_with_status(
+        harness, ConnectionStatus(state=ConnectionState.OK, checked_at=datetime.now(UTC))
+    )
+
+    every_target = await FakeStoreTargets(harness, store).every_target()
+
+    assert [target.connection_id for target in every_target] == [connection_id]
 
 
 def counted_queries(store: FakeVectorStore) -> list[str]:
