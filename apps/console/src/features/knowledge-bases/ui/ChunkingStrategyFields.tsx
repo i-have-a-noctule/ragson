@@ -16,7 +16,7 @@ import {
 	TextQuoteIcon,
 	TextSearchIcon,
 } from "@/shared/ui/icons";
-import { BooleanSetting, NumberSetting } from "@/shared/ui/SettingCard";
+import { BooleanSetting, NumberSetting } from "@/shared/ui/SettingRow";
 import { CHUNKERS } from "../model/chunkers";
 import {
 	boundsOf,
@@ -144,7 +144,7 @@ export function ChunkingStrategyFields({
 
 			<fieldset className="form-step">
 				<legend className="form-step-title">{stepNumber(1)}Parameters</legend>
-				<div className="parameter-grid">
+				<div className="setting-rows">
 					{parametersFailure !== null && (
 						<Alert>
 							<span>{parametersFailure}</span>

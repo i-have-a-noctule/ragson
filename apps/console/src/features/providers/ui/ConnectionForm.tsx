@@ -311,17 +311,21 @@ export function ConnectionForm({
 			)}
 			<div className="field">
 				<Label htmlFor="connection-name" icon={TagIcon}>
-					Name
+					Connection name
 				</Label>
 				<Input
 					id="connection-name"
 					value={values.displayName}
 					maxLength={DISPLAY_NAME_MAX_LENGTH}
 					required
+					aria-describedby="connection-name-hint"
 					onChange={(event) =>
 						setValues({ ...values, displayName: event.target.value })
 					}
 				/>
+				<p className="hint" id="connection-name-hint">
+					Shows on Models and in every model picker, for example OpenAI (work).
+				</p>
 			</div>
 			{!secretsStorageAvailable && needsSecrets && (
 				<Alert announces={false}>

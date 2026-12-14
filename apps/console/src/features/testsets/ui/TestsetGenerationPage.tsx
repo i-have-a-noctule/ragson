@@ -175,7 +175,7 @@ function GenerationForm({
 			</fieldset>
 			<div className="field">
 				<Label htmlFor="generation-name" icon={TagIcon}>
-					Name
+					Test set name
 				</Label>
 				<Input
 					id="generation-name"
@@ -183,8 +183,12 @@ function GenerationForm({
 					maxLength={TESTSET_NAME_MAXIMUM_LENGTH}
 					placeholder="Defaults to the knowledge base and today's date"
 					disabled={isStarting}
+					aria-describedby="generation-name-hint"
 					onChange={(event) => setName(event.target.value)}
 				/>
+				<p className="hint" id="generation-name-hint">
+					Shows on Test sets and in the test set picker of New experiment.
+				</p>
 			</div>
 		</form>
 	);

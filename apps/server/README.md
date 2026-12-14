@@ -3,8 +3,7 @@
 API para ejecutar y **comparar arquitecturas RAG** sobre bases de conocimiento en formato
 OKF (Open Knowledge Format v0.2). Siete estrategias RAG intercambiables tras una interfaz
 unificada, ingesta a ChromaDB (vectores) + Neo4j (grafo) + BM25 (léxico), chat y juez vía
-OpenRouter, y embeddings a elegir por petición: OpenRouter o modelos locales
-(sentence-transformers).
+OpenRouter, y embeddings a elegir por petición: OpenRouter o modelos locales.
 
 ## Arquitectura
 

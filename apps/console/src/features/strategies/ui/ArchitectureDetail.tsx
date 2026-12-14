@@ -250,7 +250,7 @@ export function ArchitectureDetail({
 											</p>
 										))}
 										{settings.length ? (
-											<div className="stage-section-settings">
+											<div className="setting-rows">
 												{settings.map(renderSetting)}
 											</div>
 										) : (
@@ -269,7 +269,7 @@ export function ArchitectureDetail({
 								</span>
 								<div className="stage-section-body">
 									<h3 className="stage-section-head">Other settings</h3>
-									<div className="stage-section-settings">
+									<div className="setting-rows">
 										{unstaged.map(renderSetting)}
 									</div>
 								</div>

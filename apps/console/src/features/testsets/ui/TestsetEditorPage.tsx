@@ -146,19 +146,23 @@ function DetailsBlock({
 			</div>
 			<div className="field">
 				<Label htmlFor="testset-name" icon={TagIcon}>
-					Name
+					Test set name
 				</Label>
 				<Input
 					id="testset-name"
 					value={name}
 					maxLength={TESTSET_NAME_MAXIMUM_LENGTH}
 					required
+					aria-describedby="testset-name-hint"
 					onChange={(event) => setName(event.target.value)}
 				/>
+				<p className="hint" id="testset-name-hint">
+					Shows on Test sets and in the test set picker of New experiment.
+				</p>
 			</div>
 			<div className="field">
 				<Label htmlFor="testset-description" icon={AlignLeftIcon}>
-					Description
+					Test set description
 				</Label>
 				<Textarea
 					id="testset-description"

@@ -63,7 +63,7 @@ test("only a saved approach can be edited or deleted", () => {
 
 test("closing with unsaved changes asks first, and Cancel returns to the list", () => {
 	fireEvent.click(screen.getByRole("button", { name: "Edit Legal tone" }));
-	fireEvent.change(screen.getByLabelText("Name"), {
+	fireEvent.change(screen.getByLabelText("Approach name"), {
 		target: { value: "Clerk" },
 	});
 	fireEvent.click(screen.getByRole("button", { name: "Close" }));

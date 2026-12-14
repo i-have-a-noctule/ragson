@@ -36,6 +36,18 @@
 	align-items: center;
 }
 
+/* A long step title wraps beside its icon; with the default wrap the whole title drops below it. */
+.step-bar .panel-title,
+.step-bar .block-title {
+	flex-wrap: nowrap;
+	align-items: flex-start;
+}
+
+.step-bar .title-icon {
+	flex: none;
+	margin-top: 4px;
+}
+
 @media (max-width: 599px) {
 	.step-bar {
 		padding-block: var(--spacing-12);
@@ -1819,10 +1831,4 @@
 .scoring-fields {
 	display: grid;
 	gap: var(--spacing-16);
-}
-
-.scoring-switches {
-	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-	gap: var(--spacing-12);
 }

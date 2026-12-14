@@ -446,7 +446,7 @@ _PROVIDER_SPECS: tuple[ProviderTypeSpec, ...] = (
     ),
     ProviderTypeSpec(
         provider_type=ProviderType.LOCAL,
-        display_name="Local (sentence-transformers)",
+        display_name="Local",
         model_routing_prefix=None,
         capabilities=frozenset({EMBEDDING, RERANK}),
         credential_fields=(),

@@ -73,12 +73,13 @@ function RenameForm({ experiment }: { experiment: Experiment }) {
 			}}
 		>
 			<Label htmlFor="experiment-name" icon={TagIcon}>
-				Name
+				Experiment name
 			</Label>
 			<div className="run-actions">
 				<Input
 					id="experiment-name"
 					value={name}
+					aria-describedby="experiment-name-hint"
 					onChange={(event) => setName(event.target.value)}
 				/>
 				<Button
@@ -90,6 +91,10 @@ function RenameForm({ experiment }: { experiment: Experiment }) {
 					Rename
 				</Button>
 			</div>
+			<p className="hint" id="experiment-name-hint">
+				Names this experiment in the Experiments list and when you compare it
+				with another one.
+			</p>
 			{rename.isSuccess && isUnchanged && (
 				<p className="hint" role="status">
 					<CheckIcon size={12} aria-hidden="true" /> Saved.

@@ -18,7 +18,6 @@ import { Input } from "@/shared/ui/input";
 import { Loader } from "@/shared/ui/Loader";
 import { Label } from "@/shared/ui/label";
 import { PageHeader } from "@/shared/ui/PageHeader";
-import { Section } from "@/shared/ui/Section";
 import { StepBar } from "@/shared/ui/StepBar";
 import { Textarea } from "@/shared/ui/textarea";
 import { UnsavedWorkAlert } from "@/shared/ui/UnsavedWorkAlert";
@@ -235,110 +234,109 @@ function EvaluatorForm({
 					)}
 					{failureMessage && <Alert>{failureMessage}</Alert>}
 					<div className="section-stack">
-						<Section
-							icon={TagIcon}
-							title="Evaluator"
-							titleId="evaluator-fields-title"
-						>
-							<div className="prompt-fields">
-								<div className="field">
-									<Label htmlFor="evaluator-name" icon={TagIcon}>
-										Name
-									</Label>
-									<Input
-										id="evaluator-name"
-										value={values.name}
-										onChange={change("name")}
-										aria-invalid={errors.name ? true : undefined}
-									/>
-									{errors.name && <p className="field-error">{errors.name}</p>}
-								</div>
-								<div className="field">
-									<Label htmlFor="evaluator-description" icon={DocumentIcon}>
-										Description
-									</Label>
-									<Input
-										id="evaluator-description"
-										value={values.description}
-										onChange={change("description")}
-										aria-invalid={errors.description ? true : undefined}
-									/>
-									{errors.description && (
-										<p className="field-error">{errors.description}</p>
-									)}
-								</div>
-								<div className="field">
-									<Label htmlFor="evaluator-instruction" icon={ScrollTextIcon}>
-										Instruction
-									</Label>
-									<Textarea
-										id="evaluator-instruction"
-										ref={instructionRef}
-										rows={8}
-										value={values.instruction}
-										maxLength={EVALUATOR_INSTRUCTION_MAXIMUM_LENGTH}
-										onChange={change("instruction")}
-										aria-invalid={errors.instruction ? true : undefined}
-										aria-describedby="evaluator-instruction-hint"
-									/>
-									<div className="evaluator-variables">
-										{variables.map((variable) => (
-											<Button
-												key={variable.name}
-												type="button"
-												variant="text"
-												title={variable.description}
-												aria-label={`Insert ${placeholderOf(variable.name)}: ${variable.description}`}
-												onClick={() => insertPlaceholder(variable.name)}
-											>
-												<PlusIcon size={14} aria-hidden="true" />
-												<span className="mc-mono">
-													{placeholderOf(variable.name)}
-												</span>
-											</Button>
-										))}
-									</div>
-									<p className="hint" id="evaluator-instruction-hint">
-										{`Each placeholder takes the value of the case. An answer whose case has no value for a placeholder is not scored. ${values.instruction.length} of ${EVALUATOR_INSTRUCTION_MAXIMUM_LENGTH} characters.`}
-									</p>
-									{errors.instruction && (
-										<p className="field-error">{errors.instruction}</p>
-									)}
-								</div>
-								<div className="field">
-									<Label htmlFor="evaluator-pass" icon={CheckIcon}>
-										Pass when
-									</Label>
-									<Textarea
-										id="evaluator-pass"
-										rows={2}
-										value={values.pass_criterion}
-										maxLength={EVALUATOR_CRITERION_MAXIMUM_LENGTH}
-										onChange={change("pass_criterion")}
-										aria-invalid={errors.pass_criterion ? true : undefined}
-									/>
-									{errors.pass_criterion && (
-										<p className="field-error">{errors.pass_criterion}</p>
-									)}
-								</div>
-								<div className="field">
-									<Label htmlFor="evaluator-fail" icon={XIcon}>
-										Fail when
-									</Label>
-									<Textarea
-										id="evaluator-fail"
-										rows={2}
-										value={values.fail_criterion}
-										maxLength={EVALUATOR_CRITERION_MAXIMUM_LENGTH}
-										onChange={change("fail_criterion")}
-										aria-invalid={errors.fail_criterion ? true : undefined}
-									/>
-									{errors.fail_criterion && (
-										<p className="field-error">{errors.fail_criterion}</p>
-									)}
-								</div>
+						<div className="prompt-fields">
+							<div className="field">
+								<Label htmlFor="evaluator-name" icon={TagIcon}>
+									Evaluator name
+								</Label>
+								<Input
+									id="evaluator-name"
+									value={values.name}
+									onChange={change("name")}
+									aria-invalid={errors.name ? true : undefined}
+									aria-describedby="evaluator-name-hint"
+								/>
+								<p className="hint" id="evaluator-name-hint">
+									Shows on Evals, in the evaluator list of New experiment and as
+									a Scoreboard column.
+								</p>
+								{errors.name && <p className="field-error">{errors.name}</p>}
 							</div>
-						</Section>
+							<div className="field">
+								<Label htmlFor="evaluator-description" icon={DocumentIcon}>
+									Evaluator description
+								</Label>
+								<Input
+									id="evaluator-description"
+									value={values.description}
+									onChange={change("description")}
+									aria-invalid={errors.description ? true : undefined}
+								/>
+								{errors.description && (
+									<p className="field-error">{errors.description}</p>
+								)}
+							</div>
+							<div className="field">
+								<Label htmlFor="evaluator-instruction" icon={ScrollTextIcon}>
+									Instruction
+								</Label>
+								<Textarea
+									id="evaluator-instruction"
+									ref={instructionRef}
+									rows={8}
+									value={values.instruction}
+									maxLength={EVALUATOR_INSTRUCTION_MAXIMUM_LENGTH}
+									onChange={change("instruction")}
+									aria-invalid={errors.instruction ? true : undefined}
+									aria-describedby="evaluator-instruction-hint"
+								/>
+								<div className="evaluator-variables">
+									{variables.map((variable) => (
+										<Button
+											key={variable.name}
+											type="button"
+											variant="text"
+											title={variable.description}
+											aria-label={`Insert ${placeholderOf(variable.name)}: ${variable.description}`}
+											onClick={() => insertPlaceholder(variable.name)}
+										>
+											<PlusIcon size={14} aria-hidden="true" />
+											<span className="mc-mono">
+												{placeholderOf(variable.name)}
+											</span>
+										</Button>
+									))}
+								</div>
+								<p className="hint" id="evaluator-instruction-hint">
+									{`Each placeholder takes the value of the case. An answer whose case has no value for a placeholder is not scored. ${values.instruction.length} of ${EVALUATOR_INSTRUCTION_MAXIMUM_LENGTH} characters.`}
+								</p>
+								{errors.instruction && (
+									<p className="field-error">{errors.instruction}</p>
+								)}
+							</div>
+							<div className="field">
+								<Label htmlFor="evaluator-pass" icon={CheckIcon}>
+									Pass when
+								</Label>
+								<Textarea
+									id="evaluator-pass"
+									rows={2}
+									value={values.pass_criterion}
+									maxLength={EVALUATOR_CRITERION_MAXIMUM_LENGTH}
+									onChange={change("pass_criterion")}
+									aria-invalid={errors.pass_criterion ? true : undefined}
+								/>
+								{errors.pass_criterion && (
+									<p className="field-error">{errors.pass_criterion}</p>
+								)}
+							</div>
+							<div className="field">
+								<Label htmlFor="evaluator-fail" icon={XIcon}>
+									Fail when
+								</Label>
+								<Textarea
+									id="evaluator-fail"
+									rows={2}
+									value={values.fail_criterion}
+									maxLength={EVALUATOR_CRITERION_MAXIMUM_LENGTH}
+									onChange={change("fail_criterion")}
+									aria-invalid={errors.fail_criterion ? true : undefined}
+								/>
+								{errors.fail_criterion && (
+									<p className="field-error">{errors.fail_criterion}</p>
+								)}
+							</div>
+						</div>
 						<EvaluatorTrialSection
 							values={values}
 							variableNames={variableNames}

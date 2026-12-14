@@ -206,10 +206,12 @@ test("saves edited details once a field changes", async () => {
 	const save = screen.getByRole("button", { name: "Save details" });
 	expect(save).toBeDisabled();
 
-	const name = screen.getByRole("textbox", { name: "Name" });
+	const name = screen.getByRole("textbox", { name: "Knowledge base name" });
 	await userEvent.clear(name);
 	await userEvent.type(name, "  Help desk  ");
-	await userEvent.clear(screen.getByRole("textbox", { name: "Description" }));
+	await userEvent.clear(
+		screen.getByRole("textbox", { name: "Knowledge base description" }),
+	);
 	await userEvent.click(
 		screen.getByRole("combobox", { name: "Text language" }),
 	);
@@ -238,7 +240,9 @@ test("refuses to save a blank name", async () => {
 		/>,
 	);
 
-	await userEvent.clear(screen.getByRole("textbox", { name: "Name" }));
+	await userEvent.clear(
+		screen.getByRole("textbox", { name: "Knowledge base name" }),
+	);
 
 	expect(screen.getByRole("button", { name: "Save details" })).toBeDisabled();
 	expect(
@@ -256,7 +260,7 @@ test("offers no editing and no delete for a built-in knowledge base", () => {
 	);
 
 	expect(
-		screen.queryByRole("textbox", { name: "Name" }),
+		screen.queryByRole("textbox", { name: "Knowledge base name" }),
 	).not.toBeInTheDocument();
 	expect(
 		screen.queryByRole("button", { name: "Delete knowledge base" }),

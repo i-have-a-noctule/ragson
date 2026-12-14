@@ -1,5 +1,6 @@
 import asyncio
 from collections.abc import Sequence
+from dataclasses import replace
 from datetime import UTC, datetime
 from typing import override
 
@@ -362,3 +363,51 @@ def test_bootstrap_tracker_reports_ready_when_every_knowledge_base_synced():
     tracker.finish(BootstrapSummary(ingested=("demo",)))
 
     assert tracker.state == "ready"
+
+
+async def test_bootstrap_skips_a_knowledge_base_whose_default_index_it_cannot_read(tmp_path):
+    write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
+    harness = build_harness(tmp_path)
+    stopped_store = FakeVectorStore()
+
+    async def refuse_to_list() -> Sequence[str]:
+        raise ConnectionError("the store is stopped")
+
+    stopped_store._list_collections = refuse_to_list
+    stopped_target = replace(
+        harness.vector_store_target, connection_id="stopped", is_active=False, store=stopped_store
+    )
+
+    summary = await bootstrap_knowledge_bases(
+        harness.settings,
+        harness.pipeline(),
+        harness.vector_store,
+        harness.graph_store,
+        harness.lexical_store,
+        tables=harness.knowledge_base_tables,
+        default_indexes=harness.default_indexes,
+        vector_store_targets=[harness.vector_store_target, stopped_target],
+    )
+
+    assert summary.ingested == ()
+    assert harness.vector_store.chunks_in(DEMO_COLLECTION) == ()
+
+
+async def test_bootstrap_waits_for_a_stopped_store_before_it_builds_a_default_index(tmp_path):
+    write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
+    harness = build_harness(tmp_path)
+
+    summary = await bootstrap_knowledge_bases(
+        harness.settings,
+        harness.pipeline(),
+        harness.vector_store,
+        harness.graph_store,
+        harness.lexical_store,
+        tables=harness.knowledge_base_tables,
+        default_indexes=harness.default_indexes,
+        vector_store_targets=[harness.vector_store_target],
+        unreachable_vector_store_connection_ids=frozenset({"env:chroma"}),
+    )
+
+    assert summary.ingested == ()
+    assert harness.vector_store.chunks_in(DEMO_COLLECTION) == ()

@@ -549,6 +549,9 @@ class FakeVectorStoreTargets:
     async def every_target(self) -> list[VectorStoreTarget]:
         return list(self._targets.values())
 
+    async def unreachable_connection_ids(self) -> frozenset[str]:
+        return frozenset()
+
     async def target(self, connection_id: str | None) -> VectorStoreTarget:
         chosen_connection_id = connection_id or self._active_connection_id
         if chosen_connection_id not in self._targets:
