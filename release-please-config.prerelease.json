@@ -1,0 +1,15 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "release-type": "simple",
+  "bootstrap-sha": "3ec20b0ea754a6243cf05ad0acea363d86cd91b7",
+  "include-component-in-tag": false,
+  "prerelease": true,
+  "prerelease-type": "rc",
+  "versioning": "prerelease",
+  "packages": {
+    ".": {
+      "package-name": "ragson",
+      "changelog-path": "CHANGELOG.prerelease.md"
+    }
+  }
+}
