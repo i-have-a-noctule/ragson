@@ -286,7 +286,7 @@ const numberColumn = (
 	countOf: (staged: StagedKnowledgeBase) => number,
 	offerCountOf: (benchmark: Benchmark) => number | null = () => null,
 ): DataTableColumn<KnowledgeBaseRow> => {
-	const valueOf = (row: KnowledgeBaseRow) =>
+	const rowCountOf = (row: KnowledgeBaseRow) =>
 		row.kind === "knowledge_base"
 			? countOf(row.staged)
 			: offerCountOf(row.benchmark);
@@ -295,9 +295,9 @@ const numberColumn = (
 		header,
 		icon,
 		align: "end",
-		sortValue: valueOf,
+		sortValue: rowCountOf,
 		cell: (row) => {
-			const value = valueOf(row);
+			const value = rowCountOf(row);
 			return (
 				value !== null && (
 					<span className="data-table-number">{formatInt(value)}</span>
