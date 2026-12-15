@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { benchmarkKeys } from "@/features/benchmarks";
 
 import { api, dataOf } from "@/shared/api/client";
 import type {
@@ -120,6 +121,7 @@ export function useDeleteTestset() {
 }
 
 export function useDeleteTestsets() {
+	const queryClient = useQueryClient();
 	const invalidateTestsets = useInvalidateTestsets();
 	return useMutation({
 		mutationFn: async (testsetIds: string[]) =>
@@ -128,7 +130,10 @@ export function useDeleteTestsets() {
 					body: { testset_ids: testsetIds },
 				}),
 			),
-		onSettled: invalidateTestsets,
+		onSettled: async () => {
+			await invalidateTestsets();
+			await queryClient.invalidateQueries({ queryKey: benchmarkKeys.all });
+		},
 	});
 }
 

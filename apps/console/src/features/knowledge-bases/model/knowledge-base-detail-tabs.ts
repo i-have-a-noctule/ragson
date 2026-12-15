@@ -1,6 +1,9 @@
 import { z } from "zod";
 
-import { KNOWLEDGE_BASE_STAGES } from "./knowledge-base-stages";
+import {
+	KNOWLEDGE_BASE_ORIGIN_FILTERS,
+	KNOWLEDGE_BASE_STAGES,
+} from "./knowledge-base-stages";
 import type { PipelineStageId } from "./pipeline-stages";
 
 export const KNOWLEDGE_BASE_DETAIL_TABS = [
@@ -40,9 +43,10 @@ const TAB_OF_STAGE: Record<PipelineStageId, KnowledgeBaseDetailTab> = {
 export const tabOfStage = (stage: PipelineStageId): KnowledgeBaseDetailTab =>
 	TAB_OF_STAGE[stage];
 
-/** The details screen keeps the status filter of the list it came from, so Back returns to it. */
+/** The details screen keeps the filters of the list it came from, so Back returns to it. */
 export const knowledgeBaseDetailsSearchSchema = z.object({
 	status: z.enum(KNOWLEDGE_BASE_STAGES).optional().catch(undefined),
+	origin: z.enum(KNOWLEDGE_BASE_ORIGIN_FILTERS).optional().catch(undefined),
 	tab: z.enum(KNOWLEDGE_BASE_DETAIL_TABS).optional().catch(undefined),
 });
 

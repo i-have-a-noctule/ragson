@@ -41,6 +41,7 @@ USER_TESTSET_SOURCE: TestsetSource = "user"
 SEED_TESTSET_SOURCE: TestsetSource = "seed"
 RETIRED_SEED_TESTSET_IDS = ("noctule_corp",)
 GENERATED_TESTSET_SOURCE: TestsetSource = "generated"
+BENCHMARK_TESTSET_SOURCE: TestsetSource = "benchmark"
 
 logger = get_logger(__name__)
 
@@ -164,6 +165,40 @@ class TestsetService:
             "testset_imported", testset_id=testset.testset_id, case_count=len(testset.cases)
         )
         return testset
+
+    async def install_benchmark_testset(
+        self, testset_file: TestsetFile, knowledge_base_id: str
+    ) -> None:
+        testset_id = testset_file.testset_id or knowledge_base_id
+        recorded_at = datetime.now(UTC)
+        if not await self._store.contains(testset_id):
+            await self._store.save(
+                testset_from_file(
+                    testset_file,
+                    testset_id=testset_id,
+                    source=BENCHMARK_TESTSET_SOURCE,
+                    recorded_at=recorded_at,
+                )
+            )
+            logger.info(
+                "benchmark_testset_created",
+                testset_id=testset_id,
+                case_count=len(testset_file.cases),
+            )
+            return
+        kept_testset = await self._store.get(testset_id)
+        if knowledge_base_id in kept_testset.knowledge_base_ids:
+            return
+        await self._store.assign_knowledge_bases(
+            testset_id,
+            (*kept_testset.knowledge_base_ids, knowledge_base_id),
+            updated_at=recorded_at,
+        )
+        logger.info(
+            "benchmark_testset_reassigned",
+            testset_id=testset_id,
+            knowledge_base_id=knowledge_base_id,
+        )
 
     async def create_generated(
         self,

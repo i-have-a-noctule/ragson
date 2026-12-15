@@ -26,7 +26,7 @@ test("counts testsets, cases, sources, coverage and testsets ready to run", () =
 	).toEqual({
 		total: 4,
 		cases: 175,
-		bySource: { generated: 1, user: 2, seed: 1 },
+		bySource: { generated: 1, user: 2, benchmark: 0, seed: 1 },
 		knowledgeBases: 3,
 		coveredKnowledgeBases: 2,
 		readyToRun: 2,
@@ -37,7 +37,7 @@ test("returns zeros for no testsets", () => {
 	expect(testsetStats([], [])).toEqual({
 		total: 0,
 		cases: 0,
-		bySource: { generated: 0, user: 0, seed: 0 },
+		bySource: { generated: 0, user: 0, benchmark: 0, seed: 0 },
 		knowledgeBases: 0,
 		coveredKnowledgeBases: 0,
 		readyToRun: 0,

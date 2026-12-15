@@ -26,6 +26,7 @@ class KnowledgeBaseOrigin(StrEnum):
     BUILT_IN = "built_in"
     UPLOADED = "uploaded"
     IMPORTED = "imported"
+    BENCHMARK = "benchmark"
 
 
 class KnowledgeBaseSourceFile(FrozenModel):

@@ -14,9 +14,14 @@ from ragson_sdk.vector_stores.base import VectorStore
 from ragson_sdk.vector_stores.naming import COLLECTION_NAME_PREFIX, collection_name_prefix_for
 from ragson_server.application.indexes.defaults import DefaultIndexes
 from ragson_server.application.indexes.stores import VectorStoreTarget
+from ragson_server.application.knowledge_base_drafts.storage import knowledge_base_origin
 from ragson_server.application.knowledge_bases.errors import KnowledgeBaseBootstrapStoppedError
 from ragson_server.application.knowledge_bases.registry import available_knowledge_bases
-from ragson_server.application.knowledge_bases.schemas import BootstrapOutcome, BootstrapSummary
+from ragson_server.application.knowledge_bases.schemas import (
+    BootstrapOutcome,
+    BootstrapSummary,
+    KnowledgeBaseOrigin,
+)
 from ragson_server.application.knowledge_bases.service import run_ingestion
 from ragson_server.application.knowledge_bases.tables import KnowledgeBaseTables
 from ragson_server.config import Settings
@@ -58,6 +63,8 @@ async def bootstrap_knowledge_bases(
     for knowledge_base_id in disk_knowledge_base_ids:
         if stop_requested is not None and stop_requested.is_set():
             raise KnowledgeBaseBootstrapStoppedError
+        if knowledge_base_origin(knowledge_base_id, settings) is KnowledgeBaseOrigin.BENCHMARK:
+            continue
         if knowledge_base_id in rebuild_knowledge_base_ids:
             outcomes[knowledge_base_id] = await _rebuild_knowledge_base(
                 pipeline, knowledge_base_id, tables, stop_requested

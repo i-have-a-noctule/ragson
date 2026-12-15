@@ -11,7 +11,7 @@ export const CASE_COLUMNS = [
 export type CaseColumn = (typeof CASE_COLUMNS)[number];
 
 export const CSV_SOURCE_PATH_SEPARATOR = "|";
-export const MAXIMUM_TESTSET_CASES = 1000;
+export const MAXIMUM_TESTSET_CASES = 3000;
 export const MAXIMUM_CATEGORY_LENGTH = 80;
 export const MAXIMUM_CASE_ID_LENGTH = 64;
 

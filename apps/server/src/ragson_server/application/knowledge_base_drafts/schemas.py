@@ -31,7 +31,9 @@ DRAFT_BUNDLE_ARCHIVE_NAME = "bundle.zip"
 TABLES_DATABASE_FILE_NAME = "tables.sqlite3"
 
 DraftTreeEntryKind = Literal["asset", "concept", "index", "log"]
-UploadSource = Literal["documents", "okf_bundle"]
+UploadSource = Literal["documents", "okf_bundle", "benchmark"]
+BENCHMARK_UPLOAD_SOURCE: UploadSource = "benchmark"
+BUNDLE_SOURCES: frozenset[UploadSource] = frozenset({"okf_bundle", BENCHMARK_UPLOAD_SOURCE})
 
 
 class DraftStatus(StrEnum):

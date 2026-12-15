@@ -39,6 +39,7 @@ export type {
 	KnowledgeBaseInfo,
 	SelectableIndex,
 } from "./model/knowledge-base-types";
+export { BenchmarkInstallPage } from "./ui/BenchmarkInstallPage";
 export { IndexBuildPage } from "./ui/IndexBuildPage";
 export { IndexFacts } from "./ui/IndexFacts";
 export { IndexName } from "./ui/IndexName";

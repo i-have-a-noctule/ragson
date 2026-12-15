@@ -15,6 +15,11 @@ from ragson_sdk.testing.embeddings import FAKE_EMBEDDINGS_MODEL_NAME
 from ragson_sdk.testing.vector_stores import FakeVectorStore
 from ragson_sdk.vector_stores.naming import collection_name_for
 from ragson_sdk.vector_stores.schemas import CollectionManifest, VectorUpsertRequest
+from ragson_server.application.knowledge_base_drafts.schemas import UploadManifest
+from ragson_server.application.knowledge_base_drafts.storage import (
+    upload_paths,
+    write_upload_manifest,
+)
 from ragson_server.application.knowledge_bases.bootstrap import bootstrap_knowledge_bases
 from ragson_server.application.knowledge_bases.errors import KnowledgeBaseBootstrapStoppedError
 from ragson_server.application.knowledge_bases.registry import KnowledgeBaseBootstrapTracker
@@ -411,3 +416,42 @@ async def test_bootstrap_waits_for_a_stopped_store_before_it_builds_a_default_in
 
     assert summary.ingested == ()
     assert harness.vector_store.chunks_in(DEMO_COLLECTION) == ()
+
+
+def write_benchmark_manifest(harness_settings, knowledge_base_id: str) -> None:
+    recorded_at = datetime(2026, 12, 14, tzinfo=UTC)
+    write_upload_manifest(
+        upload_paths(knowledge_base_id, harness_settings),
+        UploadManifest(
+            knowledge_base_id=knowledge_base_id,
+            title="Benchmark",
+            source="benchmark",
+            composer=None,
+            created_at=recorded_at,
+            updated_at=recorded_at,
+            documents=(),
+            log=(),
+        ),
+    )
+
+
+async def test_bootstrap_never_embeds_a_benchmark_knowledge_base(tmp_path):
+    write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
+    write_second_bundle(tmp_path)
+    harness = build_harness(tmp_path)
+    write_benchmark_manifest(harness.settings, "second_kb")
+
+    summary = await bootstrap_knowledge_bases(
+        harness.settings,
+        harness.pipeline(),
+        harness.vector_store,
+        harness.graph_store,
+        harness.lexical_store,
+        tables=harness.knowledge_base_tables,
+        default_indexes=harness.default_indexes,
+        vector_store_targets=[harness.vector_store_target],
+    )
+
+    assert summary.ingested == (DEMO_KNOWLEDGE_BASE_ID,)
+    second_collection = collection_name_for("second_kb", FAKE_EMBEDDINGS_MODEL_NAME)
+    assert not harness.vector_store.chunks_in(second_collection)

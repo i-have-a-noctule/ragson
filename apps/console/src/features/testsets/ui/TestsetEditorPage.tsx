@@ -11,6 +11,7 @@ import { isRetryable, messageOf } from "@/shared/api/api-error";
 import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import { BackLink } from "@/shared/ui/BackLink";
+import { BenchmarkTag } from "@/shared/ui/BenchmarkTag";
 import { Button } from "@/shared/ui/button";
 import { ConfirmButton } from "@/shared/ui/ConfirmButton";
 import { DemoTag } from "@/shared/ui/DemoTag";
@@ -361,7 +362,9 @@ export function TestsetEditorPage({
 						icon={DatabaseIcon}
 						title={
 							<>
-								{testset.name} <DemoTag recordId={testset.testset_id} />
+								{testset.name}{" "}
+								{testset.source === "benchmark" && <BenchmarkTag />}
+								<DemoTag recordId={testset.testset_id} />
 							</>
 						}
 						titleId="testset-editor-title"
