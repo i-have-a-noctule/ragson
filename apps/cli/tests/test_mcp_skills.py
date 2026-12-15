@@ -5,6 +5,7 @@ from ragson_cli.mcp.server import SKILLS_DIRECTORY
 SKILL_NAMES = {
     "compare-configurations",
     "build-knowledge-base",
+    "build-entity-graph",
     "make-testset",
     "read-experiment-result",
 }

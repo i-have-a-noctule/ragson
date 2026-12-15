@@ -10,6 +10,7 @@ from fastmcp_tasks import TasksExtension
 from ragson_cli.mcp.client_activity import ClientActivity, ClientActivityMiddleware
 from ragson_cli.mcp.services import ServicesLifespan
 from ragson_cli.mcp.status_route import register_status_route
+from ragson_cli.mcp.tools.entity_graphs import register_entity_graph_tools
 from ragson_cli.mcp.tools.evaluators import register_evaluator_tools
 from ragson_cli.mcp.tools.experiments import register_experiment_tools
 from ragson_cli.mcp.tools.indexes import register_index_tools
@@ -30,8 +31,9 @@ Start with get_status; its catalog sections list the options a comparison is bui
 The usual order: a knowledge base (upload_documents: upload, then publish), an index
 (build_index), a testset (create_testset), then an experiment (create_experiment) and its
 result (get_experiment). Read a long job with the read tool its next_step names.
-The skills compare-configurations, build-knowledge-base, make-testset and
-read-experiment-result hold each workflow step by step.
+The entity_graph strategy also needs the entity graph of its index (build_entity_graph).
+The skills compare-configurations, build-knowledge-base, build-entity-graph, make-testset
+and read-experiment-result hold each workflow step by step.
 Every tool that creates or tracks work returns a UI URL: give it to the user.
 Models and stores are set in the console, never through these tools."""
 
@@ -52,6 +54,7 @@ def build_server(
     register_status_tools(mcp)
     register_knowledge_base_tools(mcp)
     register_index_tools(mcp)
+    register_entity_graph_tools(mcp)
     register_testset_tools(mcp)
     register_experiment_tools(mcp)
     register_query_tools(mcp)
