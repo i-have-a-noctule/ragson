@@ -29,6 +29,7 @@ from ragson_sdk.embeddings.schemas import (
     EmbeddingVector,
     PassagesEmbeddingRequest,
 )
+from ragson_sdk.embeddings.shortening import shortened
 from ragson_sdk.graph_stores.base import GraphStore
 from ragson_sdk.graph_stores.schemas import (
     GraphConceptHashesRequest,
@@ -239,6 +240,7 @@ class _ChunkWriter:
         progress: ProgressListener,
         chunk_count: int,
         expected_dimensions: int | None,
+        options: IndexOptions,
     ) -> None:
         self._vector_store = vector_store
         self._lexical_store = lexical_store
@@ -248,9 +250,13 @@ class _ChunkWriter:
         self._progress = progress
         self._chunk_count = chunk_count
         self.expected_dimensions = expected_dimensions
+        self._options = options
         self.written_ids: set[str] = set()
 
     async def write(self, chunks: tuple[Chunk, ...], vectors: tuple[EmbeddingVector, ...]) -> None:
+        chosen_dimensions = self._options.embedding_dimensions
+        if chosen_dimensions is not None:
+            vectors = tuple(shortened(vector, chosen_dimensions) for vector in vectors)
         dimensions = uniform_dimensions(vectors)
         if self.expected_dimensions is not None and dimensions != self.expected_dimensions:
             raise EmbeddingDimensionsChangedError(
@@ -555,6 +561,7 @@ class IngestionPipeline:
             stored_dimensions,
             write.language,
             progress,
+            options=write.options,
             use_provider_batch=request.use_provider_batch,
             embeds_by_document=embeds_by_document,
             stop_requested=stop_requested,
@@ -815,6 +822,7 @@ class IngestionPipeline:
         language: TextLanguage,
         progress: ProgressListener,
         *,
+        options: IndexOptions,
         use_provider_batch: bool,
         embeds_by_document: bool,
         stop_requested: asyncio.Event | None,
@@ -828,6 +836,7 @@ class IngestionPipeline:
             progress=progress,
             chunk_count=len(chunks),
             expected_dimensions=stored_dimensions,
+            options=options,
         )
         progress(ProgressUpdate(step=INGESTION_STEP_EMBEDDING, done=0, total=len(chunks)))
         if embeds_by_document:

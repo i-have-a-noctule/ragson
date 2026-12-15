@@ -4,6 +4,7 @@ from ragson_sdk.chunks.schemas import RetrievedChunk
 from ragson_sdk.core.latency import measure_latency
 from ragson_sdk.embeddings.base import EmbeddingModel
 from ragson_sdk.embeddings.schemas import EmbeddingRequest, EmbeddingVector
+from ragson_sdk.embeddings.shortening import shortened
 from ragson_sdk.retrieval.base import Retriever
 from ragson_sdk.retrieval.errors import (
     ConceptFilterUnsupportedError,
@@ -58,6 +59,8 @@ class VectorRetriever(Retriever):
         manifest = await self._vector_store.read_manifest(collection)
         if manifest is None:
             return ()
+        if manifest.options.embedding_dimensions is not None:
+            query_vector = shortened(query_vector, manifest.options.embedding_dimensions)
         indexed_dimensions = manifest.embedding_dimensions
         if indexed_dimensions != len(query_vector):
             raise EmbeddingDimensionMismatchError(
