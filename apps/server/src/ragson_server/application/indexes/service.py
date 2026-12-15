@@ -49,6 +49,7 @@ from ragson_server.application.indexes.errors import (
     UnknownIndexError,
     VectorStoreNotDefaultError,
 )
+from ragson_server.application.indexes.option_catalog import ensure_embedding_dimensions_supported
 from ragson_server.application.indexes.registry import IndexBuildRegistry
 from ragson_server.application.indexes.schemas import (
     DefaultIndexCandidate,
@@ -519,6 +520,7 @@ def start_index_build(
         raise VectorStoreNotDefaultError(connection_id=target.connection_id)
     pipeline.ensure_can_embed(request.chunking)
     embedding_model = pipeline.embedding_model_name
+    ensure_embedding_dimensions_supported(embedding_model, request.options.embedding_dimensions)
     is_first_index = not has_default_index and not registry.is_building_default(knowledge_base_id)
     builds_default = request.replace_default or is_first_index
     index_id = (

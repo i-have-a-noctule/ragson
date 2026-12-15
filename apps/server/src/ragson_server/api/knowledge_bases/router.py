@@ -18,7 +18,10 @@ from ragson_sdk.chunking.catalog import chunker_catalog
 from ragson_sdk.chunking.schemas import ChunkContextMode, ChunkerCatalog
 from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.embeddings.base import EmbeddingModel
-from ragson_sdk.embeddings.errors import LateChunkingUnsupportedError
+from ragson_sdk.embeddings.errors import (
+    EmbeddingDimensionsUnsupportedError,
+    LateChunkingUnsupportedError,
+)
 from ragson_sdk.graph_stores.base import GraphStore
 from ragson_sdk.ingestion.errors import IngestionError
 from ragson_sdk.ingestion.pipeline import IngestionPipeline
@@ -68,12 +71,14 @@ from ragson_server.application.indexes.errors import (
     UnknownIndexError,
     VectorStoreNotDefaultError,
 )
+from ragson_server.application.indexes.option_catalog import index_option_catalog
 from ragson_server.application.indexes.registry import IndexBuildRegistry
 from ragson_server.application.indexes.schemas import (
     IndexBuildBatching,
     IndexBuildRequest,
     IndexBuildSubmission,
     IndexInfo,
+    IndexOptionCatalog,
 )
 from ragson_server.application.indexes.service import (
     delete_index,
@@ -332,7 +337,7 @@ async def build_knowledge_base_index(
         )
     except (IndexBuildInProgressError, VectorStoreNotDefaultError) as error:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
-    except LateChunkingUnsupportedError as error:
+    except (LateChunkingUnsupportedError, EmbeddingDimensionsUnsupportedError) as error:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error)
         ) from error
@@ -507,6 +512,11 @@ async def list_draft_organisers(
 @router.get("/file-handling", response_model=FileHandling)
 def get_file_handling(settings: Settings = Depends(get_settings)) -> FileHandling:
     return file_handling(settings.default_tabular_strategy)
+
+
+@router.get("/index-options", response_model=IndexOptionCatalog)
+def get_index_options() -> IndexOptionCatalog:
+    return index_option_catalog()
 
 
 @router.get("/chunkers", response_model=list[ChunkerCatalog])

@@ -133,6 +133,15 @@ class LocalModelSpec(FrozenModel):
     supports_late_chunking: bool = False
 
 
+class EmbeddingDimensionsSpec(FrozenModel):
+    """The shorter sizes that a vendor documents for one or more models of the same size."""
+
+    model_names: tuple[str, ...]
+    full_size: int
+    sizes: tuple[int, ...]
+    documentation_url: str
+
+
 class ProviderConnection(TypedConnection):
     provider_type: ProviderType
     enabled_capabilities: frozenset[ProviderCapability]

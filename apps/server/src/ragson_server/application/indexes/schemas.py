@@ -83,6 +83,17 @@ class IndexBuildRequest(BaseModel):
     vector_store_connection_id: str | None = None
 
 
+class EmbeddingDimensionChoices(FrozenModel):
+    models: tuple[str, ...]
+    full_size: int
+    sizes: tuple[int, ...]
+    documentation_url: str
+
+
+class IndexOptionCatalog(FrozenModel):
+    embedding_dimensions: tuple[EmbeddingDimensionChoices, ...]
+
+
 class IndexBuildSubmission(BaseModel):
     knowledge_base_id: str
     index_id: str
