@@ -94,6 +94,11 @@ def testset_generation_errors_to_http() -> Generator[None, None, None]:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error)
         ) from error
+    except UNAVAILABLE_ERRORS as error:
+        logger.error("testset_generation_store_unavailable", error=str(error))
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(error)
+        ) from error
 
 
 @contextmanager

@@ -126,8 +126,14 @@ from ragson_server.application.strategies.builders.registry import ensure_regist
 from ragson_server.application.strategies.factory import StrategyFactory
 from ragson_server.application.strategies.optional_agent_tools import build_optional_agent_tools
 from ragson_server.application.strategies.schemas import StrategyComponents
+from ragson_server.application.testset_generation.resume import resume_testset_generations
 from ragson_server.application.testset_generation.schemas import TestsetGeneration
-from ragson_server.application.testsets.service import retire_seed_testsets, seed_testsets
+from ragson_server.application.testset_generation.service import TestsetGenerationService
+from ragson_server.application.testsets.service import (
+    TestsetService,
+    retire_seed_testsets,
+    seed_testsets,
+)
 from ragson_server.config import Settings, read_provider_environment
 from ragson_server.infrastructure.app_database.base import (
     AppDatabase,
@@ -1050,6 +1056,31 @@ async def _resume_index_builds(
         logger.exception("index_build_resume_failed")
 
 
+async def _resume_testset_generations(app: FastAPI, settings: Settings) -> None:
+    open_app_database = overridden_provider(app, get_app_database_opener)()
+    try:
+        async with ClientLeases() as leases:
+            app_database = await leased_client(app, get_app_database, leases)
+            service = TestsetGenerationService(
+                registry=app.state.testset_generations,
+                resolver=overridden_provider(app, get_provider_selection_resolver)(),
+                factory=overridden_provider(app, get_provider_factory)(),
+                testsets=TestsetService(
+                    store=app_database.testsets,
+                    knowledge_bases_directory=settings.knowledge_bases_directory,
+                ),
+                leases=leases,
+                loader=overridden_provider(app, get_knowledge_base_loader)(),
+                settings=settings,
+                tracing=app.state.tracing,
+                open_app_database=open_app_database,
+            )
+            await resume_testset_generations(service, open_app_database)
+    # The resume is a startup convenience: a broken store or provider must not stop the server.
+    except BACKGROUND_INDEXING_ERRORS:
+        logger.exception("testset_generation_resume_failed")
+
+
 # Runs before bootstrap, which would otherwise re-embed every index whose lexical copy it misses.
 async def _migrate_lexical_collections(app: FastAPI) -> None:
     try:
@@ -1071,6 +1102,8 @@ async def _run_startup_ingestion(
         await _run_bootstrap(app, settings, stop_requested)
     if not stop_requested.is_set():
         await _resume_index_builds(app, settings, stop_requested)
+    if not stop_requested.is_set():
+        await _resume_testset_generations(app, settings)
 
 
 async def _stop_bootstrap(

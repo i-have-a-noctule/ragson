@@ -168,6 +168,21 @@ class PendingIndexBuild(FrozenModel):
     started_at: datetime
 
 
+class PendingTestsetGeneration(FrozenModel):
+    """A testset generation that has not settled, so the next boot can continue it."""
+
+    __test__ = False
+
+    generation_id: str
+    knowledge_base_id: str
+    depth: TestsetDepth
+    name: str | None
+    language_model_connection_id: str
+    language_model: str
+    case_count: int
+    started_at: datetime
+
+
 class McpClientRecord(FrozenModel):
     client_name: str
     client_version: str | None

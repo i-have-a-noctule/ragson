@@ -1,9 +1,11 @@
+import asyncio
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from functools import partial
 from uuid import uuid4
 
 from ragson_sdk.core.blocking import BlockingPool, run_blocking
+from ragson_sdk.core.cancellation import finish_before_cancel
 from ragson_sdk.core.errors import ProviderAuthenticationError, RagSdkError
 from ragson_sdk.core.progress import ProgressUpdate
 from ragson_sdk.knowledge.base import KnowledgeBaseLoader
@@ -52,6 +54,7 @@ from ragson_server.infrastructure.app_database.base import AppDatabaseOpener
 from ragson_server.infrastructure.app_database.errors import AppDatabaseError
 from ragson_server.infrastructure.app_database.schemas import (
     MAXIMUM_TESTSET_NAME_LENGTH,
+    PendingTestsetGeneration,
     TestPlan,
     TestsetCase,
     TestsetGenerationSummary,
@@ -139,6 +142,7 @@ class TestsetGenerationService:
         self._loader = loader
         self._settings = settings
         self._tracing = tracing
+        self._open_app_database = open_app_database
         self._checkpoints = AppDatabaseTestsetGenerationCheckpoints(
             open_app_database=open_app_database
         )
@@ -167,6 +171,7 @@ class TestsetGenerationService:
             language_model=ProviderSelection(connection_id=key.connection_id, model=key.model),
             started_at=datetime.now(UTC),
         )
+        await self._save_pending(generation, request.name)
         self._registry.track(
             generation, self._run(generation, request, language_model, self._leases.fork())
         )
@@ -179,6 +184,57 @@ class TestsetGenerationService:
             model=key.model,
         )
         return generation
+
+    async def resume(self, pending: PendingTestsetGeneration) -> TestsetGeneration:
+        """Continues a generation that a stop interrupted, under its id, from its checkpoint."""
+        ensure_knowledge_base_exists(pending.knowledge_base_id, self._settings)
+        selection = ProviderSelection(
+            connection_id=pending.language_model_connection_id, model=pending.language_model
+        )
+        key = await self._resolver.resolve_tool_calling_language_model(selection)
+        language_model = await self._factory.language_model(key)
+        request = TestsetGenerationRequest(
+            knowledge_base_id=pending.knowledge_base_id,
+            depth=pending.depth,
+            name=pending.name,
+            language_model=selection,
+        )
+        generation = TestsetGeneration(
+            generation_id=pending.generation_id,
+            knowledge_base_id=pending.knowledge_base_id,
+            depth=pending.depth,
+            case_count=pending.case_count,
+            language_model=selection,
+            started_at=pending.started_at,
+        )
+        self._registry.track(
+            generation, self._run(generation, request, language_model, self._leases.fork())
+        )
+        logger.info(
+            "testset_generation_resumed",
+            generation_id=generation.generation_id,
+            knowledge_base_id=pending.knowledge_base_id,
+        )
+        return generation
+
+    async def forget_saved_progress(self, generation_id: str) -> None:
+        async with self._open_app_database() as app_database:
+            await app_database.testset_generations.delete_pending(generation_id)
+            await app_database.testset_generations.clear_checkpoint(generation_id)
+
+    async def _save_pending(self, generation: TestsetGeneration, name: str | None) -> None:
+        pending = PendingTestsetGeneration(
+            generation_id=generation.generation_id,
+            knowledge_base_id=generation.knowledge_base_id,
+            depth=generation.depth,
+            name=name,
+            language_model_connection_id=generation.language_model.connection_id,
+            language_model=generation.language_model.model,
+            case_count=generation.case_count,
+            started_at=generation.started_at,
+        )
+        async with self._open_app_database() as app_database:
+            await app_database.testset_generations.save_pending(pending)
 
     async def _run(
         self,
@@ -202,6 +258,7 @@ class TestsetGenerationService:
             metadata={"model": generation.language_model.model},
             tags=(TRACE_TAG, request.knowledge_base_id),
         )
+        keeps_saved_progress = False
         try:
             with self._tracing.root_observation(root_request) as root:
                 generation.status = JobStatus.RUNNING
@@ -221,8 +278,23 @@ class TestsetGenerationService:
             raise
         except GENERATION_FAILURE_ERRORS as error:
             _fail(generation, error)
+        except asyncio.CancelledError:
+            # A server stop keeps the job for the next boot; only a cancel by the user forgets it.
+            keeps_saved_progress = not self._registry.is_cancel_requested(generation.generation_id)
+            raise
         finally:
             _settle(generation)
+            if not keeps_saved_progress:
+                await finish_before_cancel(self._forget_saved_progress_of(generation))
+
+    async def _forget_saved_progress_of(self, generation: TestsetGeneration) -> None:
+        try:
+            await self.forget_saved_progress(generation.generation_id)
+        except AppDatabaseError:
+            logger.exception(
+                "testset_generation_progress_not_forgotten",
+                generation_id=generation.generation_id,
+            )
 
     async def _generated_output(
         self,

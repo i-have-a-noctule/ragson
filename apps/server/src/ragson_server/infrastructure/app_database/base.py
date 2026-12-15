@@ -21,6 +21,7 @@ from ragson_server.infrastructure.app_database.schemas import (
     ExperimentSummary,
     McpClientRecord,
     PendingIndexBuild,
+    PendingTestsetGeneration,
     SavedChunkContext,
     SavedEvaluatorRecord,
     SavedJudgePromptRecord,
@@ -266,9 +267,24 @@ class IndexBuildResumeStore(AppDatabaseRepository, ABC):
 
 
 class TestsetGenerationResumeStore(AppDatabaseRepository, ABC):
-    """Keeps the checkpoint of each unfinished testset generation as the JSON its owner wrote."""
+    """Keeps each unfinished testset generation and its checkpoint, the JSON its owner wrote."""
 
     __test__ = False
+
+    @final
+    async def save_pending(self, generation: PendingTestsetGeneration) -> None:
+        with self._operation_errors_wrapped("save_pending_testset_generation"):
+            await self._save_pending(generation)
+
+    @final
+    async def delete_pending(self, generation_id: str) -> None:
+        with self._operation_errors_wrapped("delete_pending_testset_generation"):
+            await self._delete_pending(generation_id)
+
+    @final
+    async def list_pending(self) -> tuple[PendingTestsetGeneration, ...]:
+        with self._operation_errors_wrapped("list_pending_testset_generations"):
+            return tuple(await self._list_pending())
 
     @final
     async def load_checkpoint(self, generation_id: str) -> str | None:
@@ -284,6 +300,15 @@ class TestsetGenerationResumeStore(AppDatabaseRepository, ABC):
     async def clear_checkpoint(self, generation_id: str) -> None:
         with self._operation_errors_wrapped("clear_testset_generation_checkpoint"):
             await self._clear_checkpoint(generation_id)
+
+    @abstractmethod
+    async def _save_pending(self, generation: PendingTestsetGeneration) -> None: ...
+
+    @abstractmethod
+    async def _delete_pending(self, generation_id: str) -> None: ...
+
+    @abstractmethod
+    async def _list_pending(self) -> Sequence[PendingTestsetGeneration]: ...
 
     @abstractmethod
     async def _load_checkpoint(self, generation_id: str) -> str | None: ...
