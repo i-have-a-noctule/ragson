@@ -35,11 +35,13 @@ import {
 	withAnswerApproach,
 	withShownParameter,
 } from "../model/contender-draft";
+import type { ContenderIndexChoice } from "../model/contender-index";
 import {
 	contenderLayout,
 	describeStageAdvanced,
 	type StageLayout,
 } from "../model/contender-layout";
+import { indexesWithEntityGraph } from "../model/entity-graph-choice";
 import { RESCORE_PARAMETER } from "../model/rescore-setting";
 import { ArchitectureSelect, IndexControl } from "./ContenderFields";
 import { ContenderModelPicker } from "./ContenderModelPicker";
@@ -80,11 +82,12 @@ export function ContenderSettings(props: ContenderSettingsProps) {
 	const [openStages, setOpenStages] = useState(NO_NAMES);
 	// A control stays under the pointer when a step passes through its default value.
 	const [touchedNames, setTouchedNames] = useState(NO_NAMES);
-	const currentIndex = useContenderIndexes(
+	const indexes = useContenderIndexes(
 		props.knowledgeBaseId,
 		props.sharedEmbedding,
 		props.providers,
-	).currentOf(contender);
+	);
+	const currentIndex = indexes.currentOf(contender);
 	const rescore = currentIndex?.rescore ?? null;
 	const layout = catalog
 		? contenderLayout(contender, catalog, { showsRescore: rescore !== null })
@@ -133,7 +136,14 @@ export function ContenderSettings(props: ContenderSettingsProps) {
 	const architecture = strategyLabelOf(directory, contender.strategy);
 	return (
 		<div className="contender-body" id={`${contender.contenderId}-settings`}>
-			<ContenderIdentity {...props} />
+			<ContenderIdentity
+				{...props}
+				currentIndex={currentIndex}
+				otherGraphIndexes={indexesWithEntityGraph(
+					indexes.choices,
+					currentIndex,
+				)}
+			/>
 			{layout && (
 				<PipelineStages
 					legend={`${architecture} pipeline`}
@@ -184,9 +194,15 @@ function ContenderIdentity({
 	catalog,
 	directory,
 	unavailableStrategies,
+	knowledgeBaseId,
+	currentIndex,
+	otherGraphIndexes,
 	onChange,
 	onStrategyChange,
-}: ContenderSettingsProps) {
+}: ContenderSettingsProps & {
+	currentIndex: ContenderIndexChoice | null;
+	otherGraphIndexes: readonly ContenderIndexChoice[];
+}) {
 	const nameId = `${contender.contenderId}-name`;
 	return (
 		<div className="contender-identity">
@@ -195,6 +211,9 @@ function ContenderIdentity({
 				strategy={contender.strategy}
 				directory={directory}
 				unavailableStrategies={unavailableStrategies}
+				currentIndex={currentIndex}
+				otherGraphIndexes={otherGraphIndexes}
+				knowledgeBaseId={knowledgeBaseId}
 				onStrategyChange={onStrategyChange}
 			/>
 			<CompactField

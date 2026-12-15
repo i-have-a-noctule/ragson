@@ -7,12 +7,14 @@ import {
 	type ContenderStageColumn,
 	contenderColumns,
 } from "./contender-pipeline";
+import { FACT_FILTER_PARAMETER } from "./entity-graph-choice";
 import { RESCORE_PARAMETER } from "./rescore-setting";
 
 // Every other parameter is advanced, so a new server parameter never makes the pipeline taller.
 const KEY_PARAMETERS: ReadonlySet<string> = new Set([
 	"top_k",
 	RESCORE_PARAMETER,
+	FACT_FILTER_PARAMETER,
 ]);
 
 export interface StageLayout {

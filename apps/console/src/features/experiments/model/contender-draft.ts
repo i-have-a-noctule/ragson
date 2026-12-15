@@ -10,6 +10,7 @@ import {
 	type StrategyParameterCatalog,
 	visibleParameters,
 } from "@/features/strategies";
+import { ENTITY_GRAPH_STRATEGY } from "./entity-graph-choice";
 import {
 	changedEnrichmentSettingCount,
 	type EnrichmentDraft,
@@ -217,6 +218,16 @@ export const parameterValueOf = (
 	spec: ParameterSpec,
 ): ParameterValue => contender.parameters[spec.name] ?? spec.default;
 
+/** The default index can have no entity graph, so a contender that needs one keeps its index. */
+const needsItsOwnIndex = (contender: ContenderDraft) =>
+	contender.strategy === ENTITY_GRAPH_STRATEGY;
+
+const indexSettingOf = ({
+	indexId,
+	embeddingModel,
+	vectorStore,
+}: ContenderDraft) => ({ indexId, embeddingModel, vectorStore });
+
 export const withDefaults = (contender: ContenderDraft): ContenderDraft => ({
 	...contender,
 	indexId: DEFAULT_INDEX_ID,
@@ -227,6 +238,18 @@ export const withDefaults = (contender: ContenderDraft): ContenderDraft => ({
 	embeddingModel: null,
 	vectorStore: null,
 	answerApproach: null,
+	...(needsItsOwnIndex(contender) && indexSettingOf(contender)),
+});
+
+/** One more contender of the last architecture, on its default settings. */
+export const addedContender = (
+	contenders: readonly ContenderDraft[],
+	last: ContenderDraft,
+	catalog: StrategyParameterCatalog | undefined,
+	savedValues: Readonly<Record<string, ParameterValue>> = {},
+): ContenderDraft => ({
+	...newContender(contenders, last.strategy, catalog, savedValues),
+	...(needsItsOwnIndex(last) && indexSettingOf(last)),
 });
 
 /** Null, or the Direct approach, runs the answer prompt as it was. */

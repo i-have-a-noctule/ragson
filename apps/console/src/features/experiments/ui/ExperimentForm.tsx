@@ -81,12 +81,14 @@ import {
 	readCallAttempts,
 } from "../model/call-attempts";
 import {
+	addedContender,
 	answersWithSearchTool,
 	type ContenderDraft,
 	contenderTitle,
 	duplicatedContender,
 	movedToFront,
 	newContender,
+	requestedEnrichment,
 	startingContenders,
 	toolCallingProblem,
 	withAnswerApproach,
@@ -95,6 +97,11 @@ import {
 	withSavedApproach,
 	withStrategy,
 } from "../model/contender-draft";
+import {
+	ENTITY_GRAPH_STRATEGY,
+	entityGraphProblem,
+	FACT_FILTER_PARAMETER,
+} from "../model/entity-graph-choice";
 import {
 	contenderProblems,
 	readExperimentRequest,
@@ -112,6 +119,7 @@ import {
 } from "../model/parallel-runs";
 import {
 	canTurnOnTechnique,
+	searchQueryLimit,
 	withTechnique,
 } from "../model/query-enrichment-draft";
 import {
@@ -119,6 +127,7 @@ import {
 	describeRunPlan,
 	describeScoringCalls,
 	enrichmentCallsPerQuestion,
+	extraFactFilterCalls,
 	modelCallEstimate,
 	runCountOf,
 	scoringCallsPerAnswer,
@@ -129,6 +138,7 @@ import { ContenderRow } from "./ContenderRow";
 import { ExperimentSetupSummary } from "./ExperimentSetupSummary";
 import { ScoringFields } from "./ScoringFields";
 import { SweepBuilder } from "./SweepBuilder";
+import { useContenderIndexes } from "./useContenderIndexes";
 import { useModelsWithoutTools } from "./useModelsWithoutTools";
 
 const EXPERIMENT_NAME_MAXIMUM_LENGTH = 120;
@@ -232,6 +242,20 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 		strategy: StrategyName,
 	) =>
 		newContender(existing, strategy, catalogOf(strategy), overrides[strategy]);
+	const contenderIndexes = useContenderIndexes(
+		knowledgeBaseId,
+		sharedEmbedding,
+		providers,
+	);
+	const defaultIndex =
+		contenderIndexes.choices.find((choice) => choice.isDefault) ?? null;
+	const entityGraphProblemOf = (contender: ContenderDraft) =>
+		contenderIndexes.isLoaded
+			? entityGraphProblem(
+					contender.strategy,
+					contenderIndexes.currentOf(contender),
+				)
+			: null;
 	const [editedContenders, setEditedContenders] = useState<
 		ContenderDraft[] | null
 	>(null);
@@ -243,7 +267,9 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 					prefill.strategy
 						? (listedStrategyOf(directory, prefill.strategy) ?? null)
 						: null,
-					(strategy) => !unavailableStrategies.has(strategy),
+					(strategy) =>
+						!unavailableStrategies.has(strategy) &&
+						!(defaultIndex && entityGraphProblem(strategy, defaultIndex)),
 					strategyNamesOf(directory),
 					contenderFor,
 				)
@@ -364,6 +390,14 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 						enrichmentCallsPerQuestion(
 							Object.keys(contender.enrichment).length,
 							answersWithSearchTool(contender),
+						) +
+						extraFactFilterCalls(
+							contender.strategy === ENTITY_GRAPH_STRATEGY &&
+								values[FACT_FILTER_PARAMETER] === true,
+							searchQueryLimit(
+								requestedEnrichment(contender),
+								enrichmentCatalog,
+							),
 						),
 					isUpperBound: plan.isUpperBound,
 				},
@@ -385,7 +419,12 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 		testsetId,
 		contenderCount: contenders.length,
 		missingModel: null,
-		contenderProblems: contenderProblems(draft, catalogs, modelsWithoutTools),
+		contenderProblems: contenderProblems(
+			draft,
+			catalogs,
+			modelsWithoutTools,
+			entityGraphProblemOf,
+		),
 		parallelRunsProblem:
 			parallelRuns && !parallelRuns.ok ? parallelRuns.message : null,
 		callAttemptsProblem,
@@ -420,6 +459,7 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 			draft,
 			catalogs,
 			modelsWithoutTools,
+			entityGraphProblemOf,
 		);
 		if (!requestRead.ok) {
 			setFailureMessage(requestRead.message);
@@ -918,7 +958,12 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 												const last = contenders[contenders.length - 1];
 												if (last)
 													addContenders([
-														contenderFor(contenders, last.strategy),
+														addedContender(
+															contenders,
+															last,
+															catalogOf(last.strategy),
+															overrides[last.strategy],
+														),
 													]);
 											}}
 										>

@@ -1,5 +1,6 @@
 import {
 	DEFAULT_INDEX_ID,
+	type EntityGraphStatus,
 	type IndexInfo,
 	type IndexOptionCatalog,
 	type IndexOptions,
@@ -39,6 +40,7 @@ export interface ContenderIndexChoice {
 	/** The default index of the knowledge base, which a contender that picks no index searches. */
 	isDefault: boolean;
 	chunks: number;
+	entityGraphStatus: EntityGraphStatus;
 	/** The embedding the contender sends: null keeps the shared model, undefined means no connection serves it. */
 	embedding: ProviderSelection | null | undefined;
 }
@@ -113,6 +115,7 @@ export function contenderIndexChoices(
 						inDefaultVectorStore: index.in_default_vector_store,
 						isDefault: index.is_default,
 						chunks: index.chunks,
+						entityGraphStatus: index.entity_graph?.status ?? "not_built",
 						embedding: embeddingSelectionFor(
 							index,
 							index.embedding_model,

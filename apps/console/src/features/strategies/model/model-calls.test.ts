@@ -126,3 +126,13 @@ test("in tool mode each search repeats the model calls before the answer", () =>
 	expect(plan.total).toBe(3 + 4);
 	expect(searchRunsOf({ context_delivery: "inject", max_searches: 3 })).toBe(1);
 });
+
+test("a fact filter that is off makes no call", () => {
+	const catalog = catalogOf("entity_graph", [
+		[stage("fact_filter", { role: "once", does: "Filters." })],
+		[answer],
+	]);
+
+	expect(modelCallsOf(catalog, { fact_filter: true }).total).toBe(2);
+	expect(modelCallsOf(catalog, { fact_filter: false }).total).toBe(1);
+});

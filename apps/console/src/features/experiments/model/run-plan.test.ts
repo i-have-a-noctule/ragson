@@ -5,6 +5,7 @@ import {
 	describeRunPlan,
 	describeScoringCalls,
 	enrichmentCallsPerQuestion,
+	extraFactFilterCalls,
 	modelCallEstimate,
 	runCountOf,
 	scoringCallsPerAnswer,
@@ -66,4 +67,10 @@ test("each evaluator adds one decision call per answer", () => {
 test("a search tool contender makes no enrichment calls", () => {
 	expect(enrichmentCallsPerQuestion(2, false)).toBe(2);
 	expect(enrichmentCallsPerQuestion(2, true)).toBe(0);
+});
+
+test("the fact filter pays once more for each extra search query", () => {
+	expect(extraFactFilterCalls(true, 1)).toBe(0);
+	expect(extraFactFilterCalls(true, 3)).toBe(2);
+	expect(extraFactFilterCalls(false, 3)).toBe(0);
 });

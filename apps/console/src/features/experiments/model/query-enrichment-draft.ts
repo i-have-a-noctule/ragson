@@ -75,6 +75,33 @@ export const changedEnrichmentSettingCount = (
 		0,
 	);
 
+/** The most search queries of one question. Mirrors the enrichers of ragson_sdk.query_enrichment. */
+export function searchQueryLimit(
+	enrichment: EnrichmentDraft,
+	catalog: readonly {
+		technique: EnrichmentTechnique;
+		parameters: readonly ParameterSpec[];
+	}[],
+): number {
+	const settingOf = (technique: EnrichmentTechnique, name: string) => {
+		const spec = catalog
+			.find((entry) => entry.technique === technique)
+			?.parameters.find((parameter) => parameter.name === name);
+		return spec && enrichment[technique] !== undefined
+			? enrichmentSettingOf(enrichment, technique, spec)
+			: undefined;
+	};
+	const rewritten = settingOf("rewriting", "keep_original_query") ? 2 : 1;
+	const subQuestions = settingOf("decomposition", "maximum_sub_questions");
+	const split =
+		subQuestions === undefined
+			? rewritten
+			: rewritten - 1 + Number(subQuestions);
+	return settingOf("hypothetical_answer", "keep_original_query")
+		? split * 2
+		: split;
+}
+
 /** Whether the explainer may turn a technique on: supported, available and not on yet. */
 export const canTurnOnTechnique = (
 	enrichment: EnrichmentDraft,
