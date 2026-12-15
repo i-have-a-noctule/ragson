@@ -18,15 +18,13 @@ export type KnowledgeBaseRow =
 	| { kind: "knowledge_base"; id: string; staged: StagedKnowledgeBase }
 	| { kind: "benchmark_offer"; id: string; benchmark: Benchmark };
 
-/** The benchmarks this server offers whose knowledge base is not here yet. */
+/** The benchmarks whose knowledge base is not in the list on screen, which a delete changes before the benchmark list reloads. */
 export const offeredBenchmarks = (
 	benchmarks: readonly Benchmark[] | undefined,
 	knowledgeBaseIds: readonly string[],
 ): Benchmark[] =>
 	(benchmarks ?? []).filter(
-		(benchmark) =>
-			!benchmark.installed &&
-			!knowledgeBaseIds.includes(benchmark.knowledge_base_id),
+		(benchmark) => !knowledgeBaseIds.includes(benchmark.knowledge_base_id),
 	);
 
 /** An offer has no status of a knowledge base yet, so a status filter hides it, and so does "Your own". */

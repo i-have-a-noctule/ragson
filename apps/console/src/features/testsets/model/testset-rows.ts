@@ -7,14 +7,13 @@ export type TestsetRow =
 	| { kind: "testset"; id: string; testset: TestsetSummary }
 	| { kind: "benchmark_offer"; id: string; benchmark: Benchmark };
 
-/** The install gives the test set of a benchmark the id of its knowledge base. */
+/** The benchmarks whose test set is not in the list on screen; the install gives that test set the id of its knowledge base. */
 export const offeredBenchmarkTestsets = (
 	benchmarks: readonly Benchmark[] | undefined,
 	testsetIds: readonly string[],
 ): Benchmark[] =>
 	(benchmarks ?? []).filter(
-		(benchmark) =>
-			!benchmark.installed && !testsetIds.includes(benchmark.knowledge_base_id),
+		(benchmark) => !testsetIds.includes(benchmark.knowledge_base_id),
 	);
 
 /** An offer has no status and no knowledge base here yet, so those filters hide it; the benchmark source keeps it. */

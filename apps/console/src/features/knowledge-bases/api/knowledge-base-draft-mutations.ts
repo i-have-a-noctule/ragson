@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { benchmarkKeys } from "@/features/benchmarks";
 import type { ProviderSelection } from "@/features/providers";
 
 import { api, dataOf } from "@/shared/api/client";
@@ -141,6 +142,7 @@ export function useDeleteKnowledgeBases() {
 		onSettled: async () => {
 			await queryClient.invalidateQueries({ queryKey: knowledgeBaseKeys.all });
 			await queryClient.invalidateQueries({ queryKey: TESTSETS_ROOT_KEY });
+			await queryClient.invalidateQueries({ queryKey: benchmarkKeys.all });
 		},
 	});
 }
