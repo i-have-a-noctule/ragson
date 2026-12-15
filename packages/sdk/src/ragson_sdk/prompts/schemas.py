@@ -21,6 +21,7 @@ class PromptName(StrEnum):
     INGEST_CHUNK_CONTEXT = "ingest.chunk_context"
     ENTITY_GRAPH_ENTITIES = "entity_graph.entities"
     ENTITY_GRAPH_FACTS = "entity_graph.facts"
+    RETRIEVAL_FACT_FILTER = "retrieval.fact_filter"
     CONVERSION_PAGE_TRANSCRIPTION = "conversion.page_transcription"
     TESTSET_TEST_PLAN = "testset.test_plan"
     TESTSET_CASE_WRITING = "testset.case_writing"

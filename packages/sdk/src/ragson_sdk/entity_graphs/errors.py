@@ -20,6 +20,16 @@ class EntityGraphEmptyError(EntityGraphError):
         )
 
 
+class EntityGraphMissingError(EntityGraphError):
+    def __init__(self, *, knowledge_base_id: str, index_id: str) -> None:
+        self.knowledge_base_id = knowledge_base_id
+        self.index_id = index_id
+        super().__init__(
+            f"the index '{index_id}' of {knowledge_base_id} has no entity graph; add one on the "
+            "Indexes tab of the knowledge base"
+        )
+
+
 def raise_if_stop_requested(stop_requested: asyncio.Event | None) -> None:
     if stop_requested is not None and stop_requested.is_set():
         raise EntityGraphStoppedError

@@ -947,7 +947,16 @@ AUDIT_TEXT_CHARACTERS = 400
 MAXIMUM_AUDIT_PASSAGES = 64
 
 AuditStageKind = Literal[
-    "query", "retrieve", "fuse", "graph", "rerank", "select", "tool_call", "prompt", "answer"
+    "query",
+    "facts",
+    "retrieve",
+    "fuse",
+    "graph",
+    "rerank",
+    "select",
+    "tool_call",
+    "prompt",
+    "answer",
 ]
 AuditDropReason = Literal["cut_by_top_k", "below_minimum_score", "judged_irrelevant", "same_parent"]
 
@@ -977,6 +986,14 @@ class AuditDrop(FrozenModel):
     detail: str | None = None
 
 
+class AuditFact(FrozenModel):
+    """A fact of the entity graph that a step read, and whether it passed the fact on."""
+
+    text: str
+    score: float | None = None
+    kept: bool
+
+
 class AuditStage(FrozenModel):
     kind: AuditStageKind
     step: str
@@ -988,6 +1005,7 @@ class AuditStage(FrozenModel):
     input_queries: tuple[str, ...] = ()
     search_queries: tuple[str, ...] = ()
     root_folders: tuple[str, ...] = ()
+    facts: tuple[AuditFact, ...] = ()
     passages: tuple[AuditPassage, ...] = ()
     dropped: tuple[AuditDrop, ...] = ()
     prompt: SentPrompt | None = None
