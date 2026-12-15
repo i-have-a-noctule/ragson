@@ -41,7 +41,10 @@ FRAMES_REASONING_SEPARATOR = "|"
 WIKIPEDIA_API = "https://en.wikipedia.org/w/api.php"
 WIKIPEDIA_ARTICLE_PATH = "/wiki/"
 WIKIPEDIA_USER_AGENT = "ragson-benchmark-builder"
-WIKIPEDIA_PARALLEL_REQUESTS = 4
+WIKIPEDIA_PARALLEL_REQUESTS = 2
+WIKIPEDIA_RATE_LIMIT_ATTEMPTS = 6
+WIKIPEDIA_FIRST_BACKOFF_SECONDS = 5.0
+WIKIPEDIA_RATE_LIMITED_STATUSES = frozenset({429, 503})
 WIKIPEDIA_CONNECTION_RETRIES = 3
 WIKIPEDIA_TIMEOUT_SECONDS = 60.0
 PUBLISH_REPOSITORY = "ragson/benchmarks"
@@ -303,26 +306,45 @@ async def _fetch_wikipedia_page(
     client: httpx.AsyncClient, slots: asyncio.Semaphore, title: str
 ) -> WikipediaPage | None:
     async with slots:
-        response = await client.get(
-            WIKIPEDIA_API,
-            params={
-                "action": "query",
-                "prop": "extracts|revisions",
-                "explaintext": "1",
-                "rvprop": "ids",
-                "redirects": "1",
-                "titles": title,
-                "format": "json",
-                "formatversion": "2",
-            },
-        )
-    response.raise_for_status()
+        response = await _get_within_rate_limit(client, title)
     pages = WikipediaAnswer.model_validate(response.json()).query.pages
     page = pages[0] if pages else None
     if page is None or page.missing or not page.extract.strip():
         logger.warning("wikipedia_article_missing", title=title)
         return None
     return page
+
+
+async def _get_within_rate_limit(client: httpx.AsyncClient, title: str) -> httpx.Response:
+    backoff_seconds = WIKIPEDIA_FIRST_BACKOFF_SECONDS
+    response = await client.get(WIKIPEDIA_API, params=_article_query(title))
+    for _retry in range(WIKIPEDIA_RATE_LIMIT_ATTEMPTS):
+        if response.status_code not in WIKIPEDIA_RATE_LIMITED_STATUSES:
+            break
+        wait_seconds = _retry_after_seconds(response) or backoff_seconds
+        logger.warning("wikipedia_rate_limited", title=title, wait_seconds=wait_seconds)
+        await asyncio.sleep(wait_seconds)
+        backoff_seconds *= 2
+        response = await client.get(WIKIPEDIA_API, params=_article_query(title))
+    return response.raise_for_status()
+
+
+def _article_query(title: str) -> dict[str, str]:
+    return {
+        "action": "query",
+        "prop": "extracts|revisions",
+        "explaintext": "1",
+        "rvprop": "ids",
+        "redirects": "1",
+        "titles": title,
+        "format": "json",
+        "formatversion": "2",
+    }
+
+
+def _retry_after_seconds(response: httpx.Response) -> float | None:
+    retry_after = response.headers.get("Retry-After", "")
+    return float(retry_after) if retry_after.isdigit() else None
 
 
 def _frames_document(page: WikipediaPage) -> str:
