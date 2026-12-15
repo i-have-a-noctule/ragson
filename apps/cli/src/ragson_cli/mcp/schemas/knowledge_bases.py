@@ -10,6 +10,8 @@ from ragson_cli.mcp.schemas.common import (
     ToolOutput,
 )
 
+DEFAULT_INDEX_ID = "default"
+
 
 class KnowledgeBaseRow(ApiReadModel):
     id: str
