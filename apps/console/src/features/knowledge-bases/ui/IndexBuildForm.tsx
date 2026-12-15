@@ -4,6 +4,7 @@ import { type SyntheticEvent, useId, useRef, useState } from "react";
 import {
 	infrastructureConnectionsQueryOptions,
 	STORAGE_LOGOS,
+	unansweringVectorStoresOf,
 	vectorStoreConnectionsOf,
 } from "@/features/infrastructure";
 import {
@@ -101,6 +102,9 @@ const TARGET_HINTS: Record<IndexTarget, string> = {
 
 const OTHER_STORE_HINT =
 	"The default index lives in the default vector store, so an index in another store is always a new index.";
+
+const UNANSWERING_STORE_HINT =
+	"A vector store does not answer and may hold the default index, so this build adds a new index. Make it the default from the Indexes tab.";
 
 const DEFAULT_IN_OTHER_STORE_HINT =
 	"The default index lives in another vector store, so this build adds a new index. Make it the default from the Indexes tab.";
@@ -204,7 +208,10 @@ export function IndexBuildForm({
 	const canReplaceDefault =
 		isDefaultStore && defaultIndex?.in_default_vector_store === true;
 	const isReplacingDefault = canReplaceDefault && target === "replace";
-	const buildsDefault = !hasDefaultIndex || isReplacingDefault;
+	const mayHoldDefaultElsewhere =
+		unansweringVectorStoresOf(infrastructureConnections.data ?? []).length > 0;
+	const isFirstIndexDefault = !hasDefaultIndex && !mayHoldDefaultElsewhere;
+	const buildsDefault = isFirstIndexDefault || isReplacingDefault;
 	const chunkingStatus = chunkingReadiness(draft);
 	const readiness =
 		step === 1
@@ -387,7 +394,7 @@ export function IndexBuildForm({
 						) : (
 							"Default store"
 						),
-						meta: !hasDefaultIndex
+						meta: isFirstIndexDefault
 							? "The first index, made the default"
 							: isReplacingDefault
 								? "Replaces the default index"
@@ -502,6 +509,9 @@ export function IndexBuildForm({
 										{targetHint(target, isDefaultStore, canReplaceDefault)}
 									</p>
 								</>
+							)}
+							{!hasDefaultIndex && mayHoldDefaultElsewhere && (
+								<p className="hint">{UNANSWERING_STORE_HINT}</p>
 							)}
 							<VectorStorePicker
 								connections={vectorStoreConnections}

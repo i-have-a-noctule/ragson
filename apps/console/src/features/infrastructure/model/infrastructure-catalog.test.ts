@@ -4,6 +4,7 @@ import {
 	describeCopy,
 	describeReadOnlySource,
 	failingVectorStoresOf,
+	unansweringVectorStoresOf,
 	vectorStoreConnectionsOf,
 } from "./infrastructure-catalog";
 import type { InfrastructureConnectionView } from "./infrastructure-types";
@@ -87,4 +88,23 @@ test("names the failing vector stores, whose indexes are not listed", () => {
 	expect(failingVectorStoresOf([chroma, failing, failingDatabase])).toEqual([
 		failing,
 	]);
+});
+
+test("a failing, locked or unsupported vector store may hold the default index", () => {
+	const failing = {
+		...chroma,
+		connection_id: "user:weaviate",
+		status: { state: "failing" as const, checks: [] },
+	};
+	const locked = {
+		...chroma,
+		connection_id: "user:pinecone",
+		status: { state: "locked" as const, checks: [] },
+	};
+	const lockedDatabase = { ...locked, kind: "database" as const };
+	expect(
+		unansweringVectorStoresOf([chroma, failing, locked, lockedDatabase]).map(
+			(connection) => connection.connection_id,
+		),
+	).toEqual(["user:weaviate", "user:pinecone"]);
 });
