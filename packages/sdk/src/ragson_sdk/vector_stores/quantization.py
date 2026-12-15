@@ -5,7 +5,7 @@ from ragson_sdk.ingestion.index_options import VectorQuantization
 from ragson_sdk.vector_stores.schemas import VectorStoreName
 
 # How many times top_k a rescored search reads with the quantized vectors.
-RESCORE_OVERSAMPLING = 2
+RESCORE_OVERSAMPLING = 3
 
 
 class RescoreControl(StrEnum):
@@ -24,8 +24,8 @@ QUANTIZATION_SUPPORT: Mapping[VectorStoreName, Mapping[VectorQuantization, Resco
     VectorStoreName.PINECONE: {},
     VectorStoreName.S3_VECTORS: {},
     VectorStoreName.QDRANT: _SELECTABLE_FORMATS,
-    VectorStoreName.ELASTICSEARCH: {},
-    VectorStoreName.OPENSEARCH: {},
+    VectorStoreName.ELASTICSEARCH: _SELECTABLE_FORMATS,
+    VectorStoreName.OPENSEARCH: _SELECTABLE_FORMATS,
     VectorStoreName.LANCEDB: {},
     VectorStoreName.WEAVIATE: {},
     VectorStoreName.MILVUS: {},

@@ -8,6 +8,7 @@ from pydantic import JsonValue, TypeAdapter
 from ragson_sdk.chunks.schemas import Chunk
 from ragson_sdk.core.schemas import JsonObject
 from ragson_sdk.embeddings.schemas import EmbeddingVector
+from ragson_sdk.ingestion.index_options import VectorQuantization
 from ragson_sdk.integrations.search_engine.documents import (
     CHUNK_FIELD,
     STORED_CHUNK_PROPERTIES,
@@ -45,7 +46,7 @@ from ragson_sdk.vector_stores.schemas import (
     VectorUpsertRequest,
 )
 
-# HNSW with no quantization and one graph size on both engines, so a comparison shows the engine.
+# One graph size on both engines and in every vector format, so a comparison shows the engine.
 HNSW_LINKS = 16
 HNSW_CONSTRUCTION_WIDTH = 100
 MINIMUM_SEARCH_WIDTH = 128
@@ -104,7 +105,7 @@ class SearchEngineVectorStore(VectorStore):
     def _index_settings(self) -> JsonObject: ...
 
     @abstractmethod
-    def _vector_mapping(self, dimensions: int) -> JsonObject: ...
+    def _vector_mapping(self, dimensions: int, quantization: VectorQuantization) -> JsonObject: ...
 
     @abstractmethod
     def _nearest_body(self, request: VectorQueryRequest, filters: list[JsonValue]) -> JsonObject:
@@ -140,7 +141,7 @@ class SearchEngineVectorStore(VectorStore):
                     "dynamic": False,
                     "properties": {
                         **STORED_CHUNK_PROPERTIES,
-                        VECTOR_FIELD: self._vector_mapping(dimensions),
+                        VECTOR_FIELD: self._vector_mapping(dimensions, request.quantization),
                     },
                 },
             )

@@ -19,7 +19,7 @@ VECTOR_FORMAT_NOTES: dict[tuple[VectorStoreName, VectorQuantization], str] = {
     (
         VectorStoreName.OPENSEARCH,
         VectorQuantization.INT8,
-    ): "OpenSearch keeps 7 of the 8 bits of each number.",
+    ): "OpenSearch keeps 7 bits of each number and uses its Lucene engine.",
 }
 UNSUPPORTED_FORMAT_NOTES = {
     VectorStoreName.CHROMA: "Chroma stores float32 vectors only.",

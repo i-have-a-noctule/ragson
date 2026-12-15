@@ -2,6 +2,8 @@ import pytest
 from qdrant_client.models import SearchParams
 
 from ragson_sdk.ingestion.index_options import VectorQuantization
+from ragson_sdk.integrations.elasticsearch.vector_store import ElasticsearchVectorStore
+from ragson_sdk.integrations.opensearch.vector_store import OpenSearchVectorStore
 from ragson_sdk.integrations.qdrant.vector_store import QUANTIZATION_CONFIGS, QdrantVectorStore
 from ragson_sdk.integrations.qdrant.vector_store import _search_params as qdrant_search_params
 from ragson_sdk.testing.vector_stores import FakeVectorStore
@@ -43,3 +45,29 @@ def test_a_float32_search_in_qdrant_sends_no_search_parameters():
     assert isinstance(quantized, SearchParams)
     assert quantized.quantization is not None
     assert quantized.quantization.rescore is False
+
+
+async def test_elasticsearch_names_its_vector_type_and_its_rescore():
+    store = ElasticsearchVectorStore(url="http://localhost:1")
+    types = [
+        store._vector_mapping(128, form)["index_options"]["type"] for form in VectorQuantization
+    ]
+    float32 = store._nearest_body(query(VectorQuantization.NONE), [])
+    without_rescore = store._nearest_body(query(VectorQuantization.BINARY, rescore=False), [])
+    await store.close()
+
+    assert types == ["hnsw", "int8_hnsw", "bbq_hnsw"]
+    assert "rescore_vector" not in float32["knn"]
+    assert without_rescore["knn"]["rescore_vector"] == {"oversample": 0}
+
+
+async def test_opensearch_compresses_only_a_quantized_index():
+    store = OpenSearchVectorStore(url="http://localhost:1")
+    levels = [
+        store._vector_mapping(128, form).get("compression_level") for form in VectorQuantization
+    ]
+    without_rescore = store._nearest_body(query(VectorQuantization.INT8, rescore=False), [])
+    await store.close()
+
+    assert levels == [None, "4x", "32x"]
+    assert without_rescore["query"]["knn"]["vector"]["rescore"] is False
