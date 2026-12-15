@@ -89,6 +89,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/benchmarks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Benchmarks */
+        get: operations["list_benchmarks_benchmarks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/benchmarks/{benchmark_id}/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Install Benchmark */
+        post: operations["install_benchmark_benchmarks__benchmark_id__install_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/evaluators": {
         parameters: {
             query?: never;
@@ -1786,6 +1820,48 @@ export interface components {
             deleted: string[];
             /** Failures */
             failures: components["schemas"]["BatchDeleteFailure"][];
+        };
+        /** BenchmarkInfo */
+        BenchmarkInfo: {
+            /** Approximate Tokens */
+            approximate_tokens: number;
+            /** Attribution */
+            attribution: string;
+            benchmark_id: components["schemas"]["OfficialBenchmarkName"];
+            /** Case Count */
+            case_count: number;
+            /** Description */
+            description: string;
+            /** Document Count */
+            document_count: number;
+            /** Download Bytes */
+            download_bytes: number;
+            install: components["schemas"]["BenchmarkInstallState"] | null;
+            /** Installed */
+            installed: boolean;
+            /** Knowledge Base Id */
+            knowledge_base_id: string;
+            /** License */
+            license: string;
+            /** Repository Id */
+            repository_id: string;
+            /** Revision */
+            revision: string;
+            /** Source Url */
+            source_url: string;
+            /** Title */
+            title: string;
+        };
+        /** BenchmarkInstallState */
+        BenchmarkInstallState: {
+            /** Error */
+            error?: string | null;
+            progress?: components["schemas"]["ProgressUpdate"] | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "installing" | "failed";
         };
         /** Body_create_knowledge_base_draft_knowledge_bases__knowledge_base_id__draft_post */
         Body_create_knowledge_base_draft_knowledge_bases__knowledge_base_id__draft_post: {
@@ -4056,7 +4132,7 @@ export interface components {
          * KnowledgeBaseOrigin
          * @enum {string}
          */
-        KnowledgeBaseOrigin: "built_in" | "uploaded" | "imported";
+        KnowledgeBaseOrigin: "built_in" | "uploaded" | "imported" | "benchmark";
         /** KnowledgeBaseSourceFile */
         KnowledgeBaseSourceFile: {
             /** File Name */
@@ -4448,6 +4524,11 @@ export interface components {
          * @enum {string}
          */
         ModelVerificationStatus: "verified" | "not_found" | "unverified";
+        /**
+         * OfficialBenchmarkName
+         * @enum {string}
+         */
+        OfficialBenchmarkName: "multihop_rag" | "frames";
         /**
          * ParameterCondition
          * @description A parameter applies only while another parameter of the same strategy has this value.
@@ -5650,7 +5731,7 @@ export interface components {
              * Source
              * @enum {string}
              */
-            source: "user" | "seed" | "generated";
+            source: "user" | "seed" | "generated" | "benchmark";
             /** Testset Id */
             testset_id: string;
             /**
@@ -5886,7 +5967,7 @@ export interface components {
              * Source
              * @enum {string}
              */
-            source: "user" | "seed" | "generated";
+            source: "user" | "seed" | "generated" | "benchmark";
             /** Testset Id */
             testset_id: string;
             /**
@@ -6194,6 +6275,57 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    list_benchmarks_benchmarks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BenchmarkInfo"][];
+                };
+            };
+        };
+    };
+    install_benchmark_benchmarks__benchmark_id__install_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                benchmark_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BenchmarkInfo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

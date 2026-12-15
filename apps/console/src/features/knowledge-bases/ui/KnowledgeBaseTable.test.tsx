@@ -66,8 +66,8 @@ test("shows the status and the default index of a ready row and opens its picker
 				staged={[staged]}
 				tableStatus="success"
 				onRetry={vi.fn()}
-				status={undefined}
-				onStatusChange={vi.fn()}
+				filters={{ status: undefined, origin: undefined }}
+				onFiltersChange={vi.fn()}
 				onDelete={vi.fn(async () => {})}
 				onOpenDefaultIndex={onOpenDefaultIndex}
 			/>
@@ -85,15 +85,15 @@ test("shows the status and the default index of a ready row and opens its picker
 });
 
 test("says no knowledge base has the chosen status and offers to clear it", async () => {
-	const onStatusChange = vi.fn();
+	const onFiltersChange = vi.fn();
 	render(
 		<WithRouter>
 			<KnowledgeBaseTable
 				staged={[staged]}
 				tableStatus="success"
 				onRetry={vi.fn()}
-				status="attention"
-				onStatusChange={onStatusChange}
+				filters={{ status: "attention", origin: undefined }}
+				onFiltersChange={onFiltersChange}
 				onDelete={vi.fn(async () => {})}
 				onOpenDefaultIndex={vi.fn()}
 			/>
@@ -106,7 +106,10 @@ test("says no knowledge base has the chosen status and offers to clear it", asyn
 	await userEvent.click(
 		screen.getAllByRole("button", { name: "Clear filter" })[0],
 	);
-	expect(onStatusChange).toHaveBeenCalledWith(undefined);
+	expect(onFiltersChange).toHaveBeenCalledWith({
+		status: undefined,
+		origin: undefined,
+	});
 });
 
 test("makes another ready index the default from the chooser", async () => {
@@ -139,5 +142,42 @@ test("reports the backend message when the default cannot change", async () => {
 	await userEvent.click(screen.getByRole("button", { name: "Make default" }));
 	expect(await screen.findByRole("alert")).toHaveTextContent(
 		"The index is still building.",
+	);
+});
+
+test("tags a benchmark and offers Build index while it has no index", () => {
+	const benchmark = {
+		knowledgeBase: {
+			...knowledgeBase,
+			id: "benchmark_frames",
+			name: "FRAMES",
+			origin: "benchmark" as const,
+			ingested: false,
+		},
+		indexes: [],
+		state: "not_indexed" as const,
+	};
+	render(
+		<WithRouter>
+			<KnowledgeBaseTable
+				staged={[staged, benchmark]}
+				tableStatus="success"
+				onRetry={vi.fn()}
+				filters={{ status: undefined, origin: "benchmarks" }}
+				onFiltersChange={vi.fn()}
+				onDelete={vi.fn(async () => {})}
+				onOpenDefaultIndex={vi.fn()}
+			/>
+		</WithRouter>,
+	);
+
+	expect(screen.getByText("Benchmark")).toBeInTheDocument();
+	expect(screen.queryByText("Support tickets")).not.toBeInTheDocument();
+	expect(
+		screen.getByText("No index yet. Build one to run experiments."),
+	).toBeInTheDocument();
+	expect(screen.getByRole("link", { name: "Build index" })).toHaveAttribute(
+		"href",
+		"/knowledge-bases/new-index?knowledgeBaseId=benchmark_frames",
 	);
 });

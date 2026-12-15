@@ -24,6 +24,7 @@ export function testsetStats(
 	const bySource: Record<TestsetSource, number> = {
 		generated: 0,
 		user: 0,
+		benchmark: 0,
 		seed: 0,
 	};
 	for (const testset of testsets) bySource[testset.source] += 1;

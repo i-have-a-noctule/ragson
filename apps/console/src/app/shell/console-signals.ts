@@ -92,10 +92,14 @@ export function experimentsSignal(
 	};
 }
 
+type KnowledgeBaseOrigin = components["schemas"]["KnowledgeBaseInfo"]["origin"];
+
+/** A benchmark waits for the user to build its index, so it is never "not indexed" work. */
 export function knowledgeBasesSignal(
 	knowledgeBases: readonly {
 		ingested: boolean;
 		last_ingestion_error: string | null;
+		origin: KnowledgeBaseOrigin;
 	}[],
 ): SectionSignal {
 	const count = String(knowledgeBases.length);
@@ -109,7 +113,10 @@ export function knowledgeBasesSignal(
 			count,
 			attention: true,
 		};
-	const pending = countOf(knowledgeBases, (base) => !base.ingested);
+	const pending = countOf(
+		knowledgeBases,
+		(base) => !base.ingested && base.origin !== "benchmark",
+	);
 	if (pending > 0)
 		return {
 			line: `${pending} not indexed`,
@@ -120,7 +127,7 @@ export function knowledgeBasesSignal(
 	if (knowledgeBases.length === 0)
 		return { line: "None yet", level: "idle", count, attention: false };
 	return {
-		line: `${knowledgeBases.length} ready`,
+		line: `${countOf(knowledgeBases, (base) => base.ingested)} ready`,
 		level: "ok",
 		count,
 		attention: false,

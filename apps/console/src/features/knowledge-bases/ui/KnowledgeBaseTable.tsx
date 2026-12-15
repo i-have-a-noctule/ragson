@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { formatInt } from "@/shared/lib/format";
+import { BenchmarkTag } from "@/shared/ui/BenchmarkTag";
 import { Button } from "@/shared/ui/button";
 import { ConfirmButton } from "@/shared/ui/ConfirmButton";
 import {
@@ -21,6 +22,7 @@ import {
 	ChevronRightIcon,
 	DocumentIcon,
 	FilterIcon,
+	FlagIcon,
 	HashIcon,
 	type IconComponent,
 	LayersIcon,
@@ -41,28 +43,57 @@ import { isCurrentDefault, lacksDefaultIndex } from "../model/index-catalog";
 import { indexLabelText } from "../model/index-label";
 import { displayNameOf } from "../model/knowledge-base-details";
 import {
+	countOfOrigin,
 	countOfStage,
+	filteredByOrigin,
 	filteredByStage,
+	isBenchmark,
+	isKnowledgeBaseOriginFilter,
 	isKnowledgeBaseStage,
+	KNOWLEDGE_BASE_ORIGIN_FILTERS,
 	KNOWLEDGE_BASE_STAGES,
+	type KnowledgeBaseOriginFilter,
 	type KnowledgeBaseStage,
+	ORIGIN_FILTER_TITLES,
 	STAGE_TITLES,
 	type StagedKnowledgeBase,
 	stageOf,
 } from "../model/knowledge-base-stages";
-import { attentionReasons } from "../model/pipeline-stages";
+import { attentionReasons, NO_INDEX_NOTES } from "../model/pipeline-stages";
 import { IndexBuildProgress } from "./IndexBuildProgress";
 import { IndexName } from "./IndexName";
 import { KeyRejectedFix } from "./KeyRejectedFix";
 import { KnowledgeBaseStatePill } from "./KnowledgeBaseStatePill";
 
 const ALL_STATUSES = "all-statuses";
+const ALL_ORIGINS = "all-origins";
 
 const FILTERED_EMPTY_TITLES: Record<KnowledgeBaseStage, string> = {
 	ready: "No knowledge base is ready to search",
 	in_progress: "No knowledge base is in progress",
 	attention: "No knowledge base needs attention",
 };
+
+const ORIGIN_EMPTY_TITLES: Record<KnowledgeBaseOriginFilter, string> = {
+	benchmarks: "No official benchmark is installed",
+	yours: "No knowledge base of your own yet",
+};
+
+export interface KnowledgeBaseFilters {
+	status: KnowledgeBaseStage | undefined;
+	origin: KnowledgeBaseOriginFilter | undefined;
+}
+
+const NO_FILTERS: KnowledgeBaseFilters = {
+	status: undefined,
+	origin: undefined,
+};
+
+function filteredEmptyTitle({ status, origin }: KnowledgeBaseFilters) {
+	if (status) return FILTERED_EMPTY_TITLES[status];
+	if (origin) return ORIGIN_EMPTY_TITLES[origin];
+	return "";
+}
 
 const countOf = (value: number, noun: string) =>
 	`${formatInt(value)} ${noun}${value === 1 ? "" : "s"}`;
@@ -86,9 +117,7 @@ function ProgressNote({ staged }: { staged: StagedKnowledgeBase }) {
 		);
 	return (
 		<span className="data-table-meta">
-			{knowledgeBase.origin === "built_in"
-				? "No index yet. The backend builds the default one on startup."
-				: "No index yet. Choose how to split the documents."}
+			{NO_INDEX_NOTES[knowledgeBase.origin]}
 		</span>
 	);
 }
@@ -118,10 +147,10 @@ function ProblemNote({ staged }: { staged: StagedKnowledgeBase }) {
 
 function NameCell({
 	staged,
-	status,
+	filters,
 }: {
 	staged: StagedKnowledgeBase;
-	status: KnowledgeBaseStage | undefined;
+	filters: KnowledgeBaseFilters;
 }) {
 	const { knowledgeBase } = staged;
 	const stage = stageOf(staged);
@@ -131,13 +160,14 @@ function NameCell({
 				<DataTableRowLink
 					to="/knowledge-bases/$knowledgeBaseId"
 					params={{ knowledgeBaseId: knowledgeBase.id }}
-					search={{ status }}
+					search={filters}
 				>
 					{displayNameOf(knowledgeBase)}
 				</DataTableRowLink>
 				{knowledgeBase.origin === "built_in" && (
 					<span className="tag">Built in</span>
 				)}
+				{isBenchmark(knowledgeBase) && <BenchmarkTag />}
 				<DemoTag recordId={knowledgeBase.id} />
 			</span>
 			{stage === "in_progress" && <ProgressNote staged={staged} />}
@@ -200,7 +230,7 @@ const numberColumn = (
 });
 
 function columnsOf(
-	status: KnowledgeBaseStage | undefined,
+	filters: KnowledgeBaseFilters,
 	onOpenDefaultIndex: OpenKnowledgeBase,
 ): DataTableColumn<StagedKnowledgeBase>[] {
 	return [
@@ -210,7 +240,7 @@ function columnsOf(
 			icon: LayersIcon,
 			fill: true,
 			sortValue: (staged) => displayNameOf(staged.knowledgeBase),
-			cell: (staged) => <NameCell staged={staged} status={status} />,
+			cell: (staged) => <NameCell staged={staged} filters={filters} />,
 		},
 		{
 			id: "status",
@@ -272,6 +302,7 @@ function ContinueSetup({ staged }: { staged: StagedKnowledgeBase }) {
 	const { knowledgeBase, indexes } = staged;
 	const isBuilding = indexes.some((index) => index.status === "building");
 	if (isBuilding || knowledgeBase.origin === "built_in") return null;
+	if (isBenchmark(knowledgeBase)) return <BuildIndex staged={staged} />;
 	return (
 		<Button asChild variant="text">
 			<Link
@@ -290,8 +321,8 @@ interface KnowledgeBaseTableProps {
 	tableStatus: "pending" | "error" | "success";
 	errorMessage?: string;
 	onRetry: () => void;
-	status: KnowledgeBaseStage | undefined;
-	onStatusChange: (status: KnowledgeBaseStage | undefined) => void;
+	filters: KnowledgeBaseFilters;
+	onFiltersChange: (filters: KnowledgeBaseFilters) => void;
 	onOpenDefaultIndex: OpenKnowledgeBase;
 	onDelete: (knowledgeBaseIds: string[]) => Promise<void>;
 }
@@ -302,17 +333,18 @@ export function KnowledgeBaseTable({
 	tableStatus,
 	errorMessage,
 	onRetry,
-	status,
-	onStatusChange,
+	filters,
+	onFiltersChange,
 	onOpenDefaultIndex,
 	onDelete,
 }: KnowledgeBaseTableProps) {
-	const shown = filteredByStage(staged, status);
-	const isFiltered = status !== undefined;
+	const { status, origin } = filters;
+	const shown = filteredByStage(filteredByOrigin(staged, origin), status);
+	const isFiltered = status !== undefined || origin !== undefined;
 	return (
 		<DataTable
 			label="Knowledge bases"
-			columns={columnsOf(status, onOpenDefaultIndex)}
+			columns={columnsOf(filters, onOpenDefaultIndex)}
 			rows={shown}
 			rowKey={(item) => item.knowledgeBase.id}
 			rowLabel={(item) => displayNameOf(item.knowledgeBase)}
@@ -325,7 +357,10 @@ export function KnowledgeBaseTable({
 					<Select
 						value={status ?? ALL_STATUSES}
 						onValueChange={(value) =>
-							onStatusChange(isKnowledgeBaseStage(value) ? value : undefined)
+							onFiltersChange({
+								origin,
+								status: isKnowledgeBaseStage(value) ? value : undefined,
+							})
 						}
 					>
 						<SelectTrigger className="table-filter-trigger" aria-label="Status">
@@ -342,11 +377,34 @@ export function KnowledgeBaseTable({
 							))}
 						</SelectContent>
 					</Select>
+					<Select
+						value={origin ?? ALL_ORIGINS}
+						onValueChange={(value) =>
+							onFiltersChange({
+								status,
+								origin: isKnowledgeBaseOriginFilter(value) ? value : undefined,
+							})
+						}
+					>
+						<SelectTrigger className="table-filter-trigger" aria-label="Origin">
+							<FlagIcon size={14} aria-hidden="true" />
+							<SelectValue />
+						</SelectTrigger>
+						<SelectContent>
+							<SelectItem value={ALL_ORIGINS}>All origins</SelectItem>
+							{KNOWLEDGE_BASE_ORIGIN_FILTERS.map((option) => (
+								<SelectItem key={option} value={option}>
+									{ORIGIN_FILTER_TITLES[option]} (
+									{formatInt(countOfOrigin(staged, option))})
+								</SelectItem>
+							))}
+						</SelectContent>
+					</Select>
 					{isFiltered && (
 						<Button
 							type="button"
 							variant="quiet"
-							onClick={() => onStatusChange(undefined)}
+							onClick={() => onFiltersChange(NO_FILTERS)}
 						>
 							<XIcon size={14} aria-hidden="true" />
 							Clear filter
@@ -366,19 +424,19 @@ export function KnowledgeBaseTable({
 				isFiltered ? (
 					<EmptyState
 						icon={FilterIcon}
-						title={FILTERED_EMPTY_TITLES[status]}
+						title={filteredEmptyTitle(filters)}
 						action={
 							<Button
 								type="button"
 								variant="secondary"
-								onClick={() => onStatusChange(undefined)}
+								onClick={() => onFiltersChange(NO_FILTERS)}
 							>
 								<XIcon size={14} aria-hidden="true" />
 								Clear filter
 							</Button>
 						}
 					>
-						Choose another status, or clear the filter to see every knowledge
+						Choose another filter, or clear the filter to see every knowledge
 						base.
 					</EmptyState>
 				) : (

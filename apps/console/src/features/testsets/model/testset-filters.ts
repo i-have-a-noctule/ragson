@@ -9,11 +9,17 @@ import {
 } from "./testset-readiness";
 import type { TestsetSource, TestsetSummary } from "./testset-types";
 
-export const TESTSET_SOURCES = ["generated", "user", "seed"] as const;
+export const TESTSET_SOURCES = [
+	"generated",
+	"user",
+	"benchmark",
+	"seed",
+] as const;
 
 export const TESTSET_SOURCE_TITLES: Record<TestsetSource, string> = {
 	generated: "Made by AI agent",
 	user: "Written by you",
+	benchmark: "Official benchmark",
 	seed: "Built in",
 };
 

@@ -8,6 +8,7 @@ import { messageOf } from "@/shared/api/api-error";
 import { batchFailureMessage } from "@/shared/lib/batch-delete";
 import { formatDate, formatDateTime, formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
+import { BenchmarkTag } from "@/shared/ui/BenchmarkTag";
 import { Button } from "@/shared/ui/button";
 import { ConfirmButton } from "@/shared/ui/ConfirmButton";
 import {
@@ -108,6 +109,7 @@ function columnsFor(
 							>
 								{testset.name}
 							</DataTableRowLink>
+							{testset.source === "benchmark" && <BenchmarkTag />}
 							<DemoTag recordId={testset.testset_id} />
 							{attention && <TestsetAttentionMark attention={attention} />}
 						</span>

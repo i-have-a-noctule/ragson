@@ -85,7 +85,7 @@ export function KnowledgeBasesPage({
 	const show = (next: KnowledgeBasesSearch) =>
 		void navigate({
 			to: "/knowledge-bases",
-			search: { status: search.status, ...next },
+			search: { status: search.status, origin: search.origin, ...next },
 		});
 	// Until the indexes load, every knowledge base would read as not indexed, so the table waits.
 	const tableStatus =
@@ -146,8 +146,8 @@ export function KnowledgeBasesPage({
 						: undefined
 				}
 				onRetry={() => void knowledgeBases.refetch()}
-				status={search.status}
-				onStatusChange={(status) => show({ status })}
+				filters={{ status: search.status, origin: search.origin }}
+				onFiltersChange={(filters) => show(filters)}
 				onOpenDefaultIndex={(knowledgeBaseId) =>
 					show({ defaultIndex: knowledgeBaseId })
 				}

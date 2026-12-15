@@ -37,6 +37,8 @@ const SOURCE_NOTES: Record<KnowledgeBaseInfo["origin"], string> = {
 		"These documents came in as an OKF bundle. Import a newer bundle as a new knowledge base to replace them.",
 	built_in:
 		"These documents ship with the server and are ingested again on startup.",
+	benchmark:
+		"These documents are an official public benchmark, installed as published. Its index is yours to build.",
 };
 
 function AddDocumentsLink({ knowledgeBaseId }: { knowledgeBaseId: string }) {

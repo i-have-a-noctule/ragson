@@ -6,6 +6,7 @@ import { batchFailureMessage } from "@/shared/lib/batch-delete";
 import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import { BackLink } from "@/shared/ui/BackLink";
+import { BenchmarkTag } from "@/shared/ui/BenchmarkTag";
 import { Button } from "@/shared/ui/button";
 import {
 	Collapsible,
@@ -49,6 +50,7 @@ import {
 	displayNameOf,
 	showsIdBesideName,
 } from "../model/knowledge-base-details";
+import { isBenchmark } from "../model/knowledge-base-stages";
 import type {
 	IndexInfo,
 	KnowledgeBaseInfo,
@@ -134,7 +136,7 @@ export function KnowledgeBaseDetailsPage({
 	const knowledgeBase = knowledgeBases.data?.find(
 		(each) => each.id === knowledgeBaseId,
 	);
-	const sectionSearch = { status: search.status };
+	const sectionSearch = { status: search.status, origin: search.origin };
 	const activeTab = search.tab ?? DEFAULT_KNOWLEDGE_BASE_DETAIL_TAB;
 	const indexList = indexes.data ?? [];
 	const isReady =
@@ -184,6 +186,7 @@ export function KnowledgeBaseDetailsPage({
 					title={
 						<>
 							{knowledgeBase ? displayNameOf(knowledgeBase) : knowledgeBaseId}{" "}
+							{knowledgeBase && isBenchmark(knowledgeBase) && <BenchmarkTag />}
 							<DemoTag recordId={knowledgeBaseId} />
 						</>
 					}

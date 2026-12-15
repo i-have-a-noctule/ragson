@@ -75,7 +75,12 @@ const USABLE_ROLE_SOURCES: ReadonlySet<string> = new Set([
 ]);
 
 export const isUserKnowledgeBase = (knowledgeBase: KnowledgeBase) =>
-	knowledgeBase.origin !== "built_in";
+	knowledgeBase.origin !== "built_in" && knowledgeBase.origin !== "benchmark";
+
+const SHIPPED_TESTSET_SOURCES: ReadonlySet<Testset["source"]> = new Set([
+	"seed",
+	"benchmark",
+]);
 
 function isRoleUsable(
 	data: OnboardingData,
@@ -96,7 +101,8 @@ function isUserTestset(
 	testset: Testset,
 	userKnowledgeBaseIds: ReadonlySet<string>,
 ): boolean {
-	const isWrittenByUser = testset.source !== "seed" && testset.case_count > 0;
+	const isWrittenByUser =
+		!SHIPPED_TESTSET_SOURCES.has(testset.source) && testset.case_count > 0;
 	return (
 		isWrittenByUser &&
 		testset.knowledge_base_ids.some((id) => userKnowledgeBaseIds.has(id))

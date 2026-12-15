@@ -38,7 +38,7 @@ function TestsetStatTiles({
 				icon={DatabaseIcon}
 				label="Test sets"
 				value={stats.total}
-				note={`${formatInt(stats.bySource.generated)} by agent · ${formatInt(stats.bySource.user)} by you · ${formatInt(stats.bySource.seed)} built in`}
+				note={`${formatInt(stats.bySource.generated)} by agent · ${formatInt(stats.bySource.user)} by you · ${formatInt(stats.bySource.benchmark)} benchmarks · ${formatInt(stats.bySource.seed)} built in`}
 			/>
 			<StatTile icon={ListIcon} label="Cases" value={formatInt(stats.cases)} />
 			<StatTile

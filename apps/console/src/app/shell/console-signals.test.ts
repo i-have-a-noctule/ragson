@@ -43,9 +43,14 @@ test("failed experiments raise an alert above running work", () => {
 });
 
 test("knowledge bases rank ingestion errors above pending indexes", () => {
-	const ready = { ingested: true, last_ingestion_error: null };
-	const pending = { ingested: false, last_ingestion_error: null };
-	const broken = { ingested: true, last_ingestion_error: "boom" };
+	const ready = {
+		ingested: true,
+		last_ingestion_error: null,
+		origin: "uploaded" as const,
+	};
+	const pending = { ...ready, ingested: false };
+	const broken = { ...ready, last_ingestion_error: "boom" };
+	const benchmark = { ...pending, origin: "benchmark" as const };
 	expect(knowledgeBasesSignal([ready, pending, broken]).level).toBe("alert");
 	expect(knowledgeBasesSignal([ready, pending])).toEqual({
 		line: "1 not indexed",
@@ -54,6 +59,7 @@ test("knowledge bases rank ingestion errors above pending indexes", () => {
 		attention: true,
 	});
 	expect(knowledgeBasesSignal([ready, ready]).line).toBe("2 ready");
+	expect(knowledgeBasesSignal([ready, benchmark]).line).toBe("1 ready");
 	expect(knowledgeBasesSignal([]).level).toBe("idle");
 });
 

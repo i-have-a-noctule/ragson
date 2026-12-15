@@ -13,6 +13,14 @@ export const ORIGIN_LABELS: Record<KnowledgeBaseInfo["origin"], string> = {
 	uploaded: "Uploaded documents",
 	imported: "Imported OKF bundle",
 	built_in: "Built-in corpus",
+	benchmark: "Official benchmark",
+};
+
+export const NO_INDEX_NOTES: Record<KnowledgeBaseInfo["origin"], string> = {
+	uploaded: "No index yet. Choose how to split the documents.",
+	imported: "No index yet. Choose how to split the documents.",
+	built_in: "No index yet. The backend builds the default one on startup.",
+	benchmark: "No index yet. Build one to run experiments.",
 };
 
 export function knowledgeBaseState(
