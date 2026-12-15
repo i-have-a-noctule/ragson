@@ -118,6 +118,14 @@ export const describeChunking = (config: ChunkingConfig): string =>
 		config.include_breadcrumb ? BREADCRUMB_DESCRIPTION : "",
 	].join("");
 
+/** The settings of a chunking without the name of its chunker, for example "1,000 characters, 200 overlap". */
+export function describeChunkingSettings(config: ChunkingConfig): string {
+	const text = describeChunking(config);
+	const label = chunkerInfo(config.chunker).label;
+	if (text === label) return "";
+	return text.startsWith(`${label}, `) ? text.slice(label.length + 2) : text;
+}
+
 // Mirrors index_id_for and BREADCRUMB_INDEX_SUFFIX in
 // apps/server/src/ragson_server/application/indexes/service.py.
 const BREADCRUMB_INDEX_SUFFIX = "-breadcrumb";

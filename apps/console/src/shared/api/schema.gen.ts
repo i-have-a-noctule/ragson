@@ -1920,6 +1920,8 @@ export interface components {
             /** Knowledge Base Id */
             knowledge_base_id: string;
             knowledge_base_summary: components["schemas"]["ChunkSizeSummary"] | null;
+            /** Outline */
+            outline: components["schemas"]["DocumentOutline"][];
             /** Page */
             page: number;
             /** Page Count */
@@ -1931,6 +1933,8 @@ export interface components {
         ChunkingPreviewRequest: {
             /** Chunking */
             chunking: components["schemas"]["WholeDocumentChunking"] | components["schemas"]["FixedSizeChunking"] | components["schemas"]["RecursiveChunking"] | components["schemas"]["SentenceChunking"] | components["schemas"]["MarkdownHeadingsChunking"] | components["schemas"]["SemanticChunking"] | components["schemas"]["ParentChildChunking"] | components["schemas"]["SentenceWindowChunking"];
+            /** Concept Path */
+            concept_path?: string | null;
             /**
              * Documents Per Page
              * @default 10
@@ -2454,6 +2458,17 @@ export interface components {
          * @enum {string}
          */
         DocumentFormat: "pdf" | "doc" | "docx" | "odt" | "rtf" | "epub" | "ppt" | "pptx" | "odp" | "xls" | "xlsx" | "ods" | "csv" | "html" | "markdown" | "text" | "image";
+        /** DocumentOutline */
+        DocumentOutline: {
+            /** Characters */
+            characters: number;
+            /** Chunks */
+            chunks: number | null;
+            /** Concept Path */
+            concept_path: string;
+            /** Title */
+            title: string;
+        };
         /** DominatedPoint */
         DominatedPoint: {
             /** By Contender Id */

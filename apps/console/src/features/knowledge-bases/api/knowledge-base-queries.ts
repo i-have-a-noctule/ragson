@@ -9,7 +9,12 @@ import type { ProviderSelection } from "@/features/providers";
 import { messageOf } from "@/shared/api/api-error";
 import { api, dataOf } from "@/shared/api/client";
 import { FAST_POLL_INTERVAL_MS } from "@/shared/api/polling";
-import { PREVIEW_DOCUMENTS_PER_PAGE } from "../model/chunking-preview";
+import { useDebouncedValue } from "@/shared/hooks/useDebouncedValue";
+import {
+	PREVIEW_DEBOUNCE_MS,
+	PREVIEW_DOCUMENTS_PER_PAGE,
+	WHOLE_DOCUMENT_CHUNKING,
+} from "../model/chunking-preview";
 import { holdsSpreadsheetAsset } from "../model/file-routes";
 import { readyIndexCount } from "../model/index-catalog";
 import type {
@@ -17,6 +22,7 @@ import type {
 	IndexCatalog,
 	IndexInfo,
 } from "../model/knowledge-base-types";
+import { FIRST_PAGE } from "../model/preview-pages";
 import { useFileHandling } from "./knowledge-base-draft-queries";
 
 const API_BASE_PATH = "/api";
@@ -65,6 +71,7 @@ export const knowledgeBaseKeys = {
 		chunking: ChunkingConfig,
 		page: number,
 		embedding: ProviderSelection | null,
+		conceptPath: string | null = null,
 	) =>
 		[
 			...knowledgeBaseKeys.all,
@@ -73,6 +80,7 @@ export const knowledgeBaseKeys = {
 			chunking,
 			page,
 			embedding,
+			conceptPath,
 		] as const,
 };
 
@@ -204,6 +212,7 @@ export const chunkingPreviewQueryOptions = (
 	chunking: ChunkingConfig,
 	page: number,
 	embedding: ProviderSelection | null,
+	conceptPath: string | null = null,
 ) =>
 	queryOptions({
 		queryKey: knowledgeBaseKeys.chunkingPreview(
@@ -211,6 +220,7 @@ export const chunkingPreviewQueryOptions = (
 			chunking,
 			page,
 			embedding,
+			conceptPath,
 		),
 		queryFn: async () =>
 			dataOf(
@@ -221,8 +231,9 @@ export const chunkingPreviewQueryOptions = (
 						body: {
 							chunking,
 							page,
-							documents_per_page: PREVIEW_DOCUMENTS_PER_PAGE,
+							documents_per_page: conceptPath ? 1 : PREVIEW_DOCUMENTS_PER_PAGE,
 							embedding,
+							concept_path: conceptPath,
 						},
 					},
 				),
@@ -309,3 +320,30 @@ export const chunkerCatalogQueryOptions = () =>
 		queryFn: async () => dataOf(await api.GET("/knowledge-bases/chunkers")),
 		staleTime: Number.POSITIVE_INFINITY,
 	});
+
+/**
+ * The chunks of one document under a chunking, with the outline and the totals of the knowledge
+ * base. It waits until the settings stop changing, so typing a number asks once. With no path it
+ * opens the first document.
+ */
+export function useDocumentChunking(
+	knowledgeBaseId: string,
+	chunking: ChunkingConfig | null,
+	embedding: ProviderSelection | null,
+	conceptPath: string | null,
+) {
+	const requestKey = chunking
+		? JSON.stringify({ chunking, embedding, conceptPath })
+		: null;
+	const settledRequestKey = useDebouncedValue(requestKey, PREVIEW_DEBOUNCE_MS);
+	return useQuery({
+		...chunkingPreviewQueryOptions(
+			knowledgeBaseId,
+			chunking ?? WHOLE_DOCUMENT_CHUNKING,
+			FIRST_PAGE,
+			embedding,
+			conceptPath,
+		),
+		enabled: requestKey !== null && settledRequestKey === requestKey,
+	});
+}

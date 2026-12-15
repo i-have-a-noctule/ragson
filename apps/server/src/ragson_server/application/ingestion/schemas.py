@@ -25,6 +25,16 @@ class DocumentChunkingPreview(BaseModel):
     chunks: list[ChunkPreview]
 
 
+class DocumentOutline(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    concept_path: str
+    title: str
+    characters: int
+    # None for semantic chunking, which embeds every sentence: it chunks only the previewed ones.
+    chunks: int | None
+
+
 class ChunkSizeBucket(BaseModel):
     model_config = ConfigDict(frozen=True)
 
@@ -53,6 +63,8 @@ class ChunkingPreviewRequest(BaseModel):
         default=DEFAULT_PREVIEW_DOCUMENTS_PER_PAGE, ge=1, le=MAX_PREVIEW_DOCUMENTS_PER_PAGE
     )
     embedding: ProviderSelection | None = None
+    # Previews this one document in place of a page; page and documents_per_page are then ignored.
+    concept_path: str | None = None
 
 
 class ChunkingPreview(BaseModel):
@@ -65,4 +77,5 @@ class ChunkingPreview(BaseModel):
     documents_per_page: int
     total_documents: int
     documents: list[DocumentChunkingPreview]
+    outline: list[DocumentOutline]
     knowledge_base_summary: ChunkSizeSummary | None

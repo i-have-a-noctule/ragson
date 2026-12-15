@@ -48,7 +48,11 @@ const barStyle = (percent: number) => ({
 	width: `${percent.toFixed(BAR_DECIMAL_PLACES)}%`,
 });
 
-function Summary({ summary }: { summary: ChunkSizeSummary | null }) {
+export function ChunkingSummary({
+	summary,
+}: {
+	summary: ChunkSizeSummary | null;
+}) {
 	if (!summary) {
 		return (
 			<p className="hint">
@@ -138,7 +142,7 @@ function Chunk({
 	);
 }
 
-function PreviewedDocument({
+export function PreviewedDocument({
 	previewedDocument,
 	sizeScale,
 }: {
@@ -358,7 +362,9 @@ export function ChunkingPreview({
 				</p>
 			</div>
 			<div className="preview-summary">
-				{preview && <Summary summary={preview.knowledge_base_summary} />}
+				{preview && (
+					<ChunkingSummary summary={preview.knowledge_base_summary} />
+				)}
 			</div>
 			{preview && (
 				<PageNavigation

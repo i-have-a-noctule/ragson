@@ -234,7 +234,7 @@ function FileContent({
 	);
 }
 
-function FileBreadcrumb({ path }: { path: string }) {
+export function FileBreadcrumb({ path }: { path: string }) {
 	const segments = path.split("/");
 	const fileName = segments.pop();
 	return (

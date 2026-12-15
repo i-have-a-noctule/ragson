@@ -21,6 +21,7 @@ export type ChunkPreview = Schemas["ChunkPreview"];
 export type ChunkSizeBucket = Schemas["ChunkSizeBucket"];
 export type ChunkSizeSummary = Schemas["ChunkSizeSummary"];
 export type DocumentChunkingPreview = Schemas["DocumentChunkingPreview"];
+export type DocumentOutline = Schemas["DocumentOutline"];
 
 export interface SelectableIndex {
 	indexId: string;
