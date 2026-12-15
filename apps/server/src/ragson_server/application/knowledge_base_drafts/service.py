@@ -69,6 +69,7 @@ from ragson_server.application.knowledge_base_drafts.publishing import (
 from ragson_server.application.knowledge_base_drafts.registry import KnowledgeBaseDraftRegistry
 from ragson_server.application.knowledge_base_drafts.schemas import (
     ACTIVE_DRAFT_STATUSES,
+    BUNDLE_SOURCES,
     DraftFileContent,
     DraftMode,
     DraftOrganiser,
@@ -356,7 +357,7 @@ class KnowledgeBaseDraftService:
     def _ensure_can_receive_documents(
         self, knowledge_base_id: str, manifest: UploadManifest | None
     ) -> None:
-        if manifest is not None and manifest.source == "okf_bundle":
+        if manifest is not None and manifest.source in BUNDLE_SOURCES:
             raise ImportedKnowledgeBaseError(knowledge_base_id=knowledge_base_id)
         on_disk_ids = available_knowledge_bases(self._settings.knowledge_bases_directory)
         if manifest is None and knowledge_base_id in on_disk_ids:
