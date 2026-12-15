@@ -1,9 +1,7 @@
 from ragson_server.infrastructure.catalogs.schemas import BenchmarkSpec, OfficialBenchmarkName
 
 BENCHMARK_REPOSITORY = "ragson-oficial/benchmarks"
-# Until `make build-benchmarks ARGS=--publish` runs once, this follows the branch; then pin the
-# commit it prints, so every install reads the same files.
-BENCHMARK_REVISION = "main"
+BENCHMARK_REVISION = "e4c99a73a22f3bf03bc9651d1affaedf99c29e23"
 
 BENCHMARK_CATALOG: tuple[BenchmarkSpec, ...] = (
     BenchmarkSpec(
