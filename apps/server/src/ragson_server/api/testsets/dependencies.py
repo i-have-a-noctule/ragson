@@ -13,6 +13,7 @@ from ragson_server.application.jobs.runtime import ConnectionGates
 from ragson_server.application.providers.factory import ProviderFactory
 from ragson_server.application.providers.resolution import ProviderSelectionResolver
 from ragson_server.application.testset_generation.errors import (
+    TestsetGenerationNotRunningError,
     TestsetGenerationTooLargeError,
     UnknownTestsetGenerationError,
 )
@@ -48,6 +49,7 @@ UNPROCESSABLE_ERRORS = (UnknownKnowledgeBaseError, TestsetFileFormatError)
 UNAVAILABLE_ERRORS = (AppDatabaseOperationError,)
 GENERATION_NOT_FOUND_ERRORS = (UnknownKnowledgeBaseError, UnknownTestsetGenerationError)
 GENERATION_UNPROCESSABLE_ERRORS = (TestsetGenerationTooLargeError,)
+GENERATION_CONFLICT_ERRORS = (TestsetGenerationNotRunningError,)
 
 logger = get_logger(__name__)
 
@@ -98,6 +100,8 @@ def testset_generation_errors_to_http() -> Generator[None, None, None]:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error)
         ) from error
+    except GENERATION_CONFLICT_ERRORS as error:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
     except UNAVAILABLE_ERRORS as error:
         logger.error("testset_generation_store_unavailable", error=str(error))
         raise HTTPException(

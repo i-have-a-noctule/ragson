@@ -239,3 +239,24 @@ def test_a_summary_saved_before_depths_reads_without_a_depth():
     }
 
     assert TestsetGenerationSummary.model_validate(stored_summary).depth is None
+
+
+@pytest.mark.usefixtures("scripted_quick_depth")
+def test_the_generations_list_names_the_knowledge_base_and_a_settled_one_can_not_cancel(
+    tmp_path,
+):
+    client = generation_client(tmp_path, scripted_generation_model())
+    with client:
+        submitted = client.post(
+            "/testsets/generations",
+            json={"knowledge_base_id": DEMO_KNOWLEDGE_BASE_ID, "depth": "quick"},
+        ).json()
+        wait_for_generation(client, submitted["status_url"])
+        listed = client.get("/testsets/generations").json()
+        cancel = client.post(f"/testsets/generations/{submitted['generation_id']}/cancel")
+        unknown = client.post("/testsets/generations/never-started/cancel")
+
+    assert [generation["generation_id"] for generation in listed] == [submitted["generation_id"]]
+    assert listed[0]["knowledge_base_name"]
+    assert cancel.status_code == 409
+    assert unknown.status_code == 404

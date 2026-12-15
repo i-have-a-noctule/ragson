@@ -172,6 +172,10 @@ async def test_a_server_stop_keeps_the_saved_progress_and_a_cancel_forgets_it(tm
 
     assert await saved_progress_of(harness, stopped.generation_id) == (True, False)
     assert await saved_progress_of(harness, cancelled.generation_id) == (False, False)
+    assert stopped.status is JobStatus.FAILED
+    assert "next server start continues" in (stopped.error or "")
+    assert cancelled.status is JobStatus.CANCELLED
+    assert cancelled.error is None
 
 
 async def test_a_generation_that_stays_rate_limited_fails_but_keeps_its_cases(tmp_path):

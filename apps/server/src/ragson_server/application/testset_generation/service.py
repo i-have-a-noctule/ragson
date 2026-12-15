@@ -45,6 +45,7 @@ from ragson_server.application.testset_generation.checkpoints import (
     AppDatabaseTestsetGenerationCheckpoints,
 )
 from ragson_server.application.testset_generation.errors import (
+    TestsetGenerationNotRunningError,
     TestsetGenerationRateLimitedError,
     TestsetGenerationTooLargeError,
     UnknownTestsetGenerationError,
@@ -77,7 +78,8 @@ GENERATION_FAILURE_ERRORS = (
     OSError,
 )
 UNEXPECTED_GENERATION_FAILURE = "testset generation stopped by an unexpected error; see server logs"
-SETTLED_GENERATION_STATUSES = (JobStatus.COMPLETED, JobStatus.FAILED)
+SERVER_STOP_FAILURE = "the server stopped; the next server start continues this generation"
+SETTLED_GENERATION_STATUSES = (JobStatus.COMPLETED, JobStatus.FAILED, JobStatus.CANCELLED)
 SINGLE_STEP_TOTAL = 1
 TESTSET_NAME_TEMPLATE = "{knowledge_base} · generated {day}"
 CASE_ID_TEMPLATE = "{knowledge_base_id}-{position:03d}"
@@ -101,6 +103,15 @@ def _fail(generation: TestsetGeneration, error: Exception) -> None:
         knowledge_base_id=generation.knowledge_base_id,
         error=str(error),
     )
+
+
+def _stop(generation: TestsetGeneration, *, is_cancelled_by_user: bool) -> None:
+    if is_cancelled_by_user:
+        generation.status = JobStatus.CANCELLED
+        logger.info("testset_generation_cancelled", generation_id=generation.generation_id)
+        return
+    generation.status = JobStatus.FAILED
+    generation.error = SERVER_STOP_FAILURE
 
 
 def _settle(generation: TestsetGeneration) -> None:
@@ -161,6 +172,20 @@ class TestsetGenerationService:
         except UnknownJobError as error:
             raise UnknownTestsetGenerationError(generation_id=generation_id) from error
 
+    def list_all(self) -> list[TestsetGeneration]:
+        return sorted(
+            self._registry.tracked_jobs(),
+            key=lambda generation: generation.started_at,
+            reverse=True,
+        )
+
+    async def cancel(self, generation_id: str) -> TestsetGeneration:
+        """Stops a running generation and answers after it settled; its kept cases are dropped."""
+        generation = self.get(generation_id)
+        if not await self._registry.cancel(generation_id):
+            raise TestsetGenerationNotRunningError(generation_id=generation_id)
+        return generation
+
     async def start(self, request: TestsetGenerationRequest) -> TestsetGeneration:
         ensure_knowledge_base_exists(request.knowledge_base_id, self._settings)
         case_count = DEPTH_PROFILES[request.depth].case_count
@@ -174,6 +199,7 @@ class TestsetGenerationService:
         generation = TestsetGeneration(
             generation_id=uuid4().hex,
             knowledge_base_id=request.knowledge_base_id,
+            knowledge_base_name=await self._knowledge_base_title(request.knowledge_base_id),
             depth=request.depth,
             case_count=case_count,
             language_model=ProviderSelection(connection_id=key.connection_id, model=key.model),
@@ -210,6 +236,7 @@ class TestsetGenerationService:
         generation = TestsetGeneration(
             generation_id=pending.generation_id,
             knowledge_base_id=pending.knowledge_base_id,
+            knowledge_base_name=await self._knowledge_base_title(pending.knowledge_base_id),
             depth=pending.depth,
             case_count=pending.case_count,
             language_model=selection,
@@ -291,7 +318,9 @@ class TestsetGenerationService:
             _fail(generation, error)
         except asyncio.CancelledError:
             # A server stop keeps the job for the next boot; only a cancel by the user forgets it.
-            keeps_saved_progress = not self._registry.is_cancel_requested(generation.generation_id)
+            is_cancelled_by_user = self._registry.is_cancel_requested(generation.generation_id)
+            keeps_saved_progress = not is_cancelled_by_user
+            _stop(generation, is_cancelled_by_user=is_cancelled_by_user)
             raise
         finally:
             _settle(generation)
@@ -352,7 +381,7 @@ class TestsetGenerationService:
         finished_at = datetime.now(UTC)
         testset = await self._testsets.create_generated(
             knowledge_base_id=request.knowledge_base_id,
-            name=request.name or self._default_name(request.knowledge_base_id, finished_at),
+            name=request.name or await self._default_name(request.knowledge_base_id, finished_at),
             description=output.plan.summary,
             cases=_testset_cases(request.knowledge_base_id, output.cases),
             generation=TestsetGenerationSummary(
@@ -378,9 +407,16 @@ class TestsetGenerationService:
             cases_dropped=generation.cases_dropped,
         )
 
-    def _default_name(self, knowledge_base_id: str, finished_at: datetime) -> str:
-        manifest = read_upload_manifest(upload_paths(knowledge_base_id, self._settings))
-        knowledge_base_title = manifest.title if manifest else knowledge_base_id
+    async def _knowledge_base_title(self, knowledge_base_id: str) -> str:
+        manifest = await run_blocking(
+            BlockingPool.FILES_AND_CPU,
+            read_upload_manifest,
+            upload_paths(knowledge_base_id, self._settings),
+        )
+        return manifest.title if manifest else knowledge_base_id
+
+    async def _default_name(self, knowledge_base_id: str, finished_at: datetime) -> str:
         return TESTSET_NAME_TEMPLATE.format(
-            knowledge_base=knowledge_base_title, day=finished_at.date().isoformat()
+            knowledge_base=await self._knowledge_base_title(knowledge_base_id),
+            day=finished_at.date().isoformat(),
         )[:MAXIMUM_TESTSET_NAME_LENGTH]

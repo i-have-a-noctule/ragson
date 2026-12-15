@@ -23,6 +23,7 @@ class TestsetGenerationRequest(FrozenModel):
 class TestsetGeneration(BaseModel):
     generation_id: str
     knowledge_base_id: str
+    knowledge_base_name: str
     depth: TestsetDepth
     case_count: int
     status: JobStatus = JobStatus.PENDING

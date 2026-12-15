@@ -133,6 +133,22 @@ async def start_testset_generation(
     )
 
 
+@router.get("/generations", response_model=list[TestsetGeneration])
+def list_testset_generations(
+    generations: TestsetGenerationService = Depends(get_testset_generation_service),
+) -> list[TestsetGeneration]:
+    return generations.list_all()
+
+
+@router.post("/generations/{generation_id}/cancel", response_model=TestsetGeneration)
+async def cancel_testset_generation(
+    generation_id: str,
+    generations: TestsetGenerationService = Depends(get_testset_generation_service),
+) -> TestsetGeneration:
+    with testset_generation_errors_to_http():
+        return await generations.cancel(generation_id)
+
+
 @router.get("/generations/{generation_id}", response_model=TestsetGeneration)
 def get_testset_generation(
     generation_id: str,

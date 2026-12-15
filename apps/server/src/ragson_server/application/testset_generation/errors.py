@@ -26,6 +26,12 @@ class TestsetGenerationRateLimitedError(TestsetGenerationError):
         )
 
 
+class TestsetGenerationNotRunningError(TestsetGenerationError):
+    def __init__(self, *, generation_id: str) -> None:
+        self.generation_id = generation_id
+        super().__init__(f"testset generation {generation_id} is not running, so it can not stop")
+
+
 class UnknownTestsetGenerationError(TestsetGenerationError, KeyError):
     def __init__(self, *, generation_id: str) -> None:
         self.generation_id = generation_id
