@@ -33,6 +33,7 @@ import { isExperimentActive } from "../model/experiment-status";
 import type { Experiment, ScoringRule } from "../model/experiment-types";
 import { modelsUsedRows } from "../model/models-used";
 import { storesUsedRows } from "../model/stores-used";
+import { FailedRunsAlert } from "./FailedRunsAlert";
 
 function JudgeRecord({
 	experiment,
@@ -113,9 +114,11 @@ function RenameForm({ experiment }: { experiment: Experiment }) {
 export function ExperimentDetailsView({
 	experiment,
 	rule,
+	names,
 }: {
 	experiment: Experiment;
 	rule: ScoringRule;
+	names: ReadonlyMap<string, string>;
 }) {
 	const navigate = useNavigate();
 	const remove = useDeleteExperiment();
@@ -124,6 +127,7 @@ export function ExperimentDetailsView({
 	const isActive = isExperimentActive(experiment.status);
 	return (
 		<div className="experiment-details">
+			{!isActive && <FailedRunsAlert experiment={experiment} names={names} />}
 			<Section icon={TagIcon} title="Rename">
 				<RenameForm key={experiment.name} experiment={experiment} />
 			</Section>

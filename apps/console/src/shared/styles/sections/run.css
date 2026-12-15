@@ -125,6 +125,12 @@
 	color: var(--accent-brand);
 }
 
+.view-tab-count[data-tone="error"],
+.view-tab[aria-selected="true"] .view-tab-count[data-tone="error"] {
+	background: var(--tint-error);
+	color: var(--status-error);
+}
+
 .highlight {
 	display: grid;
 	align-content: start;
