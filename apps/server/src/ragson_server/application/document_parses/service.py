@@ -7,7 +7,7 @@ from typing import override
 from ragson_sdk.conversion.base import DocumentConverter
 from ragson_sdk.conversion.errors import UnreadablePdfError
 from ragson_sdk.conversion.page_counting import PdfPages, page_count_of
-from ragson_sdk.conversion.results import converted_from_markdown, skipped_conversion
+from ragson_sdk.conversion.results import parsed_document, skipped_conversion
 from ragson_sdk.conversion.schemas import (
     ConversionLimitation,
     ConversionRequest,
@@ -219,7 +219,7 @@ def _cached_conversion(document: SourceDocument, parse_root: Path) -> Conversion
         return skipped_conversion(
             document, DocumentConverterName.ROUTING, ConversionLimitation.NO_TEXT_FOUND
         )
-    return converted_from_markdown(document, DocumentConverterName.ROUTING, markdown)
+    return parsed_document(document, DocumentConverterName.ROUTING, markdown)
 
 
 async def _convert_and_save(

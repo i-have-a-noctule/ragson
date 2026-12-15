@@ -6,8 +6,10 @@ from http import HTTPStatus
 from time import monotonic
 
 import httpx
+from pydantic import ValidationError
 
 from ragson_sdk.conversion.errors import (
+    DocumentConversionError,
     DocumentParseFailedError,
     DocumentParserAuthenticationError,
     DocumentParserQuotaError,
@@ -19,6 +21,7 @@ from ragson_sdk.core.backoff import response_wait_seconds
 from ragson_sdk.core.call_attempts import CallAttempts
 from ragson_sdk.core.redaction import redact_secrets
 from ragson_sdk.core.schemas import JsonObject
+from ragson_sdk.integrations.document_parser_http.schemas import ParserAnswer
 
 AUTHENTICATION_FAILURES = frozenset({HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN})
 REFUSED_FILE_STATUSES = frozenset(
@@ -71,8 +74,26 @@ class DocumentParserApi:
         """A paid call: it is sent again only after a 429, because then no work was started."""
         return await self._answered("POST", call, file_name=file_name, retries_lost_answers=False)
 
-    async def read(self, call: ParserCall, *, file_name: str | None = None) -> httpx.Response:
-        return await self._answered("GET", call, file_name=file_name, retries_lost_answers=True)
+    async def read(
+        self, call: ParserCall, *, accepted_status: HTTPStatus = HTTPStatus.OK
+    ) -> httpx.Response:
+        return await self._answered(
+            "GET",
+            call,
+            file_name=None,
+            retries_lost_answers=True,
+            accepted_status=accepted_status,
+        )
+
+    def decoded[AnswerT: ParserAnswer](
+        self, answer_type: type[AnswerT], response: httpx.Response
+    ) -> AnswerT:
+        try:
+            return answer_type.model_validate_json(response.content)
+        except ValidationError as error:
+            raise DocumentParserRequestError(
+                parser=self._parser, cause=f"unreadable answer: {error.error_count()} wrong fields"
+            ) from error
 
     async def finished_job[JobT](
         self, poll: Callable[[], Awaitable[JobT | None]], *, file_name: str
@@ -96,6 +117,7 @@ class DocumentParserApi:
         *,
         file_name: str | None,
         retries_lost_answers: bool,
+        accepted_status: HTTPStatus = HTTPStatus.OK,
     ) -> httpx.Response:
         jitter = random.Random()
         attempts = self._call_attempts.current()
@@ -110,8 +132,10 @@ class DocumentParserApi:
                 continue
             is_rate_limited = response.status_code == HTTPStatus.TOO_MANY_REQUESTS
             can_retry = is_rate_limited or (response.is_server_error and retries_lost_answers)
-            if response.is_success or is_last_attempt or not can_retry:
-                return self._ensure_success(response, file_name)
+            if response.is_success or response.status_code == accepted_status:
+                return response
+            if is_last_attempt or not can_retry:
+                raise self._response_error(response, file_name)
             await asyncio.sleep(
                 response_wait_seconds(
                     status_code=response.status_code,
@@ -144,20 +168,20 @@ class DocumentParserApi:
             return DocumentParserTimeoutError(parser=self._parser, cause=cause)
         return DocumentParserRequestError(parser=self._parser, cause=cause)
 
-    def _ensure_success(self, response: httpx.Response, file_name: str | None) -> httpx.Response:
-        if response.is_success:
-            return response
+    def _response_error(
+        self, response: httpx.Response, file_name: str | None
+    ) -> DocumentConversionError:
         status = response.status_code
         cause = f"HTTP {status}: {self._redacted(response.text)[:MAXIMUM_ERROR_CHARACTERS]}"
         if status in AUTHENTICATION_FAILURES:
-            raise DocumentParserAuthenticationError(parser=self._parser, cause=cause)
+            return DocumentParserAuthenticationError(parser=self._parser, cause=cause)
         if status == HTTPStatus.TOO_MANY_REQUESTS:
-            raise DocumentParserRateLimitError(parser=self._parser, cause=cause)
+            return DocumentParserRateLimitError(parser=self._parser, cause=cause)
         if status == HTTPStatus.PAYMENT_REQUIRED:
-            raise DocumentParserQuotaError(parser=self._parser, cause=cause)
+            return DocumentParserQuotaError(parser=self._parser, cause=cause)
         if status in REFUSED_FILE_STATUSES and file_name is not None:
-            raise DocumentParseFailedError(file_name=file_name, parser=self._parser, reason=cause)
-        raise DocumentParserRequestError(parser=self._parser, cause=cause)
+            return DocumentParseFailedError(file_name=file_name, parser=self._parser, reason=cause)
+        return DocumentParserRequestError(parser=self._parser, cause=cause)
 
     def _redacted(self, message: str) -> str:
         return redact_secrets(message, list(self._headers.values()))

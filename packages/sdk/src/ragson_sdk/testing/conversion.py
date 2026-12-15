@@ -1,11 +1,15 @@
+from hashlib import sha256
+from pathlib import Path
 from typing import override
 
 from ragson_sdk.conversion.base import DocumentConverter
+from ragson_sdk.conversion.formats import detect_document_format
 from ragson_sdk.conversion.results import converted_from_markdown
 from ragson_sdk.conversion.schemas import (
     ConversionRequest,
     ConversionResult,
     DocumentConverterName,
+    SourceDocument,
 )
 
 
@@ -54,3 +58,15 @@ def blank_pdf(*, pages: int) -> bytes:
         f"{body}xref\n0 {size}\n0000000000 65535 f \n{entries}"
         f"trailer\n<< /Size {size} /Root 1 0 R >>\nstartxref\n{len(body)}\n%%EOF\n"
     ).encode()
+
+
+def source_document(folder: Path, file_name: str, content: bytes) -> SourceDocument:
+    path = folder / file_name
+    path.write_bytes(content)
+    return SourceDocument(
+        file_name=file_name,
+        path=path,
+        format=detect_document_format(file_name),
+        sha256=sha256(content).hexdigest(),
+        size_bytes=len(content),
+    )

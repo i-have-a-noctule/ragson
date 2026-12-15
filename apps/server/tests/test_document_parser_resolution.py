@@ -1,3 +1,4 @@
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -5,6 +6,9 @@ import pytest
 from ragson_sdk.conversion.errors import DocumentParserUnavailableError
 from ragson_sdk.ingestion.index_options import DocumentParserName, IndexOptions
 from ragson_server.application.document_parses.resolution import DocumentParserResolver
+from ragson_server.composition import get_document_parser_resolver
+from ragson_server.infrastructure.catalogs.schemas import ProviderType
+from ragson_server.infrastructure.connections.schemas import ConnectionState
 from tests.conftest import DEMO_KNOWLEDGE_BASE_ID, build_harness, write_demo_bundle
 from tests.test_api_e2e import make_client
 
@@ -33,6 +37,54 @@ async def test_a_model_that_the_parser_does_not_have_is_refused():
         await resolver_with().resolved_options(
             IndexOptions(parser=DocumentParserName.TEXT_LAYER, parser_model="agentic")
         )
+
+
+def unconnected_parsers() -> DocumentParserResolver:
+    return resolver_with()
+
+
+def connection(provider_type: ProviderType, state: ConnectionState) -> SimpleNamespace:
+    return SimpleNamespace(
+        connection_id=f"usr_{provider_type}",
+        provider_type=provider_type,
+        status=SimpleNamespace(state=state),
+    )
+
+
+async def test_the_first_connection_of_the_type_reads_with_the_default_engine():
+    resolver = resolver_with(
+        connection(ProviderType.OPENAI, ConnectionState.OK),
+        connection(ProviderType.DOCLING, ConnectionState.UNVERIFIED),
+    )
+    options = IndexOptions(parser=DocumentParserName.DOCLING)
+
+    assert await resolver.converter_for(options) == "remote parser"
+    assert (await resolver.resolved_options(options)).parser_model == "rapidocr"
+    resolver._factory.document_parser.assert_awaited_once_with("usr_docling", "rapidocr")
+
+
+@pytest.mark.parametrize("views", [(), (connection(ProviderType.DOCLING, ConnectionState.LOCKED),)])
+async def test_a_parser_without_a_usable_connection_names_the_models_screen(views):
+    with pytest.raises(DocumentParserUnavailableError, match=r"Connect Docling in Models\."):
+        await resolver_with(*views).resolved_options(
+            IndexOptions(parser=DocumentParserName.DOCLING)
+        )
+
+
+async def test_a_build_with_a_parser_that_is_not_connected_answers_422(tmp_path):
+    write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
+    client, harness = make_client(tmp_path)
+    client.app.dependency_overrides[get_document_parser_resolver] = unconnected_parsers  # pyright: ignore[reportAttributeAccessIssue]
+
+    with client:
+        refused = client.post(
+            f"/knowledge-bases/{DEMO_KNOWLEDGE_BASE_ID}/indexes",
+            json={"chunking": {"chunker": "sentence"}, "options": {"parser": "docling"}},
+        )
+
+    assert refused.status_code == 422
+    assert "in Models" in refused.json()["detail"]
+    assert await harness.vector_store.list_collections() == ()
 
 
 def test_the_index_options_list_every_parser(tmp_path):

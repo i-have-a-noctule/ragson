@@ -41,6 +41,7 @@ class DocumentConverterName(StrEnum):
     MARKDOWNIFY = "markdownify"
     PASSTHROUGH = "passthrough"
     IMAGE_NOTICE = "image_notice"
+    DOCLING = "docling"
 
 
 class SourceDocument(FrozenModel):

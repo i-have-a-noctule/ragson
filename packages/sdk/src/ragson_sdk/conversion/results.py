@@ -32,6 +32,22 @@ def converted_from_markdown(
     )
 
 
+def parsed_document(
+    document: SourceDocument,
+    converter: DocumentConverterName,
+    markdown: str,
+    *,
+    pages: int | None = None,
+    usage: ModelUsage = ModelUsage(),
+) -> ConversionResult:
+    """The text of a document parser. It sees no heading levels, so any heading can be the title."""
+    conversion = converted_from_markdown(document, converter, markdown, pages=pages, usage=usage)
+    if conversion.title is not None:
+        return conversion
+    first_heading = next((block for block in conversion.blocks if block.kind == "heading"), None)
+    return conversion.model_copy(update={"title": first_heading.text if first_heading else None})
+
+
 def failed_conversion(
     document: SourceDocument, converter: DocumentConverterName, error: str
 ) -> ConversionResult:
