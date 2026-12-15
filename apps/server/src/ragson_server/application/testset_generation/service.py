@@ -34,6 +34,9 @@ from ragson_server.application.knowledge_bases.service import (
 from ragson_server.application.providers.factory import ProviderFactory
 from ragson_server.application.providers.resolution import ProviderSelectionResolver
 from ragson_server.application.providers.role_schemas import ProviderSelection
+from ragson_server.application.testset_generation.checkpoints import (
+    AppDatabaseTestsetGenerationCheckpoints,
+)
 from ragson_server.application.testset_generation.errors import (
     TestsetGenerationTooLargeError,
     UnknownTestsetGenerationError,
@@ -45,6 +48,7 @@ from ragson_server.application.testset_generation.schemas import (
 from ragson_server.application.testsets.errors import TestsetError
 from ragson_server.application.testsets.service import TestsetService
 from ragson_server.config import Settings
+from ragson_server.infrastructure.app_database.base import AppDatabaseOpener
 from ragson_server.infrastructure.app_database.errors import AppDatabaseError
 from ragson_server.infrastructure.app_database.schemas import (
     MAXIMUM_TESTSET_NAME_LENGTH,
@@ -125,6 +129,7 @@ class TestsetGenerationService:
         loader: KnowledgeBaseLoader,
         settings: Settings,
         tracing: TracingRuntime,
+        open_app_database: AppDatabaseOpener,
     ) -> None:
         self._registry = registry
         self._resolver = resolver
@@ -134,6 +139,9 @@ class TestsetGenerationService:
         self._loader = loader
         self._settings = settings
         self._tracing = tracing
+        self._checkpoints = AppDatabaseTestsetGenerationCheckpoints(
+            open_app_database=open_app_database
+        )
 
     def get(self, generation_id: str) -> TestsetGeneration:
         try:
@@ -231,6 +239,7 @@ class TestsetGenerationService:
         )
         output = await generate_testset(
             GenerationInput(
+                generation_id=generation.generation_id,
                 bundle=bundle,
                 depth_profile=DEPTH_PROFILES[request.depth],
                 random_seed=self._settings.execution_random_seed,
@@ -239,6 +248,7 @@ class TestsetGenerationService:
             settings=self._settings,
             progress=partial(_record_progress, generation),
             plan_listener=partial(_record_plan, generation),
+            checkpoints=self._checkpoints,
         )
         generation.usage = output.usage
         return output

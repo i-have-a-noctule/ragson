@@ -14,6 +14,7 @@ from ragson_sdk.integrations.pydantic_ai.language_model_adapter import LanguageM
 from ragson_sdk.knowledge.schemas import ConceptDoc, KnowledgeBundle
 from ragson_sdk.language_models.base import LanguageModel
 from ragson_server.agents.testset_generation.agents import case_writing_agent, planning_agent
+from ragson_server.agents.testset_generation.checkpoints import TestsetGenerationCheckpoints
 from ragson_server.agents.testset_generation.concept_trust import current_concept_paths
 from ragson_server.agents.testset_generation.depth import DepthProfile
 from ragson_server.agents.testset_generation.errors import (
@@ -28,7 +29,7 @@ from ragson_server.agents.testset_generation.evidence import (
 from ragson_server.agents.testset_generation.profiling import knowledge_base_profile
 from ragson_server.agents.testset_generation.prompts import CaseWritingPrompt, TestPlanPrompt
 from ragson_server.agents.testset_generation.quotas import normalised_quotas
-from ragson_server.agents.testset_generation.sampling import seed_sets
+from ragson_server.agents.testset_generation.sampling import seed_key, seed_sets
 from ragson_server.agents.testset_generation.schemas import (
     GENERATION_STEP_PLANNING,
     GENERATION_STEP_READING,
@@ -40,6 +41,7 @@ from ragson_server.agents.testset_generation.schemas import (
     KnowledgeBaseProfile,
     SeedSet,
     TestPlanPromptRequest,
+    TestsetGenerationCheckpoint,
 )
 from ragson_server.agents.testset_generation.tools import PlanningDeps
 from ragson_server.config import Settings
@@ -109,22 +111,28 @@ class CaseWriter:
         random_seed: int,
         now: datetime,
         progress: ProgressListener,
+        checkpoints: TestsetGenerationCheckpoints,
+        checkpoint: TestsetGenerationCheckpoint,
     ) -> None:
         self._bundle = bundle
         self._language_model = language_model
         self._settings = settings
         self._depth_profile = depth_profile
         self._target_case_count = target_case_count
-        self._rng = random.Random(random_seed)
+        # A resumed run draws new seeds: the same seed would give the done seeds again.
+        self._rng = random.Random(random_seed + len(checkpoint.done_seed_keys))
         self._now = now
         self._progress = progress
+        self._checkpoints = checkpoints
+        self._checkpoint = checkpoint
+        self._seed_keys_done_before_resume = checkpoint.done_seed_keys
         self._concepts_by_path: dict[str, ConceptDoc] = {
             concept.path: concept for concept in bundle.concepts
         }
         self._current_paths = current_concept_paths(bundle.concepts, now)
-        self.kept: list[GeneratedCase] = []
-        self.dropped = 0
-        self.usage = ModelUsage()
+        self.kept: list[GeneratedCase] = list(checkpoint.kept)
+        self.dropped = checkpoint.dropped
+        self.usage = checkpoint.usage
 
     async def write(self, quotas: Sequence[QueryTypeQuota]) -> None:
         self._report_progress()
@@ -153,12 +161,28 @@ class CaseWriter:
             now=self._now,
             focus_paths=quota.focus_concept_paths,
         )
+        new_seeds = [
+            seed for seed in seeds if seed_key(seed) not in self._seed_keys_done_before_resume
+        ]
         wanted_of_type = len(self._kept_of_type(quota)) + quota.count
-        for seed_batch in batched(seeds, self._settings.testset_generation_batch_size):
+        for seed_batch in batched(new_seeds, self._settings.testset_generation_batch_size):
             cases = await self._written_cases(seed_batch)
             for case in cases:
                 self._keep_or_drop(case, quota, wanted_of_type)
+            await self._save_checkpoint(seed_batch)
             self._report_progress()
+
+    async def _save_checkpoint(self, seed_batch: tuple[SeedSet, ...]) -> None:
+        self._checkpoint = self._checkpoint.model_copy(
+            update={
+                "kept": tuple(self.kept),
+                "dropped": self.dropped,
+                "usage": self.usage,
+                "done_seed_keys": self._checkpoint.done_seed_keys
+                | {seed_key(seed) for seed in seed_batch},
+            }
+        )
+        await self._checkpoints.save(self._checkpoint)
 
     async def _written_cases(self, seed_batch: tuple[SeedSet, ...]) -> tuple[GeneratedCase, ...]:
         prompt = CaseWritingPrompt()
@@ -229,6 +253,36 @@ class CaseWriter:
         )
 
 
+async def _planned_checkpoint(
+    generation_input: GenerationInput,
+    profile: KnowledgeBaseProfile,
+    target_case_count: int,
+    *,
+    language_model: LanguageModel,
+    settings: Settings,
+    progress: ProgressListener,
+    checkpoints: TestsetGenerationCheckpoints,
+) -> tuple[TestPlan, TestsetGenerationCheckpoint]:
+    """The saved checkpoint of a resumed generation, else a new one that holds a new plan."""
+    saved = await checkpoints.load(generation_input.generation_id)
+    if saved is not None and saved.plan is not None:
+        return saved.plan, saved
+    progress(ProgressUpdate(step=GENERATION_STEP_PLANNING, done=0, total=SINGLE_STEP_TOTAL))
+    plan, planning_usage = await _planned_test_mix(
+        profile,
+        generation_input.bundle,
+        target_case_count,
+        depth_profile=generation_input.depth_profile,
+        language_model=language_model,
+        settings=settings,
+    )
+    checkpoint = TestsetGenerationCheckpoint(
+        generation_id=generation_input.generation_id, plan=plan, usage=planning_usage
+    )
+    await checkpoints.save(checkpoint)
+    return plan, checkpoint
+
+
 async def generate_testset(
     generation_input: GenerationInput,
     *,
@@ -236,6 +290,7 @@ async def generate_testset(
     settings: Settings,
     progress: ProgressListener,
     plan_listener: Callable[[TestPlan], None],
+    checkpoints: TestsetGenerationCheckpoints,
 ) -> GenerationOutput:
     bundle = generation_input.bundle
     now = datetime.now(UTC)
@@ -251,14 +306,14 @@ async def generate_testset(
     target_case_count = _target_case_count(depth_profile, profile)
     if target_case_count == 0:
         raise EmptyKnowledgeBaseError(knowledge_base_id=bundle.knowledge_base_id)
-    progress(ProgressUpdate(step=GENERATION_STEP_PLANNING, done=0, total=SINGLE_STEP_TOTAL))
-    plan, planning_usage = await _planned_test_mix(
+    plan, checkpoint = await _planned_checkpoint(
+        generation_input,
         profile,
-        bundle,
         target_case_count,
-        depth_profile=depth_profile,
         language_model=language_model,
         settings=settings,
+        progress=progress,
+        checkpoints=checkpoints,
     )
     plan_listener(plan)
     writer = CaseWriter(
@@ -270,6 +325,8 @@ async def generate_testset(
         random_seed=generation_input.random_seed,
         now=now,
         progress=progress,
+        checkpoints=checkpoints,
+        checkpoint=checkpoint,
     )
     await writer.write(plan.quotas)
     if not writer.kept:
@@ -284,5 +341,5 @@ async def generate_testset(
         plan=plan,
         cases=tuple(writer.kept),
         cases_dropped=writer.dropped,
-        usage=planning_usage.plus(writer.usage),
+        usage=writer.usage,
     )

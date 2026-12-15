@@ -12,6 +12,7 @@ from ragson_server.agents.testset_generation.schemas import SeedSet
 from ragson_server.infrastructure.app_database.schemas import QueryType
 
 NEAR_TOPIC_COUNT = 3
+SEED_KEY_PATH_SEPARATOR = "|"
 SINGLE_CONCEPT_TYPES = frozenset(
     {
         QueryType.SINGLE_HOP_FACT,
@@ -125,3 +126,9 @@ def seed_sets(
         SeedSet(query_type=query_type, concepts=concepts)
         for concepts in islice(cycle(groups), count)
     ]
+
+
+def seed_key(seed: SeedSet) -> str:
+    """Names a seed by its query type and concepts, so a resumed generation skips the done ones."""
+    paths = sorted(concept.path for concept in seed.concepts)
+    return f"{seed.query_type.value}:{SEED_KEY_PATH_SEPARATOR.join(paths)}"

@@ -78,6 +78,13 @@ EMBEDDING_BATCH_CHECKPOINTS = Table(
     Column("payload", Text, nullable=False),
 )
 
+TESTSET_GENERATION_CHECKPOINTS = Table(
+    "testset_generation_checkpoints",
+    METADATA,
+    Column("generation_id", Text, primary_key=True),
+    Column("payload", Text, nullable=False),
+)
+
 MCP_CLIENTS = Table(
     "mcp_clients",
     METADATA,

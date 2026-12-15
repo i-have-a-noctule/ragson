@@ -21,6 +21,7 @@ from ragson_server.application.testsets.errors import TestsetCaseLimitError
 from ragson_server.application.testsets.service import TestsetService
 from ragson_server.composition import (
     get_app_database,
+    get_app_database_opener,
     get_client_leases,
     get_knowledge_base_loader,
     get_provider_factory,
@@ -30,7 +31,7 @@ from ragson_server.composition import (
     get_tracing,
 )
 from ragson_server.config import Settings
-from ragson_server.infrastructure.app_database.base import AppDatabase
+from ragson_server.infrastructure.app_database.base import AppDatabase, AppDatabaseOpener
 from ragson_server.infrastructure.app_database.errors import (
     AppDatabaseOperationError,
     UnknownTestsetCaseError,
@@ -67,6 +68,7 @@ def get_testset_generation_service(
     loader: KnowledgeBaseLoader = Depends(get_knowledge_base_loader),
     settings: Settings = Depends(get_settings),
     tracing: TracingRuntime = Depends(get_tracing),
+    open_app_database: AppDatabaseOpener = Depends(get_app_database_opener),
 ) -> TestsetGenerationService:
     return TestsetGenerationService(
         registry=registry,
@@ -77,6 +79,7 @@ def get_testset_generation_service(
         loader=loader,
         settings=settings,
         tracing=tracing,
+        open_app_database=open_app_database,
     )
 
 

@@ -1,5 +1,6 @@
 import random
 from datetime import UTC, datetime
+from typing import override
 
 import pytest
 
@@ -8,6 +9,9 @@ from ragson_sdk.core.schemas import JsonObject
 from ragson_sdk.knowledge.schemas import ConceptDoc, ConceptLink, KnowledgeBundle, TrustTier
 from ragson_sdk.language_models.schemas import CompletionResult, ToolCall
 from ragson_sdk.testing.language_models import FAKE_USAGE, FakeLanguageModel
+from ragson_server.agents.testset_generation.checkpoints import (
+    InMemoryTestsetGenerationCheckpoints,
+)
 from ragson_server.agents.testset_generation.depth import DEPTH_PROFILES, DepthProfile
 from ragson_server.agents.testset_generation.errors import NoUsableCasesError
 from ragson_server.agents.testset_generation.evidence import (
@@ -26,8 +30,10 @@ from ragson_server.agents.testset_generation.schemas import (
     EvidenceQuote,
     GeneratedCase,
     GenerationInput,
+    GenerationOutput,
     SeedSet,
     TestPlanPromptRequest,
+    TestsetGenerationCheckpoint,
 )
 from ragson_server.infrastructure.app_database.schemas import (
     QueryType,
@@ -36,6 +42,8 @@ from ragson_server.infrastructure.app_database.schemas import (
     TestsetDepth,
 )
 from tests.conftest import build_harness
+
+GENERATION_ID = "generation-1"
 
 NOW = datetime(2026, 10, 22, tzinfo=UTC)
 LEAVE_PATH = "policies/leave.md"
@@ -397,12 +405,16 @@ async def test_pipeline_plans_writes_drops_bad_evidence_and_tops_up(tmp_path):
 
     output = await generate_testset(
         GenerationInput(
-            bundle=handbook_bundle(), depth_profile=every_query_type_profile(4), random_seed=1
+            generation_id=GENERATION_ID,
+            bundle=handbook_bundle(),
+            depth_profile=every_query_type_profile(4),
+            random_seed=1,
         ),
         language_model=language_model,
         settings=settings,
         progress=updates.append,
         plan_listener=plans.append,
+        checkpoints=InMemoryTestsetGenerationCheckpoints(),
     )
 
     assert [generated_case.query_type for generated_case in output.cases] == [
@@ -443,6 +455,7 @@ async def test_pipeline_fails_when_no_case_survives(tmp_path):
     with pytest.raises(NoUsableCasesError):
         await generate_testset(
             GenerationInput(
+                generation_id=GENERATION_ID,
                 bundle=handbook_bundle().model_copy(
                     update={"concepts": handbook_bundle().concepts[:1], "links": ()}
                 ),
@@ -453,4 +466,74 @@ async def test_pipeline_fails_when_no_case_survives(tmp_path):
             settings=settings,
             progress=ignore_progress,
             plan_listener=ignore_plan,
+            checkpoints=InMemoryTestsetGenerationCheckpoints(),
         )
+
+
+class RecordingCheckpoints(InMemoryTestsetGenerationCheckpoints):
+    def __init__(self) -> None:
+        super().__init__()
+        self.saved: list[TestsetGenerationCheckpoint] = []
+
+    @override
+    async def save(self, checkpoint: TestsetGenerationCheckpoint) -> None:
+        self.saved.append(checkpoint)
+        await super().save(checkpoint)
+
+
+async def generate_with(
+    language_model: FakeLanguageModel, checkpoints: InMemoryTestsetGenerationCheckpoints, tmp_path
+) -> GenerationOutput:
+    return await generate_testset(
+        GenerationInput(
+            generation_id=GENERATION_ID,
+            bundle=handbook_bundle(),
+            depth_profile=every_query_type_profile(4),
+            random_seed=1,
+        ),
+        language_model=language_model,
+        settings=build_harness(tmp_path / "knowledge_bases").settings,
+        progress=ignore_progress,
+        plan_listener=ignore_plan,
+        checkpoints=checkpoints,
+    )
+
+
+async def test_a_generation_saves_its_plan_then_one_checkpoint_per_batch(tmp_path):
+    checkpoints = RecordingCheckpoints()
+
+    output = await generate_with(scripted_generation_model(), checkpoints, tmp_path)
+
+    plan_save, *batch_saves = checkpoints.saved
+    assert plan_save.plan == output.plan
+    assert plan_save.kept == ()
+    assert len(batch_saves) == 4
+    assert batch_saves[-1].kept == output.cases
+    assert batch_saves[-1].usage == output.usage
+    assert len(batch_saves[-1].done_seed_keys) >= len(batch_saves)
+
+
+async def test_a_resumed_generation_skips_the_plan_and_the_done_batches(tmp_path):
+    checkpoints = InMemoryTestsetGenerationCheckpoints()
+    first_run = await generate_with(scripted_generation_model(), checkpoints, tmp_path)
+    language_model = FakeLanguageModel()
+
+    resumed = await generate_with(language_model, checkpoints, tmp_path)
+
+    assert language_model.requests == []
+    assert resumed.cases == first_run.cases
+    assert resumed.usage == first_run.usage
+
+
+def test_a_checkpoint_reads_back_as_it_was_saved():
+    checkpoint = TestsetGenerationCheckpoint(
+        generation_id=GENERATION_ID,
+        kept=(case(QueryType.SINGLE_HOP_FACT, LEAVE_QUOTE),),
+        dropped=2,
+        usage=FAKE_USAGE,
+        done_seed_keys=frozenset({"single_hop_fact:hr/leave.md"}),
+    )
+
+    assert TestsetGenerationCheckpoint.model_validate_json(checkpoint.model_dump_json()) == (
+        checkpoint
+    )

@@ -265,6 +265,36 @@ class IndexBuildResumeStore(AppDatabaseRepository, ABC):
     async def _clear_checkpoint(self, collection: str) -> None: ...
 
 
+class TestsetGenerationResumeStore(AppDatabaseRepository, ABC):
+    """Keeps the checkpoint of each unfinished testset generation as the JSON its owner wrote."""
+
+    __test__ = False
+
+    @final
+    async def load_checkpoint(self, generation_id: str) -> str | None:
+        with self._operation_errors_wrapped("load_testset_generation_checkpoint"):
+            return await self._load_checkpoint(generation_id)
+
+    @final
+    async def save_checkpoint(self, generation_id: str, payload: str) -> None:
+        with self._operation_errors_wrapped("save_testset_generation_checkpoint"):
+            await self._save_checkpoint(generation_id, payload)
+
+    @final
+    async def clear_checkpoint(self, generation_id: str) -> None:
+        with self._operation_errors_wrapped("clear_testset_generation_checkpoint"):
+            await self._clear_checkpoint(generation_id)
+
+    @abstractmethod
+    async def _load_checkpoint(self, generation_id: str) -> str | None: ...
+
+    @abstractmethod
+    async def _save_checkpoint(self, generation_id: str, payload: str) -> None: ...
+
+    @abstractmethod
+    async def _clear_checkpoint(self, generation_id: str) -> None: ...
+
+
 class McpClientStore(AppDatabaseRepository, ABC):
     @final
     async def record(self, clients: Sequence[McpClientRecord]) -> None:
@@ -483,6 +513,10 @@ class AppDatabase(ManagedClient):
     @property
     @abstractmethod
     def index_builds(self) -> IndexBuildResumeStore: ...
+
+    @property
+    @abstractmethod
+    def testset_generations(self) -> TestsetGenerationResumeStore: ...
 
     @property
     @abstractmethod

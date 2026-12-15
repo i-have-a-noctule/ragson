@@ -89,6 +89,7 @@ class CaseWritingPromptRequest(FrozenModel):
 
 
 class GenerationInput(FrozenModel):
+    generation_id: str
     bundle: KnowledgeBundle
     depth_profile: DepthProfile
     random_seed: int
@@ -99,3 +100,16 @@ class GenerationOutput(FrozenModel):
     cases: tuple[GeneratedCase, ...]
     cases_dropped: int = Field(ge=0)
     usage: ModelUsage
+
+
+class TestsetGenerationCheckpoint(FrozenModel):
+    """What a generation has paid for so far, saved after each batch so a restart pays it once."""
+
+    __test__ = False
+
+    generation_id: str
+    plan: TestPlan | None = None
+    kept: tuple[GeneratedCase, ...] = ()
+    dropped: int = Field(default=0, ge=0)
+    usage: ModelUsage = ModelUsage()
+    done_seed_keys: frozenset[str] = frozenset()
