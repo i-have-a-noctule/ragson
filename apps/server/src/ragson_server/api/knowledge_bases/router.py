@@ -44,6 +44,7 @@ from ragson_server.api.dependencies import (
     vector_store_target_errors_to_http,
 )
 from ragson_server.api.knowledge_bases.dependencies import (
+    ensure_known_knowledge_base_or_404,
     get_default_index_reading,
     get_every_vector_store_target,
     get_index_build_batching,
@@ -76,6 +77,8 @@ from ragson_server.application.connections.client_leases import ClientLeases
 from ragson_server.application.document_parses.resolution import DocumentParserResolver
 from ragson_server.application.document_parses.schemas import FilePages, ParseSize
 from ragson_server.application.document_parses.service import DocumentParses
+from ragson_server.application.entity_graphs.errors import EntityGraphBuildInProgressError
+from ragson_server.application.entity_graphs.service import EntityGraphs
 from ragson_server.application.indexes.defaults import RECORD_STORE_FAILURES, DefaultIndexes
 from ragson_server.application.indexes.errors import (
     IndexAlreadyDefaultError,
@@ -99,6 +102,7 @@ from ragson_server.application.indexes.service import (
     list_indexes_of_every_embedding_model,
     make_default_index,
     start_index_build,
+    with_entity_graphs,
 )
 from ragson_server.application.indexes.stores import VectorStoreTarget, VectorStoreTargets
 from ragson_server.application.ingestion.errors import UnknownPreviewDocumentError
@@ -126,7 +130,6 @@ from ragson_server.application.knowledge_bases.schemas import (
 )
 from ragson_server.application.knowledge_bases.service import (
     DefaultIndexReading,
-    ensure_knowledge_base_exists,
     knowledge_base_infos,
     knowledge_base_status,
     load_knowledge_base_bundle,
@@ -141,6 +144,7 @@ from ragson_server.composition import (
     get_default_indexes,
     get_document_parser_resolver,
     get_document_parses,
+    get_entity_graphs,
     get_graph_store,
     get_index_build_registry,
     get_knowledge_base_loader,
@@ -159,13 +163,6 @@ router = APIRouter(prefix="/knowledge-bases", tags=["knowledge-bases"])
 logger = get_logger(__name__)
 
 
-def ensure_known_knowledge_base_or_404(knowledge_base_id: str, settings: Settings) -> None:
-    try:
-        ensure_knowledge_base_exists(knowledge_base_id, settings)
-    except UnknownKnowledgeBaseError as error:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
-
-
 @router.get("", response_model=list[KnowledgeBaseInfo])
 async def list_knowledge_bases(
     reading: DefaultIndexReading = Depends(get_default_index_reading),
@@ -182,6 +179,7 @@ async def batch_delete_knowledge_bases(
     graph_store: GraphStore | None = Depends(get_graph_store),
     lexical_store: LexicalStore = Depends(get_lexical_store),
     index_builds: IndexBuildRegistry = Depends(get_index_build_registry),
+    entity_graphs: EntityGraphs = Depends(get_entity_graphs),
     testset_service: TestsetService = Depends(get_testset_service),
     reindex_lock: asyncio.Lock = Depends(get_reindex_lock),
 ) -> BatchDeleteResult:
@@ -190,7 +188,8 @@ async def batch_delete_knowledge_bases(
         with batch.deleting(knowledge_base_id), knowledge_base_draft_errors_to_http():
             await service.delete_knowledge_base(
                 knowledge_base_id,
-                vector_stores=[target.store for target in targets],
+                vector_store_targets=targets,
+                entity_graphs=entity_graphs,
                 graph_store=graph_store,
                 lexical_store=lexical_store,
                 index_builds=index_builds,
@@ -289,24 +288,27 @@ async def list_knowledge_base_indexes(
     targets: list[VectorStoreTarget] = Depends(get_every_vector_store_target),
     registry: IndexBuildRegistry = Depends(get_index_build_registry),
     defaults: DefaultIndexes = Depends(get_default_indexes),
+    entity_graphs: EntityGraphs = Depends(get_entity_graphs),
 ) -> list[IndexInfo]:
     ensure_known_knowledge_base_or_404(knowledge_base_id, settings)
     if every_embedding_model:
-        return await list_indexes_of_every_embedding_model(
+        indexes = await list_indexes_of_every_embedding_model(
             knowledge_base_id,
             targets,
             registry,
             defaults=defaults,
             current_embedding_model=role_model,
         )
-    return await list_indexes_in_every_store(
-        knowledge_base_id,
-        targets,
-        embedding_model_name,
-        registry,
-        defaults=defaults,
-        current_embedding_model=role_model,
-    )
+    else:
+        indexes = await list_indexes_in_every_store(
+            knowledge_base_id,
+            targets,
+            embedding_model_name,
+            registry,
+            defaults=defaults,
+            current_embedding_model=role_model,
+        )
+    return await with_entity_graphs(indexes, targets, entity_graphs)
 
 
 @router.post(
@@ -380,11 +382,18 @@ async def delete_knowledge_base_index(
     target: VectorStoreTarget = Depends(requested_vector_store_target),
     lexical_store: LexicalStore = Depends(get_lexical_store),
     registry: IndexBuildRegistry = Depends(get_index_build_registry),
+    entity_graphs: EntityGraphs = Depends(get_entity_graphs),
 ) -> Response:
     ensure_known_knowledge_base_or_404(knowledge_base_id, settings)
     with index_deletion_errors_to_http():
         await delete_index(
-            knowledge_base_id, index_id, target, lexical_store, embedding_model_name, registry
+            knowledge_base_id,
+            index_id,
+            target,
+            lexical_store,
+            embedding_model_name,
+            registry,
+            entity_graphs,
         )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -397,6 +406,7 @@ async def batch_delete_knowledge_base_indexes(
     targets: VectorStoreTargets = Depends(get_vector_store_targets),
     lexical_store: LexicalStore = Depends(get_lexical_store),
     registry: IndexBuildRegistry = Depends(get_index_build_registry),
+    entity_graphs: EntityGraphs = Depends(get_entity_graphs),
 ) -> BatchDeleteResult:
     ensure_known_knowledge_base_or_404(knowledge_base_id, settings)
     batch = BatchDeletion()
@@ -413,6 +423,7 @@ async def batch_delete_knowledge_base_indexes(
                 lexical_store,
                 reference.embedding_model,
                 registry,
+                entity_graphs,
             )
     result = batch.result()
     logger.info(
@@ -442,6 +453,7 @@ async def make_knowledge_base_index_default(
     target: VectorStoreTarget = Depends(requested_vector_store_target),
     lexical_store: LexicalStore = Depends(get_lexical_store),
     registry: IndexBuildRegistry = Depends(get_index_build_registry),
+    entity_graphs: EntityGraphs = Depends(get_entity_graphs),
     defaults: DefaultIndexes = Depends(get_default_indexes),
     every_target: list[VectorStoreTarget] = Depends(get_every_vector_store_target),
 ) -> Response:
@@ -454,13 +466,18 @@ async def make_knowledge_base_index_default(
             lexical_store,
             embedding_model or role_model,
             registry,
+            entity_graphs,
             defaults=defaults,
             every_target=every_target,
             current_embedding_model=role_model,
         )
     except UnknownIndexError as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
-    except (IndexAlreadyDefaultError, IndexBuildInProgressError) as error:
+    except (
+        IndexAlreadyDefaultError,
+        IndexBuildInProgressError,
+        EntityGraphBuildInProgressError,
+    ) as error:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
     except (VectorStoreOperationError, LexicalStoreOperationError, *RECORD_STORE_FAILURES) as error:
         logger.error(
@@ -684,13 +701,15 @@ async def delete_knowledge_base(
     graph_store: GraphStore | None = Depends(get_graph_store),
     lexical_store: LexicalStore = Depends(get_lexical_store),
     index_builds: IndexBuildRegistry = Depends(get_index_build_registry),
+    entity_graphs: EntityGraphs = Depends(get_entity_graphs),
     testset_service: TestsetService = Depends(get_testset_service),
     reindex_lock: asyncio.Lock = Depends(get_reindex_lock),
 ) -> Response:
     with knowledge_base_draft_errors_to_http():
         await service.delete_knowledge_base(
             knowledge_base_id,
-            vector_stores=[target.store for target in targets],
+            vector_store_targets=targets,
+            entity_graphs=entity_graphs,
             graph_store=graph_store,
             lexical_store=lexical_store,
             index_builds=index_builds,

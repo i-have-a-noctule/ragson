@@ -14,6 +14,7 @@ from ragson_server.infrastructure.app_database.schemas import AppDatabaseName
 from ragson_server.infrastructure.app_database.sql.app_settings import SqlAppSettingStore
 from ragson_server.infrastructure.app_database.sql.chunk_contexts import SqlChunkContextStore
 from ragson_server.infrastructure.app_database.sql.default_indexes import SqlDefaultIndexStore
+from ragson_server.infrastructure.app_database.sql.entity_graphs import SqlEntityGraphRecords
 from ragson_server.infrastructure.app_database.sql.evaluators import SqlEvaluatorStore
 from ragson_server.infrastructure.app_database.sql.experiments import SqlExperimentStore
 from ragson_server.infrastructure.app_database.sql.index_builds import SqlIndexBuildResumeStore
@@ -72,6 +73,7 @@ class SqlAppDatabase(AppDatabase):
         self._evaluators = SqlEvaluatorStore(engine=engine)
         self._judge_prompts = SqlJudgePromptStore(engine=engine)
         self._chunk_contexts = SqlChunkContextStore(engine=engine)
+        self._entity_graphs = SqlEntityGraphRecords(engine=engine)
 
     @override
     async def _connect(self) -> None:
@@ -161,6 +163,11 @@ class SqlAppDatabase(AppDatabase):
     @override
     def chunk_contexts(self) -> SqlChunkContextStore:
         return self._chunk_contexts
+
+    @property
+    @override
+    def entity_graphs(self) -> SqlEntityGraphRecords:
+        return self._entity_graphs
 
     @override
     async def _ping(self) -> bool:

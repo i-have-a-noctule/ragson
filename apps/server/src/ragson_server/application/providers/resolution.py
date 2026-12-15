@@ -101,6 +101,12 @@ class ProviderSelectionResolver:
             ProviderRole.CHUNK_CONTEXT_LLM, self._settings.chunk_context_model
         )
 
+    async def resolve_entity_extraction_llm(self) -> ResolvedRoleKey:
+        """The default that finds the facts of an entity graph; only a build uses it."""
+        return await self._default_or_llm(
+            ProviderRole.ENTITY_EXTRACTION_LLM, self._settings.entity_extraction_model
+        )
+
     async def resolve_vision_llm(self, model: str | None = None) -> ResolvedRoleKey:
         """The default that reads pages, or another model of its connection."""
         key = await self._default_or_llm(ProviderRole.VISION_LLM, self._settings.vision_model)

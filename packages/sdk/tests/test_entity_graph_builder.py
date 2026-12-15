@@ -88,6 +88,10 @@ def _request(*extractions: ChunkExtraction) -> EntityGraphBuildRequest:
     )
 
 
+async def _nothing() -> None:
+    return None
+
+
 def _builder(
     vector_store: FakeVectorStore,
     graph_store: FakeGraphStore,
@@ -103,7 +107,9 @@ def _builder(
 async def test_the_graph_joins_spellings_and_connects_similar_names() -> None:
     vector_store, graph_store = FakeVectorStore(), FakeGraphStore()
 
-    size = await _builder(vector_store, graph_store).build(_request(*EXTRACTIONS))
+    size = await _builder(vector_store, graph_store).build(
+        _request(*EXTRACTIONS), before_replace=_nothing
+    )
 
     graph = graph_store.entity_graphs[NAMES.graph_id]
     assert size.facts == len(graph.facts) == 3
@@ -118,7 +124,9 @@ async def test_the_graph_joins_spellings_and_connects_similar_names() -> None:
 async def test_the_collections_hold_every_fact_and_name_and_never_show_as_an_index() -> None:
     vector_store = FakeVectorStore()
 
-    size = await _builder(vector_store, FakeGraphStore()).build(_request(*EXTRACTIONS))
+    size = await _builder(vector_store, FakeGraphStore()).build(
+        _request(*EXTRACTIONS), before_replace=_nothing
+    )
 
     assert len(vector_store.chunks_in(NAMES.facts_collection)) == size.facts
     assert len(vector_store.chunks_in(NAMES.names_collection)) == size.entities
@@ -130,13 +138,15 @@ async def test_the_collections_hold_every_fact_and_name_and_never_show_as_an_ind
 
 async def test_a_failed_build_leaves_the_old_graph_in_place() -> None:
     vector_store, graph_store = FakeVectorStore(), FakeGraphStore()
-    await _builder(vector_store, graph_store).build(_request(EXTRACTIONS[0]))
+    await _builder(vector_store, graph_store).build(
+        _request(EXTRACTIONS[0]), before_replace=_nothing
+    )
     old_graph = graph_store.entity_graphs[NAMES.graph_id]
     old_facts = vector_store.chunks_in(NAMES.facts_collection)
 
     with pytest.raises(ConnectionError):
         await _builder(vector_store, graph_store, FailingEmbeddingModel()).build(
-            _request(*EXTRACTIONS)
+            _request(*EXTRACTIONS), before_replace=_nothing
         )
 
     assert graph_store.entity_graphs[NAMES.graph_id] == old_graph
@@ -148,7 +158,7 @@ async def test_the_facts_have_the_vector_size_of_the_index() -> None:
     short_manifest = MANIFEST.model_copy(update={"embedding_dimensions": 16})
     request = _request(EXTRACTIONS[0]).model_copy(update={"index_manifest": short_manifest})
 
-    await _builder(vector_store, FakeGraphStore()).build(request)
+    await _builder(vector_store, FakeGraphStore()).build(request, before_replace=_nothing)
 
     vectors = vector_store.collections[NAMES.facts_collection].vectors.values()
     assert {len(vector) for vector in vectors} == {16}
@@ -161,7 +171,7 @@ async def test_a_stop_request_ends_the_build_before_it_writes() -> None:
 
     with pytest.raises(EntityGraphStoppedError):
         await _builder(FakeVectorStore(), graph_store).build(
-            _request(*EXTRACTIONS), stop_requested=stop_requested
+            _request(*EXTRACTIONS), before_replace=_nothing, stop_requested=stop_requested
         )
 
     assert graph_store.entity_graphs == {}
@@ -169,4 +179,6 @@ async def test_a_stop_request_ends_the_build_before_it_writes() -> None:
 
 async def test_an_index_without_facts_has_no_graph_to_build() -> None:
     with pytest.raises(EntityGraphEmptyError):
-        await _builder(FakeVectorStore(), FakeGraphStore()).build(_request())
+        await _builder(FakeVectorStore(), FakeGraphStore()).build(
+            _request(), before_replace=_nothing
+        )

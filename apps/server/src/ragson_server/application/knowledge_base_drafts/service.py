@@ -30,14 +30,15 @@ from ragson_sdk.ingestion.index_options import IndexOptions
 from ragson_sdk.knowledge.errors import UnknownKnowledgeBaseError
 from ragson_sdk.lexical_stores.base import LexicalStore
 from ragson_sdk.tracing.base import TracingRuntime
-from ragson_sdk.vector_stores.base import VectorStore
 from ragson_sdk.vector_stores.naming import collection_name_prefix_for
 from ragson_server.application.document_parses.schemas import FilePages
 from ragson_server.application.document_parses.service import (
     DocumentParses,
     knowledge_base_parses_path,
 )
+from ragson_server.application.entity_graphs.service import EntityGraphs
 from ragson_server.application.indexes.registry import IndexBuildRegistry
+from ragson_server.application.indexes.stores import VectorStoreTarget
 from ragson_server.application.knowledge_base_drafts.bundle_files import (
     original_file,
     read_bundle_file,
@@ -360,22 +361,24 @@ class KnowledgeBaseDraftService:
         self,
         knowledge_base_id: str,
         *,
-        vector_stores: Sequence[VectorStore],
+        vector_store_targets: Sequence[VectorStoreTarget],
         graph_store: GraphStore | None,
         lexical_store: LexicalStore,
+        entity_graphs: EntityGraphs,
         index_builds: IndexBuildRegistry,
         testset_service: TestsetService,
         reindex_lock: asyncio.Lock,
     ) -> None:
         self._uploaded_manifest(knowledge_base_id)
-        self._ensure_not_busy(knowledge_base_id, index_builds)
+        self._ensure_not_busy(knowledge_base_id, index_builds, entity_graphs)
         async with reindex_lock, ingest_lock_for(knowledge_base_id):
-            self._ensure_not_busy(knowledge_base_id, index_builds)
+            self._ensure_not_busy(knowledge_base_id, index_builds, entity_graphs)
             await self._delete_stored_data(
                 knowledge_base_id,
-                vector_stores,
+                vector_store_targets,
                 graph_store,
                 lexical_store,
+                entity_graphs,
                 testset_service,
             )
         index_builds.forget_knowledge_base(knowledge_base_id)
@@ -416,7 +419,12 @@ class KnowledgeBaseDraftService:
         on_disk_ids = available_knowledge_bases(self._settings.knowledge_bases_directory)
         return sorted({*on_disk_ids, *self._registry.knowledge_base_ids()})
 
-    def _ensure_not_busy(self, knowledge_base_id: str, index_builds: IndexBuildRegistry) -> None:
+    def _ensure_not_busy(
+        self,
+        knowledge_base_id: str,
+        index_builds: IndexBuildRegistry,
+        entity_graphs: EntityGraphs,
+    ) -> None:
         if self._registry.is_active(knowledge_base_id):
             raise KnowledgeBaseBusyError(
                 knowledge_base_id=knowledge_base_id, reason="a draft is being processed"
@@ -424,6 +432,10 @@ class KnowledgeBaseDraftService:
         if index_builds.is_building_any(knowledge_base_id):
             raise KnowledgeBaseBusyError(
                 knowledge_base_id=knowledge_base_id, reason="an index is still building"
+            )
+        if entity_graphs.is_building(knowledge_base_id):
+            raise KnowledgeBaseBusyError(
+                knowledge_base_id=knowledge_base_id, reason="an entity graph is still building"
             )
 
     def _uploaded_manifest(self, knowledge_base_id: str) -> UploadManifest:
@@ -623,16 +635,18 @@ class KnowledgeBaseDraftService:
     async def _delete_stored_data(
         self,
         knowledge_base_id: str,
-        vector_stores: Sequence[VectorStore],
+        vector_store_targets: Sequence[VectorStoreTarget],
         graph_store: GraphStore | None,
         lexical_store: LexicalStore,
+        entity_graphs: EntityGraphs,
         testset_service: TestsetService,
     ) -> None:
         collection_prefix = f"{collection_name_prefix_for(knowledge_base_id)}_"
-        for vector_store in vector_stores:
-            for collection in await vector_store.list_collections():
+        await entity_graphs.delete_knowledge_base(knowledge_base_id, vector_store_targets)
+        for target in vector_store_targets:
+            for collection in await target.store.list_collections():
                 if collection.startswith(collection_prefix):
-                    await vector_store.delete_collection(collection)
+                    await target.store.delete_collection(collection)
         for collection in await lexical_store.list_collections():
             if collection.startswith(collection_prefix):
                 await lexical_store.delete_collection(collection)

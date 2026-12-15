@@ -29,6 +29,10 @@ from ragson_server.api.knowledge_bases.schemas import IngestRequestBody
 from ragson_server.application.connections.client_leases import ClientLeases
 from ragson_server.application.document_parses.resolution import DocumentParserResolver
 from ragson_server.application.document_parses.service import DocumentParses
+from ragson_server.application.entity_graphs.errors import (
+    EntityGraphBuildInProgressError,
+    EntityGraphManagementError,
+)
 from ragson_server.application.indexes.defaults import DefaultIndexes
 from ragson_server.application.indexes.errors import (
     DefaultIndexDeletionError,
@@ -58,7 +62,10 @@ from ragson_server.application.knowledge_base_drafts.organisers import Organiser
 from ragson_server.application.knowledge_base_drafts.registry import KnowledgeBaseDraftRegistry
 from ragson_server.application.knowledge_base_drafts.service import KnowledgeBaseDraftService
 from ragson_server.application.knowledge_bases.errors import UnknownKnowledgeBaseFileError
-from ragson_server.application.knowledge_bases.service import DefaultIndexReading
+from ragson_server.application.knowledge_bases.service import (
+    DefaultIndexReading,
+    ensure_knowledge_base_exists,
+)
 from ragson_server.application.knowledge_bases.tables import KnowledgeBaseTables
 from ragson_server.application.providers.resolution import ProviderSelectionResolver
 from ragson_server.application.providers.role_schemas import ProviderSelection
@@ -357,6 +364,13 @@ async def requested_draft_parser(
     return await parser_options_or_http(_named_parser_or_http(parser, parser_model), parsers)
 
 
+def ensure_known_knowledge_base_or_404(knowledge_base_id: str, settings: Settings) -> None:
+    try:
+        ensure_knowledge_base_exists(knowledge_base_id, settings)
+    except UnknownKnowledgeBaseError as error:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
+
+
 @contextmanager
 def knowledge_base_draft_errors_to_http() -> Generator[None, None, None]:
     try:
@@ -394,7 +408,18 @@ def index_deletion_errors_to_http() -> Generator[None, None, None]:
         DefaultIndexDeletionError,
         IndexBuildInProgressError,
         VectorStoreNotDefaultError,
+        EntityGraphBuildInProgressError,
     ) as error:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
+
+
+@contextmanager
+def entity_graph_errors_to_http() -> Generator[None, None, None]:
+    try:
+        yield
+    except UnknownIndexError as error:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
+    except EntityGraphManagementError as error:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
 
 

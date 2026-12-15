@@ -24,6 +24,11 @@ def role_settings(settings: Settings, role: ProviderRole) -> RoleSettings:
                 connection_id=settings.chunk_context_connection_id,
                 model=settings.chunk_context_model,
             )
+        case ProviderRole.ENTITY_EXTRACTION_LLM:
+            return RoleSettings(
+                connection_id=settings.entity_extraction_connection_id,
+                model=settings.entity_extraction_model,
+            )
         case ProviderRole.VISION_LLM:
             return RoleSettings(
                 connection_id=settings.vision_connection_id, model=settings.vision_model

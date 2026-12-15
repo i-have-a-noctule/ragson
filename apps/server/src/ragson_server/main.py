@@ -11,6 +11,7 @@ from ragson_server.api.evaluators.router import router as evaluators_router
 from ragson_server.api.experiments.router import router as experiments_router
 from ragson_server.api.health import health_router
 from ragson_server.api.infrastructure.router import router as infrastructure_router
+from ragson_server.api.knowledge_bases.entity_graph_router import router as entity_graph_router
 from ragson_server.api.knowledge_bases.router import router as knowledge_base_router
 from ragson_server.api.knowledge_bases.upload_limits import DraftUploadSizeLimitMiddleware
 from ragson_server.api.mcp.router import router as mcp_router
@@ -29,6 +30,7 @@ API_REDOC_PATH = "/redoc"
 OPENAPI_SCHEMA_PATH = "/openapi.json"
 CONSOLE_ROUTERS = (
     knowledge_base_router,
+    entity_graph_router,
     benchmarks_router,
     testsets_router,
     rag_router,

@@ -12,6 +12,7 @@ from ragson_sdk.core.schemas import FrozenModel
 from ragson_sdk.ingestion.index_options import DocumentParserName, IndexOptions, VectorQuantization
 from ragson_sdk.vector_stores.footprint import VectorFootprint
 from ragson_sdk.vector_stores.quantization import RescoreControl
+from ragson_server.application.entity_graphs.schemas import EntityGraphSummary
 from ragson_server.application.providers.role_schemas import ProviderSelection
 from ragson_server.infrastructure.app_database.base import AppDatabaseOpener
 from ragson_server.infrastructure.catalogs.schemas import InfrastructureType
@@ -59,6 +60,8 @@ class IndexInfo(FrozenModel):
     progress: ProgressUpdate | None = None
     error: str | None = None
     uses_current_embedding_model: bool = False
+    # Only a ready index has one.
+    entity_graph: EntityGraphSummary | None = None
 
 
 class DefaultIndexLocation(FrozenModel):

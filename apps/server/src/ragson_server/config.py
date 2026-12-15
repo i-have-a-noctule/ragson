@@ -33,6 +33,7 @@ class Settings(BaseSettings):
     judge_connection_id: str | None = None
     enrichment_connection_id: str | None = None
     chunk_context_connection_id: str | None = None
+    entity_extraction_connection_id: str | None = None
     vision_connection_id: str | None = None
     embedding_connection_id: str | None = None
     decision_connection_id: str | None = None
@@ -46,6 +47,8 @@ class Settings(BaseSettings):
     enrichment_model: str = ""
     # Empty: the chunk contexts of an index use the LLM default model.
     chunk_context_model: str = ""
+    # Empty: the facts of an entity graph come from the LLM default model.
+    entity_extraction_model: str = ""
     # Empty: the vision parser reads pages with the LLM default model.
     vision_model: str = ""
     # OpenRouter alias that always points to the newest Jev release.

@@ -1,5 +1,6 @@
 import re
 from collections.abc import Sequence
+from dataclasses import replace
 from datetime import UTC, datetime
 from functools import partial
 from typing import assert_never
@@ -37,6 +38,8 @@ from ragson_sdk.vector_stores.naming import (
 )
 from ragson_sdk.vector_stores.schemas import CollectionCopyRequest, VectorCollection
 from ragson_server.application.connections.client_leases import ClientLeases
+from ragson_server.application.entity_graphs.schemas import IndexReference
+from ragson_server.application.entity_graphs.service import EntityGraphs
 from ragson_server.application.indexes.defaults import (
     RECORD_STORE_FAILURES,
     DefaultIndexes,
@@ -377,6 +380,32 @@ async def list_indexes_of_every_embedding_model(
     return indexes
 
 
+async def with_entity_graphs(
+    indexes: Sequence[IndexInfo],
+    targets: Sequence[VectorStoreTarget],
+    entity_graphs: EntityGraphs,
+) -> list[IndexInfo]:
+    """Each ready index with the state of its entity graph."""
+    target_by_connection_id = {target.connection_id: target for target in targets}
+    return [
+        index.model_copy(
+            update={
+                "entity_graph": await entity_graphs.summary(
+                    IndexReference(
+                        knowledge_base_id=index.knowledge_base_id,
+                        index_id=index.index_id,
+                        embedding_model=index.embedding_model,
+                        target=target_by_connection_id[index.vector_store_connection_id],
+                    )
+                )
+            }
+        )
+        if index.status is IndexStatus.READY and index.embedding_model is not None
+        else index
+        for index in indexes
+    ]
+
+
 async def _run_build(
     build: IndexBuild,
     pipeline: IngestionPipeline,
@@ -587,6 +616,7 @@ async def delete_index(
     lexical_store: LexicalStore,
     embedding_model: str,
     registry: IndexBuildRegistry,
+    entity_graphs: EntityGraphs,
 ) -> None:
     if index_id == DEFAULT_INDEX_ID:
         raise DefaultIndexDeletionError(knowledge_base_id=knowledge_base_id)
@@ -594,6 +624,7 @@ async def delete_index(
     build_in_target = build is not None and build.vector_store_connection_id == target.connection_id
     if build_in_target and registry.is_building(knowledge_base_id, embedding_model, index_id):
         raise IndexBuildInProgressError(knowledge_base_id=knowledge_base_id, index_id=index_id)
+    entity_graphs.ensure_not_building(knowledge_base_id)
     collection = collection_name_for(knowledge_base_id, embedding_model, index_id)
     with registry.reserved(knowledge_base_id, embedding_model, index_id):
         has_collection = await target.store.describe_collection(collection) is not None
@@ -602,6 +633,14 @@ async def delete_index(
         if has_collection:
             await target.store.delete_collection(collection)
         await lexical_store.delete_collection(target.lexical_collection_for(collection))
+        await entity_graphs.follow_delete(
+            IndexReference(
+                knowledge_base_id=knowledge_base_id,
+                index_id=index_id,
+                embedding_model=embedding_model,
+                target=target,
+            )
+        )
         if build_in_target:
             registry.forget(knowledge_base_id, embedding_model, index_id)
     logger.info(
@@ -619,6 +658,7 @@ async def make_default_index(
     lexical_store: LexicalStore,
     embedding_model: str,
     registry: IndexBuildRegistry,
+    entity_graphs: EntityGraphs,
     *,
     defaults: DefaultIndexes,
     every_target: Sequence[VectorStoreTarget],
@@ -628,6 +668,7 @@ async def make_default_index(
     async with ingest_lock_for(knowledge_base_id):
         if registry.is_building_any(knowledge_base_id):
             raise IndexBuildInProgressError(knowledge_base_id=knowledge_base_id, index_id=index_id)
+        entity_graphs.ensure_not_building(knowledge_base_id)
         if index_id == DEFAULT_INDEX_ID:
             await _ensure_default_index_of_model(
                 knowledge_base_id,
@@ -643,7 +684,12 @@ async def make_default_index(
             # A cancel between the copies would leave the vector index and its lexical copy apart.
             await finish_before_cancel(
                 _swap_default_index(
-                    knowledge_base_id, index_id, target, lexical_store, embedding_model
+                    knowledge_base_id,
+                    index_id,
+                    target,
+                    lexical_store,
+                    embedding_model,
+                    entity_graphs,
                 )
             )
         await defaults.record(knowledge_base_id, target.connection_id, embedding_model)
@@ -683,8 +729,16 @@ async def _swap_default_index(
     target: VectorStoreTarget,
     lexical_store: LexicalStore,
     embedding_model: str,
+    entity_graphs: EntityGraphs,
 ) -> None:
     vector_store = target.store
+    promoted_index = IndexReference(
+        knowledge_base_id=knowledge_base_id,
+        index_id=index_id,
+        embedding_model=embedding_model,
+        target=target,
+    )
+    default_index = replace(promoted_index, index_id=DEFAULT_INDEX_ID)
     lexical_name = target.lexical_collection_for
     promoted_collection = collection_name_for(knowledge_base_id, embedding_model, index_id)
     promoted = await vector_store.describe_collection(promoted_collection)
@@ -711,6 +765,9 @@ async def _swap_default_index(
             await _copy_lexical_collection(
                 lexical_store, lexical_name(default_collection), lexical_name(demoted_collection)
             )
+            await entity_graphs.follow_copy(
+                default_index, replace(promoted_index, index_id=demoted_index_id)
+            )
     await vector_store.copy_collection(
         CollectionCopyRequest(
             source=promoted_collection, target=default_collection, index_id=DEFAULT_INDEX_ID
@@ -719,8 +776,10 @@ async def _swap_default_index(
     await _copy_lexical_collection(
         lexical_store, lexical_name(promoted_collection), lexical_name(default_collection)
     )
+    await entity_graphs.follow_copy(promoted_index, default_index)
     await vector_store.delete_collection(promoted_collection)
     await lexical_store.delete_collection(lexical_name(promoted_collection))
+    await entity_graphs.follow_delete(promoted_index)
 
 
 # A lexical collection missing at the source leaves none at the target either: the next ingest

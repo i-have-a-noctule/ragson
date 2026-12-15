@@ -26,6 +26,7 @@ from ragson_sdk.conversion.schemas import DocumentFormat
 from ragson_sdk.core.blocking import BlockingPool, run_blocking, shutdown_blocking_pools
 from ragson_sdk.core.call_attempts import CallAttempts
 from ragson_sdk.core.errors import RagSdkError
+from ragson_sdk.embeddings.base import EmbeddingModel
 from ragson_sdk.evaluation.base import AnswerJudge, CustomEvaluator, HallucinationDetector
 from ragson_sdk.evaluation.evaluators.answer_evaluator import AnswerEvaluator
 from ragson_sdk.evaluation.evaluators.decision_answer_judge import DecisionAnswerJudge
@@ -44,6 +45,7 @@ from ragson_sdk.lexical_stores.base import LexicalStore
 from ragson_sdk.tracing.base import TracingRuntime
 from ragson_sdk.tracing.noop import NoopTracingRuntime
 from ragson_sdk.vector_stores.base import VectorStore
+from ragson_sdk.vector_stores.schemas import CollectionManifest
 from ragson_server.application.auth.service import AdminAuthService
 from ragson_server.application.auth.setup_token import (
     SETUP_PATH,
@@ -57,6 +59,9 @@ from ragson_server.application.connections.client_leases import ClientLeases
 from ragson_server.application.connections.schemas import SecretRotationReport
 from ragson_server.application.document_parses.resolution import DocumentParserResolver
 from ragson_server.application.document_parses.service import DocumentParses
+from ragson_server.application.entity_graphs.registry import EntityGraphRegistry
+from ragson_server.application.entity_graphs.schemas import EntityGraphModels
+from ragson_server.application.entity_graphs.service import EntityGraphs
 from ragson_server.application.evaluation.factory import AnswerEvaluatorFactory
 from ragson_server.application.execution.tuning import ExecutionTuning
 from ragson_server.application.execution.warm_up import start_heavy_import_warm_up
@@ -476,6 +481,50 @@ def get_default_indexes(
     app_database_opener: AppDatabaseOpener = Depends(get_app_database_opener),
 ) -> DefaultIndexes:
     return DefaultIndexes(open_app_database=app_database_opener)
+
+
+async def get_graph_store_connection_id() -> str | None:
+    graph_store_key = await get_infrastructure_resolver().resolve(InfrastructureKind.GRAPH_STORE)
+    return graph_store_key.connection_id if graph_store_key is not None else None
+
+
+async def _embedding_model_of_index(manifest: CollectionManifest) -> EmbeddingModel:
+    resolver = get_provider_selection_resolver()
+    selection = await resolver.embedding_selection_for(
+        manifest.embedding_model, manifest.embedding_provider_type
+    )
+    return await get_provider_factory().embedding_model(await resolver.resolve_embedding(selection))
+
+
+async def _entity_extraction_language_model() -> LanguageModel:
+    model_key = await get_provider_selection_resolver().resolve_entity_extraction_llm()
+    return await get_provider_factory().language_model(model_key)
+
+
+def get_entity_graph_models() -> EntityGraphModels:
+    return EntityGraphModels(
+        embedding_model_of=_embedding_model_of_index,
+        extraction_language_model=_entity_extraction_language_model,
+    )
+
+
+def get_entity_graph_registry(request: Request) -> EntityGraphRegistry:
+    return request.app.state.entity_graphs
+
+
+def get_entity_graphs(
+    app_database_opener: AppDatabaseOpener = Depends(get_app_database_opener),
+    registry: EntityGraphRegistry = Depends(get_entity_graph_registry),
+    graph_store: GraphStore | None = Depends(get_graph_store),
+    graph_store_connection_id: str | None = Depends(get_graph_store_connection_id),
+) -> EntityGraphs:
+    return EntityGraphs(
+        open_app_database=app_database_opener,
+        registry=registry,
+        graph_store=graph_store,
+        graph_store_connection_id=graph_store_connection_id,
+        tracing=get_tracing(),
+    )
 
 
 def get_experiment_store(app_database: AppDatabase = Depends(get_app_database)) -> ExperimentStore:
@@ -1030,6 +1079,15 @@ async def _bootstrap(app: FastAPI, settings: Settings, stop_requested: asyncio.E
                 open_app_database=overridden_provider(app, get_app_database_opener)()
             ),
             vector_store_targets=await targets.every_target(),
+            entity_graphs=EntityGraphs(
+                open_app_database=overridden_provider(app, get_app_database_opener)(),
+                registry=app.state.entity_graphs,
+                graph_store=graph_store,
+                graph_store_connection_id=await overridden_provider(
+                    app, get_graph_store_connection_id
+                )(),
+                tracing=app.state.tracing,
+            ),
             unreachable_vector_store_connection_ids=await targets.unreachable_connection_ids(),
             rebuild_knowledge_base_ids=migrated_knowledge_base_ids,
             stop_requested=stop_requested,
@@ -1182,6 +1240,7 @@ def _set_up_state(app: FastAPI, settings: Settings) -> None:
     app.state.experiments = JobRegistry()
     app.state.testset_generations = JobRegistry()
     app.state.index_builds = IndexBuildRegistry()
+    app.state.entity_graphs = EntityGraphRegistry()
     app.state.local_model_downloads = LocalModelDownloadRegistry()
     app.state.benchmark_installs = BenchmarkInstallRegistry()
     app.state.reindex_lock = asyncio.Lock()
@@ -1256,8 +1315,9 @@ async def _stop_jobs_and_close_clients(
     startup_connection_tests: asyncio.Task[None] | None,
     stop_connection_tests: asyncio.Event,
 ) -> None:
-    await app.state.index_builds.wait_for_running(INDEX_BUILD_GRACEFUL_STOP_TIMEOUT_SECONDS)
-    await app.state.index_builds.cancel_running()
+    for builds in (app.state.index_builds, app.state.entity_graphs):
+        await builds.wait_for_running(INDEX_BUILD_GRACEFUL_STOP_TIMEOUT_SECONDS)
+        await builds.cancel_running()
     if startup_connection_tests is not None:
         stop_connection_tests.set()
         startup_connection_tests.cancel()

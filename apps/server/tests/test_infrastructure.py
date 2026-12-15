@@ -541,8 +541,8 @@ def make_infrastructure_client(
     app.dependency_overrides[get_settings] = lambda: harness.settings
     app.dependency_overrides[get_tracing] = NoopTracingRuntime
     app.dependency_overrides[get_vector_store] = lambda: harness.vector_store
-    app.dependency_overrides[get_graph_store] = lambda: None
     install_app_overrides(app, harness)
+    app.dependency_overrides[get_graph_store] = lambda: None
     app.dependency_overrides[get_infrastructure_resolver] = lambda: InfrastructureResolver(
         connections=harness.infrastructure_connections
     )

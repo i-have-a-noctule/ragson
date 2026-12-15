@@ -23,6 +23,7 @@ from ragson_sdk.ingestion.index_options import DocumentParserName, IndexOptions
 from ragson_sdk.ingestion.pipeline import IngestionPipeline
 from ragson_sdk.ingestion.schemas import IngestionConfig, IngestionRequest
 from ragson_sdk.knowledge.okf_loader import OKFKnowledgeBaseLoader
+from ragson_sdk.language_models.base import LanguageModel
 from ragson_sdk.reranking.rerankers.decision import DecisionReranker
 from ragson_sdk.reranking.rerankers.evidence_judge import EvidenceJudgeReranker
 from ragson_sdk.strategies.schemas import RAGQuery, RAGResult, StrategyRequirement
@@ -37,11 +38,15 @@ from ragson_sdk.testing.vector_stores import FakeVectorStore
 from ragson_sdk.tracing.base import TracingRuntime
 from ragson_sdk.tracing.noop import NoopTracingRuntime
 from ragson_sdk.vector_stores.naming import lexical_collection_name_for
+from ragson_sdk.vector_stores.schemas import CollectionManifest
 from ragson_server.api.auth.dependencies import require_admin
 from ragson_server.api.evaluators.dependencies import get_default_custom_evaluator
 from ragson_server.application.connections.schemas import ConnectionKey
 from ragson_server.application.document_parses.resolution import DocumentParserResolver
 from ragson_server.application.document_parses.service import DocumentParses
+from ragson_server.application.entity_graphs.registry import EntityGraphRegistry
+from ragson_server.application.entity_graphs.schemas import EntityGraphModels
+from ragson_server.application.entity_graphs.service import EntityGraphs
 from ragson_server.application.evaluation.factory import AnswerEvaluatorFactory
 from ragson_server.application.execution.service import execute_query
 from ragson_server.application.execution.tuning import ExecutionTuning
@@ -83,8 +88,11 @@ from ragson_server.composition import (
     get_document_converter,
     get_document_parser_resolver,
     get_document_parses,
+    get_entity_graph_models,
     get_experiment_store,
     get_generation_settings_service,
+    get_graph_store,
+    get_graph_store_connection_id,
     get_infrastructure_connection_service,
     get_infrastructure_factory,
     get_infrastructure_resolver,
@@ -255,6 +263,9 @@ class TestHarness:
         default_factory=InMemoryChunkContextCache
     )
     document_parser: DocumentConverter | None = None
+    # None: the language model of the harness.
+    entity_extraction_model: LanguageModel | None = None
+    graph_store_connection_id: str = FAKE_CONNECTION_ID
 
     def lexical_collection_for(self, vector_collection: str) -> str:
         return lexical_collection_name_for(vector_collection, self.vector_store_connection_id)
@@ -283,6 +294,31 @@ class TestHarness:
     @property
     def knowledge_base_tables(self) -> KnowledgeBaseTables:
         return KnowledgeBaseTables(settings=self.settings, converter_of=get_document_converter)
+
+    @property
+    def entity_graph_models(self) -> EntityGraphModels:
+        return EntityGraphModels(
+            embedding_model_of=self._embedding_model_of_index,
+            extraction_language_model=self._entity_extraction_language_model,
+        )
+
+    def entity_graphs(self, registry: EntityGraphRegistry | None = None) -> EntityGraphs:
+        return EntityGraphs(
+            open_app_database=self.open_app_database,
+            registry=registry or EntityGraphRegistry(),
+            graph_store=self.graph_store,
+            graph_store_connection_id=self.graph_store_connection_id,
+            tracing=self.tracing,
+        )
+
+    async def active_graph_store_id(self) -> str:
+        return self.graph_store_connection_id
+
+    async def _embedding_model_of_index(self, _manifest: CollectionManifest) -> EmbeddingModel:
+        return self.embedding_model
+
+    async def _entity_extraction_language_model(self) -> LanguageModel:
+        return self.entity_extraction_model or self.language_model
 
     @property
     def components(self) -> StrategyComponents:
@@ -670,6 +706,9 @@ def install_app_overrides(
     app.dependency_overrides[get_document_parser_resolver] = lambda: FakeDocumentParserResolver(
         harness
     )
+    app.dependency_overrides[get_graph_store] = lambda: harness.graph_store
+    app.dependency_overrides[get_entity_graph_models] = lambda: harness.entity_graph_models
+    app.dependency_overrides[get_graph_store_connection_id] = harness.active_graph_store_id
     app.dependency_overrides[get_document_parses] = lambda: harness.document_parses
     app.dependency_overrides[get_strategy_factory] = lambda: harness.strategy_factory
     app.dependency_overrides[get_knowledge_base_loader] = lambda: harness.knowledge_base_loader

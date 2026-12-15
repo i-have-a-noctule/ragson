@@ -1,6 +1,6 @@
 import asyncio
 from array import array
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from datetime import UTC, datetime
 from functools import partial
 from hashlib import sha256
@@ -86,9 +86,11 @@ class EntityGraphBuilder:
         self,
         request: EntityGraphBuildRequest,
         *,
+        before_replace: Callable[[], Awaitable[None]],
         progress: ProgressListener = ignore_progress,
         stop_requested: asyncio.Event | None = None,
     ) -> EntityGraphSize:
+        """Calls `before_replace` right before the old graph goes, so its owner can retire it."""
         graph = await run_blocking(
             BlockingPool.FILES_AND_CPU, assembled_graph, request.chunks, request.extractions
         )
@@ -131,6 +133,7 @@ class EntityGraphBuilder:
                     graph.model_copy(update={"similar": similar}),
                     fact_records,
                     fact_vectors,
+                    before_replace,
                 )
             )
         return EntityGraphSize(entities=len(entities), facts=len(graph.facts))
@@ -166,7 +169,9 @@ class EntityGraphBuilder:
         graph: EntityGraph,
         fact_records: Sequence[_Record],
         fact_vectors: Sequence[CompactVector[float]],
+        before_replace: Callable[[], Awaitable[None]],
     ) -> None:
+        await before_replace()
         await self._replace_collection(
             request.names.facts_collection, fact_records, fact_vectors, request
         )

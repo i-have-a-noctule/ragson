@@ -12,7 +12,6 @@ from ragson_sdk.entity_graphs.extraction import (
     extraction_source_of,
 )
 from ragson_sdk.entity_graphs.normalization import cleaned_extraction
-from ragson_sdk.language_models.base import LanguageModel
 from ragson_sdk.testing.language_models import ScriptedLanguageModel
 
 CHUNK = Chunk(
@@ -33,11 +32,7 @@ def _extractor(
     contents: list[str], cache: InMemoryEntityExtractionCache
 ) -> tuple[EntityExtractor, ScriptedLanguageModel]:
     model = ScriptedLanguageModel(contents)
-
-    async def language_model() -> LanguageModel:
-        return model
-
-    return EntityExtractor(language_model=language_model, cache=cache), model
+    return EntityExtractor(language_model=model, cache=cache), model
 
 
 async def test_the_second_call_gets_the_chunk_and_the_entities_of_the_first() -> None:

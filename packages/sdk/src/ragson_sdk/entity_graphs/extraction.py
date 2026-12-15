@@ -1,6 +1,6 @@
 import asyncio
 from abc import ABC, abstractmethod
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Sequence
 from functools import partial
 from hashlib import sha256
 from typing import override
@@ -71,7 +71,7 @@ class EntityExtractor:
     def __init__(
         self,
         *,
-        language_model: Callable[[], Awaitable[LanguageModel]],
+        language_model: LanguageModel,
         cache: EntityExtractionCache,
         tracing: TracingRuntime | None = None,
     ) -> None:
@@ -97,7 +97,6 @@ class EntityExtractor:
         missing = [source for key, source in sources_by_key.items() if key not in extracted]
         if not missing:
             return ModelUsage()
-        language_model = await self._language_model()
         done = len(extracted)
         usages: list[ModelUsage] = []
         span = SpanRequest(name="entity_graph.extract", metadata={"chunks": len(missing)})
@@ -105,22 +104,18 @@ class EntityExtractor:
             for group in batched(missing, MAXIMUM_FAN_OUT_CALLS):
                 progress(_progress(done, len(sources_by_key)))
                 raise_if_stop_requested(stop_requested)
-                usages.extend(
-                    await fan_out(
-                        [partial(self._extract, source, language_model) for source in group]
-                    )
-                )
+                usages.extend(await fan_out([partial(self._extract, source) for source in group]))
                 done += len(group)
             progress(_progress(done, len(sources_by_key)))
         return summed_usage(usages)
 
-    async def _extract(self, source: ExtractionSource, language_model: LanguageModel) -> ModelUsage:
+    async def _extract(self, source: ExtractionSource) -> ModelUsage:
         entities, entities_usage = await _json_answer(
-            language_model, self._entities_prompt.completion_request(source)
+            self._language_model, self._entities_prompt.completion_request(source)
         )
         named = cleaned_extraction(source.chunk_key, entities=entities or (), facts=())
         facts, facts_usage = await _json_answer(
-            language_model,
+            self._language_model,
             self._facts_prompt.completion_request(
                 FactsRequest(source=source, entities=named.entities)
             ),
@@ -130,7 +125,7 @@ class EntityExtractor:
             # Saved as it arrives, so a build that fails later does not pay for it again.
             await self._cache.save(
                 cleaned_extraction(source.chunk_key, entities=entities or (), facts=facts or ()),
-                extractor=language_model.model_name,
+                extractor=self._language_model.model_name,
             )
         else:
             logger.warning("entity_extraction_unreadable", chunk_key=source.chunk_key)
