@@ -518,7 +518,7 @@ def start_index_build(
 ) -> IndexBuild:
     if request.replace_default and not target.is_active:
         raise VectorStoreNotDefaultError(connection_id=target.connection_id)
-    pipeline.ensure_can_embed(request.chunking)
+    pipeline.ensure_can_build(request.chunking, request.options)
     embedding_model = pipeline.embedding_model_name
     ensure_embedding_dimensions_supported(embedding_model, request.options.embedding_dimensions)
     is_first_index = not has_default_index and not registry.is_building_default(knowledge_base_id)

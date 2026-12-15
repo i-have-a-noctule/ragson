@@ -1,9 +1,32 @@
 from ragson_sdk.embeddings.errors import EmbeddingDimensionsUnsupportedError
-from ragson_server.application.indexes.schemas import EmbeddingDimensionChoices, IndexOptionCatalog
+from ragson_sdk.ingestion.index_options import VectorQuantization
+from ragson_sdk.vector_stores.quantization import QUANTIZATION_SUPPORT
+from ragson_sdk.vector_stores.schemas import VectorStoreName
+from ragson_server.application.indexes.schemas import (
+    EmbeddingDimensionChoices,
+    IndexOptionCatalog,
+    StoreVectorFormats,
+    VectorFormatChoice,
+)
 from ragson_server.infrastructure.catalogs.embedding_dimensions import (
     EMBEDDING_DIMENSIONS_CATALOG,
     embedding_dimensions_spec,
 )
+from ragson_server.infrastructure.catalogs.schemas import InfrastructureType
+
+QUANTIZED_FORMATS = (VectorQuantization.INT8, VectorQuantization.BINARY)
+VECTOR_FORMAT_NOTES: dict[tuple[VectorStoreName, VectorQuantization], str] = {
+    (
+        VectorStoreName.OPENSEARCH,
+        VectorQuantization.INT8,
+    ): "OpenSearch keeps 7 of the 8 bits of each number.",
+}
+UNSUPPORTED_FORMAT_NOTES = {
+    VectorStoreName.CHROMA: "Chroma stores float32 vectors only.",
+    VectorStoreName.PINECONE: "Pinecone chooses its own vector format and does not show it.",
+    VectorStoreName.S3_VECTORS: "S3 Vectors stores float32 vectors only.",
+    VectorStoreName.PGVECTOR: "pgvector has no int8 vector type.",
+}
 
 
 def ensure_embedding_dimensions_supported(model: str, dimensions: int | None) -> None:
@@ -17,6 +40,18 @@ def ensure_embedding_dimensions_supported(model: str, dimensions: int | None) ->
         )
 
 
+def _vector_format_choice(
+    store: VectorStoreName, quantization: VectorQuantization
+) -> VectorFormatChoice:
+    rescore = QUANTIZATION_SUPPORT[store].get(quantization)
+    note = (
+        VECTOR_FORMAT_NOTES.get((store, quantization))
+        if rescore is not None
+        else UNSUPPORTED_FORMAT_NOTES.get(store)
+    )
+    return VectorFormatChoice(quantization=quantization, rescore=rescore, note=note)
+
+
 def index_option_catalog() -> IndexOptionCatalog:
     return IndexOptionCatalog(
         embedding_dimensions=tuple(
@@ -27,5 +62,14 @@ def index_option_catalog() -> IndexOptionCatalog:
                 documentation_url=spec.documentation_url,
             )
             for spec in EMBEDDING_DIMENSIONS_CATALOG
-        )
+        ),
+        vector_formats=tuple(
+            StoreVectorFormats(
+                store_type=InfrastructureType(store),
+                formats=tuple(
+                    _vector_format_choice(store, quantization) for quantization in QUANTIZED_FORMATS
+                ),
+            )
+            for store in VectorStoreName
+        ),
     )

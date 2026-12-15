@@ -79,5 +79,6 @@ class VectorRetriever(Retriever):
                 vector=query_vector,
                 top_k=request.top_k,
                 concept_filter=request.concept_filter,
+                quantization=manifest.options.quantization,
             )
         )

@@ -31,7 +31,11 @@ from ragson_sdk.knowledge.errors import UnknownKnowledgeBaseError
 from ragson_sdk.knowledge.schemas import KnowledgeBundle
 from ragson_sdk.lexical_stores.base import LexicalStore
 from ragson_sdk.lexical_stores.errors import LexicalStoreOperationError
-from ragson_sdk.vector_stores.errors import ChunkLimitExceededError, VectorStoreOperationError
+from ragson_sdk.vector_stores.errors import (
+    ChunkLimitExceededError,
+    QuantizationUnsupportedError,
+    VectorStoreOperationError,
+)
 from ragson_server.api.batch_deletion import BatchDeletion
 from ragson_server.api.dependencies import (
     provider_selection_errors_to_http,
@@ -337,7 +341,11 @@ async def build_knowledge_base_index(
         )
     except (IndexBuildInProgressError, VectorStoreNotDefaultError) as error:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
-    except (LateChunkingUnsupportedError, EmbeddingDimensionsUnsupportedError) as error:
+    except (
+        LateChunkingUnsupportedError,
+        EmbeddingDimensionsUnsupportedError,
+        QuantizationUnsupportedError,
+    ) as error:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error)
         ) from error

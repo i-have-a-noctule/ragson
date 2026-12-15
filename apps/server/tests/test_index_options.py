@@ -1,7 +1,13 @@
-from ragson_sdk.ingestion.index_options import IndexOptions
+from collections.abc import Mapping
+from typing import ClassVar, override
+
+from ragson_sdk.ingestion.index_options import IndexOptions, VectorQuantization
 from ragson_sdk.ingestion.schemas import IngestionRequest
 from ragson_sdk.retrieval.retrievers.vector import VectorRetriever
 from ragson_sdk.retrieval.schemas import RetrievalRequest
+from ragson_sdk.testing.vector_stores import FakeVectorStore
+from ragson_sdk.vector_stores.quantization import RescoreControl
+from ragson_sdk.vector_stores.schemas import CollectionCopyRequest, VectorUpsertRequest
 from ragson_server.infrastructure.catalogs.embedding_dimensions import (
     EMBEDDING_DIMENSIONS_CATALOG,
     embedding_dimensions_spec,
@@ -10,6 +16,21 @@ from tests.conftest import DEMO_KNOWLEDGE_BASE_ID, build_harness, write_demo_bun
 from tests.test_api_e2e import make_client
 
 SHORT_DIMENSIONS = 32
+
+
+class QuantizingVectorStore(FakeVectorStore):
+    quantization_support: ClassVar[Mapping[VectorQuantization, RescoreControl]] = {
+        VectorQuantization.INT8: RescoreControl.SELECTABLE
+    }
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.upserts: list[VectorUpsertRequest] = []
+
+    @override
+    async def _upsert(self, request: VectorUpsertRequest) -> None:
+        self.upserts.append(request)
+        await super()._upsert(request)
 
 
 async def test_a_shorter_index_is_searched_with_a_query_vector_of_its_size(tmp_path):
@@ -83,3 +104,45 @@ async def test_an_undocumented_size_is_refused_before_the_build(tmp_path):
     assert "documents no shorter size" in refused.json()["detail"]
     assert await harness.vector_store.list_collections() == ()
     assert catalog["embedding_dimensions"][0]["sizes"] == [256, 512, 1024]
+
+
+async def test_a_format_the_store_can_not_hold_is_refused_and_the_old_index_stays(tmp_path):
+    write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
+    client, harness = make_client(tmp_path)
+    with client:
+        client.post(f"/knowledge-bases/{DEMO_KNOWLEDGE_BASE_ID}/ingest")
+        before = await harness.vector_store.list_collections()
+        refused = client.post(
+            f"/knowledge-bases/{DEMO_KNOWLEDGE_BASE_ID}/indexes",
+            json={
+                "chunking": {"chunker": "sentence"},
+                "options": {"quantization": "binary"},
+                "replace_default": True,
+            },
+        )
+
+    assert refused.status_code == 422
+    assert "can not store binary vectors" in refused.json()["detail"]
+    assert await harness.vector_store.list_collections() == before
+    assert harness.vector_store.chunks_in(before[0])
+
+
+async def test_a_copied_collection_keeps_its_format(tmp_path):
+    write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
+    harness = build_harness(tmp_path, vector_store=QuantizingVectorStore())
+    await harness.pipeline().ingest(
+        IngestionRequest(
+            knowledge_base_id=DEMO_KNOWLEDGE_BASE_ID,
+            options=IndexOptions(quantization=VectorQuantization.INT8),
+        )
+    )
+    (collection,) = await harness.vector_store.list_collections()
+
+    await harness.vector_store.copy_collection(
+        CollectionCopyRequest(source=collection, target="copy", index_id="copy")
+    )
+
+    assert {request.quantization for request in harness.vector_store.upserts} == {
+        VectorQuantization.INT8
+    }
+    assert harness.vector_store.upserts[-1].collection == "copy"

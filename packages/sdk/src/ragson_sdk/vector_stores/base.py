@@ -1,6 +1,6 @@
 import math
 from abc import abstractmethod
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from contextlib import suppress
 from typing import ClassVar, final
 
@@ -9,8 +9,14 @@ from ragson_sdk.chunks.schemas import Chunk, RetrievedChunk
 from ragson_sdk.core.managed_client import ManagedClient
 from ragson_sdk.core.ranking import ranked_by_relevance, unit_interval
 from ragson_sdk.embeddings.schemas import EmbeddingVector
+from ragson_sdk.ingestion.index_options import VectorQuantization
 from ragson_sdk.tracing.schemas import ObservationUpdate, SpanRequest
-from ragson_sdk.vector_stores.errors import CollectionNotFoundError, VectorStoreOperationError
+from ragson_sdk.vector_stores.errors import (
+    CollectionNotFoundError,
+    QuantizationUnsupportedError,
+    VectorStoreOperationError,
+)
+from ragson_sdk.vector_stores.quantization import RescoreControl
 from ragson_sdk.vector_stores.schemas import (
     ChunkDeletionRequest,
     ChunkFetchRequest,
@@ -29,7 +35,17 @@ from ragson_sdk.vector_stores.schemas import (
 class VectorStore(ManagedClient):
     family: ClassVar[str] = "vector_store"
     name: ClassVar[VectorStoreName]
+    quantization_support: ClassVar[Mapping[VectorQuantization, RescoreControl]] = {}
     operation_error = VectorStoreOperationError
+
+    @final
+    def ensure_supports(self, quantization: VectorQuantization) -> None:
+        """Makes no call, so the ingestion runs it before it deletes or pays for anything."""
+        is_supported = (
+            quantization is VectorQuantization.NONE or quantization in self.quantization_support
+        )
+        if not is_supported:
+            raise QuantizationUnsupportedError(store=self.name, quantization=quantization)
 
     @final
     def ensure_accepts(self, chunks: Sequence[Chunk]) -> None:
@@ -42,6 +58,7 @@ class VectorStore(ManagedClient):
 
     @final
     async def upsert(self, request: VectorUpsertRequest) -> None:
+        self.ensure_supports(request.quantization)
         self.ensure_accepts(request.chunks)
         span = SpanRequest(
             name=self.span_name("upsert"),
@@ -50,6 +67,7 @@ class VectorStore(ManagedClient):
                 "collection": request.collection,
                 "chunks": len(request.chunks),
                 "writes_manifest": request.manifest is not None,
+                "quantization": request.quantization,
             },
         )
         with (
@@ -66,6 +84,8 @@ class VectorStore(ManagedClient):
                 "component": self.name,
                 "collection": request.collection,
                 "top_k": request.top_k,
+                "quantization": request.quantization,
+                "rescore": request.rescore,
             },
         )
         with self._tracing.span(span) as observation:
@@ -156,6 +176,7 @@ class VectorStore(ManagedClient):
                     chunks=tuple(stored.chunk for stored in stored_vectors),
                     vectors=tuple(stored.vector for stored in stored_vectors),
                     manifest=_manifest_for_index(manifest, request.index_id),
+                    quantization=manifest.options.quantization,
                 )
             )
             observation.update(ObservationUpdate(metadata={"copied": len(stored_vectors)}))

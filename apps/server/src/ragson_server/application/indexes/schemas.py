@@ -8,7 +8,8 @@ from pydantic import BaseModel, Field
 from ragson_sdk.chunking.schemas import ChunkerName, ChunkingConfig
 from ragson_sdk.core.progress import ProgressUpdate
 from ragson_sdk.core.schemas import FrozenModel
-from ragson_sdk.ingestion.index_options import IndexOptions
+from ragson_sdk.ingestion.index_options import IndexOptions, VectorQuantization
+from ragson_sdk.vector_stores.quantization import RescoreControl
 from ragson_server.application.providers.role_schemas import ProviderSelection
 from ragson_server.infrastructure.app_database.base import AppDatabaseOpener
 from ragson_server.infrastructure.catalogs.schemas import InfrastructureType
@@ -90,8 +91,21 @@ class EmbeddingDimensionChoices(FrozenModel):
     documentation_url: str
 
 
+class VectorFormatChoice(FrozenModel):
+    quantization: VectorQuantization
+    # None when the store can not hold the format.
+    rescore: RescoreControl | None
+    note: str | None
+
+
+class StoreVectorFormats(FrozenModel):
+    store_type: InfrastructureType
+    formats: tuple[VectorFormatChoice, ...]
+
+
 class IndexOptionCatalog(FrozenModel):
     embedding_dimensions: tuple[EmbeddingDimensionChoices, ...]
+    vector_formats: tuple[StoreVectorFormats, ...]
 
 
 class IndexBuildSubmission(BaseModel):

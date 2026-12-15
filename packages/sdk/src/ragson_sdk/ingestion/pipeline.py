@@ -266,7 +266,12 @@ class _ChunkWriter:
             )
         self.expected_dimensions = dimensions
         await self._vector_store.upsert(
-            VectorUpsertRequest(collection=self.collection, chunks=chunks, vectors=vectors)
+            VectorUpsertRequest(
+                collection=self.collection,
+                chunks=chunks,
+                vectors=vectors,
+                quantization=self._options.quantization,
+            )
         )
         await self._lexical_store.upsert(
             LexicalUpsertRequest(
@@ -335,8 +340,9 @@ class IngestionPipeline:
     def vector_store_connection_id(self) -> str:
         return self._vector_store_connection_id
 
-    def ensure_can_embed(self, chunking: ChunkingConfig) -> None:
-        """Runs before anything is deleted, so a refused model leaves the old index in place."""
+    def ensure_can_build(self, chunking: ChunkingConfig, options: IndexOptions) -> None:
+        """Runs before anything is deleted, so a refused build leaves the old index in place."""
+        self._vector_store.ensure_supports(options.quantization)
         is_late = chunking.chunk_context is ChunkContextMode.LATE
         if is_late and not self._embedding_model.supports_late_chunking:
             raise LateChunkingUnsupportedError(model_name=self.embedding_model_name)
@@ -460,7 +466,7 @@ class IngestionPipeline:
         )
         resolved_chunking = self._resolved_chunking(request, existing)
         resolved_options = _resolved_options(request, existing)
-        self.ensure_can_embed(resolved_chunking)
+        self.ensure_can_build(resolved_chunking, resolved_options)
         logger.info(
             "ingestion_started",
             knowledge_base_id=request.knowledge_base_id,
@@ -1005,6 +1011,7 @@ class IngestionPipeline:
                         "source_fingerprint_expires_at": None,
                     }
                 ),
+                quantization=manifest.options.quantization,
             )
         )
 
@@ -1056,5 +1063,6 @@ class IngestionPipeline:
                     source_fingerprint=fingerprint.digest,
                     source_fingerprint_expires_at=fingerprint.expires_at,
                 ),
+                quantization=report.options.quantization,
             )
         )
