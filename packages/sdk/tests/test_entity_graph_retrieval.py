@@ -259,3 +259,44 @@ async def test_searches_at_the_same_time_load_a_graph_once() -> None:
 
     await cache.graph("g", version="2", load=load)
     assert len(loads) == 2
+
+
+async def test_a_knowledge_base_without_a_kept_fact_keeps_its_vector_passages() -> None:
+    vector_store, graph_store = await _stores()
+    other_names = NAMER.entity_graph_for("other")
+    answer = _chunk("other.md", QUESTION).model_copy(update={"knowledge_base_id": "other"})
+    await vector_store.upsert(
+        VectorUpsertRequest(
+            collection=NAMER.collection_for("other"),
+            chunks=(answer,),
+            vectors=(deterministic_vector(answer.text),),
+            manifest=MANIFEST,
+        )
+    )
+    unrelated = cleaned_extraction(
+        extraction_source_of(answer).chunk_key, entities=(), facts=[["Zz", "qq", "Xx"]]
+    )
+    await EntityGraphBuilder(
+        embedding_model=FakeEmbeddingModel(), vector_store=vector_store, graph_store=graph_store
+    ).build(
+        EntityGraphBuildRequest(
+            knowledge_base_id="other",
+            index_id="default",
+            names=other_names,
+            index_manifest=MANIFEST,
+            chunks=(answer,),
+            extractions={unrelated.chunk_key: unrelated},
+        ),
+        before_replace=_nothing,
+    )
+
+    result = await EntityGraphRetriever(
+        embedding_model=FakeEmbeddingModel(),
+        vector_store=vector_store,
+        graph_store=graph_store,
+        graph_cache=EntityGraphCache(),
+        collection_namer=NAMER,
+        fact_filter=FactFilter(language_model=ScriptedLanguageModel(["[1]"])),
+    ).retrieve(RetrievalRequest(query=QUESTION, knowledge_base_ids=("kb", "other"), top_k=3))
+
+    assert {chunk.knowledge_base_id for chunk in result.chunks} == {"kb", "other"}

@@ -15,6 +15,14 @@ class EntityGraphBuildInProgressError(EntityGraphManagementError):
         )
 
 
+class IndexChangingError(EntityGraphManagementError):
+    def __init__(self, *, knowledge_base_id: str) -> None:
+        self.knowledge_base_id = knowledge_base_id
+        super().__init__(
+            f"an index of {knowledge_base_id} is changing; try again when the change ends"
+        )
+
+
 class EntityGraphNotReadyError(EntityGraphManagementError):
     def __init__(self, *, index_id: str, problem: str, contender_name: str | None) -> None:
         self.index_id = index_id

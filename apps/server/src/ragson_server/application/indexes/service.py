@@ -624,9 +624,11 @@ async def delete_index(
     build_in_target = build is not None and build.vector_store_connection_id == target.connection_id
     if build_in_target and registry.is_building(knowledge_base_id, embedding_model, index_id):
         raise IndexBuildInProgressError(knowledge_base_id=knowledge_base_id, index_id=index_id)
-    entity_graphs.ensure_not_building(knowledge_base_id)
     collection = collection_name_for(knowledge_base_id, embedding_model, index_id)
-    with registry.reserved(knowledge_base_id, embedding_model, index_id):
+    with (
+        entity_graphs.index_change(knowledge_base_id),
+        registry.reserved(knowledge_base_id, embedding_model, index_id),
+    ):
         has_collection = await target.store.describe_collection(collection) is not None
         if not has_collection and not build_in_target:
             raise UnknownIndexError(knowledge_base_id=knowledge_base_id, index_id=index_id)
@@ -668,7 +670,6 @@ async def make_default_index(
     async with ingest_lock_for(knowledge_base_id):
         if registry.is_building_any(knowledge_base_id):
             raise IndexBuildInProgressError(knowledge_base_id=knowledge_base_id, index_id=index_id)
-        entity_graphs.ensure_not_building(knowledge_base_id)
         if index_id == DEFAULT_INDEX_ID:
             await _ensure_default_index_of_model(
                 knowledge_base_id,
@@ -682,16 +683,17 @@ async def make_default_index(
             )
         else:
             # A cancel between the copies would leave the vector index and its lexical copy apart.
-            await finish_before_cancel(
-                _swap_default_index(
-                    knowledge_base_id,
-                    index_id,
-                    target,
-                    lexical_store,
-                    embedding_model,
-                    entity_graphs,
+            with entity_graphs.index_change(knowledge_base_id):
+                await finish_before_cancel(
+                    _swap_default_index(
+                        knowledge_base_id,
+                        index_id,
+                        target,
+                        lexical_store,
+                        embedding_model,
+                        entity_graphs,
+                    )
                 )
-            )
         await defaults.record(knowledge_base_id, target.connection_id, embedding_model)
     registry.forget(knowledge_base_id, embedding_model, index_id)
     logger.info(

@@ -1,3 +1,4 @@
+import asyncio
 import time
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -12,6 +13,7 @@ from ragson_sdk.ingestion.schemas import IngestionRequest
 from ragson_sdk.testing.language_models import ScriptedLanguageModel
 from ragson_server.application.entity_graphs.registry import (
     RESERVATION_LIFETIME,
+    EntityGraphBuild,
     EntityGraphRegistry,
 )
 from ragson_server.application.entity_graphs.schemas import IndexLocation
@@ -165,6 +167,39 @@ def test_two_agents_never_get_the_same_chunk_and_a_lost_agent_frees_its_chunks()
     assert registry.reserved_keys("graph") == frozenset()
 
     registry.release("graph", batch_id)
+
+
+def test_no_build_starts_while_an_index_changes_and_a_running_build_is_never_forgotten() -> None:
+    registry = EntityGraphRegistry()
+    with registry.index_change("kb"):
+        assert registry.is_index_changing("kb")
+        assert not registry.is_index_changing("other")
+    assert not registry.is_index_changing("kb")
+
+    async def running_build_survives_forget() -> bool:
+        release = asyncio.Event()
+
+        async def work() -> None:
+            await release.wait()
+
+        registry.track(EntityGraphBuild(graph_id="g", knowledge_base_id="kb"), work())
+        registry.forget("g")
+        is_still_building = registry.is_building_any("kb")
+        release.set()
+        await registry.wait_for_running(1)
+        return is_still_building
+
+    assert run_to_completion(running_build_survives_forget())
+
+
+def test_a_refused_build_leaves_no_record(api: Api) -> None:
+    registry = api.client.app.state.entity_graphs  # pyright: ignore
+    with registry.index_change(DEMO_KNOWLEDGE_BASE_ID):
+        refused = api.client.post(GRAPH_PATH, json={"extractor": "model"})
+
+    assert refused.status_code == 409
+    assert "is changing" in refused.json()["detail"]
+    assert api.index_status() == "not_built"
 
 
 def test_a_second_batch_skips_the_reserved_chunks(api: Api) -> None:

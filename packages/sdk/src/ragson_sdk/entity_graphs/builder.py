@@ -10,6 +10,7 @@ from ragson_sdk.core.batching import batched
 from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.cancellation import finish_before_cancel
 from ragson_sdk.core.fan_out import MAXIMUM_FAN_OUT_CALLS, fan_out
+from ragson_sdk.core.logging import get_logger
 from ragson_sdk.core.progress import ProgressListener, ProgressUpdate, ignore_progress
 from ragson_sdk.core.schemas import FrozenModel
 from ragson_sdk.embeddings.base import EmbeddingModel
@@ -32,6 +33,8 @@ from ragson_sdk.vector_stores.schemas import (
     VectorUpsertRequest,
 )
 
+logger = get_logger(__name__)
+
 ENTITY_GRAPH_STEP_EMBEDDING = "embedding_facts"
 ENTITY_GRAPH_STEP_CONNECTING = "connecting_names"
 ENTITY_GRAPH_STEP_WRITING = "writing_graph"
@@ -39,6 +42,8 @@ TEXTS_PER_BATCH = 256
 MINIMUM_SIMILARITY = 0.8
 # More neighbors than this means a name that says little, such as a year.
 MAXIMUM_SIMILAR_ENTITIES = 20
+VISIBILITY_CHECKS = 30
+VISIBILITY_CHECK_INTERVAL_SECONDS = 1.0
 # A fact or a name is no document, so every record carries the same path.
 RECORD_CONCEPT_PATH = "entity_graph"
 
@@ -172,15 +177,17 @@ class EntityGraphBuilder:
         before_replace: Callable[[], Awaitable[None]],
     ) -> None:
         await before_replace()
-        await self._replace_collection(
-            request.names.facts_collection, fact_records, fact_vectors, request
-        )
+        # The manifest of the facts is the version that a search caches the graph under, so the
+        # graph goes first: the new version must never name the old graph.
         await self._graph_store.replace_entity_graph(
             EntityGraphWriteRequest(
                 knowledge_base_id=request.knowledge_base_id,
                 graph_id=request.names.graph_id,
                 graph=graph,
             )
+        )
+        await self._replace_collection(
+            request.names.facts_collection, fact_records, fact_vectors, request
         )
 
     async def _replace_collection(
@@ -206,6 +213,16 @@ class EntityGraphBuilder:
                     manifest=manifest if end >= len(records) else None,
                 )
             )
+        await self._wait_until_visible(collection, len(records))
+
+    async def _wait_until_visible(self, collection: str, record_count: int) -> None:
+        """Some stores, such as Pinecone, show a new record only some seconds after its write."""
+        for _ in range(VISIBILITY_CHECKS):
+            described = await self._vector_store.describe_collection(collection)
+            if described is not None and described.chunk_count >= record_count:
+                return
+            await asyncio.sleep(VISIBILITY_CHECK_INTERVAL_SECONDS)
+        logger.warning("entity_graph_records_not_visible", collection=collection)
 
     async def _similar_entities(
         self,

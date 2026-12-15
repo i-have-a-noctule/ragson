@@ -1,5 +1,6 @@
 import asyncio
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Iterator, Sequence
+from contextlib import contextmanager
 from functools import partial
 
 from ragson_sdk.chunks.schemas import Chunk
@@ -30,6 +31,7 @@ from ragson_server.application.entity_graphs.errors import (
     EntityExtractionIncompleteError,
     EntityGraphBuildInProgressError,
     EntityGraphStoreMissingError,
+    IndexChangingError,
 )
 from ragson_server.application.entity_graphs.extractions import AppDatabaseExtractionCache
 from ragson_server.application.entity_graphs.registry import (
@@ -140,10 +142,11 @@ class EntityGraphs:
             )
         embedding_model = await models.embedding_model_of(manifest)
         language_model = await models.extraction_language_model() if extracts_with_model else None
+        # A refused build must leave no record, so the check runs before the record and after it.
+        self._ensure_can_start(index.knowledge_base_id)
         await self._mark_started(index)
         # No await from here to the track call, or two requests start the same build.
-        if self._registry.is_building_any(index.knowledge_base_id):
-            raise EntityGraphBuildInProgressError(knowledge_base_id=index.knowledge_base_id)
+        self._ensure_can_start(index.knowledge_base_id)
         build = EntityGraphBuild(
             graph_id=index.names.graph_id, knowledge_base_id=index.knowledge_base_id
         )
@@ -169,6 +172,8 @@ class EntityGraphs:
 
     async def reserve_batch(self, index: IndexLocation, size: int) -> EntityGraphBatch:
         self._required_graph_store()
+        # A model build extracts the same free chunks, so a batch would be paid for twice.
+        self.ensure_not_building(index.knowledge_base_id)
         sources = await self._sources(index, await self._ready_manifest(index))
         graph_id = index.names.graph_id
         async with self._registry.batch_lock(graph_id):
@@ -230,6 +235,18 @@ class EntityGraphs:
         """Deletes the graph. The saved extractions stay, so a new build is free."""
         self.ensure_not_building(index.knowledge_base_id)
         await self._delete_graph(index)
+
+    def _ensure_can_start(self, knowledge_base_id: str) -> None:
+        self.ensure_not_building(knowledge_base_id)
+        if self._registry.is_index_changing(knowledge_base_id):
+            raise IndexChangingError(knowledge_base_id=knowledge_base_id)
+
+    @contextmanager
+    def index_change(self, knowledge_base_id: str) -> Iterator[None]:
+        """Refuses the change while a graph builds, and a graph build during the change."""
+        self.ensure_not_building(knowledge_base_id)
+        with self._registry.index_change(knowledge_base_id):
+            yield
 
     def is_building(self, knowledge_base_id: str) -> bool:
         return self._registry.is_building_any(knowledge_base_id)
@@ -417,6 +434,14 @@ class EntityGraphs:
             return
         self._registry.forget(target.names.graph_id)
         await self._save_record(self._started_record(target))
+        await self._graph_store.copy_entity_graph(
+            EntityGraphCopyRequest(
+                knowledge_base_id=target.knowledge_base_id,
+                source_graph_id=source.names.graph_id,
+                target_graph_id=target.names.graph_id,
+            )
+        )
+        # The facts go last, as in a build: their manifest is the version that a search caches.
         for source_collection, target_collection in (
             (source.names.names_collection, target.names.names_collection),
             (source.names.facts_collection, target.names.facts_collection),
@@ -426,13 +451,6 @@ class EntityGraphs:
                     source=source_collection, target=target_collection, index_id=target.index_id
                 )
             )
-        await self._graph_store.copy_entity_graph(
-            EntityGraphCopyRequest(
-                knowledge_base_id=target.knowledge_base_id,
-                source_graph_id=source.names.graph_id,
-                target_graph_id=target.names.graph_id,
-            )
-        )
         await self._save_record(
             record.model_copy(
                 update={"graph_id": target.names.graph_id, "index_id": target.index_id}

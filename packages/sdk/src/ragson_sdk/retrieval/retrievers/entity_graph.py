@@ -119,13 +119,16 @@ class EntityGraphRetriever(Retriever):
             return Ranking(candidates=dense, details=details, usage=usage)
         candidates: list[RetrievedChunk] = []
         best_fact_score = max(fact.score for fact in kept)
+        best_dense_score = max((chunk.score for chunk in dense), default=0.0)
         entities = edges = 0
         for knowledge_base_id in request.knowledge_base_ids:
             graph = await self._graph(knowledge_base_id, request.index_id)
             entities += graph.entities
             edges += graph.edges
             facts = [fact for fact in kept if fact.knowledge_base_id == knowledge_base_id]
+            dense_here = [chunk for chunk in dense if chunk.knowledge_base_id == knowledge_base_id]
             if not facts:
+                candidates.extend(_relative_to_best(dense_here, best_dense_score))
                 continue
             candidates.extend(
                 await self._walked_passages(
@@ -133,7 +136,7 @@ class EntityGraphRetriever(Retriever):
                     knowledge_base_id,
                     graph,
                     facts,
-                    [chunk for chunk in dense if chunk.knowledge_base_id == knowledge_base_id],
+                    dense_here,
                     # Each graph ranks alone, so its best fact places it among the others.
                     scale=max(fact.score for fact in facts) / best_fact_score,
                 )
@@ -353,6 +356,17 @@ def _seed_entities(
             weight_by_entity[entity] += fact.score / passage_count
     ordered = sorted(weight_by_entity.items(), key=lambda weighted: (-weighted[1], weighted[0]))
     return ordered[:MAXIMUM_SEED_ENTITIES]
+
+
+def _relative_to_best(chunks: Sequence[RetrievedChunk], best_score: float) -> list[RetrievedChunk]:
+    """The vector passages of a knowledge base with no kept fact, beside the walks of the others:
+    a walk gives its best passage 1, so the best vector match gets 1 too."""
+    if best_score <= 0:
+        return []
+    return [
+        chunk.model_copy(update={"score": unit_interval(chunk.score / best_score)})
+        for chunk in chunks
+    ]
 
 
 def _scaled_dense(dense: Sequence[RetrievedChunk]) -> list[tuple[RetrievedChunk, float]]:

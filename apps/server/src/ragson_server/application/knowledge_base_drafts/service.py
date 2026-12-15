@@ -373,14 +373,15 @@ class KnowledgeBaseDraftService:
         self._ensure_not_busy(knowledge_base_id, index_builds, entity_graphs)
         async with reindex_lock, ingest_lock_for(knowledge_base_id):
             self._ensure_not_busy(knowledge_base_id, index_builds, entity_graphs)
-            await self._delete_stored_data(
-                knowledge_base_id,
-                vector_store_targets,
-                graph_store,
-                lexical_store,
-                entity_graphs,
-                testset_service,
-            )
+            with entity_graphs.index_change(knowledge_base_id):
+                await self._delete_stored_data(
+                    knowledge_base_id,
+                    vector_store_targets,
+                    graph_store,
+                    lexical_store,
+                    entity_graphs,
+                    testset_service,
+                )
         index_builds.forget_knowledge_base(knowledge_base_id)
         self._registry.forget(knowledge_base_id)
         forget_knowledge_base_state(knowledge_base_id)

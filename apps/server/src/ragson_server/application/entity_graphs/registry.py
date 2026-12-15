@@ -1,6 +1,7 @@
 import asyncio
-from collections import OrderedDict
-from collections.abc import Callable, Coroutine, Mapping, Sequence
+from collections import Counter, OrderedDict
+from collections.abc import Callable, Coroutine, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from functools import partial
@@ -60,6 +61,7 @@ class EntityGraphRegistry:
         self._states: dict[str, _GraphState] = {}
         self._sources: OrderedDict[str, IndexSources] = OrderedDict()
         self._running_tasks: set[asyncio.Task[None]] = set()
+        self._changing_knowledge_bases: Counter[str] = Counter()
 
     def build_of(self, graph_id: str) -> EntityGraphBuild | None:
         return self._builds.get(graph_id)
@@ -70,6 +72,18 @@ class EntityGraphRegistry:
             for build in self._builds.values()
         )
 
+    @contextmanager
+    def index_change(self, knowledge_base_id: str) -> Iterator[None]:
+        """Keeps new builds out while an index of the knowledge base is deleted or swapped."""
+        self._changing_knowledge_bases[knowledge_base_id] += 1
+        try:
+            yield
+        finally:
+            self._changing_knowledge_bases[knowledge_base_id] -= 1
+
+    def is_index_changing(self, knowledge_base_id: str) -> bool:
+        return self._changing_knowledge_bases[knowledge_base_id] > 0
+
     def track(self, build: EntityGraphBuild, work: Coroutine[object, object, None]) -> None:
         self._builds[build.graph_id] = build
         task = asyncio.get_running_loop().create_task(work)
@@ -77,7 +91,9 @@ class EntityGraphRegistry:
         task.add_done_callback(partial(_finish_task, self._running_tasks, build.graph_id))
 
     def forget(self, graph_id: str) -> None:
-        self._builds.pop(graph_id, None)
+        build = self._builds.get(graph_id)
+        if build is not None and not build.is_running:
+            del self._builds[graph_id]
         self._states.pop(graph_id, None)
         self._sources.pop(graph_id, None)
 

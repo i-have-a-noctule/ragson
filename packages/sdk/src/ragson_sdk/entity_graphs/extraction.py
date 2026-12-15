@@ -104,7 +104,17 @@ class EntityExtractor:
             for group in batched(missing, MAXIMUM_FAN_OUT_CALLS):
                 progress(_progress(done, len(sources_by_key)))
                 raise_if_stop_requested(stop_requested)
-                usages.extend(await fan_out([partial(self._extract, source) for source in group]))
+                # An agent can save some of these chunks while the model reads the others.
+                saved_meanwhile = await self._cache.load([source.chunk_key for source in group])
+                usages.extend(
+                    await fan_out(
+                        [
+                            partial(self._extract, source)
+                            for source in group
+                            if source.chunk_key not in saved_meanwhile
+                        ]
+                    )
+                )
                 done += len(group)
             progress(_progress(done, len(sources_by_key)))
         return summed_usage(usages)
@@ -120,14 +130,14 @@ class EntityExtractor:
                 FactsRequest(source=source, entities=named.entities)
             ),
         )
-        is_readable = entities is not None or facts is not None
-        if is_readable:
+        if facts is not None:
             # Saved as it arrives, so a build that fails later does not pay for it again.
             await self._cache.save(
-                cleaned_extraction(source.chunk_key, entities=entities or (), facts=facts or ()),
+                cleaned_extraction(source.chunk_key, entities=entities or (), facts=facts),
                 extractor=self._language_model.model_name,
             )
         else:
+            # Not saved: a chunk with no facts would count as read, and no later build would try it.
             logger.warning("entity_extraction_unreadable", chunk_key=source.chunk_key)
         return entities_usage.plus(facts_usage)
 

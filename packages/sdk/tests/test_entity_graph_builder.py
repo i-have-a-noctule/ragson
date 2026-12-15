@@ -12,6 +12,7 @@ from ragson_sdk.entity_graphs.errors import EntityGraphEmptyError, EntityGraphSt
 from ragson_sdk.entity_graphs.extraction import extraction_source_of
 from ragson_sdk.entity_graphs.normalization import cleaned_extraction
 from ragson_sdk.entity_graphs.schemas import ChunkExtraction
+from ragson_sdk.graph_stores.schemas import EntityGraphWriteRequest
 from ragson_sdk.testing.embeddings import (
     EMBEDDING_DIMENSIONS,
     FakeEmbeddingModel,
@@ -182,3 +183,31 @@ async def test_an_index_without_facts_has_no_graph_to_build() -> None:
         await _builder(FakeVectorStore(), FakeGraphStore()).build(
             _request(), before_replace=_nothing
         )
+
+
+class RecordingGraphStore(FakeGraphStore):
+    """Notes whether the facts collection had its new version when the graph was written."""
+
+    def __init__(self, vector_store: FakeVectorStore) -> None:
+        super().__init__()
+        self._vector_store = vector_store
+        self.facts_versions_at_write: list[datetime | None] = []
+
+    @override
+    async def _write_entity_graph(self, request: EntityGraphWriteRequest) -> None:
+        manifest = await self._vector_store.read_manifest(NAMES.facts_collection)
+        self.facts_versions_at_write.append(manifest.last_ingested_at if manifest else None)
+        await super()._write_entity_graph(request)
+
+
+async def test_the_new_version_of_the_facts_never_names_the_old_graph() -> None:
+    vector_store = FakeVectorStore()
+    graph_store = RecordingGraphStore(vector_store)
+    builder = _builder(vector_store, graph_store)
+    await builder.build(_request(EXTRACTIONS[0]), before_replace=_nothing)
+    first_version = vector_store.collections[NAMES.facts_collection].manifest
+
+    await builder.build(_request(*EXTRACTIONS), before_replace=_nothing)
+
+    assert first_version is not None
+    assert graph_store.facts_versions_at_write == [None, first_version.last_ingested_at]

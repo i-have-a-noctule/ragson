@@ -71,6 +71,18 @@ async def test_an_unreadable_answer_is_not_saved_and_does_not_stop_the_run() -> 
     assert cache.extractions == {}
 
 
+async def test_a_cut_facts_answer_is_not_saved_so_a_later_build_reads_the_chunk_again() -> None:
+    cache = InMemoryEntityExtractionCache()
+    cut_extractor, _ = _extractor([ENTITIES, '[["IBM", "bought", "Red'], cache)
+    await cut_extractor.extract_missing([SOURCE])
+    assert cache.extractions == {}
+
+    extractor, _ = _extractor([ENTITIES, FACTS], cache)
+    await extractor.extract_missing([SOURCE])
+
+    assert cache.extractions[SOURCE.chunk_key].facts == (("IBM", "bought", "Red Hat"),)
+
+
 async def test_a_chunk_without_a_fact_is_saved_so_it_is_paid_for_once() -> None:
     cache = InMemoryEntityExtractionCache()
     extractor, _ = _extractor(["[]", "[]"], cache)
