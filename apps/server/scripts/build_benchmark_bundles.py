@@ -9,6 +9,7 @@ import argparse
 import ast
 import asyncio
 import csv
+import html
 import json
 import shutil
 import subprocess
@@ -21,7 +22,7 @@ from urllib.parse import unquote, urlparse
 import httpx
 from benchmark_documents import document_paths, front_matter, wikitext_to_markdown
 from huggingface_hub import HfApi, hf_hub_download
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from ragson_sdk.answering.contract import REFUSAL_SENTENCE
 from ragson_sdk.authoring.slugs import slugify
@@ -76,6 +77,11 @@ class MultihopArticle(BaseModel):
     category: str
     url: str
     body: str
+
+    @field_validator("title")
+    @classmethod
+    def _without_html_entities(cls, title: str) -> str:
+        return html.unescape(title)
 
 
 class MultihopEvidence(BaseModel):
