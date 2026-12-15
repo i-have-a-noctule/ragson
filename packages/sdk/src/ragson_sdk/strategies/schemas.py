@@ -54,9 +54,13 @@ from ragson_sdk.query_enrichment.schemas import (
     QueryEnrichmentConfig,
 )
 from ragson_sdk.retrieval.schemas import (
+    DEFAULT_DAMPING,
     DEFAULT_GRAPH_MAX_HOPS,
     DEFAULT_GRAPH_NEIGHBOR_SCORE_DECAY,
     DEFAULT_GRAPH_SEED_CHUNK_COUNT,
+    DEFAULT_LINKED_FACT_COUNT,
+    DEFAULT_PASSAGE_SEED_WEIGHT,
+    EntityGraphRetrievalConfig,
     GraphRetrievalConfig,
 )
 from ragson_sdk.selection.schemas import MinimumScoreConfig, SelectionResult
@@ -69,6 +73,7 @@ StrategyName = Literal[
     "hybrid_bm25_rerank",
     "evidence_judge",
     "knowledge_graph",
+    "entity_graph",
     "agentic",
 ]
 
@@ -682,6 +687,61 @@ class KnowledgeGraphParameters(RankedRetrievalParameters):
         )
 
 
+class EntityGraphParameters(RankedRetrievalParameters):
+    linked_fact_count: int = Field(
+        default=DEFAULT_LINKED_FACT_COUNT,
+        ge=1,
+        le=20,
+        title="Linked facts",
+        description=(
+            "How many facts nearest to the question can start the walk through the graph. More "
+            "facts reach more documents and bring more noise."
+        ),
+        json_schema_extra=parameter_guidance(recommended_range="5", sources=(HIPPORAG_SOURCE,)),
+    )
+    fact_filter: bool = Field(
+        default=True,
+        title="Fact filter",
+        description=(
+            "A model reads the linked facts and drops the ones that do not help, before the walk. "
+            "It costs one call for each search. When no fact stays, the passages come from the "
+            "vector search."
+        ),
+        json_schema_extra=parameter_guidance(recommended_range="on", sources=(HIPPORAG_SOURCE,)),
+    )
+    damping: float = Field(
+        default=DEFAULT_DAMPING,
+        ge=0.05,
+        le=0.95,
+        title="Damping",
+        description=(
+            "The chance that the walk follows one more edge. A low value stays near the facts of "
+            "the question, and a high value reaches documents that are further away."
+        ),
+        json_schema_extra=parameter_guidance(recommended_range="0.5", sources=(HIPPORAG_SOURCE,)),
+    )
+    passage_seed_weight: float = Field(
+        default=DEFAULT_PASSAGE_SEED_WEIGHT,
+        ge=0,
+        le=1,
+        title="Passage weight",
+        description=(
+            "How much the passages of the vector search start the walk beside the facts. At 0 "
+            "only the facts start it."
+        ),
+        json_schema_extra=parameter_guidance(recommended_range="0.05", sources=(HIPPORAG_SOURCE,)),
+    )
+
+    @property
+    def graph_config(self) -> EntityGraphRetrievalConfig:
+        return EntityGraphRetrievalConfig(
+            linked_fact_count=self.linked_fact_count,
+            damping=self.damping,
+            passage_seed_weight=self.passage_seed_weight,
+            rescores_quantized=self.rescore_quantized,
+        )
+
+
 class AgenticParameters(AnsweringParameters, HybridSearchParameters):
     agent_turn_temperature: float = Field(
         default=DEFAULT_AGENT_TURN_TEMPERATURE,
@@ -794,6 +854,7 @@ STRATEGY_PARAMETER_MODELS: Mapping[StrategyName, type[StrategyParameters]] = {
     "hybrid_bm25_rerank": HybridBM25RerankParameters,
     "evidence_judge": EvidenceJudgeParameters,
     "knowledge_graph": KnowledgeGraphParameters,
+    "entity_graph": EntityGraphParameters,
     "agentic": AgenticParameters,
 }
 

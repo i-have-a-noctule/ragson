@@ -98,7 +98,7 @@ Every contender is a pipeline built from these stages. Ragson runs all contender
 
 | Comparison | Example |
 |---|---|
-| **Architectures** | Simple vector search, hybrid BM25, hybrid with rerank, evidence judge, knowledge graph, agentic |
+| **Architectures** | Simple vector search, hybrid BM25, hybrid with rerank, evidence judge, knowledge graph, entity graph, agentic |
 | **Query enrichment** | Routing to root folders, rewriting, decomposition, expansion, hypothetical answer: each one on or off |
 | **Settings** | Chunking and index (parent passages, contextual retrieval, late chunking), passage diversity, number of candidates, `top_k`, minimum similarity score, answer prompt |
 | **Models** | Embedding model, reranker, answer model, per contender |

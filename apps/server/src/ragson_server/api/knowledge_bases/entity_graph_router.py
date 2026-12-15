@@ -18,7 +18,7 @@ from ragson_server.application.entity_graphs.schemas import (
     EntityGraphModels,
     ExtractionReceipt,
     ExtractionSubmission,
-    IndexReference,
+    IndexLocation,
 )
 from ragson_server.application.entity_graphs.service import EntityGraphs
 from ragson_server.application.indexes.stores import VectorStoreTarget
@@ -50,19 +50,19 @@ def requested_index(
     role_model: str = Depends(role_embedding_model),
     target: VectorStoreTarget = Depends(requested_vector_store_target),
     settings: Settings = Depends(get_settings),
-) -> IndexReference:
+) -> IndexLocation:
     ensure_known_knowledge_base_or_404(knowledge_base_id, settings)
-    return IndexReference(
+    return IndexLocation.in_target(
+        target,
         knowledge_base_id=knowledge_base_id,
         index_id=index_id,
         embedding_model=embedding_model or role_model,
-        target=target,
     )
 
 
 @router.get("", response_model=EntityGraphInfo)
 async def get_entity_graph(
-    index: IndexReference = Depends(requested_index),
+    index: IndexLocation = Depends(requested_index),
     entity_graphs: EntityGraphs = Depends(get_entity_graphs),
 ) -> EntityGraphInfo:
     with entity_graph_errors_to_http():
@@ -72,7 +72,7 @@ async def get_entity_graph(
 @router.post("", status_code=status.HTTP_202_ACCEPTED, response_model=EntityGraphInfo)
 async def build_entity_graph(
     body: EntityGraphBuildRequestBody,
-    index: IndexReference = Depends(requested_index),
+    index: IndexLocation = Depends(requested_index),
     entity_graphs: EntityGraphs = Depends(get_entity_graphs),
     models: EntityGraphModels = Depends(get_entity_graph_models),
     leases: ClientLeases = Depends(get_client_leases),
@@ -86,7 +86,7 @@ async def build_entity_graph(
 @router.post("/batches", response_model=EntityGraphBatch)
 async def reserve_entity_graph_batch(
     body: EntityGraphBatchRequest,
-    index: IndexReference = Depends(requested_index),
+    index: IndexLocation = Depends(requested_index),
     entity_graphs: EntityGraphs = Depends(get_entity_graphs),
 ) -> EntityGraphBatch:
     with entity_graph_errors_to_http():
@@ -96,7 +96,7 @@ async def reserve_entity_graph_batch(
 @router.post("/extractions", response_model=ExtractionReceipt)
 async def save_entity_extractions(
     body: ExtractionSubmission,
-    index: IndexReference = Depends(requested_index),
+    index: IndexLocation = Depends(requested_index),
     entity_graphs: EntityGraphs = Depends(get_entity_graphs),
 ) -> ExtractionReceipt:
     with entity_graph_errors_to_http():
@@ -105,7 +105,7 @@ async def save_entity_extractions(
 
 @router.delete("", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_entity_graph(
-    index: IndexReference = Depends(requested_index),
+    index: IndexLocation = Depends(requested_index),
     entity_graphs: EntityGraphs = Depends(get_entity_graphs),
 ) -> Response:
     with entity_graph_errors_to_http():

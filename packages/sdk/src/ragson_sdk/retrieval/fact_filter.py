@@ -11,6 +11,8 @@ from ragson_sdk.tracing.base import TracingRuntime
 from ragson_sdk.tracing.schemas import SpanRequest
 
 MAXIMUM_KEPT_FACTS = 4
+# The same facts must stay for the same question, so contenders differ by their settings.
+FACT_FILTER_TEMPERATURE = 0.1
 
 FACT_FILTER_INSTRUCTION = f"""You choose the facts that help to answer a question. A search found \
 the facts by similarity, so some of them are about another subject.
@@ -73,7 +75,7 @@ class FactFilter(ModelBackedComponent):
         span = SpanRequest(name=self.span_name("filter"), metadata={"facts": len(request.facts)})
         with self._tracing.span(span):
             completion = await self._language_model.complete(
-                self._prompt.completion_request(request)
+                self._prompt.completion_request(request, temperature=FACT_FILTER_TEMPERATURE)
             )
             return FactFilterResult(
                 kept_positions=_kept_positions(completion.content, len(request.facts)),

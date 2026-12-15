@@ -6,7 +6,13 @@ from pydantic import Field, JsonValue
 from ragson_cli.mcp.schemas.common import ApiReadModel, ProviderSelection, ToolOutput
 
 StrategyName = Literal[
-    "simple", "hybrid_bm25", "hybrid_bm25_rerank", "evidence_judge", "knowledge_graph", "agentic"
+    "simple",
+    "hybrid_bm25",
+    "hybrid_bm25_rerank",
+    "evidence_judge",
+    "knowledge_graph",
+    "entity_graph",
+    "agentic",
 ]
 TieBreak = Literal["latency", "cost"]
 CONTENDER_ID_PATTERN = r"^[A-Za-z0-9_-]+$"

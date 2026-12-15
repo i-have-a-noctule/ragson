@@ -28,6 +28,7 @@ EXPAND_PROMPT_MARKER = "You add related search terms"
 HYPOTHETICAL_ANSWER_PROMPT_MARKER = "You write, for each numbered search query"
 ENTITIES_PROMPT_MARKER = "You list the named entities of one passage"
 FACTS_PROMPT_MARKER = "You write the facts of one passage"
+FACT_FILTER_PROMPT_MARKER = "You choose the facts that help"
 PASSAGE_TITLE_PATTERN = re.compile(r"^<passage>\nTitle: (.+)$", re.MULTILINE)
 FAKE_FACT_OBJECT = "the knowledge base"
 NUMBERED_QUERY_PATTERN = re.compile(r"^\d+\. ", re.MULTILINE)
@@ -87,6 +88,8 @@ def _extraction_output(prompt_content: str) -> str | None:
         return json.dumps(titles)
     if FACTS_PROMPT_MARKER in prompt_content:
         return json.dumps([[title, "belongs to", FAKE_FACT_OBJECT] for title in titles])
+    if FACT_FILTER_PROMPT_MARKER in prompt_content:
+        return json.dumps([1])
     return None
 
 

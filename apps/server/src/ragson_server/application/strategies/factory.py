@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from ragson_sdk.entity_graphs.graph_cache import EntityGraphCache
 from ragson_sdk.knowledge.base import KnowledgeBaseLoader
 from ragson_sdk.knowledge.concept_lookup import ConceptLookup
 from ragson_sdk.strategies.base import RAGStrategy
@@ -37,6 +38,7 @@ class StrategyFactory:
             vocabularies=KnowledgeBaseVocabularies(
                 loader=knowledge_base_loader, knowledge_bases_directory=knowledge_bases_directory
             ),
+            entity_graph_cache=EntityGraphCache(),
             tracing=tracing,
         )
 

@@ -4,14 +4,17 @@ from ragson_sdk.answering.base import AnswerGenerator
 from ragson_sdk.answering.factory import build_answer_generator
 from ragson_sdk.chunking.schemas import matches_per_passage
 from ragson_sdk.chunks.schemas import KnowledgeBaseVocabulary
+from ragson_sdk.entity_graphs.graph_cache import EntityGraphCache
 from ragson_sdk.fusion.base import RankFusion
 from ragson_sdk.fusion.factory import build_rank_fusion
 from ragson_sdk.fusion.schemas import RankFusionConfig
 from ragson_sdk.knowledge.concept_lookup import ConceptLookup
 from ragson_sdk.query_enrichment.chain import QueryEnrichmentChain
 from ragson_sdk.retrieval.base import Retriever
+from ragson_sdk.retrieval.fact_filter import FactFilter
 from ragson_sdk.retrieval.retrievers.bm25 import BM25Retriever
 from ragson_sdk.retrieval.retrievers.enriched import EnrichedRetriever
+from ragson_sdk.retrieval.retrievers.entity_graph import EntityGraphRetriever
 from ragson_sdk.retrieval.retrievers.graph import GraphRetriever
 from ragson_sdk.retrieval.retrievers.hybrid import HybridRetriever
 from ragson_sdk.retrieval.retrievers.vector import VectorRetriever
@@ -23,6 +26,7 @@ from ragson_sdk.selection.selectors.minimum_score import MinimumScoreContextSele
 from ragson_sdk.strategies.errors import StrategyUnavailableError
 from ragson_sdk.strategies.schemas import (
     ContextDeliveryName,
+    EntityGraphParameters,
     HybridSearchParameters,
     KnowledgeGraphParameters,
     RAGQuery,
@@ -51,6 +55,7 @@ class StrategyResources:
     concept_lookup: ConceptLookup
     optional_agent_tools: OptionalAgentTools
     vocabularies: KnowledgeBaseVocabularies
+    entity_graph_cache: EntityGraphCache
     tracing: TracingRuntime
 
 
@@ -170,6 +175,30 @@ class StrategyParts:
             vector_store=self.components.vector_store,
             graph_store=self.components.graph_store,
             collection_namer=self._collection_namer(),
+            config=parameters.graph_config,
+            tracing=self.tracing,
+        )
+
+    def entity_graph_retriever(self, parameters: EntityGraphParameters) -> EntityGraphRetriever:
+        if self.components.graph_store is None:
+            raise StrategyUnavailableError(
+                strategy="entity_graph",
+                reason=REQUIREMENT_UNAVAILABLE_REASONS[StrategyRequirement.GRAPH_STORE],
+            )
+        return EntityGraphRetriever(
+            embedding_model=self.components.embedding_model,
+            vector_store=self.components.vector_store,
+            graph_store=self.components.graph_store,
+            graph_cache=self.resources.entity_graph_cache,
+            collection_namer=self._collection_namer(),
+            # The filter reads the question before the search, as the enrichment does.
+            fact_filter=(
+                FactFilter(
+                    language_model=self.components.enrichment_language_model, tracing=self.tracing
+                )
+                if parameters.fact_filter
+                else None
+            ),
             config=parameters.graph_config,
             tracing=self.tracing,
         )

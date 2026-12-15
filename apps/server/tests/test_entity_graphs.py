@@ -14,7 +14,7 @@ from ragson_server.application.entity_graphs.registry import (
     RESERVATION_LIFETIME,
     EntityGraphRegistry,
 )
-from ragson_server.application.entity_graphs.schemas import IndexReference
+from ragson_server.application.entity_graphs.schemas import IndexLocation
 from ragson_server.application.entity_graphs.service import EntityGraphs
 from ragson_server.application.infrastructure.app_data import copy_app_data
 from ragson_server.composition import (
@@ -28,7 +28,12 @@ from tests.conftest import (
     run_to_completion,
     write_demo_bundle,
 )
-from tests.test_api_e2e import make_client
+from tests.test_api_e2e import (
+    contender,
+    demo_experiment_request,
+    make_client,
+    write_demo_testset,
+)
 
 INDEXES_PATH = f"/knowledge-bases/{DEMO_KNOWLEDGE_BASE_ID}/indexes"
 GRAPH_PATH = f"{INDEXES_PATH}/default/entity-graph"
@@ -296,10 +301,46 @@ def test_a_database_switch_copies_the_facts_and_the_graph_records(api: Api, tmp_
     assert counts.entity_graphs_copied == 1
     assert counts.entity_extractions_copied == api.graph()["chunks_total"]
     (record,) = run_to_completion(target.entity_graphs.list_graphs())
-    reference = IndexReference(
+    reference = IndexLocation.in_target(
+        api.harness.vector_store_target,
         knowledge_base_id=record.knowledge_base_id,
         index_id=record.index_id,
         embedding_model=record.embedding_model,
-        target=api.harness.vector_store_target,
     )
     assert record.graph_id == reference.names.graph_id
+
+
+def test_a_contender_without_a_current_graph_is_refused_by_name(api: Api, tmp_path: Path) -> None:
+    write_demo_testset(tmp_path / "testsets")
+    request = demo_experiment_request(contenders=[contender("simple"), contender("entity_graph")])
+    question = {
+        "query": "hybrid search",
+        "strategy": "entity_graph",
+        "knowledge_base_ids": [DEMO_KNOWLEDGE_BASE_ID],
+    }
+
+    refused = api.client.post("/experiments", json=request)
+
+    assert refused.status_code == 409
+    assert "Entity graph · default can not run" in refused.json()["detail"]
+    assert "Indexes tab" in refused.json()["detail"]
+    assert api.client.post("/rag/execute", json=question).status_code == 409
+
+    api.extract_everything()
+    api.build("agent")
+    answered = api.client.post("/rag/execute", json=question)
+
+    assert answered.status_code == 200, answered.text
+    result = answered.json()
+    steps = [step["step"] for step in result["trace"]]
+    assert steps[:3] == [
+        "entity_graph.link_facts",
+        "entity_graph.filter_facts",
+        "entity_graph.rank",
+    ]
+    linked, filtered = [stage for stage in result["audit"] if stage["kind"] == "facts"]
+    assert all(fact["kept"] for fact in linked["facts"])
+    assert sum(fact["kept"] for fact in filtered["facts"]) == 1
+    assert filtered["usage"]["calls"] == 1
+    assert {"fact_search", "fact_filter", "graph_ranking"} <= set(result["latency_breakdown"])
+    assert "retrieval.fact_filter" in result["prompt_versions"]

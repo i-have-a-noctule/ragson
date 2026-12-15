@@ -46,7 +46,7 @@ from ragson_server.application.entity_graphs.schemas import (
     EntityGraphSummary,
     ExtractionReceipt,
     ExtractionSubmission,
-    IndexReference,
+    IndexLocation,
     RejectedExtraction,
 )
 from ragson_server.application.indexes.errors import UnknownIndexError
@@ -93,17 +93,17 @@ class EntityGraphs:
         self._graph_store_connection_id = graph_store_connection_id
         self._tracing = tracing
 
-    async def summary(self, index: IndexReference) -> EntityGraphSummary:
+    async def summary(self, index: IndexLocation) -> EntityGraphSummary:
         """The state without a read of the chunks, so a listing can ask for every index."""
         record = await self._record_of(index)
         manifest = (
-            await index.target.store.read_manifest(index.collection)
+            await index.vector_store.read_manifest(index.collection)
             if record is not None and record.index_version is not None
             else None
         )
         return self._summary(index, record, manifest)
 
-    async def info(self, index: IndexReference) -> EntityGraphInfo:
+    async def info(self, index: IndexLocation) -> EntityGraphInfo:
         manifest = await self._ready_manifest(index)
         sources = await self._sources(index, manifest)
         extractors = await self._extractors(sources)
@@ -123,7 +123,7 @@ class EntityGraphs:
 
     async def start_build(
         self,
-        index: IndexReference,
+        index: IndexLocation,
         extractor: EntityGraphExtractor,
         models: EntityGraphModels,
         leases: ClientLeases,
@@ -167,7 +167,7 @@ class EntityGraphs:
             missing_chunks=missing_chunks,
         )
 
-    async def reserve_batch(self, index: IndexReference, size: int) -> EntityGraphBatch:
+    async def reserve_batch(self, index: IndexLocation, size: int) -> EntityGraphBatch:
         self._required_graph_store()
         sources = await self._sources(index, await self._ready_manifest(index))
         graph_id = index.names.graph_id
@@ -193,7 +193,7 @@ class EntityGraphs:
         )
 
     async def save_extractions(
-        self, index: IndexReference, submission: ExtractionSubmission
+        self, index: IndexLocation, submission: ExtractionSubmission
     ) -> ExtractionReceipt:
         """Saves each chunk of the index, even when its reservation is over: the work is done."""
         sources = await self._sources(index, await self._ready_manifest(index))
@@ -226,7 +226,7 @@ class EntityGraphs:
             remaining=len(sources.by_key) - len(extracted),
         )
 
-    async def delete(self, index: IndexReference) -> None:
+    async def delete(self, index: IndexLocation) -> None:
         """Deletes the graph. The saved extractions stay, so a new build is free."""
         self.ensure_not_building(index.knowledge_base_id)
         await self._delete_graph(index)
@@ -238,7 +238,7 @@ class EntityGraphs:
         if self.is_building(knowledge_base_id):
             raise EntityGraphBuildInProgressError(knowledge_base_id=knowledge_base_id)
 
-    async def follow_copy(self, source: IndexReference, target: IndexReference) -> None:
+    async def follow_copy(self, source: IndexLocation, target: IndexLocation) -> None:
         """The graph goes with a copied index. A failure leaves the copy without a graph."""
         try:
             await self._copy(source, target)
@@ -251,7 +251,7 @@ class EntityGraphs:
             )
             await self.follow_delete(target)
 
-    async def follow_delete(self, index: IndexReference) -> None:
+    async def follow_delete(self, index: IndexLocation) -> None:
         """The graph goes with a deleted index. The next boot retries what fails here."""
         try:
             await self._delete_graph(index)
@@ -277,7 +277,7 @@ class EntityGraphs:
         for index in await self._recorded_indexes(targets):
             has_index = (
                 index.knowledge_base_id in knowledge_base_ids
-                and await index.target.store.read_manifest(index.collection) is not None
+                and await index.vector_store.read_manifest(index.collection) is not None
             )
             if not has_index:
                 await self.follow_delete(index)
@@ -286,7 +286,7 @@ class EntityGraphs:
 
     def _summary(
         self,
-        index: IndexReference,
+        index: IndexLocation,
         record: EntityGraphRecord | None,
         manifest: CollectionManifest | None,
     ) -> EntityGraphSummary:
@@ -319,7 +319,7 @@ class EntityGraphs:
     async def _run_build(
         self,
         build: EntityGraphBuild,
-        index: IndexReference,
+        index: IndexLocation,
         graph_store: GraphStore,
         embedding_model: EmbeddingModel,
         language_model: LanguageModel | None,
@@ -351,7 +351,7 @@ class EntityGraphs:
     async def _build_graph(
         self,
         build: EntityGraphBuild,
-        index: IndexReference,
+        index: IndexLocation,
         graph_store: GraphStore,
         embedding_model: EmbeddingModel,
         language_model: LanguageModel | None,
@@ -361,7 +361,7 @@ class EntityGraphs:
         # The lock keeps a new ingestion out while the chunks and their manifest are read together.
         async with ingest_lock_for(index.knowledge_base_id):
             manifest = await self._ready_manifest(index)
-            chunks = await index.target.store.fetch(ChunkFetchRequest(collection=index.collection))
+            chunks = await index.vector_store.fetch(ChunkFetchRequest(collection=index.collection))
         sources = await run_blocking(BlockingPool.FILES_AND_CPU, _sources_by_key, chunks)
         cache = AppDatabaseExtractionCache(open_app_database=self._open_app_database)
         if language_model is not None:
@@ -372,7 +372,7 @@ class EntityGraphs:
             )
         size = await EntityGraphBuilder(
             embedding_model=embedding_model,
-            vector_store=index.target.store,
+            vector_store=index.vector_store,
             graph_store=graph_store,
             tracing=self._tracing,
         ).build(
@@ -405,7 +405,7 @@ class EntityGraphs:
             facts=size.facts,
         )
 
-    async def _copy(self, source: IndexReference, target: IndexReference) -> None:
+    async def _copy(self, source: IndexLocation, target: IndexLocation) -> None:
         record = await self._record_of(source)
         is_copyable = (
             record is not None
@@ -421,7 +421,7 @@ class EntityGraphs:
             (source.names.names_collection, target.names.names_collection),
             (source.names.facts_collection, target.names.facts_collection),
         ):
-            await target.target.store.copy_collection(
+            await target.vector_store.copy_collection(
                 CollectionCopyRequest(
                     source=source_collection, target=target_collection, index_id=target.index_id
                 )
@@ -439,33 +439,33 @@ class EntityGraphs:
             )
         )
 
-    async def _delete_graph(self, index: IndexReference) -> None:
+    async def _delete_graph(self, index: IndexLocation) -> None:
         if await self._record_of(index) is None:
             self._registry.forget(index.names.graph_id)
             return
-        await index.target.store.delete_collection(index.names.facts_collection)
-        await index.target.store.delete_collection(index.names.names_collection)
+        await index.vector_store.delete_collection(index.names.facts_collection)
+        await index.vector_store.delete_collection(index.names.names_collection)
         if self._graph_store is not None:
             await self._graph_store.delete_entity_graph(index.names.graph_id)
         async with self._open_app_database() as app_database:
             await app_database.entity_graphs.delete_graph(index.names.graph_id)
         self._registry.forget(index.names.graph_id)
 
-    async def _ready_manifest(self, index: IndexReference) -> CollectionManifest:
-        manifest = await index.target.store.read_manifest(index.collection)
+    async def _ready_manifest(self, index: IndexLocation) -> CollectionManifest:
+        manifest = await index.vector_store.read_manifest(index.collection)
         if manifest is None or manifest.building:
             raise UnknownIndexError(
                 knowledge_base_id=index.knowledge_base_id, index_id=index.index_id
             )
         return manifest
 
-    async def _sources(self, index: IndexReference, manifest: CollectionManifest) -> IndexSources:
+    async def _sources(self, index: IndexLocation, manifest: CollectionManifest) -> IndexSources:
         graph_id = index.names.graph_id
         index_version = index_version_of(manifest)
         cached = self._registry.cached_sources(graph_id, index_version)
         if cached is not None:
             return cached
-        chunks = await index.target.store.fetch(ChunkFetchRequest(collection=index.collection))
+        chunks = await index.vector_store.fetch(ChunkFetchRequest(collection=index.collection))
         sources = IndexSources(
             index_version=index_version,
             by_key=await run_blocking(BlockingPool.FILES_AND_CPU, _sources_by_key, chunks),
@@ -477,37 +477,37 @@ class EntityGraphs:
         async with self._open_app_database() as app_database:
             return await app_database.entity_graphs.load_extractors(tuple(sources.by_key))
 
-    async def _record_of(self, index: IndexReference) -> EntityGraphRecord | None:
+    async def _record_of(self, index: IndexLocation) -> EntityGraphRecord | None:
         async with self._open_app_database() as app_database:
             return await app_database.entity_graphs.find_graph(index.names.graph_id)
 
-    async def _recorded_indexes(self, targets: Sequence[VectorStoreTarget]) -> list[IndexReference]:
+    async def _recorded_indexes(self, targets: Sequence[VectorStoreTarget]) -> list[IndexLocation]:
         target_by_connection_id = {target.connection_id: target for target in targets}
         async with self._open_app_database() as app_database:
             records = await app_database.entity_graphs.list_graphs()
         return [
-            IndexReference(
+            IndexLocation.in_target(
+                target_by_connection_id[record.vector_store_connection_id],
                 knowledge_base_id=record.knowledge_base_id,
                 index_id=record.index_id,
                 embedding_model=record.embedding_model,
-                target=target_by_connection_id[record.vector_store_connection_id],
             )
             for record in records
             if record.vector_store_connection_id in target_by_connection_id
         ]
 
-    async def _mark_started(self, index: IndexReference) -> None:
+    async def _mark_started(self, index: IndexLocation) -> None:
         if await self._record_of(index) is None:
             await self._save_record(self._started_record(index))
 
-    def _started_record(self, index: IndexReference) -> EntityGraphRecord:
+    def _started_record(self, index: IndexLocation) -> EntityGraphRecord:
         """No index version: the graph is not complete, so no search may use it."""
         return EntityGraphRecord(
             graph_id=index.names.graph_id,
             knowledge_base_id=index.knowledge_base_id,
             index_id=index.index_id,
             embedding_model=index.embedding_model,
-            vector_store_connection_id=index.target.connection_id,
+            vector_store_connection_id=index.vector_store_connection_id,
             graph_store_connection_id=self._graph_store_connection_id,
         )
 

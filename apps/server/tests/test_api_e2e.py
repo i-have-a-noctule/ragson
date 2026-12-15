@@ -91,6 +91,7 @@ ALL_STRATEGIES = [
     "hybrid_bm25_rerank",
     "evidence_judge",
     "knowledge_graph",
+    "entity_graph",
     "agentic",
 ]
 
@@ -140,6 +141,17 @@ def wait_for_index_builds(
             return indexes
         time.sleep(JOB_POLL_INTERVAL_SECONDS)
     raise TimeoutError(f"index builds of {knowledge_base_id} did not finish")
+
+
+def build_default_entity_graph(client: TestClient, timeout_seconds: float = 10.0) -> None:
+    path = f"/knowledge-bases/{DEMO_KNOWLEDGE_BASE_ID}/indexes/default/entity-graph"
+    assert client.post(path, json={"extractor": "model"}).status_code == 202
+    deadline = time.monotonic() + timeout_seconds
+    while time.monotonic() < deadline:
+        if client.get(path).json()["status"] == "ready":
+            return
+        time.sleep(JOB_POLL_INTERVAL_SECONDS)
+    raise TimeoutError("the entity graph did not get ready")
 
 
 class FailingPipeline(IngestionPipeline):
@@ -409,6 +421,7 @@ def test_experiment_runs_every_strategy_as_a_contender(tmp_path):
     client, _ = make_experiment_client(tmp_path)
     with client:
         client.post("/knowledge-bases/demo_kb/ingest")
+        build_default_entity_graph(client)
         submission = client.post(
             "/experiments",
             json=demo_experiment_request(

@@ -38,7 +38,7 @@ from ragson_sdk.vector_stores.naming import (
 )
 from ragson_sdk.vector_stores.schemas import CollectionCopyRequest, VectorCollection
 from ragson_server.application.connections.client_leases import ClientLeases
-from ragson_server.application.entity_graphs.schemas import IndexReference
+from ragson_server.application.entity_graphs.schemas import IndexLocation
 from ragson_server.application.entity_graphs.service import EntityGraphs
 from ragson_server.application.indexes.defaults import (
     RECORD_STORE_FAILURES,
@@ -391,11 +391,11 @@ async def with_entity_graphs(
         index.model_copy(
             update={
                 "entity_graph": await entity_graphs.summary(
-                    IndexReference(
+                    IndexLocation.in_target(
+                        target_by_connection_id[index.vector_store_connection_id],
                         knowledge_base_id=index.knowledge_base_id,
                         index_id=index.index_id,
                         embedding_model=index.embedding_model,
-                        target=target_by_connection_id[index.vector_store_connection_id],
                     )
                 )
             }
@@ -634,11 +634,11 @@ async def delete_index(
             await target.store.delete_collection(collection)
         await lexical_store.delete_collection(target.lexical_collection_for(collection))
         await entity_graphs.follow_delete(
-            IndexReference(
+            IndexLocation.in_target(
+                target,
                 knowledge_base_id=knowledge_base_id,
                 index_id=index_id,
                 embedding_model=embedding_model,
-                target=target,
             )
         )
         if build_in_target:
@@ -732,11 +732,11 @@ async def _swap_default_index(
     entity_graphs: EntityGraphs,
 ) -> None:
     vector_store = target.store
-    promoted_index = IndexReference(
+    promoted_index = IndexLocation.in_target(
+        target,
         knowledge_base_id=knowledge_base_id,
         index_id=index_id,
         embedding_model=embedding_model,
-        target=target,
     )
     default_index = replace(promoted_index, index_id=DEFAULT_INDEX_ID)
     lexical_name = target.lexical_collection_for

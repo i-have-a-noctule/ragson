@@ -13,6 +13,7 @@ from ragson_sdk.entity_graphs.normalization import (
 )
 from ragson_sdk.entity_graphs.schemas import ExtractionSource, FactParts
 from ragson_sdk.language_models.base import LanguageModel
+from ragson_sdk.vector_stores.base import VectorStore
 from ragson_sdk.vector_stores.naming import (
     CollectionNamer,
     EntityGraphNames,
@@ -99,13 +100,31 @@ class ExtractionReceipt(FrozenModel):
 
 
 @dataclass(frozen=True, slots=True)
-class IndexReference:
+class IndexLocation:
     """One index: the same id can exist for two embedding models and in two vector stores."""
 
     knowledge_base_id: str
     index_id: str
     embedding_model: str
-    target: VectorStoreTarget
+    vector_store: VectorStore
+    vector_store_connection_id: str
+
+    @classmethod
+    def in_target(
+        cls,
+        target: VectorStoreTarget,
+        *,
+        knowledge_base_id: str,
+        index_id: str,
+        embedding_model: str,
+    ) -> "IndexLocation":
+        return cls(
+            knowledge_base_id=knowledge_base_id,
+            index_id=index_id,
+            embedding_model=embedding_model,
+            vector_store=target.store,
+            vector_store_connection_id=target.connection_id,
+        )
 
     @property
     def collection(self) -> str:
@@ -115,7 +134,7 @@ class IndexReference:
     def names(self) -> EntityGraphNames:
         return CollectionNamer(
             embedding_model_name=self.embedding_model,
-            vector_store_connection_id=self.target.connection_id,
+            vector_store_connection_id=self.vector_store_connection_id,
         ).entity_graph_for(self.knowledge_base_id, self.index_id)
 
 

@@ -15,6 +15,14 @@ class EntityGraphBuildInProgressError(EntityGraphManagementError):
         )
 
 
+class EntityGraphNotReadyError(EntityGraphManagementError):
+    def __init__(self, *, index_id: str, problem: str, contender_name: str | None) -> None:
+        self.index_id = index_id
+        self.contender_name = contender_name
+        subject = f"{contender_name} can not run: " if contender_name else ""
+        super().__init__(f"{subject}the entity graph of the index {index_id} {problem}")
+
+
 class EntityExtractionIncompleteError(EntityGraphManagementError):
     def __init__(self, *, index_id: str, missing_chunks: int) -> None:
         self.index_id = index_id
