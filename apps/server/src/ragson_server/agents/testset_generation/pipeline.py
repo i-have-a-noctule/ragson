@@ -29,7 +29,11 @@ from ragson_server.agents.testset_generation.evidence import (
 )
 from ragson_server.agents.testset_generation.profiling import knowledge_base_profile
 from ragson_server.agents.testset_generation.prompts import CaseWritingPrompt, TestPlanPrompt
-from ragson_server.agents.testset_generation.provider_waits import with_rate_limit_waits
+from ragson_server.agents.testset_generation.provider_waits import (
+    CallGate,
+    gated_call,
+    with_rate_limit_waits,
+)
 from ragson_server.agents.testset_generation.quotas import normalised_quotas
 from ragson_server.agents.testset_generation.sampling import seed_key, seed_sets
 from ragson_server.agents.testset_generation.schemas import (
@@ -79,6 +83,7 @@ async def _planned_test_mix(
     depth_profile: DepthProfile,
     language_model: LanguageModel,
     settings: Settings,
+    call_gate: CallGate,
 ) -> tuple[TestPlan, ModelUsage]:
     prompt = TestPlanPrompt()
     prompt_request = TestPlanPromptRequest(
@@ -104,7 +109,7 @@ async def _planned_test_mix(
     )
     try:
         run = await with_rate_limit_waits(
-            planner_run,
+            partial(gated_call, call_gate, planner_run),
             wait_seconds=settings.testset_generation_rate_limit_wait_seconds,
             on_wait=partial(_log_rate_limit_wait, bundle.knowledge_base_id),
         )
@@ -130,6 +135,7 @@ class CaseWriter:
         progress: ProgressListener,
         checkpoints: TestsetGenerationCheckpoints,
         checkpoint: TestsetGenerationCheckpoint,
+        call_gate: CallGate,
     ) -> None:
         self._bundle = bundle
         self._language_model = language_model
@@ -142,6 +148,7 @@ class CaseWriter:
         self._progress = progress
         self._checkpoints = checkpoints
         self._checkpoint = checkpoint
+        self._call_gate = call_gate
         self._seed_keys_done_before_resume = checkpoint.done_seed_keys
         self._concepts_by_path: dict[str, ConceptDoc] = {
             concept.path: concept for concept in bundle.concepts
@@ -226,7 +233,7 @@ class CaseWriter:
         )
         try:
             run = await with_rate_limit_waits(
-                batch_run,
+                partial(gated_call, self._call_gate, batch_run),
                 wait_seconds=self._settings.testset_generation_rate_limit_wait_seconds,
                 on_wait=partial(_log_rate_limit_wait, self._bundle.knowledge_base_id),
             )
@@ -285,6 +292,7 @@ async def _planned_checkpoint(
     settings: Settings,
     progress: ProgressListener,
     checkpoints: TestsetGenerationCheckpoints,
+    call_gate: CallGate,
 ) -> tuple[TestPlan, TestsetGenerationCheckpoint]:
     """The saved checkpoint of a resumed generation, else a new one that holds a new plan."""
     saved = await checkpoints.load(generation_input.generation_id)
@@ -298,6 +306,7 @@ async def _planned_checkpoint(
         depth_profile=generation_input.depth_profile,
         language_model=language_model,
         settings=settings,
+        call_gate=call_gate,
     )
     checkpoint = TestsetGenerationCheckpoint(
         generation_id=generation_input.generation_id, plan=plan, usage=planning_usage
@@ -314,6 +323,7 @@ async def generate_testset(
     progress: ProgressListener,
     plan_listener: Callable[[TestPlan], None],
     checkpoints: TestsetGenerationCheckpoints,
+    call_gate: CallGate,
 ) -> GenerationOutput:
     bundle = generation_input.bundle
     now = datetime.now(UTC)
@@ -337,6 +347,7 @@ async def generate_testset(
         settings=settings,
         progress=progress,
         checkpoints=checkpoints,
+        call_gate=call_gate,
     )
     plan_listener(plan)
     writer = CaseWriter(
@@ -350,6 +361,7 @@ async def generate_testset(
         progress=progress,
         checkpoints=checkpoints,
         checkpoint=checkpoint,
+        call_gate=call_gate,
     )
     await writer.write(plan.quotas)
     if not writer.kept:

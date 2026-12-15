@@ -1,4 +1,5 @@
 import random
+from contextlib import nullcontext
 from datetime import UTC, datetime
 from typing import override
 
@@ -416,6 +417,7 @@ async def test_pipeline_plans_writes_drops_bad_evidence_and_tops_up(tmp_path):
         progress=updates.append,
         plan_listener=plans.append,
         checkpoints=InMemoryTestsetGenerationCheckpoints(),
+        call_gate=nullcontext,
     )
 
     assert [generated_case.query_type for generated_case in output.cases] == [
@@ -468,6 +470,7 @@ async def test_pipeline_fails_when_no_case_survives(tmp_path):
             progress=ignore_progress,
             plan_listener=ignore_plan,
             checkpoints=InMemoryTestsetGenerationCheckpoints(),
+            call_gate=nullcontext,
         )
 
 
@@ -497,6 +500,7 @@ async def generate_with(
         progress=ignore_progress,
         plan_listener=ignore_plan,
         checkpoints=checkpoints,
+        call_gate=nullcontext,
     )
 
 
@@ -563,6 +567,7 @@ async def test_a_batch_refused_for_the_rate_limit_waits_and_is_written_again(tmp
         progress=ignore_progress,
         plan_listener=ignore_plan,
         checkpoints=InMemoryTestsetGenerationCheckpoints(),
+        call_gate=nullcontext,
     )
 
     assert len(output.cases) == 4

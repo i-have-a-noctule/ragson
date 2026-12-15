@@ -12,6 +12,7 @@ from ragson_server.agents.testset_generation.schemas import (
 )
 from ragson_server.application.connections.client_leases import ClientLeases
 from ragson_server.application.jobs.registry import JobRegistry
+from ragson_server.application.jobs.runtime import ConnectionGates
 from ragson_server.application.jobs.schemas import JobStatus
 from ragson_server.application.testset_generation.resume import resume_testset_generations
 from ragson_server.application.testset_generation.schemas import (
@@ -41,6 +42,7 @@ from tests.test_testset_generation import (
 )
 
 INTERRUPTED_GENERATION_ID = "interrupted"
+RUNS_PER_CONNECTION = 4
 SETTLE_TIMEOUT_SECONDS = 10
 POLL_INTERVAL_SECONDS = 0.01
 
@@ -70,6 +72,7 @@ def generation_service(
         settings=harness.settings,
         tracing=harness.tracing,
         open_app_database=harness.open_app_database,
+        connection_gates=ConnectionGates(runs_per_connection=RUNS_PER_CONNECTION),
     )
 
 

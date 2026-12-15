@@ -1,7 +1,14 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from functools import partial
+
 import pytest
 
 from ragson_sdk.core.errors import ProviderAuthenticationError, ProviderRateLimitError
-from ragson_server.agents.testset_generation.provider_waits import with_rate_limit_waits
+from ragson_server.agents.testset_generation.provider_waits import (
+    gated_call,
+    with_rate_limit_waits,
+)
 
 WAIT_SECONDS = (15.0, 30.0, 60.0)
 
@@ -79,3 +86,38 @@ async def test_no_waits_runs_the_call_once():
         await with_rate_limit_waits(call, wait_seconds=(), on_wait=RecordedWaits().on_wait)
 
     assert call.calls == 1
+
+
+class CountingGate:
+    def __init__(self) -> None:
+        self.entries = 0
+        self.held = 0
+        self.held_while_waiting: list[int] = []
+
+    @asynccontextmanager
+    async def hold(self) -> AsyncIterator[None]:
+        self.entries += 1
+        self.held += 1
+        try:
+            yield
+        finally:
+            self.held -= 1
+
+    async def sleep(self, seconds: float) -> None:
+        self.held_while_waiting.append(self.held)
+
+
+async def test_a_wait_between_two_calls_holds_no_slot_of_the_gate():
+    gate = CountingGate()
+    call = ScriptedCall(ProviderRateLimitError("slow down"))
+
+    answer = await with_rate_limit_waits(
+        partial(gated_call, gate.hold, call),
+        wait_seconds=WAIT_SECONDS,
+        on_wait=RecordedWaits().on_wait,
+        sleep=gate.sleep,
+    )
+
+    assert answer == "answer"
+    assert gate.entries == 2
+    assert gate.held_while_waiting == [0]

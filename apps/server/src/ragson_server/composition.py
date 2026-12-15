@@ -1074,6 +1074,7 @@ async def _resume_testset_generations(app: FastAPI, settings: Settings) -> None:
                 settings=settings,
                 tracing=app.state.tracing,
                 open_app_database=open_app_database,
+                connection_gates=app.state.connection_gates,
             )
             await resume_testset_generations(service, open_app_database)
     # The resume is a startup convenience: a broken store or provider must not stop the server.

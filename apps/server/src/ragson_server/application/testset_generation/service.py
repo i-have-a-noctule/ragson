@@ -28,6 +28,7 @@ from ragson_server.agents.testset_generation.schemas import (
 from ragson_server.application.connections.client_leases import ClientLeases
 from ragson_server.application.jobs.errors import UnknownJobError
 from ragson_server.application.jobs.registry import JobRegistry
+from ragson_server.application.jobs.runtime import ConnectionGates
 from ragson_server.application.jobs.schemas import JobStatus
 from ragson_server.application.knowledge_base_drafts.storage import (
     read_upload_manifest,
@@ -138,6 +139,7 @@ class TestsetGenerationService:
         settings: Settings,
         tracing: TracingRuntime,
         open_app_database: AppDatabaseOpener,
+        connection_gates: ConnectionGates,
     ) -> None:
         self._registry = registry
         self._resolver = resolver
@@ -148,6 +150,7 @@ class TestsetGenerationService:
         self._settings = settings
         self._tracing = tracing
         self._open_app_database = open_app_database
+        self._connection_gates = connection_gates
         self._checkpoints = AppDatabaseTestsetGenerationCheckpoints(
             open_app_database=open_app_database
         )
@@ -329,6 +332,9 @@ class TestsetGenerationService:
             progress=partial(_record_progress, generation),
             plan_listener=partial(_record_plan, generation),
             checkpoints=self._checkpoints,
+            call_gate=partial(
+                self._connection_gates.hold, [generation.language_model.connection_id]
+            ),
         )
         generation.usage = output.usage
         return output
