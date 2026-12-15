@@ -43,9 +43,9 @@ BENCHMARK_CATALOG: tuple[BenchmarkSpec, ...] = (
         documentation_url="https://arxiv.org/abs/2409.12941",
         repository_id=BENCHMARK_REPOSITORY,
         revision=BENCHMARK_REVISION,
-        document_count=2474,
+        document_count=2461,
         case_count=824,
-        approximate_tokens=21_000_000,
-        download_bytes=41_000_000,
+        approximate_tokens=14_600_000,
+        download_bytes=22_210_000,
     ),
 )
