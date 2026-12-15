@@ -35,6 +35,7 @@ RESUME_POSTPONING_ERRORS = (
     RagSdkError,
     AppDatabaseError,
     InfrastructureError,
+    OSError,
 )
 
 

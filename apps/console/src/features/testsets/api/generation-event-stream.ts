@@ -8,6 +8,8 @@ import {
 // Wire contract with the events route of ragson_server/api/testsets/router.py.
 const GENERATION_EVENT_NAME = "generation";
 const SETTLED_EVENT_NAME = "settled";
+// A stream that the server refused (a restart, a resume that has not run yet) opens again.
+const REOPEN_DELAY_MS = 5000;
 
 const eventsPath = (generationId: string) =>
 	`/api/testsets/generations/${encodeURIComponent(generationId)}/events`;
@@ -20,8 +22,10 @@ export function useGenerationEvents(
 	generationId: string,
 ): NumberedGenerationEvent[] {
 	const [events, setEvents] = useState<NumberedGenerationEvent[]>([]);
+	const [openCount, setOpenCount] = useState(0);
 	useEffect(() => {
 		setEvents([]);
+		let reopenTimer: ReturnType<typeof setTimeout> | undefined;
 		const source = new EventSource(eventsPath(generationId));
 		source.addEventListener(GENERATION_EVENT_NAME, (message) => {
 			const event = parseGenerationEvent(message.data);
@@ -33,7 +37,17 @@ export function useGenerationEvents(
 				);
 		});
 		source.addEventListener(SETTLED_EVENT_NAME, () => source.close());
-		return () => source.close();
-	}, [generationId]);
+		source.addEventListener("error", () => {
+			if (source.readyState === EventSource.CLOSED)
+				reopenTimer = setTimeout(
+					() => setOpenCount((count) => count + 1),
+					REOPEN_DELAY_MS,
+				);
+		});
+		return () => {
+			clearTimeout(reopenTimer);
+			source.close();
+		};
+	}, [generationId, openCount]);
 	return events;
 }

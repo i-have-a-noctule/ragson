@@ -1,3 +1,4 @@
+import re
 import time
 from typing import override
 
@@ -273,7 +274,8 @@ def test_the_stream_replays_the_events_of_a_settled_generation_then_says_settled
         wait_for_generation(client, submitted["status_url"])
         events_url = f"/testsets/generations/{submitted['generation_id']}/events"
         stream = client.get(events_url)
-        resumed_stream = client.get(events_url, headers={"Last-Event-ID": "3"})
+        third_event_id = re.findall(r"^id: (.+)$", stream_of(client, events_url), re.M)[2]
+        resumed_stream = client.get(events_url, headers={"Last-Event-ID": third_event_id})
         unknown = client.get("/testsets/generations/never-started/events")
 
     assert stream.status_code == 200
@@ -285,3 +287,7 @@ def test_the_stream_replays_the_events_of_a_settled_generation_then_says_settled
     assert "event: settled" in stream.text
     assert resumed_stream.text.count("event: generation") == 1
     assert unknown.status_code == 404
+
+
+def stream_of(client: TestClient, events_url: str) -> str:
+    return client.get(events_url).text

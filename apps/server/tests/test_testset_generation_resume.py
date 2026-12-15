@@ -27,6 +27,7 @@ from ragson_server.infrastructure.app_database.schemas import (
     QueryTypeQuota,
     TestPlan,
     TestsetDepth,
+    TestsetSummaryQuery,
 )
 from tests.conftest import (
     DEMO_KNOWLEDGE_BASE_ID,
@@ -89,7 +90,9 @@ def pending_generation(knowledge_base_id: str) -> PendingTestsetGeneration:
     )
 
 
-async def save_interrupted_generation(harness: TestHarness, knowledge_base_id: str) -> None:
+async def save_interrupted_generation(
+    harness: TestHarness, knowledge_base_id: str, *, testset_id: str | None = None
+) -> None:
     plan = TestPlan(
         summary="One lexical fact.",
         quotas=(QueryTypeQuota(query_type=QueryType.SINGLE_HOP_FACT, count=1, rationale="Base."),),
@@ -98,6 +101,7 @@ async def save_interrupted_generation(harness: TestHarness, knowledge_base_id: s
         generation_id=INTERRUPTED_GENERATION_ID,
         plan=plan,
         kept=(GeneratedCase.model_validate(bm25_case("What kind of ranking is BM25?")),),
+        testset_id=testset_id,
     )
     store = harness.app_database.testset_generations
     await store.save_pending(pending_generation(knowledge_base_id))
@@ -204,3 +208,23 @@ async def test_a_generation_that_stays_rate_limited_fails_but_keeps_its_cases(tm
     payload = await harness.app_database.testset_generations.load_checkpoint(started.generation_id)
     assert payload is not None
     assert len(TestsetGenerationCheckpoint.model_validate_json(payload).kept) == 4
+
+
+async def test_a_generation_stopped_after_its_save_is_not_saved_twice(tmp_path):
+    write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
+    harness = build_harness(tmp_path)
+    await save_interrupted_generation(harness, DEMO_KNOWLEDGE_BASE_ID, testset_id="already-saved")
+    registry: JobRegistry[TestsetGeneration] = JobRegistry()
+    testsets_before = await harness.app_database.testsets.list_summaries(TestsetSummaryQuery())
+
+    await resume_testset_generations(
+        generation_service(harness, FakeLanguageModel(), registry), harness.open_app_database
+    )
+    generation = await settled(registry, INTERRUPTED_GENERATION_ID)
+
+    assert generation.status is JobStatus.COMPLETED
+    assert generation.testset_id == "already-saved"
+    assert await harness.app_database.testsets.list_summaries(TestsetSummaryQuery()) == (
+        testsets_before
+    )
+    assert await saved_progress_of(harness, INTERRUPTED_GENERATION_ID) == (False, False)

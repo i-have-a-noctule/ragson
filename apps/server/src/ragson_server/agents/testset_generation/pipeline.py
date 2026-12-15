@@ -131,6 +131,8 @@ async def _planned_test_mix(
         instructions=prompt.instruction(prompt_request),
         output_retries=settings.agent_output_retries,
     )
+    # A wait runs the whole planner again, so its earlier tool calls are paid again; the
+    # planner is one short run, so this costs less than waits inside the model adapter.
     planner_run = partial(
         agent.run,
         prompt.data(prompt_request),
@@ -190,7 +192,9 @@ class CaseWriter:
         self._checkpoint = checkpoint
         self._call_gate = call_gate
         self._event_listener = event_listener
-        self._seed_keys_done_before_resume = checkpoint.done_seed_keys
+        # A seed key repeats (an unanswerable seed has no concepts), so each is skipped as
+        # many times as it was written before the resume.
+        self._skips_left = Counter(checkpoint.done_seed_keys)
         self._concepts_by_path: dict[str, ConceptDoc] = {
             concept.path: concept for concept in bundle.concepts
         }
@@ -226,9 +230,7 @@ class CaseWriter:
             now=self._now,
             focus_paths=quota.focus_concept_paths,
         )
-        new_seeds = [
-            seed for seed in seeds if seed_key(seed) not in self._seed_keys_done_before_resume
-        ]
+        new_seeds = [seed for seed in seeds if not self._skips_done_seed(seed)]
         wanted_of_type = len(self._kept_of_type(quota)) + quota.count
         for seed_batch in batched(new_seeds, self._settings.testset_generation_batch_size):
             kept_before = len(self.kept)
@@ -248,14 +250,23 @@ class CaseWriter:
             )
             self._report_progress()
 
+    def _skips_done_seed(self, seed: SeedSet) -> bool:
+        key = seed_key(seed)
+        if self._skips_left[key] == 0:
+            return False
+        self._skips_left[key] -= 1
+        return True
+
     async def _save_checkpoint(self, seed_batch: tuple[SeedSet, ...]) -> None:
         self._checkpoint = self._checkpoint.model_copy(
             update={
                 "kept": tuple(self.kept),
                 "dropped": self.dropped,
                 "usage": self.usage,
-                "done_seed_keys": self._checkpoint.done_seed_keys
-                | {seed_key(seed) for seed in seed_batch},
+                "done_seed_keys": (
+                    *self._checkpoint.done_seed_keys,
+                    *(seed_key(seed) for seed in seed_batch),
+                ),
             }
         )
         await self._checkpoints.save(self._checkpoint)

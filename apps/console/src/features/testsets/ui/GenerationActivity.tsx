@@ -8,10 +8,11 @@ import { eventLine, eventTime } from "../model/generation-events";
 export function GenerationActivity({ generationId }: { generationId: string }) {
 	const events = useGenerationEvents(generationId);
 	const listRef = useRef<HTMLOListElement>(null);
+	const newestNumber = events.at(-1)?.number;
 	useEffect(() => {
 		const list = listRef.current;
-		if (list && events.length > 0) list.scrollTop = list.scrollHeight;
-	}, [events.length]);
+		if (list && newestNumber) list.scrollTop = list.scrollHeight;
+	}, [newestNumber]);
 	return (
 		<Section
 			icon={ActivityIcon}

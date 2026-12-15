@@ -160,12 +160,12 @@ async def cancel_testset_generation(
 @router.get("/generations/{generation_id}/events", response_class=EventSourceResponse)
 async def stream_testset_generation_events(
     events: GenerationEvents = Depends(get_testset_generation_events),
-    last_event_id: Annotated[int, Header(alias="Last-Event-ID", ge=0)] = 0,
+    last_event_id: Annotated[str | None, Header(alias="Last-Event-ID")] = None,
 ) -> AsyncIterator[ServerSentEvent]:
     """The live activity of a generation: the events after Last-Event-ID, then `settled`."""
-    async for numbered in events.follow(after=last_event_id):
+    async for numbered in events.follow(after=events.number_after(last_event_id)):
         yield ServerSentEvent(
-            id=str(numbered.number),
+            id=events.event_id(numbered),
             event=GENERATION_EVENT_NAME,
             raw_data=numbered.event.model_dump_json(),
         )

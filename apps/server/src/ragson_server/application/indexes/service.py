@@ -56,7 +56,7 @@ from ragson_server.application.indexes.schemas import (
     IndexInfo,
     IndexStatus,
 )
-from ragson_server.application.indexes.stores import VectorStoreTarget
+from ragson_server.application.indexes.stores import VectorStoreTarget, VectorStoreTargets
 from ragson_server.application.knowledge_bases.service import ingest_lock_for, run_ingestion
 from ragson_server.application.knowledge_bases.tables import KnowledgeBaseTables
 from ragson_server.infrastructure.app_database.errors import AppDatabaseError
@@ -526,13 +526,12 @@ def start_index_build(
     return build
 
 
-async def has_any_default_index(
-    knowledge_base_id: str, every_target: Sequence[VectorStoreTarget]
-) -> bool:
-    for target in every_target:
+async def has_any_default_index(knowledge_base_id: str, targets: VectorStoreTargets) -> bool:
+    """Whether a default may exist: a store that does not answer may hold it, so it counts."""
+    for target in await targets.every_target():
         if await default_index_candidates(knowledge_base_id, target):
             return True
-    return False
+    return bool(await targets.unreachable_connection_ids())
 
 
 async def delete_index(

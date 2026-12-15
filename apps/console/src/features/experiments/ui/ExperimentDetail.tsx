@@ -390,7 +390,9 @@ export function ExperimentDetail({
 			<ResultTabs
 				view={view}
 				onViewChange={(nextView) => updateSearch({ view: nextView })}
-				failureCounts={{ details: failedRunsOf(experiment.cases).length }}
+				failureCounts={{
+					details: isActive ? 0 : failedRunsOf(experiment.cases).length,
+				}}
 				aside={
 					contenders.length > 1 &&
 					TIE_BREAK_VIEWS.has(view) && (

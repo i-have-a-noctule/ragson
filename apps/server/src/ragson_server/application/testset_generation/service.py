@@ -26,6 +26,7 @@ from ragson_server.agents.testset_generation.schemas import (
     GenerationEventKind,
     GenerationInput,
     GenerationOutput,
+    TestsetGenerationCheckpoint,
 )
 from ragson_server.application.connections.client_leases import ClientLeases
 from ragson_server.application.jobs.errors import UnknownJobError
@@ -105,6 +106,21 @@ def _fail(generation: TestsetGeneration, error: Exception) -> None:
         generation_id=generation.generation_id,
         knowledge_base_id=generation.knowledge_base_id,
         error=str(error),
+    )
+
+
+def _complete_from_saved(
+    generation: TestsetGeneration, saved: TestsetGenerationCheckpoint, testset_id: str
+) -> None:
+    generation.testset_id = testset_id
+    generation.cases_kept = len(saved.kept)
+    generation.cases_dropped = saved.dropped
+    generation.usage = saved.usage
+    generation.status = JobStatus.COMPLETED
+    logger.info(
+        "testset_generation_already_saved",
+        generation_id=generation.generation_id,
+        testset_id=testset_id,
     )
 
 
@@ -306,8 +322,12 @@ class TestsetGenerationService:
         try:
             with self._tracing.root_observation(root_request) as root:
                 generation.status = JobStatus.RUNNING
-                output = await self._generated_output(generation, request, language_model)
-                await self._save(generation, request, output)
+                saved = await self._checkpoints.load(generation.generation_id)
+                if saved is not None and saved.testset_id is not None:
+                    _complete_from_saved(generation, saved, saved.testset_id)
+                else:
+                    output = await self._generated_output(generation, request, language_model)
+                    await finish_before_cancel(self._save(generation, request, output))
                 root.update(
                     ObservationUpdate(
                         output={"testset_id": generation.testset_id},
@@ -333,9 +353,9 @@ class TestsetGenerationService:
             raise
         finally:
             _settle(generation)
+            generation.events.close()
             if not keeps_saved_progress:
                 await finish_before_cancel(self._forget_saved_progress_of(generation))
-            generation.events.close()
 
     async def _forget_saved_progress_of(self, generation: TestsetGeneration) -> None:
         try:
@@ -406,6 +426,7 @@ class TestsetGenerationService:
                 depth=request.depth,
             ),
         )
+        await self._record_saved_testset(generation.generation_id, testset.testset_id)
         generation.events.add(
             GenerationEvent(
                 kind=GenerationEventKind.SAVED,
@@ -424,6 +445,11 @@ class TestsetGenerationService:
             cases_kept=generation.cases_kept,
             cases_dropped=generation.cases_dropped,
         )
+
+    async def _record_saved_testset(self, generation_id: str, testset_id: str) -> None:
+        saved = await self._checkpoints.load(generation_id)
+        if saved is not None:
+            await self._checkpoints.save(saved.model_copy(update={"testset_id": testset_id}))
 
     async def _knowledge_base_title(self, knowledge_base_id: str) -> str:
         manifest = await run_blocking(

@@ -22,7 +22,11 @@ from ragson_server.application.connections.schemas import ConnectionDraft
 from ragson_server.application.indexes.errors import IndexBuildInProgressError
 from ragson_server.application.indexes.registry import IndexBuildRegistry
 from ragson_server.application.indexes.schemas import IndexBuild, IndexBuildRequest
-from ragson_server.application.indexes.service import index_id_for, start_index_build
+from ragson_server.application.indexes.service import (
+    has_any_default_index,
+    index_id_for,
+    start_index_build,
+)
 from ragson_server.application.indexes.stores import VectorStoreTarget, VectorStoreTargets
 from ragson_server.application.infrastructure.factory import InfrastructureFactory
 from ragson_server.application.infrastructure.resolution import InfrastructureResolver
@@ -485,3 +489,22 @@ async def test_a_contender_whose_index_is_missing_in_its_store_names_the_store(t
 
     assert submission.status_code == 409
     assert SECOND_VECTOR_STORE_NAME in submission.json()["detail"]
+
+
+async def test_a_store_that_does_not_answer_may_hold_the_default_so_none_is_made(tmp_path):
+    harness = build_harness(tmp_path)
+    store = FakeVectorStore()
+    store.reachable = False
+    await chroma_connection_with_status(
+        harness, ConnectionStatus(state=ConnectionState.OK, checked_at=STALE_CHECK)
+    )
+
+    assert await has_any_default_index(DEMO_KNOWLEDGE_BASE_ID, FakeStoreTargets(harness, store))
+
+
+async def test_a_knowledge_base_without_a_default_in_stores_that_answer_has_none(tmp_path):
+    harness = build_harness(tmp_path)
+
+    assert not await has_any_default_index(
+        DEMO_KNOWLEDGE_BASE_ID, FakeStoreTargets(harness, FakeVectorStore())
+    )

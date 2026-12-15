@@ -116,7 +116,8 @@ class TestsetGenerationCheckpoint(FrozenModel):
     kept: tuple[GeneratedCase, ...] = ()
     dropped: int = Field(default=0, ge=0)
     usage: ModelUsage = ModelUsage()
-    done_seed_keys: frozenset[str] = frozenset()
+    done_seed_keys: tuple[str, ...] = ()
+    testset_id: str | None = None
 
 
 class GenerationEventKind(StrEnum):

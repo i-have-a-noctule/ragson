@@ -24,7 +24,7 @@ from ragson_server.agents.testset_generation.pipeline import generate_testset
 from ragson_server.agents.testset_generation.profiling import knowledge_base_profile
 from ragson_server.agents.testset_generation.prompts import CaseWritingPrompt, TestPlanPrompt
 from ragson_server.agents.testset_generation.quotas import normalised_quotas, supported_query_types
-from ragson_server.agents.testset_generation.sampling import seed_sets
+from ragson_server.agents.testset_generation.sampling import seed_key, seed_sets
 from ragson_server.agents.testset_generation.schemas import (
     GENERATION_STEP_WRITING,
     UNANSWERABLE_EXPECTED_ANSWER,
@@ -535,7 +535,7 @@ async def test_a_generation_saves_its_plan_then_one_checkpoint_per_batch(tmp_pat
     assert len(batch_saves) == 4
     assert batch_saves[-1].kept == output.cases
     assert batch_saves[-1].usage == output.usage
-    assert len(batch_saves[-1].done_seed_keys) >= len(batch_saves)
+    assert len(batch_saves[-1].done_seed_keys) == 5
 
 
 async def test_a_resumed_generation_skips_the_plan_and_the_done_batches(tmp_path):
@@ -556,7 +556,8 @@ def test_a_checkpoint_reads_back_as_it_was_saved():
         kept=(case(QueryType.SINGLE_HOP_FACT, LEAVE_QUOTE),),
         dropped=2,
         usage=FAKE_USAGE,
-        done_seed_keys=frozenset({"single_hop_fact:hr/leave.md"}),
+        done_seed_keys=("unanswerable:", "unanswerable:"),
+        testset_id="saved",
     )
 
     assert TestsetGenerationCheckpoint.model_validate_json(checkpoint.model_dump_json()) == (
@@ -622,3 +623,36 @@ async def test_a_planner_tool_call_reports_its_tool_and_concept_path(tmp_path):
     first_event = events[0]
     assert first_event.kind is GenerationEventKind.PLANNER_TOOL_CALL
     assert (first_event.tool_name, first_event.concept_path) == ("read_concept", LEAVE_PATH)
+
+
+def test_a_seed_key_without_concepts_repeats_so_every_unanswerable_seed_counts():
+    unanswerable = SeedSet(query_type=QueryType.UNANSWERABLE, near_topics=("parking",))
+
+    assert seed_key(unanswerable) == seed_key(
+        SeedSet(query_type=QueryType.UNANSWERABLE, near_topics=("canteen",))
+    )
+
+
+async def test_a_resume_skips_a_repeated_seed_only_as_often_as_it_was_written(tmp_path):
+    checkpoints = InMemoryTestsetGenerationCheckpoints()
+    first_run = await generate_with(scripted_generation_model(), checkpoints, tmp_path)
+    saved = checkpoints.checkpoints_by_generation[GENERATION_ID]
+    unanswerable_key = seed_key(SeedSet(query_type=QueryType.UNANSWERABLE))
+    without_unanswerable = tuple(
+        case for case in saved.kept if case.query_type is not QueryType.UNANSWERABLE
+    )
+    await checkpoints.save(
+        saved.model_copy(
+            update={
+                "kept": without_unanswerable,
+                "done_seed_keys": (*saved.done_seed_keys, unanswerable_key),
+            }
+        )
+    )
+    language_model = FakeLanguageModel()
+    language_model.tool_script = [written(case(QueryType.UNANSWERABLE, ()))]
+
+    resumed = await generate_with(language_model, checkpoints, tmp_path)
+
+    assert len(language_model.requests) == 1
+    assert len(resumed.cases) == len(first_run.cases)

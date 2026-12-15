@@ -46,3 +46,15 @@ async def test_the_log_keeps_only_its_latest_events():
     events.close()
 
     assert [numbered.number for numbered in await followed(events, after=0)] == [2, 3]
+
+
+async def test_an_event_id_of_another_log_replays_the_whole_log():
+    restarted = GenerationEvents()
+    restarted.add(batch_event(kept=1))
+    restarted.close()
+    numbered = (await followed(restarted, after=0))[0]
+
+    assert restarted.number_after(restarted.event_id(numbered)) == 1
+    assert restarted.number_after(GenerationEvents().event_id(numbered)) == 0
+    assert restarted.number_after(None) == 0
+    assert restarted.number_after("not-an-id") == 0

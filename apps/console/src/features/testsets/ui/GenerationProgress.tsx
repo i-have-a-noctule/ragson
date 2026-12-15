@@ -43,7 +43,8 @@ function RunningGeneration({ generation }: { generation: TestsetGeneration }) {
 					tone="danger"
 					labelIcon={XIcon}
 					onConfirm={async () => {
-						await cancelGeneration.mutateAsync();
+						// The mutation state shows a failure in the alert below.
+						await cancelGeneration.mutateAsync().catch(() => undefined);
 					}}
 				/>
 			</div>
