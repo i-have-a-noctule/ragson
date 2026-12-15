@@ -1,7 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
-import { knowledgeBaseKeys } from "@/features/knowledge-bases";
-import { testsetKeys } from "@/features/testsets";
 import { api, dataOf } from "@/shared/api/client";
 import type { BenchmarkName } from "../model/benchmark-types";
 import { benchmarkKeys } from "./benchmark-queries";
@@ -20,12 +18,12 @@ export function useInstallBenchmark() {
 	});
 }
 
-/** The install ends on the server, after the request, so the lists that gain its records load again then. */
+// The install ends on the server after the request and adds a knowledge base and a test set,
+// whose features import this one, so every loaded list reloads instead of naming their keys.
 export function useRefreshAfterInstall(isInstalled: boolean) {
 	const queryClient = useQueryClient();
 	useEffect(() => {
 		if (!isInstalled) return;
-		void queryClient.invalidateQueries({ queryKey: knowledgeBaseKeys.all });
-		void queryClient.invalidateQueries({ queryKey: testsetKeys.all });
+		void queryClient.invalidateQueries();
 	}, [isInstalled, queryClient]);
 }

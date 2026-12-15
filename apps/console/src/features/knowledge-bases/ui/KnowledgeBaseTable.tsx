@@ -1,4 +1,11 @@
 import { Link } from "@tanstack/react-router";
+import {
+	type Benchmark,
+	BenchmarkDocumentationLink,
+	benchmarkOfRecord,
+	describeBenchmarkSize,
+	isInstalling,
+} from "@/features/benchmarks";
 import { formatInt } from "@/shared/lib/format";
 import { BenchmarkTag } from "@/shared/ui/BenchmarkTag";
 import { Button } from "@/shared/ui/button";
@@ -21,6 +28,7 @@ import {
 	ArrowRightIcon,
 	ChevronRightIcon,
 	DocumentIcon,
+	DownloadIcon,
 	FilterIcon,
 	FlagIcon,
 	HashIcon,
@@ -32,6 +40,7 @@ import {
 	UploadIcon,
 	XIcon,
 } from "@/shared/ui/icons";
+import { StatusPill } from "@/shared/ui/StatusPill";
 import {
 	Select,
 	SelectContent,
@@ -43,10 +52,13 @@ import { isCurrentDefault, lacksDefaultIndex } from "../model/index-catalog";
 import { indexLabelText } from "../model/index-label";
 import { displayNameOf } from "../model/knowledge-base-details";
 import {
-	countOfOrigin,
+	countOfOriginRows,
+	type KnowledgeBaseFilters,
+	type KnowledgeBaseRow,
+	knowledgeBaseRows,
+} from "../model/knowledge-base-rows";
+import {
 	countOfStage,
-	filteredByOrigin,
-	filteredByStage,
 	isBenchmark,
 	isKnowledgeBaseOriginFilter,
 	isKnowledgeBaseStage,
@@ -79,11 +91,6 @@ const ORIGIN_EMPTY_TITLES: Record<KnowledgeBaseOriginFilter, string> = {
 	yours: "No knowledge base of your own yet",
 };
 
-export interface KnowledgeBaseFilters {
-	status: KnowledgeBaseStage | undefined;
-	origin: KnowledgeBaseOriginFilter | undefined;
-}
-
 const NO_FILTERS: KnowledgeBaseFilters = {
 	status: undefined,
 	origin: undefined,
@@ -100,8 +107,58 @@ const countOf = (value: number, noun: string) =>
 
 type OpenKnowledgeBase = (knowledgeBaseId: string) => void;
 
-const isDeletable = (staged: StagedKnowledgeBase) =>
-	staged.knowledgeBase.origin !== "built_in";
+const isDeletable = (row: KnowledgeBaseRow) =>
+	row.kind === "knowledge_base" &&
+	row.staged.knowledgeBase.origin !== "built_in";
+
+const nameOfRow = (row: KnowledgeBaseRow) =>
+	row.kind === "knowledge_base"
+		? displayNameOf(row.staged.knowledgeBase)
+		: row.benchmark.title;
+
+function OfferNameCell({ benchmark }: { benchmark: Benchmark }) {
+	const size = describeBenchmarkSize(benchmark);
+	return (
+		<>
+			<span className="data-table-name">
+				<DataTableRowLink
+					to="/knowledge-bases/benchmarks/$benchmarkId"
+					params={{ benchmarkId: benchmark.benchmark_id }}
+				>
+					{benchmark.title}
+				</DataTableRowLink>
+				<BenchmarkTag />
+			</span>
+			<span className="data-table-meta">
+				<BenchmarkDocumentationLink benchmark={benchmark} /> · {size.questions}{" "}
+				questions · {size.tokensToEmbed} tokens to embed
+			</span>
+		</>
+	);
+}
+
+function OfferStatePill({ benchmark }: { benchmark: Benchmark }) {
+	if (isInstalling(benchmark))
+		return <StatusPill status="running" label="Installing" />;
+	if (benchmark.install?.status === "failed")
+		return <StatusPill status="failed" label="Install failed" />;
+	return <StatusPill status="pending" label="Not installed" />;
+}
+
+function InstallBenchmark({ benchmark }: { benchmark: Benchmark }) {
+	return (
+		<Button asChild variant="text">
+			<Link
+				to="/knowledge-bases/benchmarks/$benchmarkId"
+				params={{ benchmarkId: benchmark.benchmark_id }}
+			>
+				<DownloadIcon size={14} aria-hidden="true" />
+				Install
+				<ArrowRightIcon size={14} aria-hidden="true" />
+			</Link>
+		</Button>
+	);
+}
 
 function ProgressNote({ staged }: { staged: StagedKnowledgeBase }) {
 	const { knowledgeBase, indexes } = staged;
@@ -148,9 +205,11 @@ function ProblemNote({ staged }: { staged: StagedKnowledgeBase }) {
 function NameCell({
 	staged,
 	filters,
+	benchmark,
 }: {
 	staged: StagedKnowledgeBase;
 	filters: KnowledgeBaseFilters;
+	benchmark: Benchmark | undefined;
 }) {
 	const { knowledgeBase } = staged;
 	const stage = stageOf(staged);
@@ -171,6 +230,11 @@ function NameCell({
 				<DemoTag recordId={knowledgeBase.id} />
 			</span>
 			{stage === "in_progress" && <ProgressNote staged={staged} />}
+			{isBenchmark(knowledgeBase) && benchmark && (
+				<span className="data-table-meta">
+					<BenchmarkDocumentationLink benchmark={benchmark} />
+				</span>
+			)}
 			{stage === "attention" && <ProblemNote staged={staged} />}
 		</>
 	);
@@ -213,47 +277,80 @@ function DefaultIndexPicker({
 	);
 }
 
+const OFFER_STATUS_ORDER = KNOWLEDGE_BASE_STAGES.length;
+
 const numberColumn = (
 	id: string,
 	header: string,
 	icon: IconComponent,
 	countOf: (staged: StagedKnowledgeBase) => number,
-): DataTableColumn<StagedKnowledgeBase> => ({
-	id,
-	header,
-	icon,
-	align: "end",
-	sortValue: countOf,
-	cell: (staged) => (
-		<span className="data-table-number">{formatInt(countOf(staged))}</span>
-	),
-});
+	offerCountOf: (benchmark: Benchmark) => number | null = () => null,
+): DataTableColumn<KnowledgeBaseRow> => {
+	const valueOf = (row: KnowledgeBaseRow) =>
+		row.kind === "knowledge_base"
+			? countOf(row.staged)
+			: offerCountOf(row.benchmark);
+	return {
+		id,
+		header,
+		icon,
+		align: "end",
+		sortValue: valueOf,
+		cell: (row) => {
+			const value = valueOf(row);
+			return (
+				value !== null && (
+					<span className="data-table-number">{formatInt(value)}</span>
+				)
+			);
+		},
+	};
+};
 
 function columnsOf(
 	filters: KnowledgeBaseFilters,
+	benchmarks: readonly Benchmark[],
 	onOpenDefaultIndex: OpenKnowledgeBase,
-): DataTableColumn<StagedKnowledgeBase>[] {
+): DataTableColumn<KnowledgeBaseRow>[] {
 	return [
 		{
 			id: "name",
 			header: "Knowledge base",
 			icon: LayersIcon,
 			fill: true,
-			sortValue: (staged) => displayNameOf(staged.knowledgeBase),
-			cell: (staged) => <NameCell staged={staged} filters={filters} />,
+			sortValue: nameOfRow,
+			cell: (row) =>
+				row.kind === "knowledge_base" ? (
+					<NameCell
+						staged={row.staged}
+						filters={filters}
+						benchmark={benchmarkOfRecord(benchmarks, row.id)}
+					/>
+				) : (
+					<OfferNameCell benchmark={row.benchmark} />
+				),
 		},
 		{
 			id: "status",
 			header: "Status",
 			icon: ActivityIcon,
-			sortValue: (staged) => KNOWLEDGE_BASE_STAGES.indexOf(stageOf(staged)),
-			cell: (staged) => <KnowledgeBaseStatePill state={staged.state} />,
+			sortValue: (row) =>
+				row.kind === "knowledge_base"
+					? KNOWLEDGE_BASE_STAGES.indexOf(stageOf(row.staged))
+					: OFFER_STATUS_ORDER,
+			cell: (row) =>
+				row.kind === "knowledge_base" ? (
+					<KnowledgeBaseStatePill state={row.staged.state} />
+				) : (
+					<OfferStatePill benchmark={row.benchmark} />
+				),
 		},
 		numberColumn(
 			"documents",
 			"Documents",
 			DocumentIcon,
 			(staged) => staged.knowledgeBase.documents,
+			(benchmark) => benchmark.document_count,
 		),
 		numberColumn(
 			"chunks",
@@ -271,12 +368,16 @@ function columnsOf(
 			id: "default-index",
 			header: "Default index",
 			icon: LayoutGridIcon,
-			sortValue: (staged) =>
-				staged.indexes.find(isCurrentDefault)?.index_id ?? null,
-			cell: (staged) =>
-				(stageOf(staged) === "ready" || lacksDefaultIndex(staged.indexes)) && (
+			sortValue: (row) =>
+				row.kind === "knowledge_base"
+					? (row.staged.indexes.find(isCurrentDefault)?.index_id ?? null)
+					: null,
+			cell: (row) =>
+				row.kind === "knowledge_base" &&
+				(stageOf(row.staged) === "ready" ||
+					lacksDefaultIndex(row.staged.indexes)) && (
 					<DefaultIndexPicker
-						staged={staged}
+						staged={row.staged}
 						onOpenDefaultIndex={onOpenDefaultIndex}
 					/>
 				),
@@ -318,6 +419,8 @@ function ContinueSetup({ staged }: { staged: StagedKnowledgeBase }) {
 
 interface KnowledgeBaseTableProps {
 	staged: StagedKnowledgeBase[];
+	benchmarks: Benchmark[];
+	offers: Benchmark[];
 	tableStatus: "pending" | "error" | "success";
 	errorMessage?: string;
 	onRetry: () => void;
@@ -327,9 +430,11 @@ interface KnowledgeBaseTableProps {
 	onDelete: (knowledgeBaseIds: string[]) => Promise<void>;
 }
 
-/** Every knowledge base in the official data table, with its status and a status filter, like Test sets. */
+/** Every knowledge base in one data table, and every official benchmark this server can install, with filters by status and origin. */
 export function KnowledgeBaseTable({
 	staged,
+	benchmarks,
+	offers,
 	tableStatus,
 	errorMessage,
 	onRetry,
@@ -339,15 +444,19 @@ export function KnowledgeBaseTable({
 	onDelete,
 }: KnowledgeBaseTableProps) {
 	const { status, origin } = filters;
-	const shown = filteredByStage(filteredByOrigin(staged, origin), status);
+	const shown = knowledgeBaseRows(staged, offers, filters);
+	const offerNote =
+		offers.length > 0
+			? ` · ${countOf(offers.length, "benchmark")} to install`
+			: "";
 	const isFiltered = status !== undefined || origin !== undefined;
 	return (
 		<DataTable
 			label="Knowledge bases"
-			columns={columnsOf(filters, onOpenDefaultIndex)}
+			columns={columnsOf(filters, benchmarks, onOpenDefaultIndex)}
 			rows={shown}
-			rowKey={(item) => item.knowledgeBase.id}
-			rowLabel={(item) => displayNameOf(item.knowledgeBase)}
+			rowKey={(row) => row.id}
+			rowLabel={nameOfRow}
 			status={tableStatus}
 			errorMessage={errorMessage}
 			onRetry={onRetry}
@@ -395,7 +504,7 @@ export function KnowledgeBaseTable({
 							{KNOWLEDGE_BASE_ORIGIN_FILTERS.map((option) => (
 								<SelectItem key={option} value={option}>
 									{ORIGIN_FILTER_TITLES[option]} (
-									{formatInt(countOfOrigin(staged, option))})
+									{formatInt(countOfOriginRows(staged, offers, option))})
 								</SelectItem>
 							))}
 						</SelectContent>
@@ -417,8 +526,8 @@ export function KnowledgeBaseTable({
 			}
 			summary={
 				isFiltered
-					? `${formatInt(shown.length)} of ${countOf(staged.length, "knowledge base")}`
-					: countOf(staged.length, "knowledge base")
+					? `${formatInt(shown.length)} of ${countOf(staged.length + offers.length, "row")}`
+					: `${countOf(staged.length, "knowledge base")}${offerNote}`
 			}
 			empty={
 				isFiltered ? (
@@ -457,21 +566,29 @@ export function KnowledgeBaseTable({
 					</EmptyState>
 				)
 			}
-			rowActions={(item) => {
-				const stage = stageOf(item);
+			rowActions={(row) => {
+				if (row.kind === "benchmark_offer")
+					return (
+						<span className="data-table-row-actions">
+							{!isInstalling(row.benchmark) && (
+								<InstallBenchmark benchmark={row.benchmark} />
+							)}
+						</span>
+					);
+				const stage = stageOf(row.staged);
 				return (
 					<span className="data-table-row-actions">
-						{stage === "ready" && <BuildIndex staged={item} />}
-						{stage === "in_progress" && <ContinueSetup staged={item} />}
-						{isDeletable(item) && (
+						{stage === "ready" && <BuildIndex staged={row.staged} />}
+						{stage === "in_progress" && <ContinueSetup staged={row.staged} />}
+						{isDeletable(row) && (
 							<ConfirmButton
 								icon={TrashIcon}
 								variant="text"
 								tone="danger"
-								label={`Delete ${displayNameOf(item.knowledgeBase)}`}
+								label={`Delete ${nameOfRow(row)}`}
 								confirmLabel="Delete for good"
 								confirmNote="Removes its documents, every index, the graph and its test set links."
-								onConfirm={() => onDelete([item.knowledgeBase.id])}
+								onConfirm={() => onDelete([row.id])}
 							/>
 						)}
 					</span>
@@ -479,7 +596,8 @@ export function KnowledgeBaseTable({
 			}}
 			selection={{
 				isSelectable: isDeletable,
-				unselectableReason: "Built-in knowledge bases cannot be deleted.",
+				unselectableReason:
+					"Built-in knowledge bases and benchmarks not installed cannot be deleted.",
 				actions: (selected, clear) => (
 					<ConfirmButton
 						variant="quiet"
@@ -489,7 +607,7 @@ export function KnowledgeBaseTable({
 						confirmLabel={`Delete ${formatInt(selected.length)} for good`}
 						confirmNote="Removes their documents, every index, the graph and their test set links."
 						onConfirm={async () => {
-							await onDelete(selected.map((item) => item.knowledgeBase.id));
+							await onDelete(selected.map((row) => row.id));
 							clear();
 						}}
 					/>

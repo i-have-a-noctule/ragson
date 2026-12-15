@@ -1,8 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import {
-	BenchmarkCatalog,
-	benchmarksQueryOptions,
-} from "@/features/benchmarks";
+import { benchmarksQueryOptions } from "@/features/benchmarks";
 
 import {
 	KnowledgeBasesPage,
@@ -20,10 +17,5 @@ export const Route = createFileRoute("/knowledge-bases/")({
 });
 
 function KnowledgeBasesRoute() {
-	return (
-		<KnowledgeBasesPage
-			search={Route.useSearch()}
-			benchmarks={<BenchmarkCatalog />}
-		/>
-	);
+	return <KnowledgeBasesPage search={Route.useSearch()} />;
 }

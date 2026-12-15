@@ -1,5 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { BenchmarkAttribution } from "@/features/benchmarks";
 
 import {
 	KnowledgeBaseDetailsPage,
@@ -22,7 +21,6 @@ function KnowledgeBaseDetailsRoute() {
 			key={knowledgeBaseId}
 			knowledgeBaseId={knowledgeBaseId}
 			search={Route.useSearch()}
-			attribution={<BenchmarkAttribution knowledgeBaseId={knowledgeBaseId} />}
 		/>
 	);
 }

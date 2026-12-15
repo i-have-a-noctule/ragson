@@ -1,9 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import {
-	BenchmarkInstallPage,
-	benchmarksQueryOptions,
-} from "@/features/benchmarks";
+import { benchmarksQueryOptions } from "@/features/benchmarks";
+import { BenchmarkInstallPage } from "@/features/knowledge-bases";
 
 export const Route = createFileRoute(
 	"/knowledge-bases/benchmarks/$benchmarkId",

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
+import { benchmarksQueryOptions } from "@/features/benchmarks";
 import { ExternalLinkIcon } from "@/shared/ui/icons";
-import { benchmarksQueryOptions } from "../api/benchmark-queries";
 
 /** The credit the license of a benchmark asks for, shown with its knowledge base. */
 export function BenchmarkAttribution({

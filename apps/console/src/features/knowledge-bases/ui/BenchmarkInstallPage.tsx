@@ -1,5 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import {
+	type Benchmark,
+	BenchmarkDocumentationLink,
+	benchmarksQueryOptions,
+	describeBenchmarkSize,
+	installCaption,
+	isInstalling,
+	useInstallBenchmark,
+	useRefreshAfterInstall,
+} from "@/features/benchmarks";
 import { messageOf } from "@/shared/api/api-error";
 import { useRotatingMessage } from "@/shared/hooks/useRotatingMessage";
 import { progressPercent } from "@/shared/lib/progress";
@@ -23,14 +33,6 @@ import { PageHeader } from "@/shared/ui/PageHeader";
 import { ProgressBar } from "@/shared/ui/ProgressBar";
 import { Section } from "@/shared/ui/Section";
 import { StatTile, StatTiles } from "@/shared/ui/StatTile";
-import {
-	useInstallBenchmark,
-	useRefreshAfterInstall,
-} from "../api/benchmark-mutations";
-import { benchmarksQueryOptions } from "../api/benchmark-queries";
-import { describeBenchmarkSize } from "../model/benchmark-size";
-import type { Benchmark } from "../model/benchmark-types";
-import { installCaption, isInstalling } from "../model/install-steps";
 
 const INSTALL_MESSAGES = [
 	"Fetching the published bundle",
@@ -72,6 +74,10 @@ function BenchmarkTerms({ benchmark }: { benchmark: Benchmark }) {
 				<dd>{benchmark.license}</dd>
 				<dt>Attribution</dt>
 				<dd>{benchmark.attribution}</dd>
+				<dt>Documentation</dt>
+				<dd>
+					<BenchmarkDocumentationLink benchmark={benchmark} />
+				</dd>
 				<dt>Source</dt>
 				<dd>
 					<a

@@ -1,7 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Tabs as TabsPrimitive } from "radix-ui";
-import type { ReactNode } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { batchFailureMessage } from "@/shared/lib/batch-delete";
 import { formatInt } from "@/shared/lib/format";
@@ -72,7 +71,6 @@ const TAB_ICONS: Record<KnowledgeBaseDetailTab, IconComponent> = {
 interface KnowledgeBaseDetailsPageProps {
 	knowledgeBaseId: string;
 	search: KnowledgeBaseDetailsSearch;
-	attribution?: ReactNode;
 }
 
 function AttentionReasons({
@@ -127,7 +125,6 @@ function AttentionReasons({
 export function KnowledgeBaseDetailsPage({
 	knowledgeBaseId,
 	search,
-	attribution,
 }: KnowledgeBaseDetailsPageProps) {
 	const navigate = useNavigate();
 	const knowledgeBases = useKnowledgeBases();
@@ -329,10 +326,7 @@ export function KnowledgeBaseDetailsPage({
 								value="files"
 								className="models-tab role-tab-body"
 							>
-								<KnowledgeBaseFilesTab
-									knowledgeBase={knowledgeBase}
-									attribution={attribution}
-								/>
+								<KnowledgeBaseFilesTab knowledgeBase={knowledgeBase} />
 							</TabsPrimitive.Content>
 							<TabsPrimitive.Content
 								value="indexes"

@@ -7,8 +7,7 @@ import {
 } from "@tanstack/react-router";
 import { render, screen } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
-import { benchmarkKeys } from "../api/benchmark-queries";
-import type { Benchmark } from "../model/benchmark-types";
+import { type Benchmark, benchmarkKeys } from "@/features/benchmarks";
 import { BenchmarkInstallPage } from "./BenchmarkInstallPage";
 
 const FRAMES: Benchmark = {
@@ -19,7 +18,8 @@ const FRAMES: Benchmark = {
 	license: "Apache 2.0 (questions), CC BY-SA 4.0 (Wikipedia text)",
 	attribution: "FRAMES by Krishna et al. (Google, 2024).",
 	source_url: "https://huggingface.co/datasets/google/frames-benchmark",
-	repository_id: "ragson/benchmarks",
+	documentation_url: "https://arxiv.org/abs/2409.12941",
+	repository_id: "ragson-oficial/benchmarks",
 	revision: "main",
 	document_count: 2474,
 	case_count: 824,
