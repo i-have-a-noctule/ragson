@@ -35,7 +35,11 @@ from ragson_sdk.vector_stores.naming import (
 )
 from ragson_sdk.vector_stores.schemas import CollectionCopyRequest, VectorCollection
 from ragson_server.application.connections.client_leases import ClientLeases
-from ragson_server.application.indexes.defaults import RECORD_STORE_FAILURES, DefaultIndexes
+from ragson_server.application.indexes.defaults import (
+    RECORD_STORE_FAILURES,
+    DefaultIndexes,
+    default_index_candidates,
+)
 from ragson_server.application.indexes.errors import (
     DefaultIndexDeletionError,
     IndexAlreadyDefaultError,
@@ -479,12 +483,15 @@ def start_index_build(
     *,
     target: VectorStoreTarget,
     leases: ClientLeases,
+    has_default_index: bool,
 ) -> IndexBuild:
     if request.replace_default and not target.is_active:
         raise VectorStoreNotDefaultError(connection_id=target.connection_id)
     pipeline.ensure_can_embed(request.chunking)
     embedding_model = pipeline.embedding_model_name
-    index_id = DEFAULT_INDEX_ID if request.replace_default else index_id_for(request.chunking)
+    is_first_index = not has_default_index and not registry.is_building_default(knowledge_base_id)
+    builds_default = request.replace_default or is_first_index
+    index_id = DEFAULT_INDEX_ID if builds_default else index_id_for(request.chunking)
     # The build key leaves the store out, so one index id builds in one store at a time.
     if registry.is_building(knowledge_base_id, embedding_model, index_id):
         raise IndexBuildInProgressError(knowledge_base_id=knowledge_base_id, index_id=index_id)
@@ -517,6 +524,15 @@ def start_index_build(
         use_provider_batch=use_provider_batch,
     )
     return build
+
+
+async def has_any_default_index(
+    knowledge_base_id: str, every_target: Sequence[VectorStoreTarget]
+) -> bool:
+    for target in every_target:
+        if await default_index_candidates(knowledge_base_id, target):
+            return True
+    return False
 
 
 async def delete_index(

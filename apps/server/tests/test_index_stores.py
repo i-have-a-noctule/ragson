@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from structlog.testing import capture_logs
 
 from ragson_sdk.chunking.schemas import RecursiveChunking
+from ragson_sdk.core.schemas import DEFAULT_INDEX_ID
 from ragson_sdk.testing.embeddings import FAKE_EMBEDDINGS_MODEL_NAME
 from ragson_sdk.testing.vector_stores import FakeVectorStore
 from ragson_sdk.vector_stores.naming import collection_name_for
@@ -103,6 +104,11 @@ def build_index(client: TestClient, vector_store_connection_id: str | None) -> d
     return response.json()
 
 
+def build_the_default_index(client: TestClient) -> None:
+    """The first index becomes the default, so a later build keeps its chunking id."""
+    assert build_index(client, None)["index_id"] == DEFAULT_INDEX_ID
+
+
 def stored_index_ids(store: FakeVectorStore) -> set[str]:
     return {
         collection.manifest.index_id
@@ -129,6 +135,7 @@ async def test_a_build_into_the_second_store_creates_its_collection_only_there(t
 async def test_the_listing_reads_every_store_and_names_the_store_of_each_index(tmp_path):
     client, _, _ = await make_two_store_client(tmp_path)
     with client:
+        build_the_default_index(client)
         index_id = build_index(client, None)["index_id"]
         build_index(client, SECOND_VECTOR_STORE_CONNECTION_ID)
         listing = client.get(INDEXES_PATH, params={"every_embedding_model": True}).json()
@@ -136,17 +143,19 @@ async def test_the_listing_reads_every_store_and_names_the_store_of_each_index(t
     assert [
         (index["index_id"], index["vector_store_connection_id"], index["in_default_vector_store"])
         for index in listing
+        if index["index_id"] == index_id
     ] == [
         (index_id, FAKE_CONNECTION_ID, True),
         (index_id, SECOND_VECTOR_STORE_CONNECTION_ID, False),
     ]
-    assert listing[1]["vector_store_name"] == SECOND_VECTOR_STORE_NAME
-    assert listing[1]["vector_store_type"] == "qdrant"
+    assert listing[-1]["vector_store_name"] == SECOND_VECTOR_STORE_NAME
+    assert listing[-1]["vector_store_type"] == "qdrant"
 
 
 async def test_a_delete_in_one_store_leaves_the_same_index_in_the_other_store_ready(tmp_path):
     client, harness, second_harness = await make_two_store_client(tmp_path)
     with client:
+        build_the_default_index(client)
         index_id = build_index(client, None)["index_id"]
         build_index(client, SECOND_VECTOR_STORE_CONNECTION_ID)
         deleted = client.post(
@@ -167,20 +176,19 @@ async def test_a_delete_in_one_store_leaves_the_same_index_in_the_other_store_re
         f"{FAKE_EMBEDDINGS_MODEL_NAME}#{index_id}@{SECOND_VECTOR_STORE_CONNECTION_ID}"
     ]
     assert stored_index_ids(second_harness.vector_store) == set()
-    assert stored_index_ids(harness.vector_store) == {index_id}
-    assert [(index["vector_store_connection_id"], index["status"]) for index in listing] == [
-        (FAKE_CONNECTION_ID, "ready")
-    ]
+    assert stored_index_ids(harness.vector_store) == {DEFAULT_INDEX_ID, index_id}
+    assert [
+        (index["vector_store_connection_id"], index["status"])
+        for index in listing
+        if index["index_id"] == index_id
+    ] == [(FAKE_CONNECTION_ID, "ready")]
 
 
-async def test_any_store_takes_the_default_index_but_only_the_active_store_rebuilds_it(tmp_path):
+async def test_the_first_index_becomes_the_default_in_any_store(tmp_path):
     client, _, _ = await make_two_store_client(tmp_path)
     with client:
-        index_id = build_index(client, SECOND_VECTOR_STORE_CONNECTION_ID)["index_id"]
-        promoted = client.post(
-            f"{INDEXES_PATH}/{index_id}/default",
-            params={"vector_store_connection_id": SECOND_VECTOR_STORE_CONNECTION_ID},
-        )
+        first = build_index(client, SECOND_VECTOR_STORE_CONNECTION_ID)
+        second = build_index(client, SECOND_VECTOR_STORE_CONNECTION_ID)
         replacing = client.post(
             INDEXES_PATH,
             json={
@@ -195,14 +203,49 @@ async def test_any_store_takes_the_default_index_but_only_the_active_store_rebui
         )
         indexes = client.get(INDEXES_PATH, params={"every_embedding_model": True}).json()
 
-    assert promoted.status_code == 204, promoted.text
+    assert first["index_id"] == DEFAULT_INDEX_ID
+    assert second["index_id"] != DEFAULT_INDEX_ID
     assert [
         (index["vector_store_connection_id"], index["index_id"])
         for index in indexes
         if index["is_default"]
-    ] == [(SECOND_VECTOR_STORE_CONNECTION_ID, "default")]
+    ] == [(SECOND_VECTOR_STORE_CONNECTION_ID, DEFAULT_INDEX_ID)]
     assert replacing.status_code == 409
     assert unknown_store.status_code == 422
+
+
+async def test_a_default_build_in_progress_keeps_the_next_build_on_its_chunking_id(tmp_path):
+    write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
+    harness = build_harness(tmp_path)
+    registry = IndexBuildRegistry()
+    release = asyncio.Event()
+    registry.track(
+        IndexBuild(
+            knowledge_base_id=DEMO_KNOWLEDGE_BASE_ID,
+            index_id=DEFAULT_INDEX_ID,
+            embedding_model=FAKE_EMBEDDINGS_MODEL_NAME,
+            vector_store_connection_id=FAKE_CONNECTION_ID,
+            chunking=RecursiveChunking(chunk_size=200, chunk_overlap=20),
+        ),
+        release.wait(),
+    )
+    request = IndexBuildRequest(chunking=RecursiveChunking(chunk_size=120, chunk_overlap=20))
+
+    build = start_index_build(
+        DEMO_KNOWLEDGE_BASE_ID,
+        request,
+        harness.pipeline(),
+        registry,
+        harness.knowledge_base_tables,
+        batching=None,
+        target=harness.vector_store_target,
+        leases=ClientLeases(),
+        has_default_index=False,
+    )
+    release.set()
+    await registry.wait_for_running(timeout_seconds=5)
+
+    assert build.index_id == index_id_for(request.chunking)
 
 
 async def test_an_index_building_in_one_store_refuses_a_build_in_another(tmp_path):
@@ -233,6 +276,7 @@ async def test_an_index_building_in_one_store_refuses_a_build_in_another(tmp_pat
             batching=None,
             target=second_target,
             leases=ClientLeases(),
+            has_default_index=True,
         )
     release.set()
     await registry.wait_for_running(timeout_seconds=5)
@@ -259,6 +303,7 @@ async def test_an_index_is_not_built_while_its_delete_still_awaits(tmp_path):
             batching=None,
             target=harness.vector_store_target,
             leases=ClientLeases(),
+            has_default_index=True,
         )
 
 
@@ -387,6 +432,7 @@ def counted_queries(store: FakeVectorStore) -> list[str]:
 async def test_two_contenders_that_differ_only_by_store_query_their_own_store(tmp_path):
     client, harness, second_harness = await make_two_store_client(tmp_path)
     with client:
+        build_the_default_index(client)
         index_id = build_index(client, None)["index_id"]
         build_index(client, SECOND_VECTOR_STORE_CONNECTION_ID)
         first_queries = counted_queries(harness.vector_store)

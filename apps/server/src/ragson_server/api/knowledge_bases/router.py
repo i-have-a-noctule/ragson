@@ -77,6 +77,7 @@ from ragson_server.application.indexes.schemas import (
 )
 from ragson_server.application.indexes.service import (
     delete_index,
+    has_any_default_index,
     list_indexes_in_every_store,
     list_indexes_of_every_embedding_model,
     make_default_index,
@@ -304,8 +305,10 @@ async def build_knowledge_base_index(
     batching: IndexBuildBatching = Depends(get_index_build_batching),
     resolver: ProviderSelectionResolver = Depends(get_provider_selection_resolver),
     leases: ClientLeases = Depends(get_client_leases),
+    every_target: list[VectorStoreTarget] = Depends(get_every_vector_store_target),
 ) -> IndexBuildSubmission:
     ensure_known_knowledge_base_or_404(knowledge_base_id, settings)
+    has_default_index = await has_any_default_index(knowledge_base_id, every_target)
     if request.chunking.chunk_context is ChunkContextMode.CONTEXTUAL:
         with provider_selection_errors_to_http():
             await resolver.resolve_chunk_context_llm()
@@ -319,6 +322,7 @@ async def build_knowledge_base_index(
             batching,
             target=target,
             leases=leases,
+            has_default_index=has_default_index,
         )
     except (IndexBuildInProgressError, VectorStoreNotDefaultError) as error:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error

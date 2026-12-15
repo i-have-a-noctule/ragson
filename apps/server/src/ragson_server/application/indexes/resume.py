@@ -159,6 +159,7 @@ def _start(
         resumption.batching_for(prepared.embedding_key),
         target=prepared.target,
         leases=leases,
+        has_default_index=True,
     )
     logger.info(
         "index_build_resumed",
