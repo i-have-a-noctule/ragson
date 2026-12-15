@@ -31,6 +31,8 @@ from ragson_server.agents.testset_generation.schemas import (
     CaseWritingPromptRequest,
     EvidenceQuote,
     GeneratedCase,
+    GenerationEvent,
+    GenerationEventKind,
     GenerationInput,
     GenerationOutput,
     SeedSet,
@@ -308,6 +310,10 @@ def test_trust_traps_pair_each_outdated_concept_with_a_few_current_siblings():
     assert len({seed.concepts[1].path for seed in traps}) == 3
 
 
+def ignore_event(event: GenerationEvent) -> None:
+    del event
+
+
 def ignore_plan(plan: TestPlan) -> None:
     return None
 
@@ -404,6 +410,7 @@ async def test_pipeline_plans_writes_drops_bad_evidence_and_tops_up(tmp_path):
     settings = build_harness(tmp_path / "knowledge_bases").settings
     updates: list[ProgressUpdate] = []
     plans: list[TestPlan] = []
+    events: list[GenerationEvent] = []
 
     output = await generate_testset(
         GenerationInput(
@@ -418,6 +425,7 @@ async def test_pipeline_plans_writes_drops_bad_evidence_and_tops_up(tmp_path):
         plan_listener=plans.append,
         checkpoints=InMemoryTestsetGenerationCheckpoints(),
         call_gate=nullcontext,
+        event_listener=events.append,
     )
 
     assert [generated_case.query_type for generated_case in output.cases] == [
@@ -436,6 +444,16 @@ async def test_pipeline_plans_writes_drops_bad_evidence_and_tops_up(tmp_path):
     assert output.usage.prompt_tokens == FAKE_USAGE.prompt_tokens * 5
     assert updates[-1] == ProgressUpdate(step=GENERATION_STEP_WRITING, done=4, total=4)
     assert plans == [output.plan]
+    assert [event.kind for event in events] == [
+        GenerationEventKind.PLAN_READY,
+        *[GenerationEventKind.BATCH_WRITTEN] * 4,
+    ]
+    assert [(event.kept, event.dropped) for event in events[1:]] == [
+        (1, 1),
+        (1, 0),
+        (1, 0),
+        (1, 0),
+    ]
     assert [request.prompt_name for request in language_model.requests] == [
         "testset.test_plan",
         *["testset.case_writing"] * 4,
@@ -471,6 +489,7 @@ async def test_pipeline_fails_when_no_case_survives(tmp_path):
             plan_listener=ignore_plan,
             checkpoints=InMemoryTestsetGenerationCheckpoints(),
             call_gate=nullcontext,
+            event_listener=ignore_event,
         )
 
 
@@ -501,6 +520,7 @@ async def generate_with(
         plan_listener=ignore_plan,
         checkpoints=checkpoints,
         call_gate=nullcontext,
+        event_listener=ignore_event,
     )
 
 
@@ -568,7 +588,37 @@ async def test_a_batch_refused_for_the_rate_limit_waits_and_is_written_again(tmp
         plan_listener=ignore_plan,
         checkpoints=InMemoryTestsetGenerationCheckpoints(),
         call_gate=nullcontext,
+        event_listener=ignore_event,
     )
 
     assert len(output.cases) == 4
     assert output.cases_dropped == 1
+
+
+async def test_a_planner_tool_call_reports_its_tool_and_concept_path(tmp_path):
+    language_model = scripted_generation_model()
+    read_leave = ToolCall(call_id="read", name="read_concept", arguments={"path": LEAVE_PATH})
+    language_model.tool_script.insert(
+        0, CompletionResult(content=None, tool_calls=(read_leave,), usage=FAKE_USAGE)
+    )
+    events: list[GenerationEvent] = []
+
+    await generate_testset(
+        GenerationInput(
+            generation_id=GENERATION_ID,
+            bundle=handbook_bundle(),
+            depth_profile=every_query_type_profile(4),
+            random_seed=1,
+        ),
+        language_model=language_model,
+        settings=build_harness(tmp_path / "knowledge_bases").settings,
+        progress=ignore_progress,
+        plan_listener=ignore_plan,
+        checkpoints=InMemoryTestsetGenerationCheckpoints(),
+        call_gate=nullcontext,
+        event_listener=events.append,
+    )
+
+    first_event = events[0]
+    assert first_event.kind is GenerationEventKind.PLANNER_TOOL_CALL
+    assert (first_event.tool_name, first_event.concept_path) == ("read_concept", LEAVE_PATH)

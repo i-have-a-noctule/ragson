@@ -22,6 +22,8 @@ from ragson_server.agents.testset_generation.pipeline import generate_testset
 from ragson_server.agents.testset_generation.schemas import (
     GENERATION_STEP_SAVING,
     GeneratedCase,
+    GenerationEvent,
+    GenerationEventKind,
     GenerationInput,
     GenerationOutput,
 )
@@ -50,6 +52,7 @@ from ragson_server.application.testset_generation.errors import (
     TestsetGenerationTooLargeError,
     UnknownTestsetGenerationError,
 )
+from ragson_server.application.testset_generation.events import GenerationEvents
 from ragson_server.application.testset_generation.schemas import (
     TestsetGeneration,
     TestsetGenerationRequest,
@@ -179,6 +182,9 @@ class TestsetGenerationService:
             reverse=True,
         )
 
+    def events_of(self, generation_id: str) -> GenerationEvents:
+        return self.get(generation_id).events
+
     async def cancel(self, generation_id: str) -> TestsetGeneration:
         """Stops a running generation and answers after it settled; its kept cases are dropped."""
         generation = self.get(generation_id)
@@ -241,6 +247,9 @@ class TestsetGenerationService:
             case_count=pending.case_count,
             language_model=selection,
             started_at=pending.started_at,
+        )
+        generation.events.add(
+            GenerationEvent(kind=GenerationEventKind.RESUMED, at=datetime.now(UTC))
         )
         self._registry.track(
             generation, self._run(generation, request, language_model, self._leases.fork())
@@ -326,6 +335,7 @@ class TestsetGenerationService:
             _settle(generation)
             if not keeps_saved_progress:
                 await finish_before_cancel(self._forget_saved_progress_of(generation))
+            generation.events.close()
 
     async def _forget_saved_progress_of(self, generation: TestsetGeneration) -> None:
         try:
@@ -364,6 +374,7 @@ class TestsetGenerationService:
             call_gate=partial(
                 self._connection_gates.hold, [generation.language_model.connection_id]
             ),
+            event_listener=generation.events.add,
         )
         generation.usage = output.usage
         return output
@@ -394,6 +405,13 @@ class TestsetGenerationService:
                 generated_at=finished_at,
                 depth=request.depth,
             ),
+        )
+        generation.events.add(
+            GenerationEvent(
+                kind=GenerationEventKind.SAVED,
+                at=datetime.now(UTC),
+                case_count=len(output.cases),
+            )
         )
         generation.testset_id = testset.testset_id
         generation.cases_kept = len(output.cases)

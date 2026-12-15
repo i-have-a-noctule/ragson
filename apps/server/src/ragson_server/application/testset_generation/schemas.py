@@ -1,11 +1,12 @@
 from datetime import datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, PrivateAttr
 
 from ragson_sdk.core.progress import ProgressUpdate
 from ragson_sdk.core.schemas import FrozenModel, ModelUsage
 from ragson_server.application.jobs.schemas import JobStatus
 from ragson_server.application.providers.role_schemas import ProviderSelection
+from ragson_server.application.testset_generation.events import GenerationEvents
 from ragson_server.infrastructure.app_database.schemas import (
     MAXIMUM_TESTSET_NAME_LENGTH,
     TestPlan,
@@ -37,3 +38,9 @@ class TestsetGeneration(BaseModel):
     error: str | None = None
     started_at: datetime
     finished_at: datetime | None = None
+    _events: GenerationEvents = PrivateAttr(default_factory=GenerationEvents)
+
+    @property
+    def events(self) -> GenerationEvents:
+        """The live activity of the job, kept as long as the registry keeps the job."""
+        return self._events

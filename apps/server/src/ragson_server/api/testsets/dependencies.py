@@ -17,6 +17,7 @@ from ragson_server.application.testset_generation.errors import (
     TestsetGenerationTooLargeError,
     UnknownTestsetGenerationError,
 )
+from ragson_server.application.testset_generation.events import GenerationEvents
 from ragson_server.application.testset_generation.schemas import TestsetGeneration
 from ragson_server.application.testset_generation.service import TestsetGenerationService
 from ragson_server.application.testsets.errors import TestsetCaseLimitError
@@ -87,6 +88,15 @@ def get_testset_generation_service(
         open_app_database=open_app_database,
         connection_gates=connection_gates,
     )
+
+
+def get_testset_generation_events(
+    generation_id: str,
+    generations: TestsetGenerationService = Depends(get_testset_generation_service),
+) -> GenerationEvents:
+    # Resolved here: an error raised after the stream starts can no longer change its status.
+    with testset_generation_errors_to_http():
+        return generations.events_of(generation_id)
 
 
 @contextmanager

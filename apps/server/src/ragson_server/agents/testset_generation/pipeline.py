@@ -42,6 +42,9 @@ from ragson_server.agents.testset_generation.schemas import (
     GENERATION_STEP_WRITING,
     CaseWritingPromptRequest,
     GeneratedCase,
+    GenerationEvent,
+    GenerationEventKind,
+    GenerationEventListener,
     GenerationInput,
     GenerationOutput,
     KnowledgeBaseProfile,
@@ -62,12 +65,40 @@ SINGLE_STEP_TOTAL = 1
 PLANNING_STEP = "plan the test mix"
 
 
-def _log_rate_limit_wait(knowledge_base_id: str, seconds: float, attempt: int) -> None:
+def _report_rate_limit_wait(
+    knowledge_base_id: str,
+    attempt_count: int,
+    event_listener: GenerationEventListener,
+    seconds: float,
+    attempt: int,
+) -> None:
     logger.warning(
         "testset_generation_rate_limit_wait",
         knowledge_base_id=knowledge_base_id,
         wait_seconds=seconds,
         attempt=attempt,
+    )
+    event_listener(
+        GenerationEvent(
+            kind=GenerationEventKind.RATE_LIMIT_WAIT,
+            at=datetime.now(UTC),
+            wait_seconds=seconds,
+            attempt=attempt,
+            attempt_count=attempt_count,
+        )
+    )
+
+
+def _report_planner_tool_call(
+    event_listener: GenerationEventListener, tool_name: str, concept_path: str | None
+) -> None:
+    event_listener(
+        GenerationEvent(
+            kind=GenerationEventKind.PLANNER_TOOL_CALL,
+            at=datetime.now(UTC),
+            tool_name=tool_name,
+            concept_path=concept_path,
+        )
     )
 
 
@@ -84,6 +115,7 @@ async def _planned_test_mix(
     language_model: LanguageModel,
     settings: Settings,
     call_gate: CallGate,
+    event_listener: GenerationEventListener,
 ) -> tuple[TestPlan, ModelUsage]:
     prompt = TestPlanPrompt()
     prompt_request = TestPlanPromptRequest(
@@ -103,7 +135,9 @@ async def _planned_test_mix(
         agent.run,
         prompt.data(prompt_request),
         deps=PlanningDeps(
-            bundle=bundle, concept_characters=settings.testset_generation_concept_characters
+            bundle=bundle,
+            concept_characters=settings.testset_generation_concept_characters,
+            on_tool_call=partial(_report_planner_tool_call, event_listener),
         ),
         usage_limits=UsageLimits(request_limit=settings.agent_request_limit),
     )
@@ -111,7 +145,12 @@ async def _planned_test_mix(
         run = await with_rate_limit_waits(
             partial(gated_call, call_gate, planner_run),
             wait_seconds=settings.testset_generation_rate_limit_wait_seconds,
-            on_wait=partial(_log_rate_limit_wait, bundle.knowledge_base_id),
+            on_wait=partial(
+                _report_rate_limit_wait,
+                bundle.knowledge_base_id,
+                len(settings.testset_generation_rate_limit_wait_seconds),
+                event_listener,
+            ),
         )
     except AgentRunError as error:
         raise GenerationRunError(step=PLANNING_STEP, reason=str(error)) from error
@@ -136,6 +175,7 @@ class CaseWriter:
         checkpoints: TestsetGenerationCheckpoints,
         checkpoint: TestsetGenerationCheckpoint,
         call_gate: CallGate,
+        event_listener: GenerationEventListener,
     ) -> None:
         self._bundle = bundle
         self._language_model = language_model
@@ -149,6 +189,7 @@ class CaseWriter:
         self._checkpoints = checkpoints
         self._checkpoint = checkpoint
         self._call_gate = call_gate
+        self._event_listener = event_listener
         self._seed_keys_done_before_resume = checkpoint.done_seed_keys
         self._concepts_by_path: dict[str, ConceptDoc] = {
             concept.path: concept for concept in bundle.concepts
@@ -190,10 +231,21 @@ class CaseWriter:
         ]
         wanted_of_type = len(self._kept_of_type(quota)) + quota.count
         for seed_batch in batched(new_seeds, self._settings.testset_generation_batch_size):
+            kept_before = len(self.kept)
+            dropped_before = self.dropped
             cases = await self._written_cases(seed_batch)
             for case in cases:
                 self._keep_or_drop(case, quota, wanted_of_type)
             await self._save_checkpoint(seed_batch)
+            self._event_listener(
+                GenerationEvent(
+                    kind=GenerationEventKind.BATCH_WRITTEN,
+                    at=datetime.now(UTC),
+                    query_type=quota.query_type,
+                    kept=len(self.kept) - kept_before,
+                    dropped=self.dropped - dropped_before,
+                )
+            )
             self._report_progress()
 
     async def _save_checkpoint(self, seed_batch: tuple[SeedSet, ...]) -> None:
@@ -235,7 +287,12 @@ class CaseWriter:
             run = await with_rate_limit_waits(
                 partial(gated_call, self._call_gate, batch_run),
                 wait_seconds=self._settings.testset_generation_rate_limit_wait_seconds,
-                on_wait=partial(_log_rate_limit_wait, self._bundle.knowledge_base_id),
+                on_wait=partial(
+                    _report_rate_limit_wait,
+                    self._bundle.knowledge_base_id,
+                    len(self._settings.testset_generation_rate_limit_wait_seconds),
+                    self._event_listener,
+                ),
             )
         except AgentRunError as error:
             logger.warning(
@@ -293,6 +350,7 @@ async def _planned_checkpoint(
     progress: ProgressListener,
     checkpoints: TestsetGenerationCheckpoints,
     call_gate: CallGate,
+    event_listener: GenerationEventListener,
 ) -> tuple[TestPlan, TestsetGenerationCheckpoint]:
     """The saved checkpoint of a resumed generation, else a new one that holds a new plan."""
     saved = await checkpoints.load(generation_input.generation_id)
@@ -307,11 +365,20 @@ async def _planned_checkpoint(
         language_model=language_model,
         settings=settings,
         call_gate=call_gate,
+        event_listener=event_listener,
     )
     checkpoint = TestsetGenerationCheckpoint(
         generation_id=generation_input.generation_id, plan=plan, usage=planning_usage
     )
     await checkpoints.save(checkpoint)
+    event_listener(
+        GenerationEvent(
+            kind=GenerationEventKind.PLAN_READY,
+            at=datetime.now(UTC),
+            case_count=sum(quota.count for quota in plan.quotas),
+            query_type_count=len(plan.quotas),
+        )
+    )
     return plan, checkpoint
 
 
@@ -324,6 +391,7 @@ async def generate_testset(
     plan_listener: Callable[[TestPlan], None],
     checkpoints: TestsetGenerationCheckpoints,
     call_gate: CallGate,
+    event_listener: GenerationEventListener,
 ) -> GenerationOutput:
     bundle = generation_input.bundle
     now = datetime.now(UTC)
@@ -348,6 +416,7 @@ async def generate_testset(
         progress=progress,
         checkpoints=checkpoints,
         call_gate=call_gate,
+        event_listener=event_listener,
     )
     plan_listener(plan)
     writer = CaseWriter(
@@ -362,6 +431,7 @@ async def generate_testset(
         checkpoints=checkpoints,
         checkpoint=checkpoint,
         call_gate=call_gate,
+        event_listener=event_listener,
     )
     await writer.write(plan.quotas)
     if not writer.kept:
