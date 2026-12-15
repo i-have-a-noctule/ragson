@@ -18,7 +18,7 @@ from ragson_sdk.authoring.schemas import (
     ValidationSeverity,
 )
 from ragson_sdk.authoring.validation import BundleValidator
-from ragson_sdk.conversion.errors import DocumentParseFailedError
+from ragson_sdk.conversion.errors import DocumentParseFailedError, UnreadablePdfError
 from ragson_sdk.conversion.results import failed_conversion
 from ragson_sdk.conversion.schemas import (
     LIMITATION_MESSAGES,
@@ -125,6 +125,8 @@ async def _converted_or_failed(
         return await convert(document)
     except DocumentParseFailedError as error:
         return failed_conversion(document, DocumentConverterName.ROUTING, error.reason)
+    except UnreadablePdfError as error:
+        return failed_conversion(document, DocumentConverterName.ROUTING, str(error))
 
 
 async def convert_documents(

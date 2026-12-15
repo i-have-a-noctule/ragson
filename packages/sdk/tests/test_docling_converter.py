@@ -92,3 +92,19 @@ async def test_the_check_accepts_a_good_key_and_refuses_a_wrong_one():
     await converter_for(server.respond).check()
     with pytest.raises(DocumentParserAuthenticationError):
         await converter_for(refuse_key).check()
+
+
+async def test_a_parse_that_misses_pages_is_refused(tmp_path):
+    server = DoclingServer(
+        task={**FINISHED, "task_status": "partial_success"},
+        result={
+            "document": {"md_content": MARKDOWN},
+            "status": "partial_success",
+            "errors": [{"error_message": "page 2 failed"}],
+        },
+    )
+
+    with pytest.raises(DocumentParseFailedError, match="page 2 failed"):
+        await converter_for(server.respond).convert(
+            ConversionRequest(document=source_document(tmp_path, "scan.pdf", b"%PDF"))
+        )

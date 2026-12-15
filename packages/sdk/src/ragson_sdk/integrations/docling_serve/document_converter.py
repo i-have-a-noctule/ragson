@@ -20,7 +20,9 @@ from ragson_sdk.tracing.base import TracingRuntime
 
 PARSER_LABEL = "Docling"
 RUNNING_STATUSES = frozenset({"pending", "started"})
-READ_STATUSES = frozenset({"success", "partial_success"})
+# A partial success misses pages. The parse is kept for every later index, so it must be whole.
+READ_STATUSES = frozenset({"success"})
+FINISHED_STATUSES = READ_STATUSES | {"partial_success"}
 IMAGE_PLACEHOLDER = "<!-- image -->"
 # Only a server with an API key answers it with 401; a free server answers 404.
 UNKNOWN_TASK_PATH = "/v1/status/poll/connection-check"
@@ -72,7 +74,7 @@ class DoclingServeConverter(RemoteDocumentConverter):
         finished = await self._api.finished_job(
             partial(self._finished_task, task.task_id), file_name=document.file_name
         )
-        if finished.task_status not in READ_STATUSES:
+        if finished.task_status not in FINISHED_STATUSES:
             raise self._failure(document.file_name, finished.error_message)
         answer = await self._api.read(ParserCall(path=f"/v1/result/{task.task_id}"))
         result = self._api.decoded(DoclingResult, answer)
