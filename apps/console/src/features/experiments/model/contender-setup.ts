@@ -1,7 +1,10 @@
 import {
 	describeIndex,
+	describeParser,
 	type IndexInfo,
+	type IndexOptionCatalog,
 	indexLabelText,
+	VECTOR_FORMAT_LABELS,
 } from "@/features/knowledge-bases";
 import { ROLE_LABELS } from "@/features/providers";
 import {
@@ -18,6 +21,11 @@ import {
 } from "@/features/strategies";
 import { formatInt } from "@/shared/lib/format";
 import type { Contender } from "./experiment-types";
+import {
+	ALWAYS_RESCORED,
+	RESCORE_PARAMETER,
+	rescoreControlOf,
+} from "./rescore-setting";
 
 // Mirror the stage ids of ragson_sdk.strategies.rag_strategies: a contender uses the rerank and the
 // evidence judge model only when its pipeline has that stage.
@@ -27,6 +35,7 @@ export const EVIDENCE_JUDGE_STAGE_ID = "judge";
 export const NOT_USED = "Not used";
 const OFF = "Off";
 const NO_TECHNIQUE = "None";
+const FULL_VECTOR_SIZE = "Full size";
 const INDEX_NOT_FOUND = "No longer in the knowledge base";
 export const NOT_RECORDED = "Not recorded";
 export const MODEL_DEFAULT = "Model default";
@@ -69,6 +78,8 @@ export interface ContenderSetupInput {
 	/** Every index of the knowledge base, over every embedding model. */
 	indexes: readonly IndexInfo[];
 	directory: StrategyDirectory;
+	/** What each store can do with quantized vectors, for the rescore. */
+	optionCatalog?: IndexOptionCatalog;
 }
 
 type CellText = string | null;
@@ -162,6 +173,19 @@ function rowOf(
 	};
 }
 
+/** An index is named by its settings, so a name that one of them explains is not a second change. */
+const withoutExplainedChanges = (
+	indexRow: SetupRow,
+	namingRows: readonly SetupRow[],
+): SetupRow => ({
+	...indexRow,
+	cells: indexRow.cells.map((cell, position) =>
+		namingRows.some((row) => row.cells[position]?.tone === "changed")
+			? { ...cell, tone: "same" }
+			: cell,
+	),
+});
+
 function indexGroup(
 	input: ContenderSetupInput,
 	baselinePosition: number,
@@ -170,21 +194,52 @@ function indexGroup(
 	const contenderIndexes = contenders.map((contender) =>
 		contenderIndexOf(indexes, contender),
 	);
+	const optionRow = (
+		id: string,
+		label: string,
+		textOf: (index: IndexInfo) => string,
+	) =>
+		rowOf(
+			id,
+			label,
+			contenderIndexes.map((index) =>
+				index ? textOf(index) : INDEX_NOT_FOUND,
+			),
+			baselinePosition,
+		);
+	const namingRows = [
+		optionRow("chunking", "Chunking", describeIndex),
+		optionRow("document-parser", "Document parser", (index) =>
+			describeParser(index.options),
+		),
+		optionRow("vector-size", "Vector size", (index) =>
+			index.options.embedding_dimensions
+				? formatInt(index.options.embedding_dimensions)
+				: FULL_VECTOR_SIZE,
+		),
+		optionRow(
+			"vector-format",
+			"Vector format",
+			(index) => VECTOR_FORMAT_LABELS[index.options.quantization],
+		),
+	];
+	const indexRow = rowOf(
+		"index-id",
+		"Index",
+		contenders.map((contender, position) =>
+			indexLabelText(
+				contender.index_id,
+				contenderIndexes[position]?.chunking,
+				contenderIndexes[position]?.options,
+			),
+		),
+		baselinePosition,
+	);
 	return {
 		id: "index",
 		label: "Index",
 		rows: [
-			rowOf(
-				"index-id",
-				"Index",
-				contenders.map((contender, position) =>
-					indexLabelText(
-						contender.index_id,
-						contenderIndexes[position]?.chunking,
-					),
-				),
-				baselinePosition,
-			),
+			withoutExplainedChanges(indexRow, namingRows),
 			rowOf(
 				"embedding-model",
 				"Embedding model",
@@ -199,14 +254,7 @@ function indexGroup(
 				),
 				baselinePosition,
 			),
-			rowOf(
-				"chunking",
-				"Chunking",
-				contenderIndexes.map((index) =>
-					index ? describeIndex(index) : INDEX_NOT_FOUND,
-				),
-				baselinePosition,
-			),
+			...namingRows,
 			rowOf(
 				"chunks",
 				"Chunks",
@@ -253,7 +301,29 @@ function enrichmentGroup(
 	return { id: "query-enrichment", label: "Query enrichment", rows };
 }
 
-function parameterText(contender: Contender, spec: ParameterSpec): CellText {
+function rescoreText(
+	{ indexes, optionCatalog }: ContenderSetupInput,
+	contender: Contender,
+	spec: ParameterSpec,
+): CellText {
+	const rescore = rescoreControlOf(
+		contenderIndexOf(indexes, contender),
+		optionCatalog,
+	);
+	if (rescore === null) return null;
+	const value = parameterValueOf(contender, spec.name) ?? spec.default;
+	return rescore === "always"
+		? ALWAYS_RESCORED
+		: formatParameterValue(spec, value);
+}
+
+function parameterText(
+	input: ContenderSetupInput,
+	contender: Contender,
+	spec: ParameterSpec,
+): CellText {
+	if (spec.name === RESCORE_PARAMETER)
+		return rescoreText(input, contender, spec);
 	const parameterValue = parameterValueOf(contender, spec.name);
 	const condition = spec.shown_when;
 	const isHiddenByCondition =
@@ -285,14 +355,20 @@ function parameterGroup(
 	return {
 		id: "parameters",
 		label: "Parameters",
-		rows: [...specsByName.values()].map((spec) =>
-			rowOf(
-				spec.name,
-				spec.title,
-				contenders.map((contender) => parameterText(contender, spec)),
-				baselinePosition,
+		rows: [...specsByName.values()]
+			.map((spec) =>
+				rowOf(
+					spec.name,
+					spec.title,
+					contenders.map((contender) => parameterText(input, contender, spec)),
+					baselinePosition,
+				),
+			)
+			.filter(
+				(row) =>
+					row.id !== RESCORE_PARAMETER ||
+					row.cells.some((cell) => cell.tone !== "absent"),
 			),
-		),
 	};
 }
 

@@ -1,9 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
-import {
-	IndexFacts,
-	IndexName,
-	indexesOfEveryEmbeddingModelQueryOptions,
-} from "@/features/knowledge-bases";
+import { IndexFacts, IndexName } from "@/features/knowledge-bases";
 import type { ProviderSelection, ProvidersState } from "@/features/providers";
 import type {
 	StrategyDirectory,
@@ -23,10 +18,9 @@ import {
 import { type ContenderDraft, changesIndex } from "../model/contender-draft";
 import {
 	contenderEmbeddingModel,
-	contenderIndexChoices,
-	contenderIndexValue,
 	withIndexChoice,
 } from "../model/contender-index";
+import { useContenderIndexes } from "./useContenderIndexes";
 
 /** The architecture as a select with its full name, the same name every other screen shows. */
 export function ArchitectureSelect({
@@ -102,17 +96,13 @@ export function IndexControl({
 	providers: ProvidersState;
 	onChange: (contender: ContenderDraft) => void;
 }) {
-	const indexes = useQuery({
-		...indexesOfEveryEmbeddingModelQueryOptions(knowledgeBaseId ?? ""),
-		enabled: Boolean(knowledgeBaseId),
-	});
-	const choices = contenderIndexChoices(
-		indexes.data ?? [],
+	const { choices, isLoaded, indexValueOf } = useContenderIndexes(
+		knowledgeBaseId,
 		sharedEmbedding,
-		providers.status === "ready" ? providers.connections : [],
+		providers,
 	);
 	const embeddingModel = contenderEmbeddingModel(contender, sharedEmbedding);
-	const value = contenderIndexValue(contender, embeddingModel ?? "", choices);
+	const value = indexValueOf(contender);
 	const isKnown = choices.some((choice) => choice.value === value);
 	const id = `${contender.contenderId}-index`;
 	return (
@@ -123,7 +113,7 @@ export function IndexControl({
 			guidance="The chunking and index this contender searches. Each index belongs to the embedding model it was built with, so the contender searches with that model."
 			isChanged={changesIndex(contender)}
 			error={
-				indexes.isSuccess && !isKnown
+				isLoaded && !isKnown
 					? "No ready index with this name for this embedding model and vector store."
 					: undefined
 			}
@@ -169,12 +159,18 @@ export function IndexControl({
 										embeddingProviderType={choice.embeddingProviderType}
 										vectorStoreName={choice.vectorStoreName}
 										vectorStoreType={choice.vectorStoreType}
+										embeddingDimensions={choice.embeddingDimensions}
+										quantization={choice.options.quantization}
 										extra={`${formatInt(choice.chunks)} chunks`}
 									/>
 								)
 							}
 						>
-							<IndexName indexId={choice.indexId} chunking={choice.chunking} />
+							<IndexName
+								indexId={choice.indexId}
+								chunking={choice.chunking}
+								options={choice.options}
+							/>
 						</SelectItem>
 					))}
 				</SelectContent>

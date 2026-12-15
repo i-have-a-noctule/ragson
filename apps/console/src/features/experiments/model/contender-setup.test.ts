@@ -310,6 +310,33 @@ describe("contenderSetupGroups", () => {
 	});
 });
 
+describe("index options", () => {
+	const shorter: IndexInfo = {
+		...index("sentence-5-1-dim-512", "embed-fast", 120),
+		options: { quantization: "none", embedding_dimensions: 512 },
+	};
+	const groupsWith = (other: IndexInfo) =>
+		contenderSetupGroups({
+			contenders: [
+				baseline,
+				contender({ contender_id: "other", index_id: other.index_id }),
+			],
+			baselineContenderId: "baseline",
+			enrichmentCatalog,
+			indexes: [index("default", "embed-fast", 120), other],
+			directory,
+		});
+
+	it("counts a contender that differs only in size once", () => {
+		const groups = groupsWith(shorter);
+		expect(rowOf(groups, "index", "vector-size")?.cells).toEqual([
+			{ text: "Full size", tone: "same" },
+			{ text: "512", tone: "changed" },
+		]);
+		expect(changedCountsOf(groups)).toEqual([0, 1]);
+	});
+});
+
 describe("temperature rows", () => {
 	const temperatureSpec: ParameterSpec = {
 		...integerSpec("answer_temperature", "Answer temperature"),

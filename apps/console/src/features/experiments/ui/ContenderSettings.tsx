@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { RescoreReason } from "@/features/knowledge-bases";
 import { AnswerApproachSelect } from "@/features/prompts";
 import type { ProviderSelection, ProvidersState } from "@/features/providers";
 import {
@@ -39,11 +40,13 @@ import {
 	describeStageAdvanced,
 	type StageLayout,
 } from "../model/contender-layout";
+import { RESCORE_PARAMETER } from "../model/rescore-setting";
 import { ArchitectureSelect, IndexControl } from "./ContenderFields";
 import { ContenderModelPicker } from "./ContenderModelPicker";
 import { ParameterSettingControl } from "./ParameterSettingControl";
 import { PipelineStages } from "./PipelineStages";
 import { QueryEnrichmentControl } from "./QueryEnrichmentControl";
+import { useContenderIndexes } from "./useContenderIndexes";
 
 const CONTENDER_NAME_MAXIMUM_LENGTH = 120;
 const NO_NAMES: ReadonlySet<string> = new Set();
@@ -77,7 +80,15 @@ export function ContenderSettings(props: ContenderSettingsProps) {
 	const [openStages, setOpenStages] = useState(NO_NAMES);
 	// A control stays under the pointer when a step passes through its default value.
 	const [touchedNames, setTouchedNames] = useState(NO_NAMES);
-	const layout = catalog ? contenderLayout(contender, catalog) : null;
+	const currentIndex = useContenderIndexes(
+		props.knowledgeBaseId,
+		props.sharedEmbedding,
+		props.providers,
+	).currentOf(contender);
+	const rescore = currentIndex?.rescore ?? null;
+	const layout = catalog
+		? contenderLayout(contender, catalog, { showsRescore: rescore !== null })
+		: null;
 	const errors = contenderParameterErrors(contender, catalog);
 	const foldingStages = (layout?.stages ?? []).filter(
 		(stage) => stage.advancedParameters.length > 0,
@@ -95,20 +106,30 @@ export function ContenderSettings(props: ContenderSettingsProps) {
 				? [...openStages, key]
 				: [...openStages].filter((openKey) => openKey !== key),
 		);
-	const parameterControl = (spec: ParameterSpec) => (
-		<ParameterSettingControl
-			key={spec.name}
-			id={`${contender.contenderId}-${spec.name}`}
-			spec={spec}
-			value={parameterValueOf(contender, spec)}
-			isChanged={spec.name in contender.parameters}
-			error={errors[spec.name]}
-			onValueChange={(value) => {
-				setTouchedNames((names) => new Set(names).add(spec.name));
-				onChange(withShownParameter(contender, spec, value, catalog));
-			}}
-		/>
-	);
+	const parameterControl = (spec: ParameterSpec) => {
+		if (spec.name === RESCORE_PARAMETER && currentIndex?.rescore === "always")
+			return (
+				<RescoreReason
+					key={spec.name}
+					id={`${contender.contenderId}-${spec.name}`}
+					storeName={currentIndex.vectorStoreName}
+				/>
+			);
+		return (
+			<ParameterSettingControl
+				key={spec.name}
+				id={`${contender.contenderId}-${spec.name}`}
+				spec={spec}
+				value={parameterValueOf(contender, spec)}
+				isChanged={spec.name in contender.parameters}
+				error={errors[spec.name]}
+				onValueChange={(value) => {
+					setTouchedNames((names) => new Set(names).add(spec.name));
+					onChange(withShownParameter(contender, spec, value, catalog));
+				}}
+			/>
+		);
+	};
 	const architecture = strategyLabelOf(directory, contender.strategy);
 	return (
 		<div className="contender-body" id={`${contender.contenderId}-settings`}>

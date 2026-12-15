@@ -1,5 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { indexesOfEveryEmbeddingModelQueryOptions } from "@/features/knowledge-bases";
+import {
+	indexesOfEveryEmbeddingModelQueryOptions,
+	useIndexOptionCatalog,
+} from "@/features/knowledge-bases";
 import {
 	enrichmentCatalogQueryOptions,
 	type StrategyDirectory,
@@ -27,6 +30,7 @@ export function useContenderIdentities(
 		enabled: Boolean(knowledgeBaseId),
 	});
 	const enrichmentQuery = useQuery(enrichmentCatalogQueryOptions());
+	const optionCatalog = useIndexOptionCatalog().data;
 	if (!experiment) return NO_IDENTITIES;
 	const indexes = indexesQuery.data ?? [];
 	const groups = contenderSetupGroups({
@@ -35,6 +39,7 @@ export function useContenderIdentities(
 		enrichmentCatalog: enrichmentQuery.data ?? [],
 		indexes,
 		directory,
+		optionCatalog,
 	});
 	return contenderIdentitiesOf(
 		experiment,
