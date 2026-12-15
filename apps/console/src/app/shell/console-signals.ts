@@ -19,11 +19,14 @@ export interface SectionSignal {
 type RunState = components["schemas"]["ExperimentSummary"]["status"];
 type ExperimentSummary = components["schemas"]["ExperimentSummary"];
 type TestsetGeneration = components["schemas"]["TestsetGeneration"];
+type ConnectionState = components["schemas"]["ConnectionState"];
 
 /** A job the rail lists under Running now, with what it links to. */
-export type RunningJob =
-	| { kind: "experiment"; id: string; name: string }
-	| { kind: "generation"; id: string; name: string };
+export interface RunningJob {
+	kind: "experiment" | "generation";
+	id: string;
+	name: string;
+}
 
 const RUNNING_STATUSES: ReadonlySet<string> = new Set(["pending", "running"]);
 
@@ -49,7 +52,6 @@ export function runningJobsOf(
 			})),
 	];
 }
-type ConnectionState = components["schemas"]["ConnectionState"];
 
 const counted = (count: number, singular: string, plural = `${singular}s`) =>
 	`${count} ${count === 1 ? singular : plural}`;

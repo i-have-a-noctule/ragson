@@ -22,32 +22,33 @@ export function useGenerationEvents(
 	generationId: string,
 ): NumberedGenerationEvent[] {
 	const [events, setEvents] = useState<NumberedGenerationEvent[]>([]);
-	const [openCount, setOpenCount] = useState(0);
 	useEffect(() => {
-		setEvents([]);
+		let source: EventSource | undefined;
 		let reopenTimer: ReturnType<typeof setTimeout> | undefined;
-		const source = new EventSource(eventsPath(generationId));
-		source.addEventListener(GENERATION_EVENT_NAME, (message) => {
-			const event = parseGenerationEvent(message.data);
-			if (event)
-				setEvents((current) =>
-					[...current, { number: message.lastEventId, event }].slice(
-						-MAX_GENERATION_EVENTS,
-					),
-				);
-		});
-		source.addEventListener(SETTLED_EVENT_NAME, () => source.close());
-		source.addEventListener("error", () => {
-			if (source.readyState === EventSource.CLOSED)
-				reopenTimer = setTimeout(
-					() => setOpenCount((count) => count + 1),
-					REOPEN_DELAY_MS,
-				);
-		});
+		const open = () => {
+			setEvents([]);
+			const opened = new EventSource(eventsPath(generationId));
+			source = opened;
+			opened.addEventListener(GENERATION_EVENT_NAME, (message) => {
+				const event = parseGenerationEvent(message.data);
+				if (event)
+					setEvents((current) =>
+						[...current, { number: message.lastEventId, event }].slice(
+							-MAX_GENERATION_EVENTS,
+						),
+					);
+			});
+			opened.addEventListener(SETTLED_EVENT_NAME, () => opened.close());
+			opened.addEventListener("error", () => {
+				if (opened.readyState === EventSource.CLOSED)
+					reopenTimer = setTimeout(open, REOPEN_DELAY_MS);
+			});
+		};
+		open();
 		return () => {
 			clearTimeout(reopenTimer);
-			source.close();
+			source?.close();
 		};
-	}, [generationId, openCount]);
+	}, [generationId]);
 	return events;
 }

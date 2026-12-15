@@ -19,7 +19,6 @@ import {
 	knowledgeBasesSignal,
 	mcpHealth,
 	mcpSignal,
-	type RunningJob,
 	runningJobsOf,
 	type SectionSignal,
 	testsetsSignal,
@@ -61,10 +60,7 @@ export function useConsoleSignals() {
 	const mcpSummary = mcp.data ? mcpSummaryOf(mcp.data) : null;
 	if (mcpSummary) signals["/mcp"] = mcpSignal(mcpSummary);
 
-	const running: RunningJob[] = runningJobsOf(
-		experiments.data ?? [],
-		generations.data ?? [],
-	);
+	const running = runningJobsOf(experiments.data ?? [], generations.data ?? []);
 
 	return {
 		signals,
