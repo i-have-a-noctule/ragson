@@ -31,7 +31,7 @@ export interface ContenderLayout {
  * change and folds its other parameters into its own advanced list. Each control has one place.
  */
 export function contenderLayout(
-	contender: ContenderDraft,
+	contender: Pick<ContenderDraft, "parameters">,
 	catalog: StrategyParameterCatalog,
 ): ContenderLayout {
 	const stages = contenderColumns(catalog, contender.parameters).map(
