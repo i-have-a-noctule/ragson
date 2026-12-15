@@ -72,7 +72,7 @@ async def test_models_and_stores_are_left_to_the_console(mcp_client):
     async with mcp_client as client:
         tool_names = {tool.name for tool in await client.list_tools()}
 
-    assert len(tool_names) == 15
+    assert len(tool_names) == 18
     assert not {name for name in tool_names if "provider" in name or "infrastructure" in name}
 
 
@@ -85,6 +85,7 @@ async def test_the_long_jobs_can_run_as_mcp_tasks(mcp_client, legacy_client):
     assert "io.modelcontextprotocol/tasks" in extensions
     assert {tool.name for tool in tools if tool.execution} == {
         "build_index",
+        "build_entity_graph",
         "create_testset",
         "create_experiment",
         "rescore_experiment",

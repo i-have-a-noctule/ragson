@@ -6,8 +6,8 @@ interface ProgressBarProps {
 	label: string;
 	caption: string;
 	message?: string;
-	/** The brand loader that plays above the bar while the job runs. */
-	motion: LoaderMotion;
+	/** The brand loader that plays above the bar while the job runs; none when this app does not run it. */
+	motion?: LoaderMotion;
 }
 
 export function ProgressBar({
@@ -21,12 +21,14 @@ export function ProgressBar({
 	const roundedPercent = isIndeterminate ? undefined : Math.round(percent);
 	return (
 		<div className="progress-bar">
-			<img
-				className="progress-bar-motion"
-				src={loaderSource(motion)}
-				alt=""
-				aria-hidden="true"
-			/>
+			{motion && (
+				<img
+					className="progress-bar-motion"
+					src={loaderSource(motion)}
+					alt=""
+					aria-hidden="true"
+				/>
+			)}
 			<div
 				className="progress-bar-track"
 				role="progressbar"

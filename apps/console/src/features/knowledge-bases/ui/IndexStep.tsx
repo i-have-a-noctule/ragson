@@ -10,6 +10,7 @@ import { useBuildIndex } from "../api/knowledge-base-mutations";
 import { useHoldsSpreadsheet } from "../api/knowledge-base-queries";
 import { chunkContextReadiness } from "../model/chunk-context";
 import { DEFAULT_INDEX_ID, describeChunking } from "../model/chunkers";
+import { DEFAULT_INDEX_OPTIONS } from "../model/index-options";
 import type { ChunkingConfig } from "../model/knowledge-base-types";
 import {
 	embeddingReadiness,
@@ -72,7 +73,12 @@ export function IndexStep({
 		try {
 			await buildIndex.mutateAsync({
 				knowledgeBaseId,
-				build: { chunking, replace_default: true, embedding: chosenEmbedding },
+				build: {
+					chunking,
+					options: DEFAULT_INDEX_OPTIONS,
+					replace_default: true,
+					embedding: chosenEmbedding,
+				},
 			});
 			setBuiltWith({ embedding: chosenEmbedding });
 		} catch (error) {

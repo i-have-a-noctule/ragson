@@ -33,6 +33,8 @@ class Settings(BaseSettings):
     judge_connection_id: str | None = None
     enrichment_connection_id: str | None = None
     chunk_context_connection_id: str | None = None
+    entity_extraction_connection_id: str | None = None
+    vision_connection_id: str | None = None
     embedding_connection_id: str | None = None
     decision_connection_id: str | None = None
     rerank_connection_id: str | None = "builtin:local"
@@ -45,6 +47,10 @@ class Settings(BaseSettings):
     enrichment_model: str = ""
     # Empty: the chunk contexts of an index use the LLM default model.
     chunk_context_model: str = ""
+    # Empty: the facts of an entity graph come from the LLM default model.
+    entity_extraction_model: str = ""
+    # Empty: the vision parser reads pages with the LLM default model.
+    vision_model: str = ""
     # OpenRouter alias that always points to the newest Jev release.
     decision_model: str = Field(
         default="~typesafe/jev-latest",
@@ -76,6 +82,7 @@ class Settings(BaseSettings):
     knowledge_bases_directory: Path = Path("./data/knowledge_bases")
     knowledge_base_uploads_directory: Path = Path("./data/knowledge_base_uploads")
     index_tables_directory: Path = Path("./data/index_tables")
+    document_parses_directory: Path = Path("./data/document_parses")
     upload_max_file_bytes: int = Field(default=25 * MEBIBYTE, gt=0)
     upload_max_files: int = Field(default=50, ge=1)
     upload_max_total_bytes: int = Field(default=200 * MEBIBYTE, gt=0)

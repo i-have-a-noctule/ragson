@@ -5,8 +5,21 @@ from pathlib import Path
 from ladybug import Connection, QueryResult
 from pydantic import TypeAdapter
 
+from ragson_sdk.core.batching import batched
+from ragson_sdk.entity_graphs.schemas import EntityGraph
 from ragson_sdk.graph_stores.cypher import concept_rows
+from ragson_sdk.graph_stores.entity_graph_rows import (
+    WRITE_BATCH_SIZE,
+    GraphRowParameter,
+    entity_graph_of,
+    entity_rows,
+    fact_rows,
+    mention_rows,
+    passage_rows,
+    similar_rows,
+)
 from ragson_sdk.graph_stores.schemas import (
+    EntityGraphWriteRequest,
     GraphConceptHashes,
     GraphConceptHashesRequest,
     GraphConceptUpsertRequest,
@@ -14,6 +27,7 @@ from ragson_sdk.graph_stores.schemas import (
     GraphNode,
     GraphPruneRequest,
 )
+from ragson_sdk.integrations.ladybug import entity_graph_queries as entity_queries
 from ragson_sdk.integrations.ladybug.shared_database import (
     SharedDatabase,
     acquire_database,
@@ -101,13 +115,13 @@ DETACH DELETE c
 
 LIST_KNOWLEDGE_BASE_IDS_QUERY = "MATCH (c:Concept) RETURN DISTINCT c.knowledge_base_id"
 
-Row = list[str | int | None]
+Row = list[str | int | float | None]
 rows_adapter = TypeAdapter(list[Row])
 
 
-def _node_id(knowledge_base_id: str, path: str) -> str:
-    """A primary key has one column here, so it joins the two that identify a concept."""
-    return f"{knowledge_base_id}{NODE_ID_SEPARATOR}{path}"
+def _node_id(scope: str, name: str) -> str:
+    """A primary key has one column here, so it joins the two that identify a node."""
+    return f"{scope}{NODE_ID_SEPARATOR}{name}"
 
 
 def _concept_rows(knowledge_base_id: str, concepts: Sequence[ConceptDoc]) -> list[dict[str, str]]:
@@ -118,6 +132,19 @@ def _concept_rows(knowledge_base_id: str, concepts: Sequence[ConceptDoc]) -> lis
             **{column: value or "" for column, value in row.items()},
         }
         for concept, row in zip(concepts, concept_rows(concepts), strict=True)
+    ]
+
+
+def _keyed(
+    graph_id: str, rows: Sequence[GraphRowParameter], **columns_by_key: str
+) -> list[GraphRowParameter]:
+    """Adds the primary key of each node that a row names."""
+    return [
+        {
+            **row,
+            **{key: _node_id(graph_id, str(row[column])) for key, column in columns_by_key.items()},
+        }
+        for row in rows
     ]
 
 
@@ -143,6 +170,8 @@ class LadybugDatabase:
         with self._transaction() as connection:
             connection.execute(CREATE_CONCEPT_TABLE)
             connection.execute(CREATE_LINK_TABLE)
+            for create_table in entity_queries.CREATE_ENTITY_GRAPH_TABLES:
+                connection.execute(create_table)
 
     def ping(self) -> bool:
         return bool(self._read(REACHABILITY_QUERY))
@@ -198,6 +227,53 @@ class LadybugDatabase:
 
     def delete_knowledge_base(self, knowledge_base_id: str) -> None:
         self._write(DELETE_KNOWLEDGE_BASE_QUERY, knowledge_base_id=knowledge_base_id)
+
+    def write_entity_graph(self, request: EntityGraphWriteRequest) -> None:
+        graph_id, graph = request.graph_id, request.graph
+        writes = (
+            (
+                entity_queries.WRITE_PASSAGES_QUERY,
+                _keyed(graph_id, passage_rows(graph), id="chunk_id"),
+            ),
+            (entity_queries.WRITE_ENTITIES_QUERY, _keyed(graph_id, entity_rows(graph), id="name")),
+            (
+                entity_queries.WRITE_MENTIONS_QUERY,
+                _keyed(graph_id, mention_rows(graph), chunk_key="chunk_id", entity_key="entity"),
+            ),
+            (
+                entity_queries.WRITE_FACTS_QUERY,
+                _keyed(graph_id, fact_rows(graph), subject_key="subject", object_key="object"),
+            ),
+            (
+                entity_queries.WRITE_SIMILAR_QUERY,
+                _keyed(graph_id, similar_rows(graph), first_key="first", second_key="second"),
+            ),
+        )
+        with self._transaction() as connection:
+            for query, rows in writes:
+                for batch in batched(rows, WRITE_BATCH_SIZE):
+                    # The engine refuses a parameter that the query does not use.
+                    names_graph = "$graph_id" in query
+                    connection.execute(
+                        query,
+                        {"rows": list(batch), **({"graph_id": graph_id} if names_graph else {})},
+                    )
+
+    def entity_graph(self, graph_id: str) -> EntityGraph:
+        return entity_graph_of(
+            passages=self._read(entity_queries.READ_PASSAGES_QUERY, graph_id=graph_id),
+            mentions=self._read(entity_queries.READ_MENTIONS_QUERY, graph_id=graph_id),
+            facts=self._read(entity_queries.READ_FACTS_QUERY, graph_id=graph_id),
+            similar=self._read(entity_queries.READ_SIMILAR_QUERY, graph_id=graph_id),
+        )
+
+    def delete_entity_graph(self, graph_id: str) -> None:
+        with self._transaction() as connection:
+            for query in (
+                entity_queries.DELETE_ENTITIES_QUERY,
+                entity_queries.DELETE_PASSAGES_QUERY,
+            ):
+                connection.execute(query, {"graph_id": graph_id})
 
     def list_knowledge_base_ids(self) -> Sequence[str]:
         return [

@@ -42,6 +42,9 @@ export const PROVIDER_LOGOS: Record<ProviderType, BrandLogoAsset> = {
 	openai_compatible: mono("openai"),
 	anthropic_compatible: mono("anthropic"),
 	local: color("hugging-face"),
+	docling: color("docling"),
+	llamaparse: color("llamaindex"),
+	azure_document_intelligence: color("azure-document-intelligence"),
 };
 
 export const MODEL_CREATOR_LOGOS: Readonly<Record<string, BrandLogoAsset>> = {

@@ -2,7 +2,7 @@
 # pyright: reportUnknownVariableType=false, reportUnknownArgumentType=false
 import asyncio
 from collections.abc import AsyncIterator, Sequence
-from typing import ClassVar, override
+from typing import ClassVar, LiteralString, override
 
 from falkordb.asyncio import FalkorDB
 from falkordb.asyncio.graph import AsyncGraph
@@ -13,6 +13,7 @@ from redis.exceptions import RedisError, ResponseError
 
 from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.logging import get_logger
+from ragson_sdk.entity_graphs.schemas import EntityGraph
 from ragson_sdk.graph_stores.base import GraphStore
 from ragson_sdk.graph_stores.cypher import (
     CONCEPT_HASHES_QUERY,
@@ -25,8 +26,15 @@ from ragson_sdk.graph_stores.cypher import (
     UPSERT_LINKS_QUERY,
     concept_rows,
 )
+from ragson_sdk.graph_stores.entity_graph_cypher import (
+    delete_entity_graph,
+    read_entity_graph,
+    write_entity_graph,
+)
+from ragson_sdk.graph_stores.entity_graph_rows import GraphRow
 from ragson_sdk.graph_stores.errors import GraphStoreOperationError
 from ragson_sdk.graph_stores.schemas import (
+    EntityGraphWriteRequest,
     GraphConceptHashes,
     GraphConceptHashesRequest,
     GraphConceptUpsertRequest,
@@ -46,7 +54,11 @@ logger = get_logger(__name__)
 # Every knowledge base lives in this one graph, as in the Neo4j store.
 GRAPH_NAME = "ragson"
 GRAPH_MODULE_NAME = "graph"
-CONCEPT_INDEX_QUERY = "CREATE INDEX FOR (c:Concept) ON (c.knowledge_base_id, c.path)"
+INDEX_QUERIES = (
+    "CREATE INDEX FOR (c:Concept) ON (c.knowledge_base_id, c.path)",
+    "CREATE INDEX FOR (e:Entity) ON (e.graph_id, e.name)",
+    "CREATE INDEX FOR (p:Passage) ON (p.graph_id, p.chunk_id)",
+)
 ALREADY_INDEXED_MESSAGE = "already indexed"
 CONNECT_TIMEOUT_SECONDS = 10
 # The server stops a query after one second by default.
@@ -55,6 +67,7 @@ RESPONSE_TIMEOUT_SECONDS = 60
 # The server silently cuts a result at 10,000 rows by default, and a large knowledge base has
 # more concepts than that.
 CONCEPT_PAGE_SIZE = 5_000
+ENTITY_GRAPH_PAGE_SIZE = 10_000
 CONCEPT_HASHES_PAGE_QUERY = f"{CONCEPT_HASHES_QUERY} ORDER BY path SKIP $skip LIMIT $limit"
 
 Row = list[str | None]
@@ -86,8 +99,8 @@ class FalkorDbGraphStore(GraphStore):
         self._user = user
         self._password = password
         self._client: FalkorDB | None = None
-        self._concept_index_lock = asyncio.Lock()
-        self._concept_index_attempted = False
+        self._indexes_lock = asyncio.Lock()
+        self._indexes_attempted = False
 
     @override
     async def _connect(self) -> None:
@@ -179,6 +192,20 @@ class FalkorDbGraphStore(GraphStore):
         await self._run(DELETE_KNOWLEDGE_BASE_QUERY, knowledge_base_id=knowledge_base_id)
 
     @override
+    async def _write_entity_graph(self, request: EntityGraphWriteRequest) -> None:
+        await write_entity_graph(self._graph_rows, graph_id=request.graph_id, graph=request.graph)
+
+    @override
+    async def _entity_graph(self, graph_id: str) -> EntityGraph:
+        return await read_entity_graph(
+            self._graph_rows, graph_id=graph_id, page_size=ENTITY_GRAPH_PAGE_SIZE
+        )
+
+    @override
+    async def _delete_entity_graph(self, graph_id: str) -> None:
+        await delete_entity_graph(self._graph_rows, graph_id=graph_id)
+
+    @override
     async def _list_knowledge_base_ids(self) -> Sequence[str]:
         return [
             str(knowledge_base_id)
@@ -227,19 +254,23 @@ class FalkorDbGraphStore(GraphStore):
         result = await self._run(query, **parameters)
         return rows_adapter.validate_python(result.result_set)
 
+    async def _graph_rows(self, query: LiteralString, **parameters: object) -> list[GraphRow]:
+        return list((await self._run(query, **parameters)).result_set)
+
     async def _run(self, query: str, **parameters: object) -> QueryResult:
-        await self._create_concept_index_once()
+        await self._create_indexes_once()
         # Not `ro_query`, even for a read: it fails while the graph does not exist, and a new
         # install has no graph.
         return await self._graph.query(query, parameters, timeout=QUERY_TIMEOUT_MILLISECONDS)
 
-    async def _create_concept_index_once(self) -> None:
-        async with self._concept_index_lock:
-            if self._concept_index_attempted:
+    async def _create_indexes_once(self) -> None:
+        async with self._indexes_lock:
+            if self._indexes_attempted:
                 return
-            try:
-                await self._graph.query(CONCEPT_INDEX_QUERY)
-            except ResponseError as error:
-                if ALREADY_INDEXED_MESSAGE not in str(error):
-                    logger.warning("falkordb_concept_index_not_created", error=str(error))
-            self._concept_index_attempted = True
+            for index_query in INDEX_QUERIES:
+                try:
+                    await self._graph.query(index_query)
+                except ResponseError as error:
+                    if ALREADY_INDEXED_MESSAGE not in str(error):
+                        logger.warning("falkordb_index_not_created", error=str(error))
+            self._indexes_attempted = True

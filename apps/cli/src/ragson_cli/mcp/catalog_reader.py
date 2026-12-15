@@ -22,6 +22,7 @@ async def _query_enrichment(api: RagsonApi) -> JsonValue:
 
 async def _index_options(api: RagsonApi) -> JsonValue:
     return {
+        "options": await api.get("/knowledge-bases/index-options"),
         "chunkers": await api.get("/knowledge-bases/chunkers"),
         "file_handling": await api.get("/knowledge-bases/file-handling"),
         "organisers": await api.get("/knowledge-bases/organisers"),

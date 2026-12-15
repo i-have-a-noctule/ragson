@@ -6,6 +6,10 @@ import {
 	previewAvailability,
 	WHOLE_DOCUMENT_CHUNKING,
 } from "../model/chunking-preview";
+import {
+	DEFAULT_INDEX_OPTIONS,
+	type IndexOptions,
+} from "../model/index-options";
 import type { ChunkingConfig } from "../model/knowledge-base-types";
 import { FIRST_PAGE } from "../model/preview-pages";
 import { chunkingPreviewQueryOptions } from "./knowledge-base-queries";
@@ -18,6 +22,7 @@ export function useContextCalls(
 	knowledgeBaseId: string,
 	documentCount: number | undefined,
 	chunking: ChunkingConfig | null,
+	options: IndexOptions = DEFAULT_INDEX_OPTIONS,
 ): ContextCalls {
 	const isContextual = chunking?.chunk_context === "contextual";
 	const isCountable =
@@ -35,6 +40,8 @@ export function useContextCalls(
 			chunking ?? WHOLE_DOCUMENT_CHUNKING,
 			FIRST_PAGE,
 			null,
+			null,
+			options,
 		),
 		enabled: isCountable && isSettled,
 	});

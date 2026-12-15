@@ -154,7 +154,7 @@ export function AuditInspector({
 						icon={FilterIcon}
 						label={flow.droppedLabel}
 						value={flow.dropped.length}
-						note={unitWord(flow.dropped.length, "passages")}
+						note={unitWord(flow.dropped.length, flow.droppedUnit)}
 					/>
 				)}
 				{stage.latency_ms !== null && stage.latency_ms !== undefined && (

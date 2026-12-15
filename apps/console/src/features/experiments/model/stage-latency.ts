@@ -35,10 +35,13 @@ const COMPONENT_GROUPS: Readonly<Record<string, LatencyGroup>> = {
 	document_fetch: "search",
 	lexical_search: "search",
 	graph_traversal: "search",
+	fact_search: "search",
 	tool_read: "search",
 	candidate_ranking: "scoring",
+	graph_ranking: "scoring",
 	passage_diversity: "scoring",
 	reranking: "scoring",
+	fact_filter: "llm_steps",
 	agent_reasoning: "llm_steps",
 	answer_generation: "answer",
 };

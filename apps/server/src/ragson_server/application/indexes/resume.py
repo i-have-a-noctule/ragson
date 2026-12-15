@@ -77,8 +77,9 @@ def _skip_reason(pending: PendingIndexBuild, resumption: IndexBuildResumption) -
     if pending.knowledge_base_id not in known_knowledge_base_ids:
         return "the knowledge base no longer exists"
     is_default_index = pending.index_id == DEFAULT_INDEX_ID
-    if not is_default_index and index_id_for(pending.chunking) != pending.index_id:
-        return "the index id no longer matches its chunking"
+    expected_index_id = index_id_for(pending.chunking, pending.options)
+    if not is_default_index and expected_index_id != pending.index_id:
+        return "the index id no longer matches its chunking and options"
     return None
 
 
@@ -150,6 +151,7 @@ def _start(
         pending.knowledge_base_id,
         IndexBuildRequest(
             chunking=pending.chunking,
+            options=pending.options,
             replace_default=pending.index_id == DEFAULT_INDEX_ID,
             embedding=prepared.selection,
         ),

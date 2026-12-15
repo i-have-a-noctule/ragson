@@ -1,9 +1,12 @@
 from ragson_sdk.strategies.base import RetrieveAndAnswerStrategy
-from ragson_sdk.strategies.pipeline import ANSWER, SELECT, PipelineStageSpec
+from ragson_sdk.strategies.pipeline import ANSWER, SELECT, VECTOR, PipelineStageSpec
 from ragson_sdk.strategies.schemas import StrategyRequirement
 
 VECTOR_SEEDS = PipelineStageSpec(
-    id="seeds", label="Vector seeds", kind="retrieval", parameter_names=("seed_chunk_count",)
+    id="seeds",
+    label="Vector seeds",
+    kind="retrieval",
+    parameter_names=("seed_chunk_count", *VECTOR.parameter_names),
 )
 GRAPH_EXPAND = PipelineStageSpec(
     id="graph",

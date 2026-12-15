@@ -12,6 +12,7 @@ from ragson_sdk.ingestion.pipeline import IngestionPipeline
 from ragson_sdk.lexical_stores.base import LexicalStore
 from ragson_sdk.vector_stores.base import VectorStore
 from ragson_sdk.vector_stores.naming import COLLECTION_NAME_PREFIX, collection_name_prefix_for
+from ragson_server.application.entity_graphs.service import EntityGraphs
 from ragson_server.application.indexes.defaults import DefaultIndexes
 from ragson_server.application.indexes.stores import VectorStoreTarget
 from ragson_server.application.knowledge_base_drafts.storage import knowledge_base_origin
@@ -25,6 +26,7 @@ from ragson_server.application.knowledge_bases.schemas import (
 from ragson_server.application.knowledge_bases.service import run_ingestion
 from ragson_server.application.knowledge_bases.tables import KnowledgeBaseTables
 from ragson_server.config import Settings
+from ragson_server.infrastructure.app_database.errors import AppDatabaseError
 from ragson_server.logging_config import get_logger
 
 logger = get_logger(__name__)
@@ -44,6 +46,7 @@ async def bootstrap_knowledge_bases(
     tables: KnowledgeBaseTables,
     default_indexes: DefaultIndexes,
     vector_store_targets: Sequence[VectorStoreTarget],
+    entity_graphs: EntityGraphs | None = None,
     unreachable_vector_store_connection_ids: frozenset[str] = frozenset(),
     rebuild_knowledge_base_ids: frozenset[str] = frozenset(),
     stop_requested: asyncio.Event | None = None,
@@ -58,6 +61,8 @@ async def bootstrap_knowledge_bases(
     pruned_graph_knowledge_bases = await _prune_orphaned_graph_knowledge_bases(
         graph_store, disk_knowledge_base_ids
     )
+    if entity_graphs is not None:
+        await _prune_entity_graphs(entity_graphs, disk_knowledge_base_ids, vector_store_targets)
 
     outcomes: dict[str, BootstrapOutcome] = {}
     for knowledge_base_id in disk_knowledge_base_ids:
@@ -261,6 +266,20 @@ async def _prune_orphaned_collections(
                 "bootstrap_prune_failed", store=store_label, collection=collection, error=str(error)
             )
     return pruned
+
+
+async def _prune_entity_graphs(
+    entity_graphs: EntityGraphs,
+    disk_knowledge_base_ids: list[str],
+    vector_store_targets: Sequence[VectorStoreTarget],
+) -> None:
+    try:
+        pruned_graph_ids = await entity_graphs.prune(disk_knowledge_base_ids, vector_store_targets)
+    except (RagSdkError, AppDatabaseError) as error:
+        logger.warning("bootstrap_orphan_scan_failed", store="entity_graph", error=str(error))
+        return
+    if pruned_graph_ids:
+        logger.info("bootstrap_entity_graphs_pruned", graph_ids=pruned_graph_ids)
 
 
 async def _prune_orphaned_graph_knowledge_bases(

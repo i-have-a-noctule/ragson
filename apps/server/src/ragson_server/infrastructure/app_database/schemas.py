@@ -6,7 +6,9 @@ from pydantic import AliasChoices, Field, field_validator, model_validator
 
 from ragson_sdk.chunking.schemas import ChunkingConfig
 from ragson_sdk.core.schemas import MAXIMUM_QUESTION_CHARACTERS, FrozenModel, ModelUsage
+from ragson_sdk.entity_graphs.schemas import ChunkExtraction
 from ragson_sdk.evaluation.schemas import JudgePrompt
+from ragson_sdk.ingestion.index_options import IndexOptions
 from ragson_sdk.strategies.schemas import RETIRED_STRATEGY_NAMES, StrategyName
 
 MAXIMUM_TESTSET_CASES = 3000
@@ -166,6 +168,7 @@ class PendingIndexBuild(FrozenModel):
     embedding_model: str
     embedding_connection_id: str
     chunking: ChunkingConfig
+    options: IndexOptions = IndexOptions()
     started_at: datetime
 
 
@@ -232,6 +235,26 @@ class SavedEvaluatorRecord(FrozenModel):
 class SavedJudgePromptRecord(FrozenModel):
     prompt: JudgePrompt
     updated_at: datetime
+
+
+class SavedExtraction(FrozenModel):
+    """The entities and facts of one chunk, and who found them: a model name or "agent"."""
+
+    extractor: str
+    extraction: ChunkExtraction
+
+
+class EntityGraphRecord(FrozenModel):
+    graph_id: str
+    knowledge_base_id: str
+    index_id: str
+    embedding_model: str
+    vector_store_connection_id: str
+    graph_store_connection_id: str | None
+    # The version of the index that the graph was built from; none while the graph is incomplete.
+    index_version: str | None = None
+    entities: int = 0
+    facts: int = 0
 
 
 class SavedChunkContext(FrozenModel):

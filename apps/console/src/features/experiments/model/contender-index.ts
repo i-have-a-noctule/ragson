@@ -1,6 +1,17 @@
-import { DEFAULT_INDEX_ID, type IndexInfo } from "@/features/knowledge-bases";
+import {
+	DEFAULT_INDEX_ID,
+	type EntityGraphStatus,
+	type IndexInfo,
+	type IndexOptionCatalog,
+	type IndexOptions,
+} from "@/features/knowledge-bases";
 import type { ProviderSelection } from "@/features/providers";
 import { type ContenderDraft, changesIndex } from "./contender-draft";
+import {
+	RESCORE_PARAMETER,
+	type RescoreControl,
+	rescoreControlOf,
+} from "./rescore-setting";
 
 interface EmbeddingConnection {
 	connection_id: string;
@@ -22,10 +33,14 @@ export interface ContenderIndexChoice {
 	vectorStoreName: string;
 	vectorStoreType: IndexInfo["vector_store_type"];
 	chunking: IndexInfo["chunking"];
+	options: IndexOptions;
+	embeddingDimensions: number | null;
+	rescore: RescoreControl;
 	inDefaultVectorStore: boolean;
 	/** The default index of the knowledge base, which a contender that picks no index searches. */
 	isDefault: boolean;
 	chunks: number;
+	entityGraphStatus: EntityGraphStatus;
 	/** The embedding the contender sends: null keeps the shared model, undefined means no connection serves it. */
 	embedding: ProviderSelection | null | undefined;
 }
@@ -76,6 +91,7 @@ export function contenderIndexChoices(
 	indexes: readonly IndexInfo[],
 	sharedEmbedding: ProviderSelection | null,
 	connections: readonly EmbeddingConnection[],
+	optionCatalog?: IndexOptionCatalog,
 ): ContenderIndexChoice[] {
 	const choices = indexes.flatMap((index) =>
 		index.status === "ready" && index.embedding_model
@@ -93,9 +109,13 @@ export function contenderIndexChoices(
 						vectorStoreName: index.vector_store_name,
 						vectorStoreType: index.vector_store_type,
 						chunking: index.chunking ?? null,
+						options: index.options,
+						embeddingDimensions: index.embedding_dimensions ?? null,
+						rescore: rescoreControlOf(index, optionCatalog),
 						inDefaultVectorStore: index.in_default_vector_store,
 						isDefault: index.is_default,
 						chunks: index.chunks,
+						entityGraphStatus: index.entity_graph?.status ?? "not_built",
 						embedding: embeddingSelectionFor(
 							index,
 							index.embedding_model,
@@ -135,12 +155,20 @@ export function contenderIndexValue(
 	);
 }
 
+/** The server refuses rescore off in a store that always rescores, and a float32 index has none. */
+function withoutRescoreChoice(contender: ContenderDraft): ContenderDraft {
+	const { [RESCORE_PARAMETER]: _rescore, ...parameters } = contender.parameters;
+	return { ...contender, parameters };
+}
+
 /** The default index goes back to no choice, so the server searches it with its own model and store. */
-export const withIndexChoice = (
-	contender: ContenderDraft,
+export function withIndexChoice(
+	current: ContenderDraft,
 	choice: ContenderIndexChoice,
-): ContenderDraft =>
-	choice.isDefault
+): ContenderDraft {
+	const contender =
+		choice.rescore === "selectable" ? current : withoutRescoreChoice(current);
+	return choice.isDefault
 		? {
 				...contender,
 				indexId: DEFAULT_INDEX_ID,
@@ -158,3 +186,4 @@ export const withIndexChoice = (
 							name: choice.vectorStoreName,
 						},
 			};
+}

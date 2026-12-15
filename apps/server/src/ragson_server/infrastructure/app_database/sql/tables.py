@@ -167,6 +167,22 @@ CHUNK_CONTEXTS = Table(
     Column("context", Text, nullable=False),
 )
 
+ENTITY_EXTRACTIONS = Table(
+    "entity_extractions",
+    METADATA,
+    Column("chunk_key", Text, primary_key=True),
+    Column("extractor", Text, nullable=False),
+    Column("payload", Text, nullable=False),
+)
+
+ENTITY_GRAPHS = Table(
+    "entity_graphs",
+    METADATA,
+    Column("graph_id", Text, primary_key=True),
+    Column("knowledge_base_id", Text, nullable=False),
+    Column("payload", Text, nullable=False),
+)
+
 LEGACY_METADATA = MetaData()
 
 LEGACY_EVALUATION_DATASETS = Table(

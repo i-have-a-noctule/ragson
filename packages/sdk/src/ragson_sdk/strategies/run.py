@@ -12,9 +12,11 @@ from ragson_sdk.query_enrichment.schemas import EnrichmentOutcome
 from ragson_sdk.reranking.schemas import RerankResult, RerankStatus
 from ragson_sdk.retrieval.schemas import (
     EnrichmentDetails,
+    EntityGraphDetails,
     FusionDetails,
     GraphExpansionDetails,
     RetrievalResult,
+    SearchDetails,
 )
 from ragson_sdk.strategies.audit import (
     audit_passages,
@@ -25,6 +27,7 @@ from ragson_sdk.strategies.audit import (
 )
 from ragson_sdk.strategies.schemas import (
     AuditDrop,
+    AuditFact,
     AuditStage,
     AuditStageKind,
     EnrichmentSummary,
@@ -34,7 +37,8 @@ from ragson_sdk.tracing.base import TracingRuntime
 from ragson_sdk.tracing.payloads import candidates_payload, chunk_score_stats, chunks_payload
 from ragson_sdk.tracing.schemas import ObservationUpdate, SpanRequest
 
-SEARCH_KINDS: frozenset[AuditStageKind] = frozenset({"retrieve", "fuse", "graph"})
+SEARCH_KINDS: frozenset[AuditStageKind] = frozenset({"retrieve", "fuse", "graph", "facts"})
+DENSE_FALLBACK_NOTE = "No fact helped, so the passages come from the vector search alone."
 
 
 def _rounded_milliseconds(seconds: float) -> float:
@@ -114,6 +118,8 @@ class StrategyRun:
                 self._record_fusion(result.details, result)
             case GraphExpansionDetails():
                 self._record_graph_expansion(result.details, result)
+            case EntityGraphDetails():
+                self._record_entity_graph(result.details, result)
             case None:
                 self._record_ranked_list(
                     "retrieve.vector", result.top_k, result.chunks, latency_ms=result.latency_ms
@@ -295,7 +301,7 @@ class StrategyRun:
 
     def _record_query_base(
         self,
-        query_base: FusionDetails | GraphExpansionDetails | None,
+        query_base: SearchDetails | None,
         list_index: int,
         *,
         query: str,
@@ -312,6 +318,8 @@ class StrategyRun:
                     )
             case GraphExpansionDetails():
                 self.step(f"graph.seed:{list_index}", {"concepts": list(query_base.seed_paths)})
+            case EntityGraphDetails():
+                self._record_fact_steps(query_base, suffix=f":{list_index}")
             case None:
                 pass
 
@@ -321,6 +329,8 @@ class StrategyRun:
                 self._record_fusion(details.base, result)
             case GraphExpansionDetails():
                 self._record_graph_expansion(details.base, result)
+            case EntityGraphDetails():
+                self._record_entity_graph(details.base, result)
             case None:
                 self._record_ranked_list(
                     f"retrieve.{details.base_retriever}",
@@ -400,6 +410,75 @@ class StrategyRun:
             result.candidates,
             kept=result.chunks,
             note=f"Seeds: {', '.join(details.seed_paths)}" if details.seed_paths else None,
+        )
+
+    def _record_entity_graph(self, details: EntityGraphDetails, result: RetrievalResult) -> None:
+        self._record_fact_steps(details)
+        self.measured_step(
+            "entity_graph.rank",
+            {
+                "entities": details.entities,
+                "edges": details.edges,
+                "used_dense_fallback": details.used_dense_fallback,
+                "candidates": len(result.candidates),
+                "selected": len(result.chunks),
+                "chunks": candidates_payload(result.candidates),
+            },
+            latency_ms=details.rank_latency_ms,
+        )
+        self.audit_ranked_stage(
+            "graph",
+            result.candidates,
+            kept=result.chunks,
+            note=DENSE_FALLBACK_NOTE if details.used_dense_fallback else None,
+        )
+
+    def _record_fact_steps(self, details: EntityGraphDetails, *, suffix: str = "") -> None:
+        """The facts before and after the filter. A suffix names one query of an enriched plan.
+
+        The queries of a plan ran at the same time, so their steps do not move the mark.
+        """
+        record_step = self._append_measured_step if suffix else self.measured_step
+        record_step(
+            f"entity_graph.link_facts{suffix}",
+            {"linked_facts": [fact.model_dump() for fact in details.linked_facts]},
+            latency_ms=details.link_latency_ms,
+        )
+        self._audit_facts(details, kept_facts=[fact.text for fact in details.linked_facts])
+        if details.filter_latency_ms is None:
+            return
+        record_step(
+            f"entity_graph.filter_facts{suffix}",
+            {"kept_facts": list(details.kept_facts), "model": details.filter_model},
+            latency_ms=details.filter_latency_ms,
+        )
+        self._audit_facts(
+            details,
+            kept_facts=details.kept_facts,
+            model=details.filter_model,
+            usage=details.filter_usage,
+        )
+
+    def _audit_facts(
+        self,
+        details: EntityGraphDetails,
+        *,
+        kept_facts: Sequence[str],
+        model: str | None = None,
+        usage: ModelUsage | None = None,
+    ) -> None:
+        self._audit.append(
+            AuditStage(
+                kind="facts",
+                step=self._steps[-1].step,
+                latency_ms=self.last_step_latency_ms,
+                model=model,
+                usage=usage,
+                facts=tuple(
+                    AuditFact(text=fact.text, score=fact.score, kept=fact.text in kept_facts)
+                    for fact in details.linked_facts
+                ),
+            )
         )
 
     def audit_ranked_stage(

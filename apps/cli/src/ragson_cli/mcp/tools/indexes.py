@@ -37,6 +37,16 @@ Chunking = Annotated[
         )
     ),
 ]
+IndexOptions = Annotated[
+    dict[str, JsonValue] | None,
+    Field(
+        description=(
+            "The options of the index that are not at their default: parser, parser_model, "
+            'embedding_dimensions and quantization, for example {"embedding_dimensions": 512}. '
+            "The index_options catalog of get_status lists the choices that work."
+        )
+    ),
+]
 
 
 async def preview_chunking(
@@ -63,6 +73,7 @@ async def build_index(
     chunking: Chunking,
     ctx: Context,
     *,
+    options: IndexOptions = None,
     replace_default: bool = False,
     embedding: ProviderSelection | None = None,
     vector_store_connection_id: VectorStoreConnectionId = None,
@@ -73,11 +84,14 @@ async def build_index(
     Read a job with get_knowledge_base until the index is ready. A contender searches one
     index with the embedding model it was built with, in the vector store it was built in.
     Leave embedding out to use the default embedding model. Build the same chunking in two
-    vector stores to compare the stores; replace_default works only in the default vector store.
+    vector stores to compare the stores, or change one value of options to compare that option;
+    replace_default works only in the default vector store.
     The first index of a knowledge base always becomes its default index.
     """
     services = services_of(ctx)
     body: dict[str, JsonValue] = {"chunking": chunking, "replace_default": replace_default}
+    if options is not None:
+        body["options"] = options
     if embedding is not None:
         body["embedding"] = embedding.model_dump()
     if vector_store_connection_id is not None:

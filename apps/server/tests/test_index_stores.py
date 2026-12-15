@@ -249,7 +249,7 @@ async def test_a_default_build_in_progress_keeps_the_next_build_on_its_chunking_
     release.set()
     await registry.wait_for_running(timeout_seconds=5)
 
-    assert build.index_id == index_id_for(request.chunking)
+    assert build.index_id == index_id_for(request.chunking, request.options)
 
 
 async def test_an_index_building_in_one_store_refuses_a_build_in_another(tmp_path):
@@ -294,7 +294,9 @@ async def test_an_index_is_not_built_while_its_delete_still_awaits(tmp_path):
 
     with (
         registry.reserved(
-            DEMO_KNOWLEDGE_BASE_ID, FAKE_EMBEDDINGS_MODEL_NAME, index_id_for(request.chunking)
+            DEMO_KNOWLEDGE_BASE_ID,
+            FAKE_EMBEDDINGS_MODEL_NAME,
+            index_id_for(request.chunking, request.options),
         ),
         pytest.raises(IndexBuildInProgressError),
     ):

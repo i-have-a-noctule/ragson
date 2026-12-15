@@ -57,6 +57,8 @@ class ConceptLink(FrozenModel):
 class KnowledgeBaseSource(FrozenModel):
     knowledge_base_id: str = Field(min_length=1)
     root: Path
+    # The parses of another parser; None reads the parse that the bundle holds.
+    parse_root: Path | None = None
 
 
 class KnowledgeBundle(FrozenModel):

@@ -60,10 +60,13 @@ const TABLES_COPY: RouteCopy = {
 const IMAGES_COPY: RouteCopy = {
 	label: "Images",
 	summary:
-		"Kept exactly as uploaded, with a metadata file. Not read: text extraction (OCR) is not supported yet.",
-	steps: ["Kept exactly as you uploaded it. Nothing is converted."],
-	storedIn: "The original in the knowledge base",
-	agentAccess: "Nothing to read.",
+		"Kept exactly as uploaded, with a metadata file. A parser that reads images, such as Docling or a vision model, turns them into text.",
+	steps: [
+		"Kept exactly as you uploaded it.",
+		"Read by the document parser you choose. The text layer parser skips it.",
+	],
+	storedIn: "The original in the knowledge base, its text in each index",
+	agentAccess: "Search finds its text once a parser has read it.",
 };
 
 const UNSUPPORTED_COPY: RouteCopy = {
@@ -167,7 +170,7 @@ export function handledAs(
 		case "tables":
 			return "Kept as uploaded, read by each index";
 		case "images":
-			return "Kept as uploaded, not read";
+			return "Kept as uploaded, read only by a parser with OCR";
 		case "unsupported":
 			return "Not supported";
 	}

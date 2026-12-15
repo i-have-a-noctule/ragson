@@ -11,6 +11,8 @@ export const ROLE_CAPABILITY: Record<ProviderRole, ProviderCapability> = {
 	judge_llm: "llm",
 	enrichment_llm: "llm",
 	chunk_context_llm: "llm",
+	entity_extraction_llm: "llm",
+	vision_llm: "llm",
 	embedding: "embedding",
 	decision: "decision",
 	rerank: "rerank",
@@ -21,6 +23,7 @@ export const CAPABILITY_LABELS: Record<ProviderCapability, string> = {
 	embedding: "Embedding",
 	decision: "Decision",
 	rerank: "Rerank",
+	document_parser: "Document parser",
 };
 
 export const ROLE_LABELS: Record<ProviderRole, string> = {
@@ -28,6 +31,8 @@ export const ROLE_LABELS: Record<ProviderRole, string> = {
 	judge_llm: "Evidence judge LLM",
 	enrichment_llm: "Enrichment LLM",
 	chunk_context_llm: "Chunk context LLM",
+	entity_extraction_llm: "Entity extraction LLM",
+	vision_llm: "Vision LLM",
 	embedding: "Embedding",
 	decision: "Judge",
 	rerank: "Rerank",
@@ -38,16 +43,27 @@ export const PROVIDER_ROLES: ProviderRole[] = [
 	"judge_llm",
 	"enrichment_llm",
 	"chunk_context_llm",
+	"entity_extraction_llm",
+	"vision_llm",
 	"embedding",
 	"decision",
 	"rerank",
 ];
 
 export const CAPABILITY_ROLES: Record<ProviderCapability, ProviderRole[]> = {
-	llm: ["llm", "judge_llm", "enrichment_llm", "chunk_context_llm"],
+	llm: [
+		"llm",
+		"judge_llm",
+		"enrichment_llm",
+		"chunk_context_llm",
+		"entity_extraction_llm",
+		"vision_llm",
+	],
 	embedding: ["embedding"],
 	decision: ["decision"],
 	rerank: ["rerank"],
+	// An index names its parser, so no role has a default one.
+	document_parser: [],
 };
 
 export const LOCAL_CONNECTION_ID = "builtin:local";

@@ -1,6 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { Fragment, useState } from "react";
-import { indexesOfEveryEmbeddingModelQueryOptions } from "@/features/knowledge-bases";
+import {
+	indexesOfEveryEmbeddingModelQueryOptions,
+	useIndexOptionCatalog,
+} from "@/features/knowledge-bases";
 import {
 	enrichmentCatalogQueryOptions,
 	type StrategyDirectory,
@@ -229,6 +232,7 @@ export function SetupView({
 }: SetupViewProps) {
 	const directory = useStrategyDirectory();
 	const enrichmentQuery = useQuery(enrichmentCatalogQueryOptions());
+	const optionCatalog = useIndexOptionCatalog().data;
 	const indexesQuery = useQuery(
 		indexesOfEveryEmbeddingModelQueryOptions(experiment.knowledge_base_id),
 	);
@@ -242,6 +246,7 @@ export function SetupView({
 		enrichmentCatalog: enrichmentQuery.data ?? [],
 		indexes: indexesQuery.data ?? [],
 		directory,
+		optionCatalog,
 	});
 	return (
 		<div className="experiment-details">

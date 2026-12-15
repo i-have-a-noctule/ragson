@@ -34,6 +34,7 @@ export interface ContenderIdentity {
 	indexId: string;
 	/** The chunking of that index as the knowledge base holds it now, which names a `default` index. */
 	chunking: IndexInfo["chunking"];
+	options: IndexInfo["options"] | undefined;
 }
 
 function embeddingOf(contender: Contender): ContenderIdentity["embedding"] {
@@ -58,6 +59,7 @@ export function contenderIdentitiesOf(
 		experiment.contenders.map((contender, position) => {
 			const store = contender.vector_store;
 			const shortLabel = contenderShortLabel(contender, directory);
+			const index = contenderIndexOf(indexes, contender);
 			return [
 				contender.contender_id,
 				{
@@ -72,7 +74,8 @@ export function contenderIdentitiesOf(
 						? { name: store.display_name, storeType: store.store_type }
 						: null,
 					indexId: contender.index_id,
-					chunking: contenderIndexOf(indexes, contender)?.chunking ?? null,
+					chunking: index?.chunking ?? null,
+					options: index?.options,
 				},
 			];
 		}),

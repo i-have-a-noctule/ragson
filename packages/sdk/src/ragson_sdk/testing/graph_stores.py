@@ -1,8 +1,10 @@
 from collections.abc import Sequence
 from typing import ClassVar, override
 
+from ragson_sdk.entity_graphs.schemas import EntityGraph
 from ragson_sdk.graph_stores.base import GraphStore
 from ragson_sdk.graph_stores.schemas import (
+    EntityGraphWriteRequest,
     GraphConceptHashes,
     GraphConceptHashesRequest,
     GraphConceptUpsertRequest,
@@ -25,6 +27,7 @@ class FakeGraphStore(GraphStore):
         super().__init__(tracing=tracing)
         self.nodes: dict[str, dict[str, StoredNode]] = {}
         self.links: dict[str, set[ConceptLink]] = {}
+        self.entity_graphs: dict[str, EntityGraph] = {}
 
     @override
     async def _ping(self) -> bool:
@@ -111,6 +114,18 @@ class FakeGraphStore(GraphStore):
     async def _delete_knowledge_base(self, knowledge_base_id: str) -> None:
         self.nodes.pop(knowledge_base_id, None)
         self.links.pop(knowledge_base_id, None)
+
+    @override
+    async def _write_entity_graph(self, request: EntityGraphWriteRequest) -> None:
+        self.entity_graphs[request.graph_id] = request.graph
+
+    @override
+    async def _entity_graph(self, graph_id: str) -> EntityGraph:
+        return self.entity_graphs.get(graph_id, EntityGraph(passages=()))
+
+    @override
+    async def _delete_entity_graph(self, graph_id: str) -> None:
+        self.entity_graphs.pop(graph_id, None)
 
     @override
     async def _list_knowledge_base_ids(self) -> Sequence[str]:

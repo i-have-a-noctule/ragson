@@ -51,6 +51,12 @@ class ModelCannotCallToolsError(ProviderError, ValueError):
         super().__init__(f"{model} cannot call tools. Pick another language model in Models")
 
 
+class ModelCannotReadImagesError(ProviderError, ValueError):
+    def __init__(self, *, model: str) -> None:
+        self.model = model
+        super().__init__(f"{model} cannot read images. Pick a vision model in Models.")
+
+
 class ModelNotFoundError(ProviderError, ValueError):
     def __init__(self, *, model: str, reason: str) -> None:
         self.model = model

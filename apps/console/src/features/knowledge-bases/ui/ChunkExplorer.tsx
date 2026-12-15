@@ -28,6 +28,7 @@ import { type DraftTreeNode, draftTreeOf } from "../model/draft-tree";
 import type { ChunkingPreview } from "../model/knowledge-base-types";
 import { FileBreadcrumb } from "./BundleBrowser";
 import { PreviewedDocument } from "./ChunkingPreview";
+import { UnreadDocumentNotice } from "./DocumentParserField";
 
 const PREVIOUS_KEYS = new Set(["ArrowLeft", "ArrowUp"]);
 const NEXT_KEYS = new Set(["ArrowRight", "ArrowDown"]);
@@ -120,6 +121,8 @@ interface ChunkExplorerProps {
 	/** The document the reader picked, or null for the first one. */
 	chosenPath: string | null;
 	onChoose: (path: string) => void;
+	/** The parser of the index; null when it reads the parse of the knowledge base. */
+	parserLabel?: string | null;
 }
 
 /** Every document of the knowledge base in its tree, beside the chunks of the open one. */
@@ -127,6 +130,7 @@ export function ChunkExplorer({
 	preview,
 	chosenPath,
 	onChoose,
+	parserLabel = null,
 }: ChunkExplorerProps) {
 	const [collapsedPaths, setCollapsedPaths] = useState<string[]>([]);
 	const [explorer, setExplorer] = useState<HTMLElement | null>(null);
@@ -141,6 +145,10 @@ export function ChunkExplorer({
 	const orderedPaths = useMemo(() => treeOrderOf(nodes), [nodes]);
 	const shownDocument = data?.documents[0] ?? null;
 	const shownPath = chosenPath ?? shownDocument?.concept_path ?? null;
+	const isUnreadByParser =
+		data?.outline.find(
+			(document) => document.concept_path === shownDocument?.concept_path,
+		)?.reads_knowledge_base_parse ?? false;
 	const isLoadingDocument =
 		preview.isFetching &&
 		(preview.isPlaceholderData || shownDocument?.concept_path !== shownPath);
@@ -276,10 +284,15 @@ export function ChunkExplorer({
 					{isLoadingDocument || !shownDocument ? (
 						<Loader label="Cutting this document" />
 					) : (
-						<PreviewedDocument
-							previewedDocument={shownDocument}
-							sizeScale={sizeScale}
-						/>
+						<>
+							{isUnreadByParser && parserLabel && (
+								<UnreadDocumentNotice parserLabel={parserLabel} />
+							)}
+							<PreviewedDocument
+								previewedDocument={shownDocument}
+								sizeScale={sizeScale}
+							/>
+						</>
 					)}
 				</div>
 				<p className="chunk-explorer-keys">

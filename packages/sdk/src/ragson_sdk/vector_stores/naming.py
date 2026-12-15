@@ -1,7 +1,7 @@
 import re
 from hashlib import md5
 
-from ragson_sdk.core.schemas import DEFAULT_INDEX_ID
+from ragson_sdk.core.schemas import DEFAULT_INDEX_ID, FrozenModel
 
 COLLECTION_NAME_PREFIX = "knowledge_base_"
 COLLECTION_NAME_PATTERN = re.compile(r"[^a-z0-9_]")
@@ -10,7 +10,18 @@ EMBEDDING_MODEL_DIGEST_LENGTH = 10
 INDEX_DIGEST_LENGTH = 8
 INDEX_COLLECTION_BASE_LENGTH = COLLECTION_NAME_MAX_LENGTH - INDEX_DIGEST_LENGTH - 1
 STORE_DIGEST_LENGTH = 6
+ENTITY_GRAPH_DIGEST_LENGTH = 16
+ENTITY_FACTS_PREFIX = "entity_facts_"
+ENTITY_NAMES_PREFIX = "entity_names_"
 LEXICAL_COLLECTION_BASE_LENGTH = COLLECTION_NAME_MAX_LENGTH - STORE_DIGEST_LENGTH - 1
+
+
+class EntityGraphNames(FrozenModel):
+    """The graph of one index in the graph store, and its two collections in the vector store."""
+
+    graph_id: str
+    facts_collection: str
+    names_collection: str
 
 
 def short_digest(text: str, length: int) -> str:
@@ -68,4 +79,17 @@ class CollectionNamer:
     ) -> str:
         return lexical_collection_name_for(
             self.collection_for(knowledge_base_id, index_id), self._vector_store_connection_id
+        )
+
+    def entity_graph_for(
+        self, knowledge_base_id: str, index_id: str = DEFAULT_INDEX_ID
+    ) -> EntityGraphNames:
+        """Other prefixes than an index, so the listing of the indexes never shows them."""
+        graph_id = short_digest(
+            self.lexical_collection_for(knowledge_base_id, index_id), ENTITY_GRAPH_DIGEST_LENGTH
+        )
+        return EntityGraphNames(
+            graph_id=graph_id,
+            facts_collection=f"{ENTITY_FACTS_PREFIX}{graph_id}",
+            names_collection=f"{ENTITY_NAMES_PREFIX}{graph_id}",
         )

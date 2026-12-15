@@ -113,6 +113,8 @@ async def _run_probe(
         case ProviderCapability.DECISION:
             decision_model = factory.build_decision_model(credentials, model, tracing=None)
             await decision_model.decide(PROBE_DECISION_REQUEST)
+        case ProviderCapability.DOCUMENT_PARSER:
+            raise TypeError("a document parser is checked without a model")
         case _:
             assert_never(capability)
     return None
@@ -164,12 +166,36 @@ async def _live_listing_check(
     )
 
 
+async def _document_parser_check(
+    factory: ProviderFactory, credentials: ProviderCredentials
+) -> ConnectionCheck:
+    """Reads no document, so a test of a paid parser is free."""
+    capability = ProviderCapability.DOCUMENT_PARSER
+    started = perf_counter()
+    try:
+        await factory.build_document_parser(credentials, None, tracing=None).check()
+    except PROBE_FAILURES as error:
+        return ConnectionCheck(
+            check_name=capability.value,
+            succeeded=False,
+            error=redact_secrets(str(error), secret_values_for_redaction(credentials)),
+            failure_cause=failure_cause_of(error),
+        )
+    return ConnectionCheck(
+        check_name=capability.value,
+        succeeded=True,
+        latency_ms=round(elapsed_milliseconds_since(started), LATENCY_DECIMAL_PLACES),
+    )
+
+
 async def _capability_check(
     factory: ProviderFactory,
     credentials: ProviderCredentials,
     capability: ProviderCapability,
     model: str | None,
 ) -> ConnectionCheck:
+    if capability is ProviderCapability.DOCUMENT_PARSER:
+        return await _document_parser_check(factory, credentials)
     if model:
         return await _model_probe_check(factory, credentials, capability, model)
     spec = provider_type_spec(credentials.connection.provider_type)
@@ -280,7 +306,9 @@ async def _is_testable_without_input(
         return True
     default_models = await connections.default_models_for_connection(view.connection_id)
     return all(
-        capability in default_models or configured_model_ids(view.settings, capability)
+        capability is ProviderCapability.DOCUMENT_PARSER
+        or capability in default_models
+        or configured_model_ids(view.settings, capability)
         for capability in view.enabled_capabilities
     )
 

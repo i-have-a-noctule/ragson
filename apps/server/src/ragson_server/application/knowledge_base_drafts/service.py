@@ -13,19 +13,33 @@ from ragson_sdk.authoring.validation import BundleValidator
 from ragson_sdk.conversion.base import DocumentConverter
 from ragson_sdk.conversion.errors import UnsupportedDocumentFormatError
 from ragson_sdk.conversion.formats import detect_document_format
-from ragson_sdk.conversion.schemas import DocumentFormat
+from ragson_sdk.conversion.page_counting import PdfPages
+from ragson_sdk.conversion.schemas import (
+    ConversionRequest,
+    ConversionResult,
+    DocumentFormat,
+    SourceDocument,
+)
 from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.cancellation import finish_before_cancel
 from ragson_sdk.core.errors import RagSdkError
 from ragson_sdk.core.progress import ProgressUpdate
 from ragson_sdk.graph_stores.base import GraphStore
 from ragson_sdk.graph_stores.errors import GraphStoreOperationError
+from ragson_sdk.ingestion.index_options import IndexOptions
 from ragson_sdk.knowledge.errors import UnknownKnowledgeBaseError
 from ragson_sdk.lexical_stores.base import LexicalStore
 from ragson_sdk.tracing.base import TracingRuntime
-from ragson_sdk.vector_stores.base import VectorStore
 from ragson_sdk.vector_stores.naming import collection_name_prefix_for
+from ragson_server.application.document_parses.schemas import FilePages
+from ragson_server.application.document_parses.service import (
+    DocumentParses,
+    knowledge_base_parses_path,
+    pages_to_parse,
+)
+from ragson_server.application.entity_graphs.service import EntityGraphs
 from ragson_server.application.indexes.registry import IndexBuildRegistry
+from ragson_server.application.indexes.stores import VectorStoreTarget
 from ragson_server.application.knowledge_base_drafts.bundle_files import (
     original_file,
     read_bundle_file,
@@ -82,6 +96,7 @@ from ragson_server.application.knowledge_base_drafts.schemas import (
     UploadManifest,
 )
 from ragson_server.application.knowledge_base_drafts.storage import (
+    PER_FILE_LIMIT,
     ensure_valid_knowledge_base_id,
     read_upload_manifest,
     remove_directory,
@@ -102,6 +117,7 @@ from ragson_server.application.testsets.schemas import KnowledgeBaseAssignment
 from ragson_server.application.testsets.service import TestsetService
 from ragson_server.config import Settings
 from ragson_server.infrastructure.app_database.schemas import TestsetSummaryQuery
+from ragson_server.infrastructure.catalogs.document_parser_catalog import DOCUMENT_PARSER_CATALOG
 from ragson_server.logging_config import get_logger
 
 logger = get_logger(__name__)
@@ -128,6 +144,8 @@ class KnowledgeBaseDraftService:
         settings: Settings,
         registry: KnowledgeBaseDraftRegistry,
         converter: DocumentConverter,
+        parses: DocumentParses,
+        pdf_pages: PdfPages,
         validators: Sequence[BundleValidator],
         organisers: OrganiserModelResolver,
         tracing: TracingRuntime,
@@ -135,6 +153,8 @@ class KnowledgeBaseDraftService:
         self._settings = settings
         self._registry = registry
         self._converter = converter
+        self._parses = parses
+        self._pdf_pages = pdf_pages
         self._validators = tuple(validators)
         self._organisers = organisers
         self._tracing = tracing
@@ -153,9 +173,14 @@ class KnowledgeBaseDraftService:
         uploads: Sequence[UploadedFileStream],
         composer: BundleComposerName | None = None,
         language_model: ProviderSelection | None = None,
+        parser_options: IndexOptions = IndexOptions(),
     ) -> KnowledgeBaseDraft:
         paths = upload_paths(knowledge_base_id, self._settings)
         manifest = read_upload_manifest(paths)
+        if manifest is not None:
+            parser_options = IndexOptions(
+                parser=manifest.parser, parser_model=manifest.parser_model
+            )
         self._ensure_can_receive_documents(knowledge_base_id, manifest)
         formats = self._upload_formats(uploads)
         with self._registry.reserved(knowledge_base_id):
@@ -166,6 +191,8 @@ class KnowledgeBaseDraftService:
                 title=manifest.title if manifest else (title or "").strip() or knowledge_base_id,
                 mode=DraftMode.ADD_DOCUMENTS if manifest else DraftMode.CREATE,
                 composer=organiser.composer,
+                parser=parser_options.parser,
+                parser_model=parser_options.parser_model,
                 embedding_model=organiser.embedding_model,
                 language_model=organiser.language_model,
                 started_at=datetime.now(UTC),
@@ -196,6 +223,23 @@ class KnowledgeBaseDraftService:
                 files=len(new_documents),
             )
             return draft
+
+    async def count_upload_pages(self, uploads: Sequence[UploadedFileStream]) -> list[FilePages]:
+        """The pages of files that are not uploaded yet. It stores nothing."""
+        counted: list[FilePages] = []
+        for upload, document_format in zip(uploads, self._upload_formats(uploads), strict=True):
+            content = await upload.read(self._settings.upload_max_file_bytes + 1)
+            if len(content) > self._settings.upload_max_file_bytes:
+                raise UploadLimitExceededError(
+                    limit_name=PER_FILE_LIMIT,
+                    limit=self._settings.upload_max_file_bytes,
+                    actual=len(content),
+                )
+            pages = await pages_to_parse(content, document_format, self._pdf_pages)
+            counted.append(
+                FilePages(file_name=upload.filename or "", format=document_format, pages=pages)
+            )
+        return counted
 
     async def start_import(
         self,
@@ -315,24 +359,27 @@ class KnowledgeBaseDraftService:
         self,
         knowledge_base_id: str,
         *,
-        vector_stores: Sequence[VectorStore],
+        vector_store_targets: Sequence[VectorStoreTarget],
         graph_store: GraphStore | None,
         lexical_store: LexicalStore,
+        entity_graphs: EntityGraphs,
         index_builds: IndexBuildRegistry,
         testset_service: TestsetService,
         reindex_lock: asyncio.Lock,
     ) -> None:
         self._uploaded_manifest(knowledge_base_id)
-        self._ensure_not_busy(knowledge_base_id, index_builds)
+        self._ensure_not_busy(knowledge_base_id, index_builds, entity_graphs)
         async with reindex_lock, ingest_lock_for(knowledge_base_id):
-            self._ensure_not_busy(knowledge_base_id, index_builds)
-            await self._delete_stored_data(
-                knowledge_base_id,
-                vector_stores,
-                graph_store,
-                lexical_store,
-                testset_service,
-            )
+            self._ensure_not_busy(knowledge_base_id, index_builds, entity_graphs)
+            with entity_graphs.index_change(knowledge_base_id):
+                await self._delete_stored_data(
+                    knowledge_base_id,
+                    vector_store_targets,
+                    graph_store,
+                    lexical_store,
+                    entity_graphs,
+                    testset_service,
+                )
         index_builds.forget_knowledge_base(knowledge_base_id)
         self._registry.forget(knowledge_base_id)
         forget_knowledge_base_state(knowledge_base_id)
@@ -371,7 +418,12 @@ class KnowledgeBaseDraftService:
         on_disk_ids = available_knowledge_bases(self._settings.knowledge_bases_directory)
         return sorted({*on_disk_ids, *self._registry.knowledge_base_ids()})
 
-    def _ensure_not_busy(self, knowledge_base_id: str, index_builds: IndexBuildRegistry) -> None:
+    def _ensure_not_busy(
+        self,
+        knowledge_base_id: str,
+        index_builds: IndexBuildRegistry,
+        entity_graphs: EntityGraphs,
+    ) -> None:
         if self._registry.is_active(knowledge_base_id):
             raise KnowledgeBaseBusyError(
                 knowledge_base_id=knowledge_base_id, reason="a draft is being processed"
@@ -379,6 +431,10 @@ class KnowledgeBaseDraftService:
         if index_builds.is_building_any(knowledge_base_id):
             raise KnowledgeBaseBusyError(
                 knowledge_base_id=knowledge_base_id, reason="an index is still building"
+            )
+        if entity_graphs.is_building(knowledge_base_id):
+            raise KnowledgeBaseBusyError(
+                knowledge_base_id=knowledge_base_id, reason="an entity graph is still building"
             )
 
     def _uploaded_manifest(self, knowledge_base_id: str) -> UploadManifest:
@@ -456,10 +512,8 @@ class KnowledgeBaseDraftService:
         listener = partial(_record_draft_progress, draft)
         try:
             draft.status = DraftStatus.CONVERTING
-            conversions, outcomes = await run_blocking(
-                BlockingPool.LONG_JOB,
-                convert_documents,
-                self._converter,
+            conversions, outcomes = await convert_documents(
+                partial(self._converted, draft),
                 paths,
                 sources,
                 self._settings.knowledge_bases_directory / draft.knowledge_base_id,
@@ -504,6 +558,18 @@ class KnowledgeBaseDraftService:
             draft.progress = None
             draft.finished_at = datetime.now(UTC)
 
+    async def _converted(
+        self, draft: KnowledgeBaseDraft, document: SourceDocument
+    ) -> ConversionResult:
+        options = IndexOptions(parser=draft.parser, parser_model=draft.parser_model)
+        reads_with_parser = (
+            options.parser is not None
+            and document.format in DOCUMENT_PARSER_CATALOG[options.parser].formats
+        )
+        if reads_with_parser:
+            return await self._parses.parsed(draft.knowledge_base_id, options, document)
+        return await self._converter.convert(ConversionRequest(document=document))
+
     async def _run_import(self, draft: KnowledgeBaseDraft, paths: KnowledgeBaseUploadPaths) -> None:
         try:
             draft.status = DraftStatus.VALIDATING
@@ -511,9 +577,7 @@ class KnowledgeBaseDraftService:
                 BlockingPool.LONG_JOB, prepare_imported_bundle, paths, self._settings
             )
             draft.ignored_files = [*draft.ignored_files, *unpacked_ignored]
-            await run_blocking(
-                BlockingPool.LONG_JOB, ensure_parses, paths.draft_bundle, self._converter
-            )
+            await ensure_parses(paths.draft_bundle, self._converter)
             write_okflint_manifest(paths)
             findings, validators_run = await run_blocking(
                 BlockingPool.LONG_JOB,
@@ -570,16 +634,18 @@ class KnowledgeBaseDraftService:
     async def _delete_stored_data(
         self,
         knowledge_base_id: str,
-        vector_stores: Sequence[VectorStore],
+        vector_store_targets: Sequence[VectorStoreTarget],
         graph_store: GraphStore | None,
         lexical_store: LexicalStore,
+        entity_graphs: EntityGraphs,
         testset_service: TestsetService,
     ) -> None:
         collection_prefix = f"{collection_name_prefix_for(knowledge_base_id)}_"
-        for vector_store in vector_stores:
-            for collection in await vector_store.list_collections():
+        await entity_graphs.delete_knowledge_base(knowledge_base_id, vector_store_targets)
+        for target in vector_store_targets:
+            for collection in await target.store.list_collections():
                 if collection.startswith(collection_prefix):
-                    await vector_store.delete_collection(collection)
+                    await target.store.delete_collection(collection)
         for collection in await lexical_store.list_collections():
             if collection.startswith(collection_prefix):
                 await lexical_store.delete_collection(collection)
@@ -592,6 +658,7 @@ class KnowledgeBaseDraftService:
         remove_directory(self._settings.knowledge_bases_directory / knowledge_base_id)
         remove_directory(upload_paths(knowledge_base_id, self._settings).root)
         knowledge_base_tables_path(self._settings, knowledge_base_id).unlink(missing_ok=True)
+        remove_directory(knowledge_base_parses_path(self._settings, knowledge_base_id))
 
     async def _delete_graph(self, knowledge_base_id: str, graph_store: GraphStore) -> None:
         try:
@@ -620,6 +687,17 @@ class KnowledgeBaseDraftService:
                 )
 
 
+# A discarded draft keeps its parses until the next start, so a second try does not pay again.
+def _discard_parses_of_unpublished_knowledge_bases(settings: Settings) -> None:
+    published = set(available_knowledge_bases(settings.knowledge_bases_directory))
+    # No knowledge base at all can be a wrong folder setting, and the parses may have cost money.
+    if not published or not settings.document_parses_directory.is_dir():
+        return
+    for parses in sorted(settings.document_parses_directory.iterdir()):
+        if parses.name not in published:
+            remove_directory(parses)
+
+
 def discard_stale_drafts(settings: Settings) -> None:
     uploads_directory = settings.knowledge_base_uploads_directory
     if uploads_directory.is_dir():
@@ -629,4 +707,5 @@ def discard_stale_drafts(settings: Settings) -> None:
             if not paths.manifest.is_file():
                 remove_directory(upload_root)
     recover_interrupted_publishes(settings)
+    _discard_parses_of_unpublished_knowledge_bases(settings)
     logger.info("stale_knowledge_base_drafts_discarded")

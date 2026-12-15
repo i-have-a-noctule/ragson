@@ -11,12 +11,15 @@ from ragson_sdk.tracing.base import TracingRuntime
 from ragson_server.api.dependencies import (
     CONFLICTING_EXECUTION_ERRORS,
     UPSTREAM_PROVIDER_ERRORS,
+    ensure_entity_graph_ready_or_http,
     ensure_knowledge_bases_ready_or_http,
     ensure_query_enrichment_possible_or_http,
+    ensure_rescore_selectable_or_http,
     ensure_strategy_available_or_http,
 )
 from ragson_server.api.rag.dependencies import get_execution_components, get_execution_evaluator
 from ragson_server.api.rag.schemas import ExecuteQueryRequest
+from ragson_server.application.entity_graphs.service import EntityGraphs
 from ragson_server.application.execution.service import execute_query
 from ragson_server.application.infrastructure.resolution import InfrastructureResolver
 from ragson_server.application.jobs.post_execution import score_single_execution
@@ -33,6 +36,7 @@ from ragson_server.application.strategies.unavailable_reasons import (
     ROUTING_NEEDS_DECISION_MODEL_REASON,
 )
 from ragson_server.composition import (
+    get_entity_graphs,
     get_generation_settings_service,
     get_infrastructure_resolver,
     get_provider_selection_resolver,
@@ -83,6 +87,7 @@ async def execute_rag(
     strategy_factory: StrategyFactory = Depends(get_strategy_factory),
     tracing: TracingRuntime = Depends(get_tracing),
     generation_settings: GenerationSettingsService = Depends(get_generation_settings_service),
+    entity_graphs: EntityGraphs = Depends(get_entity_graphs),
 ) -> RAGResult:
     query = request.rag_query.model_copy(
         update={
@@ -101,6 +106,12 @@ async def execute_rag(
         components.embedding_model.model_name,
         [query.index_id],
         vector_store_connection_id=components.vector_store_connection_id,
+    )
+    await ensure_rescore_selectable_or_http(
+        query.strategy, query.parameters, components, query.knowledge_base_ids, query.index_id
+    )
+    await ensure_entity_graph_ready_or_http(
+        query.strategy, components, query.knowledge_base_ids, query.index_id, entity_graphs
     )
     try:
         result = await execute_query(

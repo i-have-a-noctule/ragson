@@ -15,8 +15,14 @@ import {
 	PREVIEW_DOCUMENTS_PER_PAGE,
 	WHOLE_DOCUMENT_CHUNKING,
 } from "../model/chunking-preview";
+import type { EntityGraphSearch } from "../model/entity-graph";
 import { holdsSpreadsheetAsset } from "../model/file-routes";
 import { readyIndexCount } from "../model/index-catalog";
+import {
+	DEFAULT_INDEX_OPTIONS,
+	type IndexOptions,
+	type ParserChoice,
+} from "../model/index-options";
 import type {
 	ChunkingConfig,
 	IndexCatalog,
@@ -47,6 +53,21 @@ export const knowledgeBaseKeys = {
 	organisers: () => [...knowledgeBaseKeys.all, "organisers"] as const,
 	fileHandling: () => [...knowledgeBaseKeys.all, "file-handling"] as const,
 	chunkers: () => [...knowledgeBaseKeys.all, "chunkers"] as const,
+	indexOptions: () => [...knowledgeBaseKeys.all, "index-options"] as const,
+	parseSize: (
+		knowledgeBaseId: string,
+		parser: string,
+		parserModel: string | null,
+	) =>
+		[
+			...knowledgeBaseKeys.all,
+			"parse-size",
+			knowledgeBaseId,
+			parser,
+			parserModel,
+		] as const,
+	filePages: (fileIdentities: readonly string[]) =>
+		[...knowledgeBaseKeys.all, "file-pages", fileIdentities] as const,
 	draft: (knowledgeBaseId: string) =>
 		[...knowledgeBaseKeys.all, "draft", knowledgeBaseId] as const,
 	draftFile: (knowledgeBaseId: string, filePath: string) =>
@@ -66,12 +87,22 @@ export const knowledgeBaseKeys = {
 			knowledgeBaseId,
 			"every-embedding-model",
 		] as const,
+	entityGraph: (index: EntityGraphSearch) =>
+		[
+			...knowledgeBaseKeys.all,
+			"entity-graph",
+			index.knowledgeBaseId,
+			index.indexId,
+			index.embeddingModel,
+			index.vectorStoreConnectionId,
+		] as const,
 	chunkingPreview: (
 		knowledgeBaseId: string,
 		chunking: ChunkingConfig,
 		page: number,
 		embedding: ProviderSelection | null,
 		conceptPath: string | null = null,
+		options: IndexOptions = DEFAULT_INDEX_OPTIONS,
 	) =>
 		[
 			...knowledgeBaseKeys.all,
@@ -81,6 +112,7 @@ export const knowledgeBaseKeys = {
 			page,
 			embedding,
 			conceptPath,
+			options,
 		] as const,
 };
 
@@ -146,6 +178,15 @@ export const knowledgeBaseStatusQueryOptions = (
 			),
 	});
 
+/** An index build and an entity graph build both change the rows while they run. */
+const indexPollInterval = (indexes: readonly IndexInfo[] | undefined) =>
+	indexes?.some(
+		(index) =>
+			index.status === "building" || index.entity_graph?.status === "building",
+	)
+		? FAST_POLL_INTERVAL_MS
+		: false;
+
 export const indexesQueryOptions = (
 	knowledgeBaseId: string,
 	embedding: ProviderSelection | null,
@@ -161,10 +202,7 @@ export const indexesQueryOptions = (
 					},
 				}),
 			),
-		refetchInterval: (query) =>
-			query.state.data?.some((index) => index.status === "building")
-				? FAST_POLL_INTERVAL_MS
-				: false,
+		refetchInterval: (query) => indexPollInterval(query.state.data),
 	});
 
 /** Every index of a knowledge base, with the embedding model each one was built with. */
@@ -182,10 +220,7 @@ export const indexesOfEveryEmbeddingModelQueryOptions = (
 					},
 				}),
 			),
-		refetchInterval: (query) =>
-			query.state.data?.some((index) => index.status === "building")
-				? FAST_POLL_INTERVAL_MS
-				: false,
+		refetchInterval: (query) => indexPollInterval(query.state.data),
 	});
 
 /** The ready indexes of each knowledge base, over every embedding model; a failed load has no count. */
@@ -213,6 +248,7 @@ export const chunkingPreviewQueryOptions = (
 	page: number,
 	embedding: ProviderSelection | null,
 	conceptPath: string | null = null,
+	options: IndexOptions = DEFAULT_INDEX_OPTIONS,
 ) =>
 	queryOptions({
 		queryKey: knowledgeBaseKeys.chunkingPreview(
@@ -221,6 +257,7 @@ export const chunkingPreviewQueryOptions = (
 			page,
 			embedding,
 			conceptPath,
+			options,
 		),
 		queryFn: async () =>
 			dataOf(
@@ -234,6 +271,7 @@ export const chunkingPreviewQueryOptions = (
 							documents_per_page: conceptPath ? 1 : PREVIEW_DOCUMENTS_PER_PAGE,
 							embedding,
 							concept_path: conceptPath,
+							options,
 						},
 					},
 				),
@@ -331,9 +369,10 @@ export function useDocumentChunking(
 	chunking: ChunkingConfig | null,
 	embedding: ProviderSelection | null,
 	conceptPath: string | null,
+	parser: ParserChoice,
 ) {
 	const requestKey = chunking
-		? JSON.stringify({ chunking, embedding, conceptPath })
+		? JSON.stringify({ chunking, embedding, conceptPath, parser })
 		: null;
 	const settledRequestKey = useDebouncedValue(requestKey, PREVIEW_DEBOUNCE_MS);
 	return useQuery({
@@ -343,6 +382,7 @@ export function useDocumentChunking(
 			FIRST_PAGE,
 			embedding,
 			conceptPath,
+			{ ...DEFAULT_INDEX_OPTIONS, ...parser },
 		),
 		enabled: requestKey !== null && settledRequestKey === requestKey,
 	});

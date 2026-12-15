@@ -16,6 +16,7 @@ from ragson_sdk.authoring.schemas import (
 from ragson_sdk.conversion.schemas import ConversionLimitation, ConversionStatus, DocumentFormat
 from ragson_sdk.core.progress import ProgressUpdate
 from ragson_sdk.core.schemas import FrozenModel, ModelUsage
+from ragson_sdk.ingestion.index_options import DocumentParserName
 from ragson_sdk.lexical.schemas import TextLanguage
 from ragson_sdk.tables.schemas import TabularStrategy
 from ragson_server.application.providers.role_schemas import ProviderSelection
@@ -147,6 +148,9 @@ class KnowledgeBaseDraft(BaseModel):
     title: str
     mode: DraftMode
     composer: BundleComposerName | None
+    # None reads each file with the text parser of its format.
+    parser: DocumentParserName | None = None
+    parser_model: str | None = None
     embedding_model: str | None = None
     language_model: ProviderSelection | None = None
     status: DraftStatus = DraftStatus.PENDING
@@ -170,6 +174,8 @@ class UploadManifest(FrozenModel):
     description: str | None = None
     source: UploadSource = "documents"
     composer: BundleComposerName | None
+    parser: DocumentParserName | None = None
+    parser_model: str | None = None
     text_language: TextLanguage = TextLanguage.ENGLISH
     embedding_model: str | None = None
     language_model: ProviderSelection | None = None

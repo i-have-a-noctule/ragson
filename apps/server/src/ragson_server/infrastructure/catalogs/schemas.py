@@ -4,7 +4,9 @@ from typing import Literal
 
 from pydantic import Field
 
+from ragson_sdk.conversion.schemas import DocumentFormat
 from ragson_sdk.core.schemas import FrozenModel
+from ragson_sdk.ingestion.index_options import DocumentParserName
 from ragson_server.infrastructure.connections.schemas import (
     ConnectionCredentials,
     ConnectionTypeSpec,
@@ -38,6 +40,9 @@ class ProviderType(StrEnum):
     OPENAI_COMPATIBLE = "openai_compatible"
     ANTHROPIC_COMPATIBLE = "anthropic_compatible"
     LOCAL = "local"
+    DOCLING = "docling"
+    LLAMAPARSE = "llamaparse"
+    AZURE_DOCUMENT_INTELLIGENCE = "azure_document_intelligence"
 
 
 class ProviderCapability(StrEnum):
@@ -45,6 +50,7 @@ class ProviderCapability(StrEnum):
     EMBEDDING = "embedding"
     DECISION = "decision"
     RERANK = "rerank"
+    DOCUMENT_PARSER = "document_parser"
 
 
 LANGUAGE_MODEL_CAPABILITIES = frozenset({ProviderCapability.LLM, ProviderCapability.DECISION})
@@ -131,6 +137,27 @@ class LocalModelSpec(FrozenModel):
     requires_remote_code: bool = False
     # Late chunking averages token vectors, so it needs a model trained with mean pooling.
     supports_late_chunking: bool = False
+
+
+class EmbeddingDimensionsSpec(FrozenModel):
+    """The shorter sizes that a vendor documents for one or more models of the same size."""
+
+    model_names: tuple[str, ...]
+    full_size: int
+    sizes: tuple[int, ...]
+    documentation_url: str
+
+
+class DocumentParserSpec(FrozenModel):
+    parser: DocumentParserName
+    label: str
+    description: str
+    formats: frozenset[DocumentFormat]
+    # The first one is the default.
+    models: tuple[str, ...] = ()
+    is_paid: bool
+    # None for a parser that needs no connection of its own.
+    provider_type: ProviderType | None = None
 
 
 class ProviderConnection(TypedConnection):

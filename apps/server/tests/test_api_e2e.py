@@ -23,6 +23,11 @@ from ragson_sdk.core.progress import ProgressListener, ProgressUpdate, ignore_pr
 from ragson_sdk.evaluation.errors import AnswerJudgeError
 from ragson_sdk.evaluation.schemas import AnswerJudgment, AnswerJudgmentRequest
 from ragson_sdk.ingestion.errors import IngestionError, IngestionInterruptedError
+from ragson_sdk.ingestion.index_options import (
+    DocumentParserName,
+    IndexOptions,
+    VectorQuantization,
+)
 from ragson_sdk.ingestion.pipeline import IngestionPipeline
 from ragson_sdk.ingestion.schemas import IngestionReport, IngestionRequest
 from ragson_sdk.language_models.errors import LanguageModelRequestError
@@ -86,6 +91,7 @@ ALL_STRATEGIES = [
     "hybrid_bm25_rerank",
     "evidence_judge",
     "knowledge_graph",
+    "entity_graph",
     "agentic",
 ]
 
@@ -135,6 +141,17 @@ def wait_for_index_builds(
             return indexes
         time.sleep(JOB_POLL_INTERVAL_SECONDS)
     raise TimeoutError(f"index builds of {knowledge_base_id} did not finish")
+
+
+def build_default_entity_graph(client: TestClient, timeout_seconds: float = 10.0) -> None:
+    path = f"/knowledge-bases/{DEMO_KNOWLEDGE_BASE_ID}/indexes/default/entity-graph"
+    assert client.post(path, json={"extractor": "model"}).status_code == 202
+    deadline = time.monotonic() + timeout_seconds
+    while time.monotonic() < deadline:
+        if client.get(path).json()["status"] == "ready":
+            return
+        time.sleep(JOB_POLL_INTERVAL_SECONDS)
+    raise TimeoutError("the entity graph did not get ready")
 
 
 class FailingPipeline(IngestionPipeline):
@@ -404,6 +421,7 @@ def test_experiment_runs_every_strategy_as_a_contender(tmp_path):
     client, _ = make_experiment_client(tmp_path)
     with client:
         client.post("/knowledge-bases/demo_kb/ingest")
+        build_default_entity_graph(client)
         submission = client.post(
             "/experiments",
             json=demo_experiment_request(
@@ -1340,23 +1358,40 @@ async def test_experiments_compare_matching_contenders_and_refuse_unreadable_pay
 def test_breadcrumb_indexes_get_their_own_id():
     plain = RecursiveChunking(chunk_size=1000, chunk_overlap=200)
     with_breadcrumb = plain.model_copy(update={"include_breadcrumb": True})
-    assert index_id_for(plain) == "recursive-1000-200"
-    assert index_id_for(with_breadcrumb) == "recursive-1000-200-breadcrumb"
+    assert index_id_for(plain, IndexOptions()) == "recursive-1000-200"
+    assert index_id_for(with_breadcrumb, IndexOptions()) == "recursive-1000-200-breadcrumb"
     rows = with_breadcrumb.model_copy(update={"tabular_strategy": TabularStrategy.ROWS_AS_TEXT})
-    assert index_id_for(rows) == "recursive-1000-200-rows-breadcrumb"
+    assert index_id_for(rows, IndexOptions()) == "recursive-1000-200-rows-breadcrumb"
+
+
+def test_the_index_options_end_the_index_id():
+    chunking = RecursiveChunking(chunk_size=1000, chunk_overlap=200, include_breadcrumb=True)
+    every_option = IndexOptions(
+        parser=DocumentParserName.VISION,
+        parser_model="openai/GPT-5 mini",
+        embedding_dimensions=512,
+        quantization=VectorQuantization.INT8,
+    )
+
+    assert index_id_for(chunking, every_option) == (
+        "recursive-1000-200-breadcrumb-parser-vision-openai-gpt-5-mini-dim-512-int8"
+    )
 
 
 def test_the_parent_strategies_name_their_indexes_by_their_sizes():
-    assert index_id_for(ParentChildChunking()) == "parent-child-2000-400"
-    assert index_id_for(SentenceWindowChunking()) == "sentence-window-3"
+    assert index_id_for(ParentChildChunking(), IndexOptions()) == "parent-child-2000-400"
+    assert index_id_for(SentenceWindowChunking(), IndexOptions()) == "sentence-window-3"
 
 
 def test_a_contextual_index_puts_its_mode_before_the_breadcrumb():
     contextual = MarkdownHeadingsChunking(chunk_context=ChunkContextMode.CONTEXTUAL)
     with_breadcrumb = contextual.model_copy(update={"include_breadcrumb": True})
 
-    assert index_id_for(contextual) == "markdown-headings-200-contextual"
-    assert index_id_for(with_breadcrumb) == "markdown-headings-200-contextual-breadcrumb"
+    assert index_id_for(contextual, IndexOptions()) == "markdown-headings-200-contextual"
+    assert (
+        index_id_for(with_breadcrumb, IndexOptions())
+        == "markdown-headings-200-contextual-breadcrumb"
+    )
 
 
 def test_an_experiment_stores_its_own_parallel_runs(tmp_path):

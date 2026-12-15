@@ -25,7 +25,8 @@ def _strip_fences_and_slice(raw_text: str | None, opening: str, closing: str) ->
     return without_fences[start : end + 1]
 
 
-def _decode_json_array(raw_text: str | None) -> list[JsonValue]:
+def parse_json_values(raw_text: str | None) -> list[JsonValue]:
+    """The values of a JSON array, which can be empty."""
     sliced_text = _strip_fences_and_slice(raw_text, "[", "]")
     try:
         parsed_json: JsonValue = json.loads(sliced_text)
@@ -37,7 +38,7 @@ def _decode_json_array(raw_text: str | None) -> list[JsonValue]:
 
 
 def parse_json_array(raw_text: str | None) -> list[JsonObject]:
-    decoded_entries = _decode_json_array(raw_text)
+    decoded_entries = parse_json_values(raw_text)
     object_entries = [entry for entry in decoded_entries if isinstance(entry, dict)]
     if not object_entries:
         raise JsonOutputParseError("model output contained no JSON objects")
@@ -45,7 +46,7 @@ def parse_json_array(raw_text: str | None) -> list[JsonObject]:
 
 
 def parse_json_string_array(raw_text: str | None) -> list[str]:
-    decoded_entries = _decode_json_array(raw_text)
+    decoded_entries = parse_json_values(raw_text)
     strings = [entry for entry in decoded_entries if isinstance(entry, str) and entry.strip()]
     if not strings:
         raise JsonOutputParseError("model output contained no strings")

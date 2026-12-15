@@ -3,11 +3,14 @@ from typing import Final
 from ragson_cli.mcp.errors import MissingArgumentError
 from ragson_cli.mcp.index_references import (
     IndexBuildReference,
+    IndexReference,
     index_build_job_id,
     index_build_reference_of,
+    index_delete_id,
 )
 from ragson_cli.mcp.payloads import items_of, segment
 from ragson_cli.mcp.schemas.common import ProgressView
+from ragson_cli.mcp.schemas.entity_graphs import EntityGraphDetail, GraphIndex
 from ragson_cli.mcp.schemas.experiments import ReportProgressView
 from ragson_cli.mcp.schemas.jobs import JobKind, JobReport
 from ragson_cli.mcp.schemas.knowledge_bases import IndexRow
@@ -20,8 +23,11 @@ JOB_COMPLETED = "completed"
 JOB_FAILED = "failed"
 JOB_CANCELLED = "cancelled"
 INDEX_NOT_LISTED = "not_listed"
+GRAPH_OUT_OF_DATE = "out_of_date"
+GRAPH_EXTRACTING = "extracting"
 FINISHED_STATUSES: Final[dict[JobKind, frozenset[str]]] = {
     "index_build": frozenset({INDEX_READY, JOB_FAILED, INDEX_NOT_LISTED}),
+    "entity_graph_build": frozenset({INDEX_READY, JOB_FAILED, GRAPH_OUT_OF_DATE, GRAPH_EXTRACTING}),
     "testset_generation": frozenset({JOB_COMPLETED, JOB_FAILED}),
     "experiment": frozenset({JOB_COMPLETED, JOB_FAILED, JOB_CANCELLED}),
 }
@@ -92,6 +98,63 @@ async def _index_build_report(
     index = building or next(iter(matches), None) or _unlisted_index(reference)
     return index_build_report(
         services, knowledge_base_id=knowledge_base_id, index=index, status=index.status
+    )
+
+
+def entity_graph_path(index: GraphIndex) -> str:
+    return (
+        f"/knowledge-bases/{segment(index.knowledge_base_id)}"
+        f"/indexes/{segment(index.index_id)}/entity-graph"
+    )
+
+
+def entity_graph_parameters(index: GraphIndex) -> dict[str, str]:
+    return {
+        "embedding_model": index.embedding_model,
+        "vector_store_connection_id": index.vector_store_connection_id,
+    }
+
+
+async def read_entity_graph_job(services: AgentServices, index: GraphIndex) -> JobReport:
+    detail = EntityGraphDetail.model_validate(
+        await services.api.get(entity_graph_path(index), params=entity_graph_parameters(index))
+    )
+    return entity_graph_report(services, index, detail)
+
+
+def entity_graph_report(
+    services: AgentServices, index: GraphIndex, detail: EntityGraphDetail
+) -> JobReport:
+    next_steps = {
+        INDEX_BUILDING: (
+            "Call get_knowledge_base with this knowledge_base_id until entity_graph.status of "
+            "this index is ready. The user can follow it at ui_url."
+        ),
+        INDEX_READY: (
+            f"Ready: {detail.entities} names and {detail.facts} facts are embedded. A contender "
+            "on this index can now use the entity_graph strategy."
+        ),
+        JOB_FAILED: f"The build failed: {detail.error}. The saved facts stay: build it again.",
+    }
+    return JobReport(
+        kind="entity_graph_build",
+        job_id=index_delete_id(
+            IndexReference(index.index_id, index.embedding_model, index.vector_store_connection_id)
+        ),
+        knowledge_base_id=index.knowledge_base_id,
+        status=detail.status,
+        is_finished=detail.status in FINISHED_STATUSES["entity_graph_build"],
+        progress=detail.progress,
+        error=detail.error,
+        ui_url=services.urls.entity_graph(
+            index.knowledge_base_id,
+            index_id=index.index_id,
+            embedding_model=index.embedding_model,
+            vector_store_connection_id=index.vector_store_connection_id,
+        ),
+        next_step=next_steps.get(
+            detail.status, "The graph does not match the index. Call build_entity_graph again."
+        ),
     )
 
 

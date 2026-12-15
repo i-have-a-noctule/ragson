@@ -1,4 +1,5 @@
 import json
+from base64 import b64encode
 from functools import partial
 from typing import override
 
@@ -26,6 +27,7 @@ from ragson_sdk.language_models.schemas import (
     ChatMessage,
     CompletionRequest,
     CompletionResult,
+    ImagePart,
     LanguageModelName,
     ToolCall,
     ToolSpec,
@@ -33,8 +35,20 @@ from ragson_sdk.language_models.schemas import (
 from ragson_sdk.tracing.base import TracingRuntime
 
 
+def _data_uri(image: ImagePart) -> str:
+    return f"data:{image.media_type};base64,{b64encode(image.data).decode()}"
+
+
 def to_sdk_message(message: ChatMessage) -> JsonObject:
     sdk_message: JsonObject = {"role": message.role, "content": message.content}
+    if message.images:
+        sdk_message["content"] = [
+            {"type": "text", "text": message.content or ""},
+            *(
+                {"type": "image_url", "image_url": {"url": _data_uri(image)}}
+                for image in message.images
+            ),
+        ]
     if message.tool_call_id is not None:
         sdk_message["tool_call_id"] = message.tool_call_id
     if message.tool_calls:

@@ -25,6 +25,7 @@ import { Route as ExperimentsNewRouteImport } from './routes/experiments/new'
 import { Route as InfrastructureIndexRouteImport } from './routes/infrastructure/index'
 import { Route as KnowledgeBasesIndexRouteImport } from './routes/knowledge-bases/index'
 import { Route as KnowledgeBasesKnowledgeBaseIdRouteImport } from './routes/knowledge-bases/$knowledgeBaseId'
+import { Route as KnowledgeBasesEntityGraphRouteImport } from './routes/knowledge-bases/entity-graph'
 import { Route as KnowledgeBasesNewRouteImport } from './routes/knowledge-bases/new'
 import { Route as KnowledgeBasesNewIndexRouteImport } from './routes/knowledge-bases/new-index'
 import { Route as ProvidersIndexRouteImport } from './routes/providers/index'
@@ -126,6 +127,12 @@ const KnowledgeBasesKnowledgeBaseIdRoute =
   KnowledgeBasesKnowledgeBaseIdRouteImport.update({
     id: '/knowledge-bases/$knowledgeBaseId',
     path: '/knowledge-bases/$knowledgeBaseId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const KnowledgeBasesEntityGraphRoute =
+  KnowledgeBasesEntityGraphRouteImport.update({
+    id: '/knowledge-bases/entity-graph',
+    path: '/knowledge-bases/entity-graph',
     getParentRoute: () => rootRouteImport,
   } as any)
 const KnowledgeBasesNewRoute = KnowledgeBasesNewRouteImport.update({
@@ -255,6 +262,7 @@ export interface FileRoutesByFullPath {
   '/experiments/$experimentId': typeof ExperimentsExperimentIdRoute
   '/experiments/new': typeof ExperimentsNewRoute
   '/knowledge-bases/$knowledgeBaseId': typeof KnowledgeBasesKnowledgeBaseIdRoute
+  '/knowledge-bases/entity-graph': typeof KnowledgeBasesEntityGraphRoute
   '/knowledge-bases/new': typeof KnowledgeBasesNewRoute
   '/knowledge-bases/new-index': typeof KnowledgeBasesNewIndexRoute
   '/testsets/$testsetId': typeof TestsetsTestsetIdRoute
@@ -294,6 +302,7 @@ export interface FileRoutesByTo {
   '/experiments/$experimentId': typeof ExperimentsExperimentIdRoute
   '/experiments/new': typeof ExperimentsNewRoute
   '/knowledge-bases/$knowledgeBaseId': typeof KnowledgeBasesKnowledgeBaseIdRoute
+  '/knowledge-bases/entity-graph': typeof KnowledgeBasesEntityGraphRoute
   '/knowledge-bases/new': typeof KnowledgeBasesNewRoute
   '/knowledge-bases/new-index': typeof KnowledgeBasesNewIndexRoute
   '/testsets/$testsetId': typeof TestsetsTestsetIdRoute
@@ -334,6 +343,7 @@ export interface FileRoutesById {
   '/experiments/$experimentId': typeof ExperimentsExperimentIdRoute
   '/experiments/new': typeof ExperimentsNewRoute
   '/knowledge-bases/$knowledgeBaseId': typeof KnowledgeBasesKnowledgeBaseIdRoute
+  '/knowledge-bases/entity-graph': typeof KnowledgeBasesEntityGraphRoute
   '/knowledge-bases/new': typeof KnowledgeBasesNewRoute
   '/knowledge-bases/new-index': typeof KnowledgeBasesNewIndexRoute
   '/testsets/$testsetId': typeof TestsetsTestsetIdRoute
@@ -375,6 +385,7 @@ export interface FileRouteTypes {
     | '/experiments/$experimentId'
     | '/experiments/new'
     | '/knowledge-bases/$knowledgeBaseId'
+    | '/knowledge-bases/entity-graph'
     | '/knowledge-bases/new'
     | '/knowledge-bases/new-index'
     | '/testsets/$testsetId'
@@ -414,6 +425,7 @@ export interface FileRouteTypes {
     | '/experiments/$experimentId'
     | '/experiments/new'
     | '/knowledge-bases/$knowledgeBaseId'
+    | '/knowledge-bases/entity-graph'
     | '/knowledge-bases/new'
     | '/knowledge-bases/new-index'
     | '/testsets/$testsetId'
@@ -453,6 +465,7 @@ export interface FileRouteTypes {
     | '/experiments/$experimentId'
     | '/experiments/new'
     | '/knowledge-bases/$knowledgeBaseId'
+    | '/knowledge-bases/entity-graph'
     | '/knowledge-bases/new'
     | '/knowledge-bases/new-index'
     | '/testsets/$testsetId'
@@ -493,6 +506,7 @@ export interface RootRouteChildren {
   ExperimentsExperimentIdRoute: typeof ExperimentsExperimentIdRoute
   ExperimentsNewRoute: typeof ExperimentsNewRoute
   KnowledgeBasesKnowledgeBaseIdRoute: typeof KnowledgeBasesKnowledgeBaseIdRoute
+  KnowledgeBasesEntityGraphRoute: typeof KnowledgeBasesEntityGraphRoute
   KnowledgeBasesNewRoute: typeof KnowledgeBasesNewRoute
   KnowledgeBasesNewIndexRoute: typeof KnowledgeBasesNewIndexRoute
   TestsetsTestsetIdRoute: typeof TestsetsTestsetIdRoute
@@ -633,6 +647,13 @@ declare module '@tanstack/react-router' {
       path: '/knowledge-bases/$knowledgeBaseId'
       fullPath: '/knowledge-bases/$knowledgeBaseId'
       preLoaderRoute: typeof KnowledgeBasesKnowledgeBaseIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/knowledge-bases/entity-graph': {
+      id: '/knowledge-bases/entity-graph'
+      path: '/knowledge-bases/entity-graph'
+      fullPath: '/knowledge-bases/entity-graph'
+      preLoaderRoute: typeof KnowledgeBasesEntityGraphRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/knowledge-bases/new': {
@@ -797,6 +818,7 @@ const rootRouteChildren: RootRouteChildren = {
   ExperimentsExperimentIdRoute: ExperimentsExperimentIdRoute,
   ExperimentsNewRoute: ExperimentsNewRoute,
   KnowledgeBasesKnowledgeBaseIdRoute: KnowledgeBasesKnowledgeBaseIdRoute,
+  KnowledgeBasesEntityGraphRoute: KnowledgeBasesEntityGraphRoute,
   KnowledgeBasesNewRoute: KnowledgeBasesNewRoute,
   KnowledgeBasesNewIndexRoute: KnowledgeBasesNewIndexRoute,
   TestsetsTestsetIdRoute: TestsetsTestsetIdRoute,

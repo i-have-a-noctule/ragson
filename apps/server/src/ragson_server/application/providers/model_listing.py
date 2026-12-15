@@ -46,6 +46,11 @@ def tool_calling_support(provider_type: ProviderType, model: str) -> bool | None
     return model_catalog.tool_calling_support(model_cost_ids(spec, ProviderCapability.LLM, model))
 
 
+def vision_support(provider_type: ProviderType, model: str) -> bool | None:
+    spec = provider_type_spec(provider_type)
+    return model_catalog.vision_support(model_cost_ids(spec, ProviderCapability.LLM, model))
+
+
 def _openrouter_model(
     adapter: ProviderAdapter, spec: ProviderTypeSpec, model: str, catalog: OpenRouterCatalog
 ) -> OpenRouterModelInfo | None:

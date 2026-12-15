@@ -153,6 +153,22 @@ services:
       timeout: 5s
       retries: 10
 
+  # Reads scans, images and tables. It starts only when DOCLING_SERVE_URL in .env is this machine.
+  docling:
+    image: ghcr.io/docling-project/docling-serve-cpu:v1.43.0
+    container_name: rag-docling
+    profiles: ["docling"]
+    environment:
+      DOCLING_SERVE_API_KEY: ${DOCLING_SERVE_API_KEY:-}
+    ports:
+      - "127.0.0.1:5001:5001"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/localhost/5001' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 120s
+
   # The default app database, and the pgvector store, on port 5433.
   postgres-app:
     image: pgvector/pgvector:pg17
@@ -198,6 +214,7 @@ services:
       OPENSEARCH_URL: ${OPENSEARCH_URL:-}
       MILVUS_URL: ${MILVUS_URL:-}
       FALKORDB_URI: ${FALKORDB_URI:-}
+      DOCLING_SERVE_URL: ${DOCLING_SERVE_URL:-}
       # The first origin is the one the setup banner prints.
       TRUSTED_ORIGINS: '["http://localhost:8080","http://127.0.0.1:8080"]'
       MCP_STATUS_URL: http://mcp:8765
@@ -231,6 +248,9 @@ services:
         condition: service_healthy
         required: false
       falkordb:
+        condition: service_healthy
+        required: false
+      docling:
         condition: service_healthy
         required: false
 

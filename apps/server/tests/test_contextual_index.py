@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 
 from ragson_sdk.chunking.schemas import ChunkContextMode, ChunkingConfig, RecursiveChunking
 from ragson_sdk.ingestion.fingerprint import source_fingerprint
+from ragson_sdk.ingestion.index_options import IndexOptions
 from ragson_sdk.ingestion.schemas import IngestionRequest
 from ragson_sdk.testing.embeddings import deterministic_vector
 from ragson_sdk.testing.language_models import FAKE_ANSWER
@@ -83,12 +84,13 @@ async def test_a_rebuild_and_a_sync_of_the_same_documents_make_no_call(tmp_path)
 
 def test_an_index_without_the_mode_keeps_its_fingerprint(tmp_path):
     harness = harness_with_bundle(tmp_path)
-    bundle = harness.pipeline()._loaded_bundle(DEMO_KNOWLEDGE_BASE_ID)
+    bundle = harness.pipeline()._loaded_bundle(DEMO_KNOWLEDGE_BASE_ID, IndexOptions())
     plain = RecursiveChunking()
     digests = [
         source_fingerprint(
             bundle,
             chunking=chunking,
+            options=IndexOptions(),
             embedding_model="fake",
             embedding_provider_type="fake",
             now=datetime.now(UTC),

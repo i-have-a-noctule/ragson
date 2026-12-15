@@ -34,6 +34,10 @@ import { Loader } from "@/shared/ui/Loader";
 import { Section } from "@/shared/ui/Section";
 import { StepBar } from "@/shared/ui/StepBar";
 import { useContextCalls } from "../api/chunk-context-queries";
+import {
+	useIndexOptionCatalog,
+	useParsePageCounts,
+} from "../api/index-option-queries";
 import { useFileHandling } from "../api/knowledge-base-draft-queries";
 import { useBuildIndex } from "../api/knowledge-base-mutations";
 import {
@@ -59,12 +63,26 @@ import {
 	type ParameterDrafts,
 	readChunkingDraft,
 } from "../model/chunking-draft";
+import { describeParserWork, parserReadiness } from "../model/document-parser";
 import {
 	contextStageMeta,
+	embedStageMeta,
 	INDEX_BUILD_STEP_COUNT,
 	INDEX_BUILD_STEP_TITLES,
 	type IndexBuildStep,
+	splitStageMeta,
+	storeStageMeta,
 } from "../model/index-build-steps";
+import {
+	DEFAULT_INDEX_OPTIONS,
+	DOCUMENT_PARSER_LABELS,
+	describeParser,
+	embeddingSizesOf,
+	type IndexOptions,
+	type ParserChoice,
+	settledOptions,
+	VECTOR_FORMAT_LABELS,
+} from "../model/index-options";
 import type { TabularStrategy } from "../model/knowledge-base-draft-types";
 import type {
 	ChunkerName,
@@ -85,11 +103,14 @@ import {
 	ChunkingStrategyFields,
 	parametersFailureOf,
 } from "./ChunkingStrategyFields";
+import { DocumentParserField } from "./DocumentParserField";
+import { EmbeddingDimensionsField } from "./EmbeddingDimensionsField";
 import { EmbeddingPicker } from "./EmbeddingPicker";
 import { IndexPipelineMap } from "./IndexPipelineMap";
 import { ReadinessHint } from "./ReadinessHint";
 import { TabularStrategyField } from "./TabularStrategyField";
 import { useChunkContextChoice, useContextModel } from "./useChunkContext";
+import { VectorFormatField } from "./VectorFormatField";
 import { VectorStorePicker } from "./VectorStorePicker";
 
 type IndexTarget = "new" | "replace";
@@ -117,6 +138,20 @@ function targetHint(
 	if (canReplaceDefault) return TARGET_HINTS[target];
 	return isDefaultStore ? DEFAULT_IN_OTHER_STORE_HINT : OTHER_STORE_HINT;
 }
+
+const parserOf = ({ parser, parser_model }: IndexOptions): ParserChoice => ({
+	parser,
+	parser_model,
+});
+
+const inheritedParserCopy = (knowledgeBase: KnowledgeBaseInfo) => ({
+	label: "Knowledge base parse",
+	description: `The parse the knowledge base was created with: ${
+		knowledgeBase.parser
+			? DOCUMENT_PARSER_LABELS[knowledgeBase.parser]
+			: "Text layer"
+	}.`,
+});
 
 const STEP_ICONS = { 1: SplitIcon, 2: DatabaseIcon } as const;
 
@@ -146,6 +181,9 @@ export function IndexBuildForm({
 	const [drafts, setDrafts] = useState<ParameterDrafts>({});
 	const [target, setTarget] = useState<IndexTarget>("new");
 	const [embedding, setEmbedding] = useState<ProviderSelection | null>(null);
+	const [chosenOptions, setChosenOptions] = useState<IndexOptions>(
+		DEFAULT_INDEX_OPTIONS,
+	);
 	const [explorerPath, setExplorerPath] = useState<string | null>(null);
 	const [failureMessage, setFailureMessage] = useState<string | null>(null);
 	const infrastructureConnections = useQuery(
@@ -167,6 +205,25 @@ export function IndexBuildForm({
 	const chosenEmbedding = embedding?.model.trim()
 		? { ...embedding, model: embedding.model.trim() }
 		: null;
+
+	const optionCatalog = useIndexOptionCatalog();
+	const shownEmbedding = chosenEmbedding ?? roleDefaultEmbedding;
+	const { options, notices: optionNotices } = settledOptions(chosenOptions, {
+		catalog: optionCatalog.data,
+		embeddingModel: shownEmbedding?.model,
+		storeType: vectorStore?.infrastructure_type,
+		storeName: vectorStore?.display_name,
+	});
+	const setOptions = (changed: Partial<IndexOptions>) =>
+		setChosenOptions({ ...options, ...changed });
+	const pageCounts = useParsePageCounts(
+		knowledgeBase.id,
+		optionCatalog.data,
+		options,
+	);
+	const parser = optionCatalog.data?.parsers.find(
+		(candidate) => candidate.parser === options.parser,
+	);
 
 	const [includeBreadcrumb, setIncludeBreadcrumb] = useState(false);
 	const [chosenTabularStrategy, setChosenTabularStrategy] =
@@ -193,6 +250,7 @@ export function IndexBuildForm({
 		knowledgeBase.id,
 		knowledgeBase.documents,
 		draft.ok ? draft.chunking : null,
+		{ ...DEFAULT_INDEX_OPTIONS, ...parserOf(options) },
 	);
 	// The context changes what the search reads, not where the cuts fall, so the explorer ignores it.
 	const preview = useDocumentChunking(
@@ -200,6 +258,7 @@ export function IndexBuildForm({
 		draft.ok ? { ...draft.chunking, chunk_context: "none" } : null,
 		chosenEmbedding,
 		explorerPath,
+		parserOf(options),
 	);
 	const summary = preview.data?.knowledge_base_summary ?? null;
 	const invalidKey = draft.ok ? null : draft.invalidKey;
@@ -213,11 +272,19 @@ export function IndexBuildForm({
 	const isFirstIndexDefault = !hasDefaultIndex && !mayHoldDefaultElsewhere;
 	const buildsDefault = isFirstIndexDefault || isReplacingDefault;
 	const chunkingStatus = chunkingReadiness(draft);
+	const cuttingStatus = firstUnready(
+		parserReadiness(
+			options,
+			parser,
+			options.parser ? pageCounts[options.parser] : undefined,
+		),
+		chunkingStatus,
+	);
 	const readiness =
 		step === 1
-			? chunkingStatus
+			? cuttingStatus
 			: firstUnready(
-					chunkingStatus,
+					cuttingStatus,
 					chunkContextReadiness(chunkContext.mode, contextModel, contextCalls),
 					embeddingReadiness(embedding),
 					vectorStoreReadiness({
@@ -233,9 +300,14 @@ export function IndexBuildForm({
 	const indexIdPreview = buildsDefault
 		? DEFAULT_INDEX_ID
 		: draft.ok
-			? indexIdFor(draft.chunking)
+			? indexIdFor(draft.chunking, options)
 			: "fix the parameters first";
-	const shownEmbedding = chosenEmbedding ?? roleDefaultEmbedding;
+	const embeddingSizes = embeddingSizesOf(
+		optionCatalog.data,
+		shownEmbedding?.model,
+	);
+	const storedDimensions =
+		options.embedding_dimensions ?? embeddingSizes?.full_size ?? null;
 	const providerTypeOf = (connectionId: string) =>
 		providers.status === "ready"
 			? (providers.connections.find(
@@ -250,7 +322,7 @@ export function IndexBuildForm({
 
 	const goToStep = (nextStep: IndexBuildStep) => {
 		if (nextStep === step) return;
-		if (nextStep === 2 && !chunkingStatus.ready) return;
+		if (nextStep === 2 && !cuttingStatus.ready) return;
 		hasMovedStep.current = true;
 		setStep(nextStep);
 	};
@@ -274,6 +346,7 @@ export function IndexBuildForm({
 				knowledgeBaseId: knowledgeBase.id,
 				build: {
 					chunking: draft.chunking,
+					options,
 					replace_default: isReplacingDefault,
 					embedding: chosenEmbedding,
 					vector_store_connection_id: vectorStore?.connection_id ?? null,
@@ -355,17 +428,20 @@ export function IndexBuildForm({
 			/>
 			<IndexPipelineMap
 				step={step}
-				stepTwoBlocker={chunkingStatus.ready ? null : chunkingStatus.reason}
+				stepTwoBlocker={cuttingStatus.ready ? null : cuttingStatus.reason}
 				onStep={goToStep}
 				stages={{
 					split: {
 						value: chunkerInfo(chunker).label,
-						meta: draft.ok
-							? describeChunkingSettings({
-									...draft.chunking,
-									chunk_context: "none",
-								}) || "No settings"
-							: "Fix the settings first",
+						meta: splitStageMeta(
+							options,
+							draft.ok
+								? describeChunkingSettings({
+										...draft.chunking,
+										chunk_context: "none",
+									}) || "No settings"
+								: "Fix the settings first",
+						),
 					},
 					context: {
 						value: CHUNK_CONTEXT_COPY[chunkContext.mode].label,
@@ -381,7 +457,7 @@ export function IndexBuildForm({
 						) : (
 							"Server default"
 						),
-						meta: chunksToEmbed,
+						meta: embedStageMeta(options, chunksToEmbed),
 					},
 					store: {
 						value: vectorStore ? (
@@ -394,11 +470,14 @@ export function IndexBuildForm({
 						) : (
 							"Default store"
 						),
-						meta: isFirstIndexDefault
-							? "The first index, made the default"
-							: isReplacingDefault
-								? "Replaces the default index"
-								: "A new index",
+						meta: storeStageMeta(
+							options,
+							isFirstIndexDefault
+								? "The first index, made the default"
+								: isReplacingDefault
+									? "Replaces the default index"
+									: "A new index",
+						),
 					},
 				}}
 			/>
@@ -406,6 +485,14 @@ export function IndexBuildForm({
 
 			{step === 1 ? (
 				<>
+					<DocumentParserField
+						parsers={optionCatalog.data?.parsers ?? []}
+						value={options}
+						pageCounts={pageCounts}
+						inherited={inheritedParserCopy(knowledgeBase)}
+						hiddenParser={knowledgeBase.parser ? undefined : "text_layer"}
+						onChange={setOptions}
+					/>
 					<div className="index-chunking-layout">
 						<ChunkingStrategyFields
 							chunker={chunker}
@@ -457,118 +544,154 @@ export function IndexBuildForm({
 							preview={preview}
 							chosenPath={explorerPath}
 							onChoose={setExplorerPath}
+							parserLabel={parser?.label ?? null}
 						/>
 					</Section>
 				</>
 			) : (
-				<div className="index-build-columns">
-					<div className="index-build-choices">
-						<ChunkContextField
-							choice={chunkContext}
-							contextModel={contextModel}
-							contextCalls={contextCalls}
-						/>
-						<fieldset className="form-step">
-							<legend className="form-step-title">Embedding</legend>
-							<EmbeddingPicker
-								providers={providers}
-								selection={embedding}
-								onSelectionChange={setEmbedding}
+				<>
+					{optionNotices.map((notice) => (
+						<Alert key={notice} tone="notice">
+							{notice}
+						</Alert>
+					))}
+					<div className="index-build-columns">
+						<div className="index-build-choices">
+							<ChunkContextField
+								choice={chunkContext}
+								contextModel={contextModel}
+								contextCalls={contextCalls}
 							/>
-						</fieldset>
-						<fieldset className="form-step">
-							<legend className="form-step-title">Where it goes</legend>
-							{hasDefaultIndex && (
-								<>
-									<div className="segmented">
-										<label>
-											<input
-												type="radio"
-												name="index_target"
-												value="new"
-												checked={target === "new"}
-												onChange={() => setTarget("new")}
-											/>
-											<PlusIcon size={14} aria-hidden="true" />
-											Add as a new index
-										</label>
-										<label>
-											<input
-												type="radio"
-												name="index_target"
-												value="replace"
-												checked={target === "replace"}
-												disabled={!canReplaceDefault}
-												onChange={() => setTarget("replace")}
-											/>
-											<ReplaceIcon size={14} aria-hidden="true" />
-											Replace the default index
-										</label>
-									</div>
-									<p className="hint">
-										{targetHint(target, isDefaultStore, canReplaceDefault)}
-									</p>
-								</>
-							)}
-							{!hasDefaultIndex && mayHoldDefaultElsewhere && (
-								<p className="hint">{UNANSWERING_STORE_HINT}</p>
-							)}
-							<VectorStorePicker
-								connections={vectorStoreConnections}
-								value={vectorStore?.connection_id ?? ""}
-								onValueChange={(connectionId) => {
-									setChosenVectorStoreId(connectionId);
-									const isChoosingDefault = vectorStoreConnections.some(
-										(connection) =>
-											connection.connection_id === connectionId &&
-											connection.active,
-									);
-									if (!isChoosingDefault) setTarget("new");
-								}}
+							<fieldset className="form-step">
+								<legend className="form-step-title">Embedding</legend>
+								<EmbeddingPicker
+									providers={providers}
+									selection={embedding}
+									onSelectionChange={setEmbedding}
+								/>
+								<EmbeddingDimensionsField
+									catalog={optionCatalog.data}
+									embeddingModel={shownEmbedding?.model}
+									value={options.embedding_dimensions ?? null}
+									onChange={(embedding_dimensions) =>
+										setOptions({ embedding_dimensions })
+									}
+								/>
+							</fieldset>
+							<fieldset className="form-step">
+								<legend className="form-step-title">Where it goes</legend>
+								{hasDefaultIndex && (
+									<>
+										<div className="segmented">
+											<label>
+												<input
+													type="radio"
+													name="index_target"
+													value="new"
+													checked={target === "new"}
+													onChange={() => setTarget("new")}
+												/>
+												<PlusIcon size={14} aria-hidden="true" />
+												Add as a new index
+											</label>
+											<label>
+												<input
+													type="radio"
+													name="index_target"
+													value="replace"
+													checked={target === "replace"}
+													disabled={!canReplaceDefault}
+													onChange={() => setTarget("replace")}
+												/>
+												<ReplaceIcon size={14} aria-hidden="true" />
+												Replace the default index
+											</label>
+										</div>
+										<p className="hint">
+											{targetHint(target, isDefaultStore, canReplaceDefault)}
+										</p>
+									</>
+								)}
+								{!hasDefaultIndex && mayHoldDefaultElsewhere && (
+									<p className="hint">{UNANSWERING_STORE_HINT}</p>
+								)}
+								<VectorStorePicker
+									connections={vectorStoreConnections}
+									value={vectorStore?.connection_id ?? ""}
+									onValueChange={(connectionId) => {
+										setChosenVectorStoreId(connectionId);
+										const isChoosingDefault = vectorStoreConnections.some(
+											(connection) =>
+												connection.connection_id === connectionId &&
+												connection.active,
+										);
+										if (!isChoosingDefault) setTarget("new");
+									}}
+								/>
+							</fieldset>
+							<VectorFormatField
+								catalog={optionCatalog.data}
+								storeType={vectorStore?.infrastructure_type ?? null}
+								storeName={vectorStore?.display_name ?? null}
+								value={options.quantization}
+								size={
+									summary && storedDimensions
+										? { chunks: summary.chunks, dimensions: storedDimensions }
+										: null
+								}
+								onChange={(quantization) => setOptions({ quantization })}
 							/>
-						</fieldset>
+						</div>
+						<Section
+							icon={HammerIcon}
+							title="What the build does"
+							className="index-build-plan"
+						>
+							<dl className="knowledge-base-facts">
+								<dt>Documents</dt>
+								<dd className="metric-value">
+									{formatInt(knowledgeBase.documents)}
+								</dd>
+								<dt>Document parser</dt>
+								<dd>
+									{describeParser(options)}
+									{parser &&
+										` (${describeParserWork(parser, pageCounts[parser.parser])})`}
+								</dd>
+								<dt>Chunking</dt>
+								<dd>
+									{draft.ok ? describeChunking(draft.chunking) : "Not set"}{" "}
+									<Button
+										type="button"
+										variant="text"
+										onClick={() => goToStep(1)}
+									>
+										<PencilIcon size={14} aria-hidden="true" />
+										Change
+									</Button>
+								</dd>
+								<dt>Embedding</dt>
+								<dd>{embedStageMeta(options, chunksToEmbed)}</dd>
+								<dt>Vector format</dt>
+								<dd>{VECTOR_FORMAT_LABELS[options.quantization]}</dd>
+								<dt>Current default</dt>
+								<dd>
+									{defaultIndex ? describeIndex(defaultIndex) : "No index yet"}
+								</dd>
+								<dt>New index id</dt>
+								<dd>
+									<code className="index-chip">{indexIdPreview}</code>
+								</dd>
+							</dl>
+							<p className="hint">
+								Building embeds every chunk, so it takes as long as the first
+								ingestion.
+								{chunker === "semantic" &&
+									" Semantic chunking also embeds every sentence first."}
+							</p>
+						</Section>
 					</div>
-					<Section
-						icon={HammerIcon}
-						title="What the build does"
-						className="index-build-plan"
-					>
-						<dl className="knowledge-base-facts">
-							<dt>Documents</dt>
-							<dd className="metric-value">
-								{formatInt(knowledgeBase.documents)}
-							</dd>
-							<dt>Chunking</dt>
-							<dd>
-								{draft.ok ? describeChunking(draft.chunking) : "Not set"}{" "}
-								<Button
-									type="button"
-									variant="text"
-									onClick={() => goToStep(1)}
-								>
-									<PencilIcon size={14} aria-hidden="true" />
-									Change
-								</Button>
-							</dd>
-							<dt>Embedding</dt>
-							<dd>{chunksToEmbed}</dd>
-							<dt>Current default</dt>
-							<dd>
-								{defaultIndex ? describeIndex(defaultIndex) : "No index yet"}
-							</dd>
-							<dt>New index id</dt>
-							<dd>
-								<code className="index-chip">{indexIdPreview}</code>
-							</dd>
-						</dl>
-						<p className="hint">
-							Building embeds every chunk, so it takes as long as the first
-							ingestion.
-							{chunker === "semantic" &&
-								" Semantic chunking also embeds every sentence first."}
-						</p>
-					</Section>
-				</div>
+				</>
 			)}
 		</form>
 	);

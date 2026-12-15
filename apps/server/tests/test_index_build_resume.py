@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from unittest.mock import AsyncMock
 
 from ragson_sdk.chunking.schemas import FixedSizeChunking
+from ragson_sdk.ingestion.index_options import DocumentParserName, IndexOptions
 from ragson_sdk.testing.embedding_batches import FakeEmbeddingBatchClient
 from ragson_sdk.testing.embeddings import FAKE_EMBEDDINGS_MODEL_NAME
 from ragson_sdk.vector_stores.naming import collection_name_for
@@ -33,7 +34,8 @@ from tests.conftest import (
 )
 
 CHUNKING = FixedSizeChunking(chunk_size=400, chunk_overlap=0)
-INDEX_ID = index_id_for(CHUNKING)
+OPTIONS = IndexOptions(parser=DocumentParserName.TEXT_LAYER)
+INDEX_ID = index_id_for(CHUNKING, OPTIONS)
 CONNECTION_ID = "env:openai"
 EMBEDDING_KEY = ResolvedRoleKey(
     connection_id=CONNECTION_ID, revision="1", model=FAKE_EMBEDDINGS_MODEL_NAME
@@ -45,6 +47,7 @@ PENDING_BUILD = PendingIndexBuild(
     embedding_model=FAKE_EMBEDDINGS_MODEL_NAME,
     embedding_connection_id=CONNECTION_ID,
     chunking=CHUNKING,
+    options=OPTIONS,
     started_at=datetime(2026, 12, 8, tzinfo=UTC),
 )
 
@@ -108,7 +111,7 @@ async def test_a_batch_build_keeps_its_row_until_it_settles(tmp_path):
 
     build = start_index_build(
         DEMO_KNOWLEDGE_BASE_ID,
-        IndexBuildRequest(chunking=CHUNKING),
+        IndexBuildRequest(chunking=CHUNKING, options=OPTIONS),
         setup.pipeline(EMBEDDING_KEY),
         setup.registry,
         setup.harness.knowledge_base_tables,
@@ -135,7 +138,7 @@ async def test_a_shutdown_during_the_wait_keeps_the_row_and_the_checkpoint(tmp_p
 
     build = start_index_build(
         DEMO_KNOWLEDGE_BASE_ID,
-        IndexBuildRequest(chunking=CHUNKING),
+        IndexBuildRequest(chunking=CHUNKING, options=OPTIONS),
         setup.pipeline(EMBEDDING_KEY),
         setup.registry,
         setup.harness.knowledge_base_tables,
@@ -156,7 +159,7 @@ async def test_a_restart_resumes_the_build_without_a_new_batch(tmp_path):
     setup.stop_requested.set()
     start_index_build(
         DEMO_KNOWLEDGE_BASE_ID,
-        IndexBuildRequest(chunking=CHUNKING),
+        IndexBuildRequest(chunking=CHUNKING, options=OPTIONS),
         setup.pipeline(EMBEDDING_KEY),
         setup.registry,
         setup.harness.knowledge_base_tables,
@@ -175,6 +178,7 @@ async def test_a_restart_resumes_the_build_without_a_new_batch(tmp_path):
     resumed = setup.registry.get(DEMO_KNOWLEDGE_BASE_ID, FAKE_EMBEDDINGS_MODEL_NAME, INDEX_ID)
     assert resumed is not None
     assert resumed.status is IndexStatus.READY
+    assert resumed.options == OPTIONS
     assert len(setup.client.submissions) == 1
     assert await setup.store.list_pending() == ()
 

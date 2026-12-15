@@ -1,4 +1,6 @@
+import re
 from collections.abc import Sequence
+from dataclasses import replace
 from datetime import UTC, datetime
 from functools import partial
 from typing import assert_never
@@ -15,18 +17,19 @@ from ragson_sdk.chunking.schemas import (
     SentenceWindowChunking,
     WholeDocumentChunking,
 )
-from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.cancellation import finish_before_cancel
 from ragson_sdk.core.errors import RagSdkError
 from ragson_sdk.core.progress import ProgressListener, ProgressUpdate
 from ragson_sdk.core.schemas import DEFAULT_INDEX_ID
 from ragson_sdk.ingestion.errors import IngestionInterruptedError
+from ragson_sdk.ingestion.index_options import IndexOptions, VectorQuantization
 from ragson_sdk.ingestion.pipeline import IngestionPipeline
 from ragson_sdk.ingestion.schemas import IngestionRequest
 from ragson_sdk.lexical_stores.base import LexicalStore
 from ragson_sdk.lexical_stores.schemas import LexicalCopyRequest
 from ragson_sdk.tables.schemas import TabularStrategy
 from ragson_sdk.vector_stores.base import VectorStore
+from ragson_sdk.vector_stores.footprint import estimated_footprint
 from ragson_sdk.vector_stores.naming import (
     INDEX_DIGEST_LENGTH,
     collection_name_for,
@@ -35,6 +38,8 @@ from ragson_sdk.vector_stores.naming import (
 )
 from ragson_sdk.vector_stores.schemas import CollectionCopyRequest, VectorCollection
 from ragson_server.application.connections.client_leases import ClientLeases
+from ragson_server.application.entity_graphs.schemas import IndexLocation
+from ragson_server.application.entity_graphs.service import EntityGraphs
 from ragson_server.application.indexes.defaults import (
     RECORD_STORE_FAILURES,
     DefaultIndexes,
@@ -47,6 +52,7 @@ from ragson_server.application.indexes.errors import (
     UnknownIndexError,
     VectorStoreNotDefaultError,
 )
+from ragson_server.application.indexes.option_catalog import ensure_embedding_dimensions_supported
 from ragson_server.application.indexes.registry import IndexBuildRegistry
 from ragson_server.application.indexes.schemas import (
     DefaultIndexCandidate,
@@ -73,9 +79,32 @@ CHUNK_CONTEXT_INDEX_SUFFIXES = {
     ChunkContextMode.CONTEXTUAL: "-contextual",
     ChunkContextMode.LATE: "-late",
 }
+UNSAFE_INDEX_ID_CHARACTERS = re.compile(r"[^a-z0-9.]+")
 
 
-def index_id_for(chunking: ChunkingConfig) -> str:
+def index_id_for(chunking: ChunkingConfig, options: IndexOptions) -> str:
+    return f"{_chunking_index_id(chunking)}{_options_suffix(options)}"
+
+
+def _index_id_part(text: str) -> str:
+    return UNSAFE_INDEX_ID_CHARACTERS.sub("-", text.lower()).strip("-")
+
+
+# The parser comes first: its model name can hold any text, so the fixed parts end the id.
+def _options_suffix(options: IndexOptions) -> str:
+    suffix = ""
+    if options.parser is not None:
+        suffix += f"-parser-{_index_id_part(options.parser)}"
+    if options.parser_model is not None:
+        suffix += f"-{_index_id_part(options.parser_model)}"
+    if options.embedding_dimensions is not None:
+        suffix += f"-dim-{options.embedding_dimensions}"
+    if options.quantization is not VectorQuantization.NONE:
+        suffix += f"-{options.quantization}"
+    return suffix
+
+
+def _chunking_index_id(chunking: ChunkingConfig) -> str:
     chunker_index_id = _chunker_index_id(chunking)
     if chunking.tabular_strategy is TabularStrategy.ROWS_AS_TEXT:
         chunker_index_id = f"{chunker_index_id}{ROWS_AS_TEXT_INDEX_SUFFIX}"
@@ -156,6 +185,7 @@ def _stored_index_info(
         status=IndexStatus.READY if manifest and not manifest.building else IndexStatus.BUILDING,
         chunker=manifest.chunking.chunker if manifest else None,
         chunking=manifest.chunking if manifest else None,
+        options=manifest.options if manifest else IndexOptions(),
         chunks=collection.chunk_count,
         average_chunk_characters=(
             manifest.last_report.average_chunk_characters
@@ -164,6 +194,16 @@ def _stored_index_info(
         ),
         embedding_model=manifest.embedding_model if manifest else None,
         embedding_provider_type=manifest.embedding_provider_type if manifest else None,
+        embedding_dimensions=manifest.embedding_dimensions if manifest else None,
+        vector_footprint=(
+            estimated_footprint(
+                chunks=collection.chunk_count,
+                dimensions=manifest.embedding_dimensions,
+                quantization=manifest.options.quantization,
+            )
+            if manifest
+            else None
+        ),
         last_ingested_at=manifest.last_ingested_at if manifest else None,
     )
 
@@ -191,6 +231,7 @@ def _with_build_state(
             "status": build.status,
             "chunker": build.chunking.chunker,
             "chunking": build.chunking,
+            "options": build.options,
             "progress": build.progress,
             "error": build.error,
         }
@@ -339,6 +380,32 @@ async def list_indexes_of_every_embedding_model(
     return indexes
 
 
+async def with_entity_graphs(
+    indexes: Sequence[IndexInfo],
+    targets: Sequence[VectorStoreTarget],
+    entity_graphs: EntityGraphs,
+) -> list[IndexInfo]:
+    """Each ready index with the state of its entity graph."""
+    target_by_connection_id = {target.connection_id: target for target in targets}
+    return [
+        index.model_copy(
+            update={
+                "entity_graph": await entity_graphs.summary(
+                    IndexLocation.in_target(
+                        target_by_connection_id[index.vector_store_connection_id],
+                        knowledge_base_id=index.knowledge_base_id,
+                        index_id=index.index_id,
+                        embedding_model=index.embedding_model,
+                    )
+                )
+            }
+        )
+        if index.status is IndexStatus.READY and index.embedding_model is not None
+        else index
+        for index in indexes
+    ]
+
+
 async def _run_build(
     build: IndexBuild,
     pipeline: IngestionPipeline,
@@ -370,6 +437,7 @@ async def _build_index(
             pipeline,
             build.knowledge_base_id,
             chunking=build.chunking,
+            options=build.options,
             index_id=build.index_id,
             rebuild=True,
             tables=tables,
@@ -430,15 +498,17 @@ async def _wait_for_provider_batch(
     batching: IndexBuildBatching,
     progress: ProgressListener,
 ) -> None:
-    async with ingest_lock_for(build.knowledge_base_id):
-        await run_blocking(BlockingPool.LONG_JOB, tables.prepare, build.knowledge_base_id, progress)
     request = IngestionRequest(
         knowledge_base_id=build.knowledge_base_id,
         index_id=build.index_id,
         chunking=build.chunking,
+        options=build.options,
         rebuild=True,
         use_provider_batch=True,
     )
+    await pipeline.ensure_parses(request, progress=progress, stop_requested=batching.stop_requested)
+    async with ingest_lock_for(build.knowledge_base_id):
+        await tables.prepare(build.knowledge_base_id, progress)
     await pipeline.wait_for_provider_batch(
         request, progress=progress, stop_requested=batching.stop_requested
     )
@@ -454,6 +524,7 @@ async def _save_pending_build(build: IndexBuild, batching: IndexBuildBatching) -
                 embedding_model=build.embedding_model,
                 embedding_connection_id=batching.embedding_connection_id,
                 chunking=build.chunking,
+                options=build.options,
                 started_at=build.started_at,
             )
         )
@@ -487,11 +558,14 @@ def start_index_build(
 ) -> IndexBuild:
     if request.replace_default and not target.is_active:
         raise VectorStoreNotDefaultError(connection_id=target.connection_id)
-    pipeline.ensure_can_embed(request.chunking)
+    pipeline.ensure_can_build(request.chunking, request.options)
     embedding_model = pipeline.embedding_model_name
+    ensure_embedding_dimensions_supported(embedding_model, request.options.embedding_dimensions)
     is_first_index = not has_default_index and not registry.is_building_default(knowledge_base_id)
     builds_default = request.replace_default or is_first_index
-    index_id = DEFAULT_INDEX_ID if builds_default else index_id_for(request.chunking)
+    index_id = (
+        DEFAULT_INDEX_ID if builds_default else index_id_for(request.chunking, request.options)
+    )
     # The build key leaves the store out, so one index id builds in one store at a time.
     if registry.is_building(knowledge_base_id, embedding_model, index_id):
         raise IndexBuildInProgressError(knowledge_base_id=knowledge_base_id, index_id=index_id)
@@ -501,6 +575,7 @@ def start_index_build(
         embedding_model=embedding_model,
         vector_store_connection_id=target.connection_id,
         chunking=request.chunking,
+        options=request.options,
     )
     # A pending build resumes into the active store after a restart, so only it batches.
     use_provider_batch = pipeline.supports_provider_batch and target.is_active
@@ -541,6 +616,7 @@ async def delete_index(
     lexical_store: LexicalStore,
     embedding_model: str,
     registry: IndexBuildRegistry,
+    entity_graphs: EntityGraphs,
 ) -> None:
     if index_id == DEFAULT_INDEX_ID:
         raise DefaultIndexDeletionError(knowledge_base_id=knowledge_base_id)
@@ -549,13 +625,24 @@ async def delete_index(
     if build_in_target and registry.is_building(knowledge_base_id, embedding_model, index_id):
         raise IndexBuildInProgressError(knowledge_base_id=knowledge_base_id, index_id=index_id)
     collection = collection_name_for(knowledge_base_id, embedding_model, index_id)
-    with registry.reserved(knowledge_base_id, embedding_model, index_id):
+    with (
+        entity_graphs.index_change(knowledge_base_id),
+        registry.reserved(knowledge_base_id, embedding_model, index_id),
+    ):
         has_collection = await target.store.describe_collection(collection) is not None
         if not has_collection and not build_in_target:
             raise UnknownIndexError(knowledge_base_id=knowledge_base_id, index_id=index_id)
         if has_collection:
             await target.store.delete_collection(collection)
         await lexical_store.delete_collection(target.lexical_collection_for(collection))
+        await entity_graphs.follow_delete(
+            IndexLocation.in_target(
+                target,
+                knowledge_base_id=knowledge_base_id,
+                index_id=index_id,
+                embedding_model=embedding_model,
+            )
+        )
         if build_in_target:
             registry.forget(knowledge_base_id, embedding_model, index_id)
     logger.info(
@@ -573,6 +660,7 @@ async def make_default_index(
     lexical_store: LexicalStore,
     embedding_model: str,
     registry: IndexBuildRegistry,
+    entity_graphs: EntityGraphs,
     *,
     defaults: DefaultIndexes,
     every_target: Sequence[VectorStoreTarget],
@@ -595,11 +683,17 @@ async def make_default_index(
             )
         else:
             # A cancel between the copies would leave the vector index and its lexical copy apart.
-            await finish_before_cancel(
-                _swap_default_index(
-                    knowledge_base_id, index_id, target, lexical_store, embedding_model
+            with entity_graphs.index_change(knowledge_base_id):
+                await finish_before_cancel(
+                    _swap_default_index(
+                        knowledge_base_id,
+                        index_id,
+                        target,
+                        lexical_store,
+                        embedding_model,
+                        entity_graphs,
+                    )
                 )
-            )
         await defaults.record(knowledge_base_id, target.connection_id, embedding_model)
     registry.forget(knowledge_base_id, embedding_model, index_id)
     logger.info(
@@ -637,8 +731,16 @@ async def _swap_default_index(
     target: VectorStoreTarget,
     lexical_store: LexicalStore,
     embedding_model: str,
+    entity_graphs: EntityGraphs,
 ) -> None:
     vector_store = target.store
+    promoted_index = IndexLocation.in_target(
+        target,
+        knowledge_base_id=knowledge_base_id,
+        index_id=index_id,
+        embedding_model=embedding_model,
+    )
+    default_index = replace(promoted_index, index_id=DEFAULT_INDEX_ID)
     lexical_name = target.lexical_collection_for
     promoted_collection = collection_name_for(knowledge_base_id, embedding_model, index_id)
     promoted = await vector_store.describe_collection(promoted_collection)
@@ -647,8 +749,10 @@ async def _swap_default_index(
     default_collection = collection_name_for(knowledge_base_id, embedding_model)
     current_default = await vector_store.describe_collection(default_collection)
     if current_default is not None and current_default.manifest is not None:
-        demoted_index_id = index_id_for(current_default.manifest.chunking)
-        # The same chunking as the promoted index needs no copy: it is about to become the default.
+        demoted_index_id = index_id_for(
+            current_default.manifest.chunking, current_default.manifest.options
+        )
+        # The same index as the promoted one needs no copy: it is about to become the default.
         if demoted_index_id != index_id:
             demoted_collection = collection_name_for(
                 knowledge_base_id, embedding_model, demoted_index_id
@@ -663,6 +767,9 @@ async def _swap_default_index(
             await _copy_lexical_collection(
                 lexical_store, lexical_name(default_collection), lexical_name(demoted_collection)
             )
+            await entity_graphs.follow_copy(
+                default_index, replace(promoted_index, index_id=demoted_index_id)
+            )
     await vector_store.copy_collection(
         CollectionCopyRequest(
             source=promoted_collection, target=default_collection, index_id=DEFAULT_INDEX_ID
@@ -671,8 +778,10 @@ async def _swap_default_index(
     await _copy_lexical_collection(
         lexical_store, lexical_name(promoted_collection), lexical_name(default_collection)
     )
+    await entity_graphs.follow_copy(promoted_index, default_index)
     await vector_store.delete_collection(promoted_collection)
     await lexical_store.delete_collection(lexical_name(promoted_collection))
+    await entity_graphs.follow_delete(promoted_index)
 
 
 # A lexical collection missing at the source leaves none at the target either: the next ingest

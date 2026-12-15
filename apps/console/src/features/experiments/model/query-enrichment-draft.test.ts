@@ -6,6 +6,7 @@ import {
 	changedEnrichmentSettingCount,
 	enabledTechniques,
 	enrichmentSettingOf,
+	searchQueryLimit,
 	supportedEnrichment,
 	usesEnrichmentModel,
 	withEnrichmentSetting,
@@ -73,4 +74,36 @@ test("the explainer turns on only a supported, available technique that is off",
 	).toBe(false);
 	expect(canTurnOnTechnique({}, "routing", ["rewriting"], true)).toBe(false);
 	expect(canTurnOnTechnique({}, "rewriting", ["rewriting"], false)).toBe(false);
+});
+
+test("the search queries of a question follow the techniques that add or copy them", () => {
+	const setting = (name: string, value: boolean | number): ParameterSpec => ({
+		...maximumTerms,
+		name,
+		default: value,
+	});
+	const catalog = [
+		{
+			technique: "rewriting" as const,
+			parameters: [setting("keep_original_query", false)],
+		},
+		{
+			technique: "decomposition" as const,
+			parameters: [setting("maximum_sub_questions", 3)],
+		},
+		{
+			technique: "hypothetical_answer" as const,
+			parameters: [setting("keep_original_query", true)],
+		},
+	];
+
+	expect(searchQueryLimit({}, catalog)).toBe(1);
+	expect(searchQueryLimit({ rewriting: {} }, catalog)).toBe(1);
+	expect(
+		searchQueryLimit({ rewriting: { keep_original_query: true } }, catalog),
+	).toBe(2);
+	expect(searchQueryLimit({ decomposition: {} }, catalog)).toBe(3);
+	expect(
+		searchQueryLimit({ decomposition: {}, hypothetical_answer: {} }, catalog),
+	).toBe(6);
 });

@@ -42,6 +42,8 @@ interface SourceStepProps {
 	idProblem: string | null;
 	renaming: KnowledgeBaseRenaming | null;
 	readiness: Readiness;
+	/** The size of the work of the parser that reads added documents. */
+	parserWork: string | null;
 	/** The server's file routes, undefined until they load. */
 	routes: readonly FileRoute[] | undefined;
 	/** How the tables of this upload will be handled, once the routes are known. */
@@ -68,6 +70,7 @@ export function SourceStep({
 	idProblem,
 	renaming,
 	readiness,
+	parserWork,
 	routes,
 	isBusy,
 	failureMessage,
@@ -128,6 +131,11 @@ export function SourceStep({
 					</>
 				}
 			/>
+			{parserWork && (
+				<p className="hint" role="status">
+					{parserWork}
+				</p>
+			)}
 			{failureMessage && <Alert announces={false}>{failureMessage}</Alert>}
 			{!addingTo && (
 				<div className="field">

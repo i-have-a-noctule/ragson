@@ -63,6 +63,7 @@ export {
 	ArrowLeftRight as ArrowLeftRightIcon,
 	ArrowUp as ArrowUpIcon,
 	ArrowUpDown as ArrowUpDownIcon,
+	Binary as BinaryIcon,
 	BookOpen as BookOpenIcon,
 	Box as BoxIcon,
 	Boxes as BoxesIcon,

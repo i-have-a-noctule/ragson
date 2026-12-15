@@ -1,4 +1,5 @@
 import asyncio
+from pathlib import Path
 
 from fastapi import (
     APIRouter,
@@ -18,9 +19,13 @@ from ragson_sdk.chunking.catalog import chunker_catalog
 from ragson_sdk.chunking.schemas import ChunkContextMode, ChunkerCatalog
 from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.embeddings.base import EmbeddingModel
-from ragson_sdk.embeddings.errors import LateChunkingUnsupportedError
+from ragson_sdk.embeddings.errors import (
+    EmbeddingDimensionsUnsupportedError,
+    LateChunkingUnsupportedError,
+)
 from ragson_sdk.graph_stores.base import GraphStore
 from ragson_sdk.ingestion.errors import IngestionError
+from ragson_sdk.ingestion.index_options import IndexOptions
 from ragson_sdk.ingestion.pipeline import IngestionPipeline
 from ragson_sdk.ingestion.schemas import IngestionReport
 from ragson_sdk.knowledge.base import KnowledgeBaseLoader
@@ -28,13 +33,18 @@ from ragson_sdk.knowledge.errors import UnknownKnowledgeBaseError
 from ragson_sdk.knowledge.schemas import KnowledgeBundle
 from ragson_sdk.lexical_stores.base import LexicalStore
 from ragson_sdk.lexical_stores.errors import LexicalStoreOperationError
-from ragson_sdk.vector_stores.errors import ChunkLimitExceededError, VectorStoreOperationError
+from ragson_sdk.vector_stores.errors import (
+    ChunkLimitExceededError,
+    QuantizationUnsupportedError,
+    VectorStoreOperationError,
+)
 from ragson_server.api.batch_deletion import BatchDeletion
 from ragson_server.api.dependencies import (
     provider_selection_errors_to_http,
     vector_store_target_errors_to_http,
 )
 from ragson_server.api.knowledge_bases.dependencies import (
+    ensure_known_knowledge_base_or_404,
     get_default_index_reading,
     get_every_vector_store_target,
     get_index_build_batching,
@@ -48,8 +58,11 @@ from ragson_server.api.knowledge_bases.dependencies import (
     index_deletion_errors_to_http,
     knowledge_base_contents_errors_to_http,
     knowledge_base_draft_errors_to_http,
+    parser_options_or_http,
+    requested_draft_parser,
     requested_embedding_model_name,
     requested_language_model_selection,
+    requested_parser,
     requested_vector_store_target,
     role_embedding_model,
 )
@@ -61,6 +74,11 @@ from ragson_server.api.knowledge_bases.schemas import (
 from ragson_server.api.schemas import BatchDeleteResult
 from ragson_server.api.testsets.dependencies import get_testset_service
 from ragson_server.application.connections.client_leases import ClientLeases
+from ragson_server.application.document_parses.resolution import DocumentParserResolver
+from ragson_server.application.document_parses.schemas import FilePages, ParseSize
+from ragson_server.application.document_parses.service import DocumentParses
+from ragson_server.application.entity_graphs.errors import EntityGraphBuildInProgressError
+from ragson_server.application.entity_graphs.service import EntityGraphs
 from ragson_server.application.indexes.defaults import RECORD_STORE_FAILURES, DefaultIndexes
 from ragson_server.application.indexes.errors import (
     IndexAlreadyDefaultError,
@@ -68,12 +86,14 @@ from ragson_server.application.indexes.errors import (
     UnknownIndexError,
     VectorStoreNotDefaultError,
 )
+from ragson_server.application.indexes.option_catalog import index_option_catalog
 from ragson_server.application.indexes.registry import IndexBuildRegistry
 from ragson_server.application.indexes.schemas import (
     IndexBuildBatching,
     IndexBuildRequest,
     IndexBuildSubmission,
     IndexInfo,
+    IndexOptionCatalog,
 )
 from ragson_server.application.indexes.service import (
     delete_index,
@@ -82,6 +102,7 @@ from ragson_server.application.indexes.service import (
     list_indexes_of_every_embedding_model,
     make_default_index,
     start_index_build,
+    with_entity_graphs,
 )
 from ragson_server.application.indexes.stores import VectorStoreTarget, VectorStoreTargets
 from ragson_server.application.ingestion.errors import UnknownPreviewDocumentError
@@ -109,7 +130,6 @@ from ragson_server.application.knowledge_bases.schemas import (
 )
 from ragson_server.application.knowledge_bases.service import (
     DefaultIndexReading,
-    ensure_knowledge_base_exists,
     knowledge_base_infos,
     knowledge_base_status,
     load_knowledge_base_bundle,
@@ -122,6 +142,9 @@ from ragson_server.application.testsets.service import TestsetService
 from ragson_server.composition import (
     get_client_leases,
     get_default_indexes,
+    get_document_parser_resolver,
+    get_document_parses,
+    get_entity_graphs,
     get_graph_store,
     get_index_build_registry,
     get_knowledge_base_loader,
@@ -140,13 +163,6 @@ router = APIRouter(prefix="/knowledge-bases", tags=["knowledge-bases"])
 logger = get_logger(__name__)
 
 
-def ensure_known_knowledge_base_or_404(knowledge_base_id: str, settings: Settings) -> None:
-    try:
-        ensure_knowledge_base_exists(knowledge_base_id, settings)
-    except UnknownKnowledgeBaseError as error:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
-
-
 @router.get("", response_model=list[KnowledgeBaseInfo])
 async def list_knowledge_bases(
     reading: DefaultIndexReading = Depends(get_default_index_reading),
@@ -163,6 +179,7 @@ async def batch_delete_knowledge_bases(
     graph_store: GraphStore | None = Depends(get_graph_store),
     lexical_store: LexicalStore = Depends(get_lexical_store),
     index_builds: IndexBuildRegistry = Depends(get_index_build_registry),
+    entity_graphs: EntityGraphs = Depends(get_entity_graphs),
     testset_service: TestsetService = Depends(get_testset_service),
     reindex_lock: asyncio.Lock = Depends(get_reindex_lock),
 ) -> BatchDeleteResult:
@@ -171,7 +188,8 @@ async def batch_delete_knowledge_bases(
         with batch.deleting(knowledge_base_id), knowledge_base_draft_errors_to_http():
             await service.delete_knowledge_base(
                 knowledge_base_id,
-                vector_stores=[target.store for target in targets],
+                vector_store_targets=targets,
+                entity_graphs=entity_graphs,
                 graph_store=graph_store,
                 lexical_store=lexical_store,
                 index_builds=index_builds,
@@ -270,24 +288,27 @@ async def list_knowledge_base_indexes(
     targets: list[VectorStoreTarget] = Depends(get_every_vector_store_target),
     registry: IndexBuildRegistry = Depends(get_index_build_registry),
     defaults: DefaultIndexes = Depends(get_default_indexes),
+    entity_graphs: EntityGraphs = Depends(get_entity_graphs),
 ) -> list[IndexInfo]:
     ensure_known_knowledge_base_or_404(knowledge_base_id, settings)
     if every_embedding_model:
-        return await list_indexes_of_every_embedding_model(
+        indexes = await list_indexes_of_every_embedding_model(
             knowledge_base_id,
             targets,
             registry,
             defaults=defaults,
             current_embedding_model=role_model,
         )
-    return await list_indexes_in_every_store(
-        knowledge_base_id,
-        targets,
-        embedding_model_name,
-        registry,
-        defaults=defaults,
-        current_embedding_model=role_model,
-    )
+    else:
+        indexes = await list_indexes_in_every_store(
+            knowledge_base_id,
+            targets,
+            embedding_model_name,
+            registry,
+            defaults=defaults,
+            current_embedding_model=role_model,
+        )
+    return await with_entity_graphs(indexes, targets, entity_graphs)
 
 
 @router.post(
@@ -307,8 +328,12 @@ async def build_knowledge_base_index(
     resolver: ProviderSelectionResolver = Depends(get_provider_selection_resolver),
     leases: ClientLeases = Depends(get_client_leases),
     targets: VectorStoreTargets = Depends(get_vector_store_targets),
+    parsers: DocumentParserResolver = Depends(get_document_parser_resolver),
 ) -> IndexBuildSubmission:
     ensure_known_knowledge_base_or_404(knowledge_base_id, settings)
+    request = request.model_copy(
+        update={"options": await parser_options_or_http(request.options, parsers)}
+    )
     try:
         has_default_index = await has_any_default_index(knowledge_base_id, targets)
     except VectorStoreOperationError as error:
@@ -332,7 +357,11 @@ async def build_knowledge_base_index(
         )
     except (IndexBuildInProgressError, VectorStoreNotDefaultError) as error:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
-    except LateChunkingUnsupportedError as error:
+    except (
+        LateChunkingUnsupportedError,
+        EmbeddingDimensionsUnsupportedError,
+        QuantizationUnsupportedError,
+    ) as error:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error)
         ) from error
@@ -353,11 +382,18 @@ async def delete_knowledge_base_index(
     target: VectorStoreTarget = Depends(requested_vector_store_target),
     lexical_store: LexicalStore = Depends(get_lexical_store),
     registry: IndexBuildRegistry = Depends(get_index_build_registry),
+    entity_graphs: EntityGraphs = Depends(get_entity_graphs),
 ) -> Response:
     ensure_known_knowledge_base_or_404(knowledge_base_id, settings)
     with index_deletion_errors_to_http():
         await delete_index(
-            knowledge_base_id, index_id, target, lexical_store, embedding_model_name, registry
+            knowledge_base_id,
+            index_id,
+            target,
+            lexical_store,
+            embedding_model_name,
+            registry,
+            entity_graphs,
         )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -370,6 +406,7 @@ async def batch_delete_knowledge_base_indexes(
     targets: VectorStoreTargets = Depends(get_vector_store_targets),
     lexical_store: LexicalStore = Depends(get_lexical_store),
     registry: IndexBuildRegistry = Depends(get_index_build_registry),
+    entity_graphs: EntityGraphs = Depends(get_entity_graphs),
 ) -> BatchDeleteResult:
     ensure_known_knowledge_base_or_404(knowledge_base_id, settings)
     batch = BatchDeletion()
@@ -386,6 +423,7 @@ async def batch_delete_knowledge_base_indexes(
                 lexical_store,
                 reference.embedding_model,
                 registry,
+                entity_graphs,
             )
     result = batch.result()
     logger.info(
@@ -415,6 +453,7 @@ async def make_knowledge_base_index_default(
     target: VectorStoreTarget = Depends(requested_vector_store_target),
     lexical_store: LexicalStore = Depends(get_lexical_store),
     registry: IndexBuildRegistry = Depends(get_index_build_registry),
+    entity_graphs: EntityGraphs = Depends(get_entity_graphs),
     defaults: DefaultIndexes = Depends(get_default_indexes),
     every_target: list[VectorStoreTarget] = Depends(get_every_vector_store_target),
 ) -> Response:
@@ -427,13 +466,18 @@ async def make_knowledge_base_index_default(
             lexical_store,
             embedding_model or role_model,
             registry,
+            entity_graphs,
             defaults=defaults,
             every_target=every_target,
             current_embedding_model=role_model,
         )
     except UnknownIndexError as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
-    except (IndexAlreadyDefaultError, IndexBuildInProgressError) as error:
+    except (
+        IndexAlreadyDefaultError,
+        IndexBuildInProgressError,
+        EntityGraphBuildInProgressError,
+    ) as error:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
     except (VectorStoreOperationError, LexicalStoreOperationError, *RECORD_STORE_FAILURES) as error:
         logger.error(
@@ -449,10 +493,15 @@ async def make_knowledge_base_index_default(
 
 
 def load_bundle_or_404(
-    knowledge_base_id: str, loader: KnowledgeBaseLoader, settings: Settings
+    knowledge_base_id: str,
+    loader: KnowledgeBaseLoader,
+    settings: Settings,
+    parse_root: Path | None = None,
 ) -> KnowledgeBundle:
     try:
-        return load_knowledge_base_bundle(knowledge_base_id, loader, settings)
+        return load_knowledge_base_bundle(
+            knowledge_base_id, loader, settings, parse_root=parse_root
+        )
     except UnknownKnowledgeBaseError as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
 
@@ -464,12 +513,27 @@ async def preview_knowledge_base_chunking(
     settings: Settings = Depends(get_settings),
     loader: KnowledgeBaseLoader = Depends(get_knowledge_base_loader),
     embedding_model: EmbeddingModel = Depends(get_preview_embedding_model),
+    parses: DocumentParses = Depends(get_document_parses),
+    parsers: DocumentParserResolver = Depends(get_document_parser_resolver),
 ) -> ChunkingPreview:
+    options = await parser_options_or_http(request.options, parsers)
     bundle = await run_blocking(
-        BlockingPool.FILES_AND_CPU, load_bundle_or_404, knowledge_base_id, loader, settings
+        BlockingPool.FILES_AND_CPU,
+        load_bundle_or_404,
+        knowledge_base_id,
+        loader,
+        settings,
+        parses.parse_root(knowledge_base_id, options),
     )
     try:
-        return await preview_chunking(bundle, request, embedding_model)
+        return await preview_chunking(
+            bundle,
+            request,
+            embedding_model,
+            asset_paths_without_variant=await parses.asset_paths_without_variant(
+                knowledge_base_id, options
+            ),
+        )
     except UnknownPreviewDocumentError as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
 
@@ -485,6 +549,7 @@ async def create_knowledge_base_draft(
     title: str | None = Form(default=None),
     composer: BundleComposerName | None = Form(default=None),
     language_model: ProviderSelection | None = Depends(requested_language_model_selection),
+    parser_options: IndexOptions = Depends(requested_draft_parser),
     service: KnowledgeBaseDraftService = Depends(get_knowledge_base_draft_service),
 ) -> KnowledgeBaseDraft:
     with provider_selection_errors_to_http(), knowledge_base_draft_errors_to_http():
@@ -494,6 +559,7 @@ async def create_knowledge_base_draft(
             uploads=files,
             composer=composer,
             language_model=language_model,
+            parser_options=parser_options,
         )
 
 
@@ -507,6 +573,13 @@ async def list_draft_organisers(
 @router.get("/file-handling", response_model=FileHandling)
 def get_file_handling(settings: Settings = Depends(get_settings)) -> FileHandling:
     return file_handling(settings.default_tabular_strategy)
+
+
+@router.get("/index-options", response_model=IndexOptionCatalog)
+async def get_index_options(
+    parsers: DocumentParserResolver = Depends(get_document_parser_resolver),
+) -> IndexOptionCatalog:
+    return await index_option_catalog(parsers)
 
 
 @router.get("/chunkers", response_model=list[ChunkerCatalog])
@@ -530,6 +603,27 @@ async def import_knowledge_base_bundle(
         return await service.start_import(
             knowledge_base_id, title=title, uploads=files, relative_paths=relative_paths
         )
+
+
+@router.post("/file-pages", response_model=list[FilePages])
+async def count_file_pages(
+    files: list[UploadFile] = File(...),
+    service: KnowledgeBaseDraftService = Depends(get_knowledge_base_draft_service),
+) -> list[FilePages]:
+    """The pages of files before an upload, so a paid parser shows its size first."""
+    with knowledge_base_draft_errors_to_http():
+        return await service.count_upload_pages(files)
+
+
+@router.get("/{knowledge_base_id}/parse-size", response_model=ParseSize)
+async def get_parse_size(
+    knowledge_base_id: str,
+    options: IndexOptions = Depends(requested_parser),
+    parses: DocumentParses = Depends(get_document_parses),
+    settings: Settings = Depends(get_settings),
+) -> ParseSize:
+    ensure_known_knowledge_base_or_404(knowledge_base_id, settings)
+    return await parses.size(knowledge_base_id, options)
 
 
 @router.get("/{knowledge_base_id}/draft", response_model=KnowledgeBaseDraft)
@@ -607,13 +701,15 @@ async def delete_knowledge_base(
     graph_store: GraphStore | None = Depends(get_graph_store),
     lexical_store: LexicalStore = Depends(get_lexical_store),
     index_builds: IndexBuildRegistry = Depends(get_index_build_registry),
+    entity_graphs: EntityGraphs = Depends(get_entity_graphs),
     testset_service: TestsetService = Depends(get_testset_service),
     reindex_lock: asyncio.Lock = Depends(get_reindex_lock),
 ) -> Response:
     with knowledge_base_draft_errors_to_http():
         await service.delete_knowledge_base(
             knowledge_base_id,
-            vector_stores=[target.store for target in targets],
+            vector_store_targets=targets,
+            entity_graphs=entity_graphs,
             graph_store=graph_store,
             lexical_store=lexical_store,
             index_builds=index_builds,

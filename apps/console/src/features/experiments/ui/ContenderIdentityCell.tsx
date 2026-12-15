@@ -23,7 +23,7 @@ export function ContenderFacts({ identity }: { identity: ContenderIdentity }) {
 	const facts = [
 		embedding?.model,
 		vectorStore?.name,
-		indexLabelOf(identity.indexId, identity.chunking).text,
+		indexLabelOf(identity.indexId, identity.chunking, identity.options).text,
 	].filter(Boolean);
 	return (
 		<span className="contender-identity-facts" title={facts.join(" · ")}>
@@ -43,7 +43,11 @@ export function ContenderFacts({ identity }: { identity: ContenderIdentity }) {
 					{vectorStore.name}
 				</span>
 			)}
-			<IndexName indexId={identity.indexId} chunking={identity.chunking} />
+			<IndexName
+				indexId={identity.indexId}
+				chunking={identity.chunking}
+				options={identity.options}
+			/>
 		</span>
 	);
 }

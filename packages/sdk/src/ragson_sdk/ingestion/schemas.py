@@ -7,6 +7,7 @@ from ragson_sdk.chunking.schemas import ChunkerName, ChunkingConfig, ChunkingRes
 from ragson_sdk.chunks.schemas import Chunk
 from ragson_sdk.core.schemas import DEFAULT_INDEX_ID, FrozenModel, ModelUsage
 from ragson_sdk.embedding_batches.schemas import EmbeddingBatchHandle
+from ragson_sdk.ingestion.index_options import IndexOptions
 
 INGESTION_STEP_CHUNKING = "chunking"
 INGESTION_STEP_CHUNK_CONTEXT = "chunk_context"
@@ -29,6 +30,8 @@ class IngestionRequest(FrozenModel):
     knowledge_base_id: str = Field(min_length=1)
     index_id: str = DEFAULT_INDEX_ID
     chunking: ChunkingConfig | None = None
+    # None keeps the options that the index was built with.
+    options: IndexOptions | None = None
     rebuild: bool = False
     use_provider_batch: bool = False
 
@@ -53,6 +56,7 @@ class IngestionReport(FrozenModel):
     embedding_model: str
     chunker: ChunkerName
     chunking: ChunkingConfig
+    options: IndexOptions = IndexOptions()
     ingested_at: datetime
     duration_ms: float
     rebuilt: bool = False

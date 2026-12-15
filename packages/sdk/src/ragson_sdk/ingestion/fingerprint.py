@@ -9,6 +9,7 @@ from ragson_sdk.chunking.schemas import (
     ChunkContextMode,
     ChunkingConfig,
 )
+from ragson_sdk.ingestion.index_options import IndexOptions
 from ragson_sdk.ingestion.schemas import SourceFingerprint
 from ragson_sdk.knowledge.schemas import KnowledgeBundle
 from ragson_sdk.tables.schemas import TabularStrategy
@@ -29,11 +30,12 @@ def source_fingerprint(
     bundle: KnowledgeBundle,
     *,
     chunking: ChunkingConfig,
+    options: IndexOptions,
     embedding_model: str,
     embedding_provider_type: str,
     now: datetime,
 ) -> SourceFingerprint:
-    fingerprint_inputs = {
+    fingerprint_inputs: dict[str, object] = {
         "concepts": sorted((concept.path, concept.content_hash) for concept in bundle.concepts),
         "chunking": _chunking_inputs(chunking),
         "embedding_model": embedding_model,
@@ -41,6 +43,9 @@ def source_fingerprint(
         "record_format_version": CURRENT_RECORD_FORMAT_VERSION,
         "chunking_algorithm_version": CHUNKING_ALGORITHM_VERSION,
     }
+    # Left out at the defaults, so an index built before the options keeps its digest.
+    if changed_options := options.changed():
+        fingerprint_inputs["options"] = changed_options
     return SourceFingerprint(
         digest=sha256(json.dumps(fingerprint_inputs, sort_keys=True).encode()).hexdigest(),
         expires_at=_next_concept_stale_after(bundle, now=now),
