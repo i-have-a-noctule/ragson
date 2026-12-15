@@ -12,6 +12,8 @@ import { Alert } from "@/shared/ui/Alert";
 import { ConfirmButton } from "@/shared/ui/ConfirmButton";
 import { IconButton } from "@/shared/ui/IconButton";
 import {
+	ArrowLeftIcon,
+	ArrowRightIcon,
 	CheckIcon,
 	CircleCheckIcon,
 	DocumentIcon,
@@ -56,6 +58,7 @@ import {
 	NO_CATEGORY,
 	selectionState,
 } from "../model/case-grid";
+import { casePage, describeCasePage } from "../model/case-pages";
 import { categoryLabel } from "../model/query-types";
 import { casesInCategory, categoriesOf } from "../model/testset-cases";
 import type {
@@ -310,6 +313,7 @@ export function CaseGrid({ testset }: { testset: Testset }) {
 	const updateCases = useUpdateTestsetCases(testsetId);
 	const deleteCases = useDeleteTestsetCases(testsetId);
 	const [category, setCategory] = useState(ALL_CATEGORIES);
+	const [requestedPageIndex, setRequestedPageIndex] = useState(0);
 	const [selectedIds, setSelectedIds] = useState<string[]>([]);
 	const [failureMessage, setFailureMessage] = useState<string | null>(null);
 
@@ -321,6 +325,7 @@ export function CaseGrid({ testset }: { testset: Testset }) {
 		testset.cases,
 		activeCategory === ALL_CATEGORIES ? null : activeCategory,
 	);
+	const page = casePage(shownCases, requestedPageIndex);
 	const shownIds = shownCases.map((testsetCase) => testsetCase.case_id);
 	const chosenIds = shownIds.filter((caseId) => selectedIds.includes(caseId));
 	const selection = selectionState(selectedIds, shownIds);
@@ -383,7 +388,13 @@ export function CaseGrid({ testset }: { testset: Testset }) {
 					<Label htmlFor="testset-category-filter" icon={TagsIcon}>
 						Category
 					</Label>
-					<Select value={activeCategory} onValueChange={setCategory}>
+					<Select
+						value={activeCategory}
+						onValueChange={(chosenCategory) => {
+							setCategory(chosenCategory);
+							setRequestedPageIndex(0);
+						}}
+					>
 						<SelectTrigger id="testset-category-filter">
 							<SelectValue />
 						</SelectTrigger>
@@ -470,9 +481,9 @@ export function CaseGrid({ testset }: { testset: Testset }) {
 							run(addCase.mutateAsync(draft), "Could not add the case.")
 						}
 					/>
-					{shownCases.map((testsetCase, position) => {
+					{page.cases.map((testsetCase, position) => {
 						const isSelected = selectedIds.includes(testsetCase.case_id);
-						const rowLabel = `case ${position + 1}`;
+						const rowLabel = `case ${page.firstPosition + position}`;
 						return (
 							<TableRow
 								key={testsetCase.case_id}
@@ -527,6 +538,25 @@ export function CaseGrid({ testset }: { testset: Testset }) {
 					})}
 				</TableBody>
 			</Table>
+			{page.pageCount > 1 && (
+				<nav className="case-pager" aria-label="Case pages">
+					<IconButton
+						icon={ArrowLeftIcon}
+						label="Previous cases"
+						disabled={page.pageIndex === 0}
+						onClick={() => setRequestedPageIndex(page.pageIndex - 1)}
+					/>
+					<span className="hint" role="status">
+						{describeCasePage(page, shownCases.length)}
+					</span>
+					<IconButton
+						icon={ArrowRightIcon}
+						label="Next cases"
+						disabled={page.pageIndex === page.pageCount - 1}
+						onClick={() => setRequestedPageIndex(page.pageIndex + 1)}
+					/>
+				</nav>
+			)}
 			{testset.cases.length === 0 && (
 				<p className="hint">
 					No cases yet. Type the first question in the row above.

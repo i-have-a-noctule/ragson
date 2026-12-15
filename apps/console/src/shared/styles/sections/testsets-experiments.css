@@ -214,6 +214,13 @@
 	width: 200px;
 }
 
+.case-pager {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: var(--spacing-8);
+}
+
 /* Testsets list: who wrote the testset, then its description, on the quiet line under the name. */
 .data-table .testset-row-meta {
 	display: flex;
