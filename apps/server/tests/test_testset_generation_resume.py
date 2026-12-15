@@ -1,7 +1,9 @@
 import asyncio
+from dataclasses import replace
 from datetime import UTC, datetime
 from typing import override
 
+from ragson_sdk.language_models.errors import LanguageModelRateLimitError
 from ragson_sdk.language_models.schemas import CompletionRequest, CompletionResult
 from ragson_sdk.testing.language_models import FakeLanguageModel
 from ragson_server.agents.testset_generation.schemas import (
@@ -32,7 +34,11 @@ from tests.conftest import (
     build_harness,
     write_demo_bundle,
 )
-from tests.test_testset_generation import FakeProviderFactory, bm25_case
+from tests.test_testset_generation import (
+    FakeProviderFactory,
+    bm25_case,
+    scripted_generation_model,
+)
 
 INTERRUPTED_GENERATION_ID = "interrupted"
 SETTLE_TIMEOUT_SECONDS = 10
@@ -163,3 +169,31 @@ async def test_a_server_stop_keeps_the_saved_progress_and_a_cancel_forgets_it(tm
 
     assert await saved_progress_of(harness, stopped.generation_id) == (True, False)
     assert await saved_progress_of(harness, cancelled.generation_id) == (False, False)
+
+
+async def test_a_generation_that_stays_rate_limited_fails_but_keeps_its_cases(tmp_path):
+    write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
+    harness = build_harness(tmp_path)
+    harness = replace(
+        harness,
+        settings=harness.settings.model_copy(
+            update={"testset_generation_rate_limit_wait_seconds": ()}
+        ),
+    )
+    language_model = scripted_generation_model()
+    plan_and_first_batch = 2
+    del language_model.tool_script[plan_and_first_batch:]
+    language_model.tool_script.append(LanguageModelRateLimitError("slow down"))
+    registry: JobRegistry[TestsetGeneration] = JobRegistry()
+
+    started = await generation_service(harness, language_model, registry).start(
+        TestsetGenerationRequest(knowledge_base_id=DEMO_KNOWLEDGE_BASE_ID)
+    )
+    generation = await settled(registry, started.generation_id)
+
+    assert generation.status is JobStatus.FAILED
+    assert "next server start continues" in (generation.error or "")
+    assert await saved_progress_of(harness, started.generation_id) == (True, True)
+    payload = await harness.app_database.testset_generations.load_checkpoint(started.generation_id)
+    assert payload is not None
+    assert len(TestsetGenerationCheckpoint.model_validate_json(payload).kept) == 4

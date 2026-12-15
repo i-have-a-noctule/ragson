@@ -7,6 +7,7 @@ import pytest
 from ragson_sdk.core.progress import ProgressUpdate, ignore_progress
 from ragson_sdk.core.schemas import JsonObject
 from ragson_sdk.knowledge.schemas import ConceptDoc, ConceptLink, KnowledgeBundle, TrustTier
+from ragson_sdk.language_models.errors import LanguageModelRateLimitError
 from ragson_sdk.language_models.schemas import CompletionResult, ToolCall
 from ragson_sdk.testing.language_models import FAKE_USAGE, FakeLanguageModel
 from ragson_server.agents.testset_generation.checkpoints import (
@@ -537,3 +538,32 @@ def test_a_checkpoint_reads_back_as_it_was_saved():
     assert TestsetGenerationCheckpoint.model_validate_json(checkpoint.model_dump_json()) == (
         checkpoint
     )
+
+
+async def test_a_batch_refused_for_the_rate_limit_waits_and_is_written_again(tmp_path):
+    language_model = scripted_generation_model()
+    first_batch = 1
+    language_model.tool_script[first_batch:first_batch] = [
+        LanguageModelRateLimitError("slow down"),
+        LanguageModelRateLimitError("slow down"),
+    ]
+    settings = build_harness(tmp_path / "knowledge_bases").settings.model_copy(
+        update={"testset_generation_rate_limit_wait_seconds": (0.001, 0.001)}
+    )
+
+    output = await generate_testset(
+        GenerationInput(
+            generation_id=GENERATION_ID,
+            bundle=handbook_bundle(),
+            depth_profile=every_query_type_profile(4),
+            random_seed=1,
+        ),
+        language_model=language_model,
+        settings=settings,
+        progress=ignore_progress,
+        plan_listener=ignore_plan,
+        checkpoints=InMemoryTestsetGenerationCheckpoints(),
+    )
+
+    assert len(output.cases) == 4
+    assert output.cases_dropped == 1

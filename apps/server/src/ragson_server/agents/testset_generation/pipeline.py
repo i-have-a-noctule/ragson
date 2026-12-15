@@ -2,6 +2,7 @@ import random
 from collections import Counter
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
+from functools import partial
 
 from pydantic_ai.exceptions import AgentRunError
 from pydantic_ai.usage import UsageLimits
@@ -28,6 +29,7 @@ from ragson_server.agents.testset_generation.evidence import (
 )
 from ragson_server.agents.testset_generation.profiling import knowledge_base_profile
 from ragson_server.agents.testset_generation.prompts import CaseWritingPrompt, TestPlanPrompt
+from ragson_server.agents.testset_generation.provider_waits import with_rate_limit_waits
 from ragson_server.agents.testset_generation.quotas import normalised_quotas
 from ragson_server.agents.testset_generation.sampling import seed_key, seed_sets
 from ragson_server.agents.testset_generation.schemas import (
@@ -54,6 +56,15 @@ SEED_REUSES_PER_CONCEPT = 3
 INITIAL_WRITING_ROUNDS = 1
 SINGLE_STEP_TOTAL = 1
 PLANNING_STEP = "plan the test mix"
+
+
+def _log_rate_limit_wait(knowledge_base_id: str, seconds: float, attempt: int) -> None:
+    logger.warning(
+        "testset_generation_rate_limit_wait",
+        knowledge_base_id=knowledge_base_id,
+        wait_seconds=seconds,
+        attempt=attempt,
+    )
 
 
 def _target_case_count(depth_profile: DepthProfile, profile: KnowledgeBaseProfile) -> int:
@@ -83,13 +94,19 @@ async def _planned_test_mix(
         instructions=prompt.instruction(prompt_request),
         output_retries=settings.agent_output_retries,
     )
+    planner_run = partial(
+        agent.run,
+        prompt.data(prompt_request),
+        deps=PlanningDeps(
+            bundle=bundle, concept_characters=settings.testset_generation_concept_characters
+        ),
+        usage_limits=UsageLimits(request_limit=settings.agent_request_limit),
+    )
     try:
-        run = await agent.run(
-            prompt.data(prompt_request),
-            deps=PlanningDeps(
-                bundle=bundle, concept_characters=settings.testset_generation_concept_characters
-            ),
-            usage_limits=UsageLimits(request_limit=settings.agent_request_limit),
+        run = await with_rate_limit_waits(
+            planner_run,
+            wait_seconds=settings.testset_generation_rate_limit_wait_seconds,
+            on_wait=partial(_log_rate_limit_wait, bundle.knowledge_base_id),
         )
     except AgentRunError as error:
         raise GenerationRunError(step=PLANNING_STEP, reason=str(error)) from error
@@ -202,10 +219,16 @@ class CaseWriter:
             instructions=prompt.instruction(prompt_request),
             output_retries=self._settings.agent_output_retries,
         )
+        batch_run = partial(
+            agent.run,
+            prompt.data(prompt_request),
+            usage_limits=UsageLimits(request_limit=self._settings.agent_request_limit),
+        )
         try:
-            run = await agent.run(
-                prompt.data(prompt_request),
-                usage_limits=UsageLimits(request_limit=self._settings.agent_request_limit),
+            run = await with_rate_limit_waits(
+                batch_run,
+                wait_seconds=self._settings.testset_generation_rate_limit_wait_seconds,
+                on_wait=partial(_log_rate_limit_wait, self._bundle.knowledge_base_id),
             )
         except AgentRunError as error:
             logger.warning(

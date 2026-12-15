@@ -6,7 +6,11 @@ from uuid import uuid4
 
 from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.cancellation import finish_before_cancel
-from ragson_sdk.core.errors import ProviderAuthenticationError, RagSdkError
+from ragson_sdk.core.errors import (
+    ProviderAuthenticationError,
+    ProviderRateLimitError,
+    RagSdkError,
+)
 from ragson_sdk.core.progress import ProgressUpdate
 from ragson_sdk.knowledge.base import KnowledgeBaseLoader
 from ragson_sdk.language_models.base import LanguageModel
@@ -40,6 +44,7 @@ from ragson_server.application.testset_generation.checkpoints import (
     AppDatabaseTestsetGenerationCheckpoints,
 )
 from ragson_server.application.testset_generation.errors import (
+    TestsetGenerationRateLimitedError,
     TestsetGenerationTooLargeError,
     UnknownTestsetGenerationError,
 )
@@ -276,6 +281,9 @@ class TestsetGenerationService:
         except ProviderAuthenticationError as error:
             _fail(generation, error)
             raise
+        except ProviderRateLimitError:
+            _fail(generation, TestsetGenerationRateLimitedError())
+            keeps_saved_progress = True
         except GENERATION_FAILURE_ERRORS as error:
             _fail(generation, error)
         except asyncio.CancelledError:

@@ -1,6 +1,6 @@
 import os
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
 from dotenv import dotenv_values
 from pydantic import AliasChoices, Field, SecretStr
@@ -113,6 +113,11 @@ class Settings(BaseSettings):
     testset_generation_batch_size: int = Field(default=5, ge=1, le=10)
     testset_generation_top_up_rounds: int = Field(default=2, ge=0, le=5)
     testset_generation_concept_characters: int = Field(default=2500, ge=200)
+    # A generation waits these seconds, one after the other, when a provider keeps
+    # refusing a batch for its rate limit; () fails the batch at the first refusal.
+    testset_generation_rate_limit_wait_seconds: tuple[
+        Annotated[float, Field(ge=1, le=600)], ...
+    ] = (15, 30, 60, 120)
     testset_upload_max_bytes: int = Field(default=5_000_000, ge=1)
 
 
