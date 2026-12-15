@@ -76,6 +76,7 @@ class Settings(BaseSettings):
     knowledge_bases_directory: Path = Path("./data/knowledge_bases")
     knowledge_base_uploads_directory: Path = Path("./data/knowledge_base_uploads")
     index_tables_directory: Path = Path("./data/index_tables")
+    document_parses_directory: Path = Path("./data/document_parses")
     upload_max_file_bytes: int = Field(default=25 * MEBIBYTE, gt=0)
     upload_max_files: int = Field(default=50, ge=1)
     upload_max_total_bytes: int = Field(default=200 * MEBIBYTE, gt=0)

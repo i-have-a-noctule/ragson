@@ -34,7 +34,7 @@ from tests.conftest import (
 )
 
 CHUNKING = FixedSizeChunking(chunk_size=400, chunk_overlap=0)
-OPTIONS = IndexOptions(parser=DocumentParserName.DOCLING)
+OPTIONS = IndexOptions(parser=DocumentParserName.TEXT_LAYER)
 INDEX_ID = index_id_for(CHUNKING, OPTIONS)
 CONNECTION_ID = "env:openai"
 EMBEDDING_KEY = ResolvedRoleKey(

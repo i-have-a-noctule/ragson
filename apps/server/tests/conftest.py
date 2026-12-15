@@ -11,12 +11,14 @@ from fastapi import FastAPI
 
 from ragson_sdk.chunking.factory import default_chunking_config
 from ragson_sdk.chunking.schemas import ChunkerName
+from ragson_sdk.conversion.base import DocumentConverter
 from ragson_sdk.embedding_batches.base import EmbeddingBatchClient
 from ragson_sdk.embeddings.base import EmbeddingModel
 from ragson_sdk.evaluation.evaluators.answer_evaluator import AnswerEvaluator
 from ragson_sdk.evaluation.evaluators.decision_custom_evaluator import DecisionCustomEvaluator
 from ragson_sdk.ingestion.checkpoints import EmbeddingBatchCheckpoints
 from ragson_sdk.ingestion.chunk_contexts import ChunkContextWriter, InMemoryChunkContextCache
+from ragson_sdk.ingestion.index_options import IndexOptions
 from ragson_sdk.ingestion.pipeline import IngestionPipeline
 from ragson_sdk.ingestion.schemas import IngestionConfig, IngestionRequest
 from ragson_sdk.knowledge.okf_loader import OKFKnowledgeBaseLoader
@@ -37,6 +39,7 @@ from ragson_sdk.vector_stores.naming import lexical_collection_name_for
 from ragson_server.api.auth.dependencies import require_admin
 from ragson_server.api.evaluators.dependencies import get_default_custom_evaluator
 from ragson_server.application.connections.schemas import ConnectionKey
+from ragson_server.application.document_parses.service import DocumentParses
 from ragson_server.application.evaluation.factory import AnswerEvaluatorFactory
 from ragson_server.application.execution.service import execute_query
 from ragson_server.application.execution.tuning import ExecutionTuning
@@ -246,6 +249,7 @@ class TestHarness:
     chunk_context_cache: InMemoryChunkContextCache = field(
         default_factory=InMemoryChunkContextCache
     )
+    document_parser: DocumentConverter | None = None
 
     def lexical_collection_for(self, vector_collection: str) -> str:
         return lexical_collection_name_for(vector_collection, self.vector_store_connection_id)
@@ -262,6 +266,13 @@ class TestHarness:
     @property
     def default_indexes(self) -> DefaultIndexes:
         return DefaultIndexes(open_app_database=self.open_app_database)
+
+    @property
+    def document_parses(self) -> DocumentParses:
+        return DocumentParses(settings=self.settings, parser_of=self._document_parser)
+
+    async def _document_parser(self, _options: IndexOptions) -> DocumentConverter:
+        return self.document_parser or get_document_converter()
 
     @property
     def knowledge_base_tables(self) -> KnowledgeBaseTables:
@@ -385,6 +396,7 @@ class TestHarness:
             chunk_context_writer=ChunkContextWriter(
                 language_model=self._chunk_context_language_model, cache=self.chunk_context_cache
             ),
+            parse_variants=self.document_parses,
             vector_store_connection_id=self.vector_store_connection_id,
             tracing=self.tracing,
         )
@@ -408,6 +420,9 @@ def build_harness(
         "history_database_path": history_database_path,
         "knowledge_base_uploads_directory": knowledge_bases_directory.with_name(
             f"{knowledge_bases_directory.name}-uploads"
+        ),
+        "document_parses_directory": knowledge_bases_directory.with_name(
+            f"{knowledge_bases_directory.name}-document-parses"
         ),
         "index_tables_directory": knowledge_bases_directory.with_name(
             f"{knowledge_bases_directory.name}-index-tables"

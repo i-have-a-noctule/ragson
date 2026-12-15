@@ -153,19 +153,23 @@ async def run_ingestion(
         rebuild=rebuild,
         use_provider_batch=use_provider_batch,
     )
-    async with lock:
-        try:
+    try:
+        # A parse can take an hour, so it holds no lock.
+        await pipeline.ensure_parses(request, progress=progress, stop_requested=stop_requested)
+        async with lock:
             await tables.prepare(knowledge_base_id, progress)
+            # A publish between the two can bring new files; without one this call is free.
+            await pipeline.ensure_parses(request, progress=progress, stop_requested=stop_requested)
             report = await pipeline.ingest(
                 request, progress=progress, stop_requested=stop_requested
             )
-        except RagSdkError as error:
-            if is_default_index:
-                _last_ingestion_errors_by_knowledge_base[knowledge_base_id] = str(error)
-            raise
+    except RagSdkError as error:
         if is_default_index:
-            _last_ingestion_errors_by_knowledge_base.pop(knowledge_base_id, None)
-        return report
+            _last_ingestion_errors_by_knowledge_base[knowledge_base_id] = str(error)
+        raise
+    if is_default_index:
+        _last_ingestion_errors_by_knowledge_base.pop(knowledge_base_id, None)
+    return report
 
 
 def _knowledge_base_info(

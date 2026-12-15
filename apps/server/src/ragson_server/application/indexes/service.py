@@ -469,8 +469,6 @@ async def _wait_for_provider_batch(
     batching: IndexBuildBatching,
     progress: ProgressListener,
 ) -> None:
-    async with ingest_lock_for(build.knowledge_base_id):
-        await tables.prepare(build.knowledge_base_id, progress)
     request = IngestionRequest(
         knowledge_base_id=build.knowledge_base_id,
         index_id=build.index_id,
@@ -479,6 +477,9 @@ async def _wait_for_provider_batch(
         rebuild=True,
         use_provider_batch=True,
     )
+    await pipeline.ensure_parses(request, progress=progress, stop_requested=batching.stop_requested)
+    async with ingest_lock_for(build.knowledge_base_id):
+        await tables.prepare(build.knowledge_base_id, progress)
     await pipeline.wait_for_provider_batch(
         request, progress=progress, stop_requested=batching.stop_requested
     )

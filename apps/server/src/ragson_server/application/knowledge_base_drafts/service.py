@@ -25,6 +25,7 @@ from ragson_sdk.lexical_stores.base import LexicalStore
 from ragson_sdk.tracing.base import TracingRuntime
 from ragson_sdk.vector_stores.base import VectorStore
 from ragson_sdk.vector_stores.naming import collection_name_prefix_for
+from ragson_server.application.document_parses.service import knowledge_base_parses_path
 from ragson_server.application.indexes.registry import IndexBuildRegistry
 from ragson_server.application.knowledge_base_drafts.bundle_files import (
     original_file,
@@ -588,6 +589,7 @@ class KnowledgeBaseDraftService:
         remove_directory(self._settings.knowledge_bases_directory / knowledge_base_id)
         remove_directory(upload_paths(knowledge_base_id, self._settings).root)
         knowledge_base_tables_path(self._settings, knowledge_base_id).unlink(missing_ok=True)
+        remove_directory(knowledge_base_parses_path(self._settings, knowledge_base_id))
 
     async def _delete_graph(self, knowledge_base_id: str, graph_store: GraphStore) -> None:
         try:

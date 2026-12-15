@@ -4,7 +4,9 @@ from typing import Literal
 
 from pydantic import Field
 
+from ragson_sdk.conversion.schemas import DocumentFormat
 from ragson_sdk.core.schemas import FrozenModel
+from ragson_sdk.ingestion.index_options import DocumentParserName
 from ragson_server.infrastructure.connections.schemas import (
     ConnectionCredentials,
     ConnectionTypeSpec,
@@ -140,6 +142,15 @@ class EmbeddingDimensionsSpec(FrozenModel):
     full_size: int
     sizes: tuple[int, ...]
     documentation_url: str
+
+
+class DocumentParserSpec(FrozenModel):
+    parser: DocumentParserName
+    label: str
+    description: str
+    formats: frozenset[DocumentFormat]
+    models: tuple[str, ...] = ()
+    is_paid: bool
 
 
 class ProviderConnection(TypedConnection):

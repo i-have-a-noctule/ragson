@@ -32,6 +32,7 @@ from ragson_sdk.evaluation.evaluators.decision_custom_evaluator import DecisionC
 from ragson_sdk.graph_stores.base import GraphStore
 from ragson_sdk.ingestion.chunk_contexts import ChunkContextWriter
 from ragson_sdk.ingestion.errors import ChunkContextModelMissingError
+from ragson_sdk.ingestion.index_options import IndexOptions
 from ragson_sdk.ingestion.pipeline import IngestionPipeline
 from ragson_sdk.ingestion.schemas import IngestionConfig
 from ragson_sdk.integrations.litellm.runtime import close_litellm_clients, configure_litellm_runtime
@@ -54,6 +55,7 @@ from ragson_server.application.benchmarks.registry import BenchmarkInstallRegist
 from ragson_server.application.benchmarks.schemas import BenchmarkDownloader
 from ragson_server.application.connections.client_leases import ClientLeases
 from ragson_server.application.connections.schemas import SecretRotationReport
+from ragson_server.application.document_parses.service import DocumentParses
 from ragson_server.application.evaluation.factory import AnswerEvaluatorFactory
 from ragson_server.application.execution.tuning import ExecutionTuning
 from ragson_server.application.execution.warm_up import start_heavy_import_warm_up
@@ -541,6 +543,15 @@ def get_document_converter() -> DocumentConverter:
     )
 
 
+async def get_document_parser(_options: IndexOptions) -> DocumentConverter:
+    return get_document_converter()
+
+
+@lru_cache
+def get_document_parses() -> DocumentParses:
+    return DocumentParses(settings=get_settings(), parser_of=get_document_parser)
+
+
 @lru_cache
 def get_bundle_validators() -> tuple[BundleValidator, ...]:
     # Deferred so okf-schema loads only when a draft is validated.
@@ -735,6 +746,7 @@ async def get_ingestion_pipeline(
             cache=AppDatabaseChunkContextCache(open_app_database=open_app_database),
             tracing=get_tracing(),
         ),
+        parse_variants=get_document_parses(),
         vector_store_connection_id=infrastructure_key.vector_store.connection_id,
         tracing=get_tracing(),
     )

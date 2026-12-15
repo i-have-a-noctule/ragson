@@ -1,4 +1,5 @@
 import posixpath
+from hashlib import sha256
 from pathlib import Path
 
 from ragson_sdk.knowledge.schemas import METADATA_SUFFIX, PARSE_CACHE_DIRECTORY
@@ -31,8 +32,21 @@ def asset_path_of(concept_path: str, resource: str | None, bundle_root: Path | N
     return None if is_missing else asset_path
 
 
-def read_parse(bundle_root: Path | None, asset_path: str) -> bytes:
+def parse_variant_path(parse_root: Path, sha256_digest: str) -> Path:
+    return parse_root / f"{sha256_digest}{METADATA_SUFFIX}"
+
+
+def read_parse(
+    bundle_root: Path | None, asset_path: str, *, parse_root: Path | None = None
+) -> bytes:
     if bundle_root is None:
         return b""
+    if parse_root is not None:
+        digest = sha256((bundle_root / asset_path).read_bytes()).hexdigest()
+        variant = parse_variant_path(parse_root, digest)
+        # An empty variant means that the parser found no text. No variant means that it does not
+        # read this format, so the parse of the knowledge base is used.
+        if variant.is_file():
+            return variant.read_bytes()
     parse_file = bundle_root / parse_path_of(asset_path)
     return parse_file.read_bytes() if parse_file.is_file() else b""

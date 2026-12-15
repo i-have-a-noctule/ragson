@@ -39,6 +39,12 @@ class ChunkContextModelMissingError(IngestionError):
         )
 
 
+class DocumentParserMissingError(IngestionError):
+    def __init__(self, *, parser: str) -> None:
+        self.parser = parser
+        super().__init__(f"this ingestion can not read documents with the {parser} parser")
+
+
 class IngestionInterruptedError(IngestionError):
     def __init__(self, *, collection: str) -> None:
         self.collection = collection

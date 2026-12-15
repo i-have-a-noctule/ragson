@@ -51,6 +51,7 @@ from ragson_sdk.ingestion.errors import (
 from ragson_sdk.ingestion.fingerprint import source_fingerprint
 from ragson_sdk.ingestion.index_options import IndexOptions
 from ragson_sdk.ingestion.late_chunking import documents_of, with_document_hashes
+from ragson_sdk.ingestion.parse_variants import KnowledgeBaseParseOnly, ParseVariants
 from ragson_sdk.ingestion.provider_batch_embedding import ProviderBatchEmbedding
 from ragson_sdk.ingestion.schemas import (
     INGESTION_STEP_CHUNKING,
@@ -302,6 +303,7 @@ class IngestionPipeline:
         embedding_batch_client: EmbeddingBatchClient | None = None,
         checkpoints: EmbeddingBatchCheckpoints | None = None,
         chunk_context_writer: ChunkContextWriter | None = None,
+        parse_variants: ParseVariants | None = None,
         vector_store_connection_id: str,
         tracing: TracingRuntime | None = None,
     ) -> None:
@@ -329,6 +331,9 @@ class IngestionPipeline:
             else None
         )
         self._chunk_context_writer = chunk_context_writer
+        self._parse_variants = (
+            parse_variants if parse_variants is not None else KnowledgeBaseParseOnly()
+        )
         self._vector_store_connection_id = vector_store_connection_id
         self._prepared_chunking: PreparedChunking | None = None
 
@@ -388,7 +393,10 @@ class IngestionPipeline:
         resolved_chunking = self._resolved_chunking(request, existing)
         resolved_options = _resolved_options(request, existing)
         bundle = await run_blocking(
-            BlockingPool.FILES_AND_CPU, self._loaded_bundle, request.knowledge_base_id
+            BlockingPool.FILES_AND_CPU,
+            self._loaded_bundle,
+            request.knowledge_base_id,
+            resolved_options,
         )
         preparation_key = await run_blocking(
             BlockingPool.FILES_AND_CPU,
@@ -419,11 +427,12 @@ class IngestionPipeline:
             collection, chunks, progress, stop_requested=stop_requested
         )
 
-    def _loaded_bundle(self, knowledge_base_id: str) -> KnowledgeBundle:
+    def _loaded_bundle(self, knowledge_base_id: str, options: IndexOptions) -> KnowledgeBundle:
         return self._loader.load(
             KnowledgeBaseSource(
                 knowledge_base_id=knowledge_base_id,
                 root=self._config.knowledge_bases_directory / knowledge_base_id,
+                parse_root=self._parse_variants.parse_root(knowledge_base_id, options),
             )
         )
 
@@ -475,7 +484,10 @@ class IngestionPipeline:
             rebuild=requires_rebuild,
         )
         bundle = await run_blocking(
-            BlockingPool.FILES_AND_CPU, self._loaded_bundle, request.knowledge_base_id
+            BlockingPool.FILES_AND_CPU,
+            self._loaded_bundle,
+            request.knowledge_base_id,
+            resolved_options,
         )
         if not requires_rebuild:
             self._guard_embedding_model_change(collection, existing)
@@ -674,6 +686,21 @@ class IngestionPipeline:
         if existing is not None and existing.manifest is not None:
             return existing.manifest.chunking
         return self._config.default_chunking
+
+    async def ensure_parses(
+        self,
+        request: IngestionRequest,
+        *,
+        progress: ProgressListener = ignore_progress,
+        stop_requested: asyncio.Event | None = None,
+    ) -> None:
+        """Writes the parses that the index of the request reads and that do not exist yet."""
+        await self._parse_variants.ensure(
+            request.knowledge_base_id,
+            await self.resolved_options(request),
+            progress=progress,
+            stop_requested=stop_requested,
+        )
 
     async def resolved_options(self, request: IngestionRequest) -> IndexOptions:
         collection = self._collection_namer.collection_for(

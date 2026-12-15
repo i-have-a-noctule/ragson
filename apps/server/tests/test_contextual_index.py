@@ -84,7 +84,7 @@ async def test_a_rebuild_and_a_sync_of_the_same_documents_make_no_call(tmp_path)
 
 def test_an_index_without_the_mode_keeps_its_fingerprint(tmp_path):
     harness = harness_with_bundle(tmp_path)
-    bundle = harness.pipeline()._loaded_bundle(DEMO_KNOWLEDGE_BASE_ID)
+    bundle = harness.pipeline()._loaded_bundle(DEMO_KNOWLEDGE_BASE_ID, IndexOptions())
     plain = RecursiveChunking()
     digests = [
         source_fingerprint(
