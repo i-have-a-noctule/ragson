@@ -88,11 +88,12 @@ class ConversionLimitation(StrEnum):
 
 LIMITATION_MESSAGES: Mapping[ConversionLimitation, str] = {
     ConversionLimitation.IMAGE_TEXT_EXTRACTION_UNSUPPORTED: (
-        "Images are not processed yet: text extraction from images (OCR) is not supported."
+        "The text layer parser does not read images. Choose a parser with OCR, such as Docling "
+        "or a vision model."
     ),
     ConversionLimitation.SCANNED_PDF_NEEDS_OCR: (
-        "This PDF has no text layer (scanned). Scanned PDFs are not processed yet: "
-        "OCR is not supported."
+        "This PDF has no text layer (scanned). Choose a parser with OCR, such as Docling or a "
+        "vision model."
     ),
     ConversionLimitation.NO_TEXT_FOUND: "The parser found no text in this file.",
     ConversionLimitation.IMAGE_TYPE_UNSUPPORTED: (

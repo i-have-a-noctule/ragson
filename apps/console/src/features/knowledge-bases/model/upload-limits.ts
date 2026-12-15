@@ -1,4 +1,5 @@
 import type { ProviderSelection } from "@/features/providers";
+import type { IndexOptions } from "./index-options";
 import type { BundleComposerName } from "./knowledge-base-draft-types";
 
 const MEBIBYTE = 1024 * 1024;
@@ -105,6 +106,7 @@ export function uploadFormData(
 	files: readonly File[],
 	composer: BundleComposerName | null = null,
 	languageModel: ProviderSelection | null = null,
+	parser: Pick<IndexOptions, "parser" | "parser_model"> = {},
 ): FormData {
 	const form = new FormData();
 	if (title) form.append("title", title);
@@ -114,6 +116,8 @@ export function uploadFormData(
 		form.append("llm_connection_id", languageModel.connection_id);
 		form.append("llm_model", languageModel.model);
 	}
+	if (parser.parser) form.append("parser", parser.parser);
+	if (parser.parser_model) form.append("parser_model", parser.parser_model);
 	for (const file of files) form.append("files", file);
 	return form;
 }

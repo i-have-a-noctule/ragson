@@ -3,6 +3,7 @@ import { formatInt } from "@/shared/lib/format";
 import { bundleSelectionLabel } from "./bundle-selection";
 import { describeChunking } from "./chunkers";
 import { draftStepOf } from "./draft-steps";
+import type { IndexOptions } from "./index-options";
 import type {
 	BundleComposerName,
 	KnowledgeBaseDraft,
@@ -28,6 +29,8 @@ export interface CreationSetup {
 	composer: OfferedComposer | null;
 	/** The agent model. Left undefined, the agent starts with the default LLM of the user. */
 	languageModel?: ProviderSelection | null;
+	/** Who reads the files; no parser uses the text parser of each format. */
+	parser: Pick<IndexOptions, "parser" | "parser_model">;
 }
 
 export const EMPTY_SETUP: CreationSetup = {
@@ -36,6 +39,7 @@ export const EMPTY_SETUP: CreationSetup = {
 	documents: [],
 	bundle: [],
 	composer: null,
+	parser: { parser: null, parser_model: null },
 };
 
 export const CREATION_STEP_ORDER: readonly CreationStepId[] = [

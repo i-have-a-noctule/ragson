@@ -10,6 +10,10 @@ import { Loader } from "@/shared/ui/Loader";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { StepList } from "@/shared/ui/StepList";
 import {
+	useIndexOptionCatalog,
+	useUploadPageCounts,
+} from "../api/index-option-queries";
+import {
 	useStartDraft,
 	useStartImport,
 } from "../api/knowledge-base-draft-mutations";
@@ -26,14 +30,20 @@ import {
 	type SetupStep,
 	stepSummaries,
 } from "../model/creation-steps";
+import { describeParserWork, parserReadiness } from "../model/document-parser";
 import { groupByRoute } from "../model/file-routes";
+import type { DocumentParserInfo, IndexOptions } from "../model/index-options";
 import { displayNameOf } from "../model/knowledge-base-details";
 import {
 	knowledgeBaseIdFromName,
 	knowledgeBaseNamingFor,
 } from "../model/knowledge-base-slug";
 import type { ChunkingConfig } from "../model/knowledge-base-types";
-import { organiseReadiness, sourceReadiness } from "../model/step-readiness";
+import {
+	firstUnready,
+	organiseReadiness,
+	sourceReadiness,
+} from "../model/step-readiness";
 import { ChunkingStep } from "./ChunkingStep";
 
 import { DraftReview } from "./DraftReview";
@@ -125,7 +135,7 @@ export function KnowledgeBaseCreatePage({
 	const routeGroups = routes
 		? groupByRoute(documentNames, (fileName) => fileName, routes)
 		: [];
-	const sourceStepReadiness = sourceReadiness({
+	const fileReadiness = sourceReadiness({
 		setup,
 		isAddingToExisting: addingTo !== null,
 		idProblem,
@@ -136,10 +146,34 @@ export function KnowledgeBaseCreatePage({
 		setup.languageModel === undefined
 			? defaultLanguageModel
 			: setup.languageModel;
-	const organiseStepReadiness = organiseReadiness(
-		setup.composer,
-		languageModel,
+	const optionCatalog = useIndexOptionCatalog();
+	const pageCounts = useUploadPageCounts(setup.documents, optionCatalog.data);
+	const readerOf = (
+		choice: Pick<IndexOptions, "parser">,
+	): DocumentParserInfo | undefined =>
+		optionCatalog.data?.parsers.find(({ parser }) => parser === choice.parser);
+	const readinessOf = (choice: Pick<IndexOptions, "parser">) =>
+		parserReadiness(
+			choice,
+			readerOf(choice),
+			choice.parser ? pageCounts[choice.parser] : undefined,
+		);
+	const organiseStepReadiness = firstUnready(
+		organiseReadiness(setup.composer, languageModel),
+		readinessOf(setup.parser),
 	);
+
+	const addedParser = addingTo
+		? readerOf({ parser: addingTo.parser })
+		: undefined;
+	const sourceStepReadiness =
+		addedParser && setup.documents.length > 0
+			? firstUnready(fileReadiness, readinessOf(addedParser))
+			: fileReadiness;
+	const addedParserWork =
+		addedParser && setup.documents.length > 0
+			? `Read by ${addedParser.label}, the parser of this knowledge base: ${describeParserWork(addedParser, pageCounts[addedParser.parser])}.`
+			: null;
 
 	const showDraft = (draftKnowledgeBaseId: string) =>
 		navigate({
@@ -156,6 +190,8 @@ export function KnowledgeBaseCreatePage({
 				files: setup.documents,
 				composer,
 				languageModel: composer === "agentic" ? languageModel : null,
+				// The server reads added documents with the parser of the knowledge base.
+				parser: addingTo ? {} : setup.parser,
 			});
 			await showDraft(started.knowledge_base_id);
 		} catch (error) {
@@ -243,6 +279,7 @@ export function KnowledgeBaseCreatePage({
 								idProblem={idProblem}
 								renaming={renaming}
 								readiness={sourceStepReadiness}
+								parserWork={addedParserWork}
 								routes={routes}
 								isBusy={isUploading}
 								failureMessage={failureMessage}
@@ -253,6 +290,10 @@ export function KnowledgeBaseCreatePage({
 					{current === "organise" && (
 						<OrganiseStep
 							composer={setup.composer}
+							parsers={optionCatalog.data?.parsers ?? []}
+							parser={setup.parser}
+							pageCounts={pageCounts}
+							onParserChange={(parser) => setSetup({ ...setup, parser })}
 							languageModel={languageModel}
 							routeGroups={
 								routeGroups.length > 0
