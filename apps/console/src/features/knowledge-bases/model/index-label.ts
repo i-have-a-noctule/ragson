@@ -4,11 +4,13 @@ import {
 	DEFAULT_INDEX_ID,
 	indexIdFor,
 } from "./chunkers";
+import { type IndexOptions, splitIndexOptions } from "./index-options";
 import type { ChunkerName, ChunkingConfig } from "./knowledge-base-types";
 
 /**
- * A short name for an index id: the chunker, its first parameter and its context mode, for example
- * "Semantic p95 · Contextual". Every other part of the id is counted, not shown.
+ * A short name for an index id: the chunker, its first parameter, its context mode and the options
+ * that are not at their default, for example "Semantic p95 · Contextual · Docling · 512 · int8".
+ * Every other part of the id is counted, not shown.
  */
 export interface IndexLabel {
 	text: string;
@@ -43,18 +45,24 @@ function withoutSuffix(text: string, suffix: string): string | null {
 export const indexLabelSource = (
 	indexId: string,
 	chunking?: ChunkingConfig | null,
+	options?: IndexOptions,
 ): string =>
-	indexId === DEFAULT_INDEX_ID && chunking ? indexIdFor(chunking) : indexId;
+	indexId === DEFAULT_INDEX_ID && chunking
+		? indexIdFor(chunking, options)
+		: indexId;
 
 export function indexLabelOf(
 	indexId: string,
 	chunking?: ChunkingConfig | null,
+	options?: IndexOptions,
 ): IndexLabel {
-	const source = indexLabelSource(indexId, chunking);
+	const source = indexLabelSource(indexId, chunking, options);
 	if (source !== indexId) return indexLabelOf(source);
 	if (indexId === DEFAULT_INDEX_ID)
 		return { text: DEFAULT_INDEX_LABEL, hiddenParts: 0 };
-	let rest = indexId;
+	// The options end the id, so they come off first.
+	const { chunkingId, optionLabels } = splitIndexOptions(indexId);
+	let rest = chunkingId;
 	let flags = 0;
 	const breadcrumbLess = withoutSuffix(rest, FLAG_SUFFIXES[0]);
 	if (breadcrumbLess !== null) {
@@ -84,6 +92,7 @@ export function indexLabelOf(
 	const text = [
 		[chunkerInfo(match.chunker).label, firstValue].filter(Boolean).join(" "),
 		context,
+		...optionLabels,
 	]
 		.filter(Boolean)
 		.join(" · ");
@@ -94,7 +103,8 @@ export function indexLabelOf(
 export function indexLabelText(
 	indexId: string,
 	chunking?: ChunkingConfig | null,
+	options?: IndexOptions,
 ): string {
-	const { text, hiddenParts } = indexLabelOf(indexId, chunking);
+	const { text, hiddenParts } = indexLabelOf(indexId, chunking, options);
 	return hiddenParts > 0 ? `${text} +${hiddenParts}` : text;
 }

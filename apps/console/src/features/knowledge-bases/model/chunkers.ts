@@ -1,4 +1,9 @@
 import { formatInt } from "@/shared/lib/format";
+import {
+	DEFAULT_INDEX_OPTIONS,
+	type IndexOptions,
+	optionsSuffix,
+} from "./index-options";
 import type {
 	ChunkContextMode,
 	ChunkerName,
@@ -152,7 +157,10 @@ function chunkerIndexIdFor(config: ChunkingConfig): string {
 	}
 }
 
-export function indexIdFor(config: ChunkingConfig): string {
+export function indexIdFor(
+	config: ChunkingConfig,
+	options: IndexOptions = DEFAULT_INDEX_OPTIONS,
+): string {
 	const rowsSuffix =
 		config.tabular_strategy === "rows_as_text" ? ROWS_AS_TEXT_INDEX_SUFFIX : "";
 	const breadcrumbSuffix = config.include_breadcrumb
@@ -160,7 +168,7 @@ export function indexIdFor(config: ChunkingConfig): string {
 		: "";
 	const contextSuffix =
 		config.chunk_context === "none" ? "" : `-${config.chunk_context}`;
-	return `${chunkerIndexIdFor(config)}${rowsSuffix}${contextSuffix}${breadcrumbSuffix}`;
+	return `${chunkerIndexIdFor(config)}${rowsSuffix}${contextSuffix}${breadcrumbSuffix}${optionsSuffix(options)}`;
 }
 
 export function describeIndex(index: IndexInfo): string {

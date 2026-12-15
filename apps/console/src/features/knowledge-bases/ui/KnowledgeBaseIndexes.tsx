@@ -23,6 +23,10 @@ import {
 	indexRowKey,
 	isCurrentDefault,
 } from "../model/index-catalog";
+import {
+	describeFootprint,
+	VECTOR_FORMAT_LABELS,
+} from "../model/index-options";
 import type { IndexInfo } from "../model/knowledge-base-types";
 import { IndexBuildProgress } from "./IndexBuildProgress";
 import { IndexName } from "./IndexName";
@@ -135,7 +139,11 @@ export function KnowledgeBaseIndexes({
 			cell: (index) => (
 				<>
 					<span className="data-table-name">
-						<IndexName indexId={index.index_id} chunking={index.chunking} />
+						<IndexName
+							indexId={index.index_id}
+							chunking={index.chunking}
+							options={index.options}
+						/>
 						{isCurrentDefault(index) && (
 							<span className="index-chip">default</span>
 						)}
@@ -159,6 +167,12 @@ export function KnowledgeBaseIndexes({
 							"Server default"
 						)}
 					</code>
+					{index.embedding_dimensions && (
+						<span className="data-table-meta mc-mono">
+							{formatInt(index.embedding_dimensions)} ×{" "}
+							{VECTOR_FORMAT_LABELS[index.options.quantization]}
+						</span>
+					)}
 					{index.uses_current_embedding_model && (
 						<span className="index-chip">current model</span>
 					)}
@@ -171,10 +185,20 @@ export function KnowledgeBaseIndexes({
 			icon: ServerIcon,
 			sortValue: (index) => index.vector_store_name,
 			cell: (index) => (
-				<span className="logo-option">
-					<BrandLogo logo={STORAGE_LOGOS[index.vector_store_type]} />
-					{index.vector_store_name}
-				</span>
+				<>
+					<span className="logo-option">
+						<BrandLogo logo={STORAGE_LOGOS[index.vector_store_type]} />
+						{index.vector_store_name}
+					</span>
+					{index.vector_footprint && (
+						<p
+							className="data-table-meta"
+							title="An estimate of the vectors alone: the memory a search reads, and the disk of the vectors."
+						>
+							{describeFootprint(index.vector_footprint)}
+						</p>
+					)}
+				</>
 			),
 		},
 		{

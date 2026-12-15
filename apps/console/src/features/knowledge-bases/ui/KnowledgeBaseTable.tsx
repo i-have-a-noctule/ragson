@@ -167,7 +167,12 @@ function ProgressNote({ staged }: { staged: StagedKnowledgeBase }) {
 		return (
 			<span className="data-table-progress">
 				<span className="data-table-meta">
-					Building index {indexLabelText(building.index_id, building.chunking)}
+					Building index{" "}
+					{indexLabelText(
+						building.index_id,
+						building.chunking,
+						building.options,
+					)}
 				</span>
 				<IndexBuildProgress progress={building.progress} />
 			</span>
@@ -265,6 +270,7 @@ function DefaultIndexPicker({
 					<IndexName
 						indexId={defaultIndex.index_id}
 						chunking={defaultIndex.chunking}
+						options={defaultIndex.options}
 						className="role-picker-model"
 					/>
 					<span className="mc-sub">{defaultIndex.vector_store_name}</span>

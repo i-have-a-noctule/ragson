@@ -6,6 +6,7 @@ import type { IngestionReport } from "./knowledge-base-types";
 const report: IngestionReport = {
 	knowledge_base_id: "team_handbook",
 	index_id: "default",
+	options: { quantization: "none" },
 	concepts: 1204,
 	chunks_total: 5310,
 	chunks_upserted: 5310,

@@ -90,7 +90,7 @@ export function KnowledgeBaseIndexesTab({
 			setNotice({
 				message:
 					deleted.length === 1
-						? `Deleted index ${indexLabelText(deleted[0].index_id, deleted[0].chunking)}.`
+						? `Deleted index ${indexLabelText(deleted[0].index_id, deleted[0].chunking, deleted[0].options)}.`
 						: `Deleted ${formatInt(deleted.length)} indexes.`,
 				isError: false,
 			});
@@ -106,7 +106,7 @@ export function KnowledgeBaseIndexesTab({
 		try {
 			await onMakeDefaultIndex(index);
 			setNotice({
-				message: `${indexLabelText(index.index_id, index.chunking)} is now the default index. The previous default is kept as its own index.`,
+				message: `${indexLabelText(index.index_id, index.chunking, index.options)} is now the default index. The previous default is kept as its own index.`,
 				isError: false,
 			});
 		} catch (error) {

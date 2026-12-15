@@ -610,6 +610,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/knowledge-bases/file-pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Count File Pages
+         * @description The pages of files before an upload, so a paid parser shows its size first.
+         */
+        post: operations["count_file_pages_knowledge_bases_file_pages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/knowledge-bases/index-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Index Options */
+        get: operations["get_index_options_knowledge_bases_index_options_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/knowledge-bases/organisers": {
         parameters: {
             query?: never;
@@ -880,6 +917,23 @@ export interface paths {
         put?: never;
         /** Ingest Knowledge Base */
         post: operations["ingest_knowledge_base_knowledge_bases__knowledge_base_id__ingest_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/knowledge-bases/{knowledge_base_id}/parse-size": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Parse Size */
+        get: operations["get_parse_size_knowledge_bases__knowledge_base_id__parse_size_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1573,6 +1627,12 @@ export interface components {
              */
             read_document_tool: boolean;
             /**
+             * Rescore quantized vectors
+             * @description Reads more candidates with the int8 or binary vectors, then orders them with the full vectors. It changes nothing on a float32 index. Off is faster and shows what the smaller vectors lose.
+             * @default true
+             */
+            rescore_quantized: boolean;
+            /**
              * Candidates per search
              * @description How deep the vector and BM25 lists of the search tool go before fusion. Deeper lists give fusion more overlap to reward; it must be at least the results per search.
              * @default 20
@@ -1865,6 +1925,11 @@ export interface components {
              */
             status: "installing" | "failed";
         };
+        /** Body_count_file_pages_knowledge_bases_file_pages_post */
+        Body_count_file_pages_knowledge_bases_file_pages_post: {
+            /** Files */
+            files: string[];
+        };
         /** Body_create_knowledge_base_draft_knowledge_bases__knowledge_base_id__draft_post */
         Body_create_knowledge_base_draft_knowledge_bases__knowledge_base_id__draft_post: {
             composer?: components["schemas"]["BundleComposerName"] | null;
@@ -1874,6 +1939,9 @@ export interface components {
             llm_connection_id?: string | null;
             /** Llm Model */
             llm_model?: string | null;
+            parser?: components["schemas"]["DocumentParserName"] | null;
+            /** Parser Model */
+            parser_model?: string | null;
             /** Title */
             title?: string | null;
         };
@@ -2057,6 +2125,12 @@ export interface components {
              */
             documents_per_page: number;
             embedding?: components["schemas"]["ProviderSelection"] | null;
+            /**
+             * @default {
+             *       "quantization": "none"
+             *     }
+             */
+            options: components["schemas"]["IndexOptions"];
             /**
              * Page
              * @default 1
@@ -2309,6 +2383,7 @@ export interface components {
              *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
              *         "read_document_tool": true,
+             *         "rescore_quantized": true,
              *         "retriever_candidate_count": 20,
              *         "search_result_count": 5,
              *         "semantic_fusion_weight": 1
@@ -2330,6 +2405,7 @@ export interface components {
              *         "passage_diversity": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
+             *         "rescore_quantized": true,
              *         "semantic_fusion_weight": 1,
              *         "top_k": 5
              *       },
@@ -2347,6 +2423,7 @@ export interface components {
              *         "passage_diversity": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
+             *         "rescore_quantized": true,
              *         "retriever_candidate_count": 20,
              *         "semantic_fusion_weight": 1,
              *         "top_k": 5
@@ -2367,6 +2444,7 @@ export interface components {
              *         "rank_fusion_smoothing_constant": 60,
              *         "rerank_candidate_count": 20,
              *         "reranker": "model",
+             *         "rescore_quantized": true,
              *         "semantic_fusion_weight": 1,
              *         "top_k": 5
              *       },
@@ -2380,6 +2458,7 @@ export interface components {
              *         "minimum_passage_score": 0,
              *         "neighbor_score_decay": 0.5,
              *         "passage_diversity": 0,
+             *         "rescore_quantized": true,
              *         "seed_chunk_count": 4,
              *         "top_k": 5
              *       },
@@ -2391,6 +2470,7 @@ export interface components {
              *         "max_searches": 3,
              *         "minimum_passage_score": 0,
              *         "passage_diversity": 0,
+             *         "rescore_quantized": true,
              *         "top_k": 5
              *       }
              *     }
@@ -2417,7 +2497,7 @@ export interface components {
          * ConversionLimitation
          * @enum {string}
          */
-        ConversionLimitation: "image_text_extraction_unsupported" | "scanned_pdf_needs_ocr";
+        ConversionLimitation: "image_text_extraction_unsupported" | "scanned_pdf_needs_ocr" | "no_text_found" | "image_type_unsupported";
         /**
          * ConversionStatus
          * @enum {string}
@@ -2582,9 +2662,35 @@ export interface components {
             chunks: number | null;
             /** Concept Path */
             concept_path: string;
+            /**
+             * Reads Knowledge Base Parse
+             * @default false
+             */
+            reads_knowledge_base_parse: boolean;
             /** Title */
             title: string;
         };
+        /** DocumentParserInfo */
+        DocumentParserInfo: {
+            /** Description */
+            description: string;
+            /** Formats */
+            formats: components["schemas"]["DocumentFormat"][];
+            /** Is Paid */
+            is_paid: boolean;
+            /** Label */
+            label: string;
+            /** Models */
+            models: string[];
+            parser: components["schemas"]["DocumentParserName"];
+            /** Unavailable Reason */
+            unavailable_reason: string | null;
+        };
+        /**
+         * DocumentParserName
+         * @enum {string}
+         */
+        DocumentParserName: "text_layer" | "docling" | "vision" | "mistral_ocr" | "llamaparse" | "azure_document_intelligence";
         /** DominatedPoint */
         DominatedPoint: {
             /** By Contender Id */
@@ -2704,6 +2810,17 @@ export interface components {
             tie_break: components["schemas"]["TieBreak"];
             /** Win Rate */
             win_rate: number | null;
+        };
+        /** EmbeddingDimensionChoices */
+        EmbeddingDimensionChoices: {
+            /** Documentation Url */
+            documentation_url: string;
+            /** Full Size */
+            full_size: number;
+            /** Models */
+            models: string[];
+            /** Sizes */
+            sizes: number[];
         };
         /** EnrichmentStep */
         EnrichmentStep: {
@@ -3029,6 +3146,12 @@ export interface components {
              */
             rank_fusion_smoothing_constant: number;
             /**
+             * Rescore quantized vectors
+             * @description Reads more candidates with the int8 or binary vectors, then orders them with the full vectors. It changes nothing on a float32 index. Off is faster and shows what the smaller vectors lose.
+             * @default true
+             */
+            rescore_quantized: boolean;
+            /**
              * Semantic weight
              * @description How much the vector (meaning) ranking counts in the fusion, against the lexical weight. 0 ignores it.
              * @default 1
@@ -3068,6 +3191,7 @@ export interface components {
              *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
              *         "read_document_tool": true,
+             *         "rescore_quantized": true,
              *         "retriever_candidate_count": 20,
              *         "search_result_count": 5,
              *         "semantic_fusion_weight": 1
@@ -3089,6 +3213,7 @@ export interface components {
              *         "passage_diversity": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
+             *         "rescore_quantized": true,
              *         "semantic_fusion_weight": 1,
              *         "top_k": 5
              *       },
@@ -3106,6 +3231,7 @@ export interface components {
              *         "passage_diversity": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
+             *         "rescore_quantized": true,
              *         "retriever_candidate_count": 20,
              *         "semantic_fusion_weight": 1,
              *         "top_k": 5
@@ -3126,6 +3252,7 @@ export interface components {
              *         "rank_fusion_smoothing_constant": 60,
              *         "rerank_candidate_count": 20,
              *         "reranker": "model",
+             *         "rescore_quantized": true,
              *         "semantic_fusion_weight": 1,
              *         "top_k": 5
              *       },
@@ -3139,6 +3266,7 @@ export interface components {
              *         "minimum_passage_score": 0,
              *         "neighbor_score_decay": 0.5,
              *         "passage_diversity": 0,
+             *         "rescore_quantized": true,
              *         "seed_chunk_count": 4,
              *         "top_k": 5
              *       },
@@ -3150,6 +3278,7 @@ export interface components {
              *         "max_searches": 3,
              *         "minimum_passage_score": 0,
              *         "passage_diversity": 0,
+             *         "rescore_quantized": true,
              *         "top_k": 5
              *       }
              *     }
@@ -3386,6 +3515,14 @@ export interface components {
             /** Tabular Strategies */
             tabular_strategies: components["schemas"]["TabularStrategy"][];
         };
+        /** FilePages */
+        FilePages: {
+            /** File Name */
+            file_name: string;
+            format: components["schemas"]["DocumentFormat"];
+            /** Pages */
+            pages: number | null;
+        };
         /** FileRoute */
         FileRoute: {
             /** Extensions */
@@ -3600,6 +3737,12 @@ export interface components {
              */
             rank_fusion_smoothing_constant: number;
             /**
+             * Rescore quantized vectors
+             * @description Reads more candidates with the int8 or binary vectors, then orders them with the full vectors. It changes nothing on a float32 index. Off is faster and shows what the smaller vectors lose.
+             * @default true
+             */
+            rescore_quantized: boolean;
+            /**
              * Candidates per search
              * @description How deep the vector and BM25 lists go before fusion. Deeper lists give fusion more overlap to reward; it must be at least the passages per answer.
              * @default 20
@@ -3711,6 +3854,12 @@ export interface components {
              */
             reranker: components["schemas"]["RerankerKind"];
             /**
+             * Rescore quantized vectors
+             * @description Reads more candidates with the int8 or binary vectors, then orders them with the full vectors. It changes nothing on a float32 index. Off is faster and shows what the smaller vectors lose.
+             * @default true
+             */
+            rescore_quantized: boolean;
+            /**
              * Semantic weight
              * @description How much the vector (meaning) ranking counts in the fusion, against the lexical weight. 0 ignores it.
              * @default 1
@@ -3743,6 +3892,12 @@ export interface components {
             chunking: components["schemas"]["WholeDocumentChunking"] | components["schemas"]["FixedSizeChunking"] | components["schemas"]["RecursiveChunking"] | components["schemas"]["SentenceChunking"] | components["schemas"]["MarkdownHeadingsChunking"] | components["schemas"]["SemanticChunking"] | components["schemas"]["ParentChildChunking"] | components["schemas"]["SentenceWindowChunking"];
             embedding?: components["schemas"]["ProviderSelection"] | null;
             /**
+             * @default {
+             *       "quantization": "none"
+             *     }
+             */
+            options: components["schemas"]["IndexOptions"];
+            /**
              * Replace Default
              * @default false
              */
@@ -3772,6 +3927,8 @@ export interface components {
              * @default 0
              */
             chunks: number;
+            /** Embedding Dimensions */
+            embedding_dimensions?: number | null;
             /** Embedding Model */
             embedding_model?: string | null;
             /** Embedding Provider Type */
@@ -3788,6 +3945,12 @@ export interface components {
             knowledge_base_id: string;
             /** Last Ingested At */
             last_ingested_at?: string | null;
+            /**
+             * @default {
+             *       "quantization": "none"
+             *     }
+             */
+            options: components["schemas"]["IndexOptions"];
             progress?: components["schemas"]["ProgressUpdate"] | null;
             status: components["schemas"]["IndexStatus"];
             /**
@@ -3795,11 +3958,34 @@ export interface components {
              * @default false
              */
             uses_current_embedding_model: boolean;
+            vector_footprint?: components["schemas"]["VectorFootprint"] | null;
             /** Vector Store Connection Id */
             vector_store_connection_id: string;
             /** Vector Store Name */
             vector_store_name: string;
             vector_store_type: components["schemas"]["InfrastructureType"];
+        };
+        /** IndexOptionCatalog */
+        IndexOptionCatalog: {
+            /** Embedding Dimensions */
+            embedding_dimensions: components["schemas"]["EmbeddingDimensionChoices"][];
+            /** Parsers */
+            parsers: components["schemas"]["DocumentParserInfo"][];
+            /** Vector Formats */
+            vector_formats: components["schemas"]["StoreVectorFormats"][];
+        };
+        /**
+         * IndexOptions
+         * @description The choices of an index beside its chunking; each default keeps the original behavior.
+         */
+        IndexOptions: {
+            /** Embedding Dimensions */
+            embedding_dimensions?: number | null;
+            parser?: components["schemas"]["DocumentParserName"] | null;
+            /** Parser Model */
+            parser_model?: string | null;
+            /** @default none */
+            quantization: components["schemas"]["VectorQuantization"];
         };
         /** IndexReference */
         IndexReference: {
@@ -3935,6 +4121,12 @@ export interface components {
             /** Knowledge Base Id */
             knowledge_base_id: string;
             /**
+             * @default {
+             *       "quantization": "none"
+             *     }
+             */
+            options: components["schemas"]["IndexOptions"];
+            /**
              * Rebuilt
              * @default false
              */
@@ -4068,6 +4260,9 @@ export interface components {
              */
             log: components["schemas"]["ComposedLogEntry"][];
             mode: components["schemas"]["DraftMode"];
+            parser?: components["schemas"]["DocumentParserName"] | null;
+            /** Parser Model */
+            parser_model?: string | null;
             progress?: components["schemas"]["ProgressUpdate"] | null;
             /**
              * Started At
@@ -4122,6 +4317,9 @@ export interface components {
             /** Name */
             name: string | null;
             origin: components["schemas"]["KnowledgeBaseOrigin"];
+            parser?: components["schemas"]["DocumentParserName"] | null;
+            /** Parser Model */
+            parser_model?: string | null;
             /**
              * Source Files
              * @default []
@@ -4169,6 +4367,9 @@ export interface components {
             /** Name */
             name: string | null;
             origin: components["schemas"]["KnowledgeBaseOrigin"];
+            parser?: components["schemas"]["DocumentParserName"] | null;
+            /** Parser Model */
+            parser_model?: string | null;
             /**
              * Source Files
              * @default []
@@ -4233,6 +4434,12 @@ export interface components {
              * @default 0
              */
             passage_diversity: number;
+            /**
+             * Rescore quantized vectors
+             * @description Reads more candidates with the int8 or binary vectors, then orders them with the full vectors. It changes nothing on a float32 index. Off is faster and shows what the smaller vectors lose.
+             * @default true
+             */
+            rescore_quantized: boolean;
             /**
              * Seed passages per knowledge base
              * @description Vector hits whose concepts start the graph walk. They rank first, and one of the passages per answer always goes to the best neighbor, so keep this below the passages per answer to leave room for the walk.
@@ -4632,6 +4839,20 @@ export interface components {
             /** Text */
             text: string;
         };
+        /**
+         * ParseSize
+         * @description What a parser still has to read. A Word or HTML file counts as a file with no pages.
+         */
+        ParseSize: {
+            /** Cached Pages */
+            cached_pages: number;
+            /** Files */
+            files: number;
+            /** Is Paid */
+            is_paid: boolean;
+            /** Pages */
+            pages: number;
+        };
         /** PasswordChangeBody */
         PasswordChangeBody: {
             /**
@@ -4736,7 +4957,7 @@ export interface components {
          * PromptName
          * @enum {string}
          */
-        PromptName: "rerank.llm_listwise" | "rerank.evidence_judge" | "answer.generate" | "answer.cite_first" | "answer.forced" | "answer.search_tool" | "agent.navigate" | "agent.navigate_without_graph" | "enrich.rewrite" | "enrich.decompose" | "enrich.expand" | "enrich.hypothetical_answer" | "authoring.folder_plan" | "authoring.file_catalogue" | "ingest.chunk_context" | "testset.test_plan" | "testset.case_writing";
+        PromptName: "rerank.llm_listwise" | "rerank.evidence_judge" | "answer.generate" | "answer.cite_first" | "answer.forced" | "answer.search_tool" | "agent.navigate" | "agent.navigate_without_graph" | "enrich.rewrite" | "enrich.decompose" | "enrich.expand" | "enrich.hypothetical_answer" | "authoring.folder_plan" | "authoring.file_catalogue" | "ingest.chunk_context" | "conversion.page_transcription" | "testset.test_plan" | "testset.case_writing";
         /** PromptWrite */
         PromptWrite: {
             /**
@@ -4753,7 +4974,7 @@ export interface components {
          * ProviderCapability
          * @enum {string}
          */
-        ProviderCapability: "llm" | "embedding" | "decision" | "rerank";
+        ProviderCapability: "llm" | "embedding" | "decision" | "rerank" | "document_parser";
         /** ProviderConnectionView */
         ProviderConnectionView: {
             /** Capabilities */
@@ -4831,7 +5052,7 @@ export interface components {
          * ProviderRole
          * @enum {string}
          */
-        ProviderRole: "llm" | "judge_llm" | "enrichment_llm" | "chunk_context_llm" | "embedding" | "decision" | "rerank";
+        ProviderRole: "llm" | "judge_llm" | "enrichment_llm" | "chunk_context_llm" | "vision_llm" | "embedding" | "decision" | "rerank";
         /** ProviderSelection */
         ProviderSelection: {
             /** Connection Id */
@@ -4852,7 +5073,7 @@ export interface components {
          * ProviderType
          * @enum {string}
          */
-        ProviderType: "openrouter" | "vercel_ai_gateway" | "openai" | "anthropic" | "gemini" | "xai" | "cerebras" | "groq" | "mistral" | "deepseek" | "zai" | "together_ai" | "fireworks_ai" | "cohere" | "jina_ai" | "voyage" | "typesafe" | "azure_openai" | "azure_ai" | "bedrock" | "vertex_ai" | "ollama" | "openai_compatible" | "anthropic_compatible" | "local";
+        ProviderType: "openrouter" | "vercel_ai_gateway" | "openai" | "anthropic" | "gemini" | "xai" | "cerebras" | "groq" | "mistral" | "deepseek" | "zai" | "together_ai" | "fireworks_ai" | "cohere" | "jina_ai" | "voyage" | "typesafe" | "azure_openai" | "azure_ai" | "bedrock" | "vertex_ai" | "ollama" | "openai_compatible" | "anthropic_compatible" | "local" | "docling" | "llamaparse" | "azure_document_intelligence";
         /** ProviderTypeView */
         ProviderTypeView: {
             /** Capabilities */
@@ -5034,6 +5255,11 @@ export interface components {
          * @enum {string}
          */
         RerankerKind: "model" | "decision";
+        /**
+         * RescoreControl
+         * @enum {string}
+         */
+        RescoreControl: "selectable" | "always";
         /**
          * RescoreRequest
          * @description None keeps what the experiment stored; a value, even an empty list, replaces it.
@@ -5423,6 +5649,12 @@ export interface components {
              */
             passage_diversity: number;
             /**
+             * Rescore quantized vectors
+             * @description Reads more candidates with the int8 or binary vectors, then orders them with the full vectors. It changes nothing on a float32 index. Off is faster and shows what the smaller vectors lose.
+             * @default true
+             */
+            rescore_quantized: boolean;
+            /**
              * Passages per answer
              * @description How many passages reach the answer prompt. Past roughly 10, extra passages cost tokens and bury the useful ones in the middle of the prompt.
              * @default 5
@@ -5453,6 +5685,12 @@ export interface components {
             kind: components["schemas"]["InfrastructureKind"];
             /** Server Version */
             server_version?: string | null;
+            store_type: components["schemas"]["InfrastructureType"];
+        };
+        /** StoreVectorFormats */
+        StoreVectorFormats: {
+            /** Formats */
+            formats: components["schemas"]["VectorFormatChoice"][];
             store_type: components["schemas"]["InfrastructureType"];
         };
         /** StoredEvaluator */
@@ -5525,6 +5763,7 @@ export interface components {
              *       "rank_fusion": "reciprocal_rank_fusion",
              *       "rank_fusion_smoothing_constant": 60,
              *       "read_document_tool": true,
+             *       "rescore_quantized": true,
              *       "retriever_candidate_count": 20,
              *       "search_result_count": 5,
              *       "semantic_fusion_weight": 1
@@ -5549,6 +5788,7 @@ export interface components {
              *       "passage_diversity": 0,
              *       "rank_fusion": "reciprocal_rank_fusion",
              *       "rank_fusion_smoothing_constant": 60,
+             *       "rescore_quantized": true,
              *       "semantic_fusion_weight": 1,
              *       "top_k": 5
              *     }
@@ -5569,6 +5809,7 @@ export interface components {
              *       "passage_diversity": 0,
              *       "rank_fusion": "reciprocal_rank_fusion",
              *       "rank_fusion_smoothing_constant": 60,
+             *       "rescore_quantized": true,
              *       "retriever_candidate_count": 20,
              *       "semantic_fusion_weight": 1,
              *       "top_k": 5
@@ -5592,6 +5833,7 @@ export interface components {
              *       "rank_fusion_smoothing_constant": 60,
              *       "rerank_candidate_count": 20,
              *       "reranker": "model",
+             *       "rescore_quantized": true,
              *       "semantic_fusion_weight": 1,
              *       "top_k": 5
              *     }
@@ -5608,6 +5850,7 @@ export interface components {
              *       "minimum_passage_score": 0,
              *       "neighbor_score_decay": 0.5,
              *       "passage_diversity": 0,
+             *       "rescore_quantized": true,
              *       "seed_chunk_count": 4,
              *       "top_k": 5
              *     }
@@ -5622,6 +5865,7 @@ export interface components {
              *       "max_searches": 3,
              *       "minimum_passage_score": 0,
              *       "passage_diversity": 0,
+             *       "rescore_quantized": true,
              *       "top_k": 5
              *     }
              */
@@ -5635,6 +5879,12 @@ export interface components {
              * @default 0.3
              */
             enrichment_temperature: number;
+            /**
+             * Rescore quantized vectors
+             * @description Reads more candidates with the int8 or binary vectors, then orders them with the full vectors. It changes nothing on a float32 index. Off is faster and shows what the smaller vectors lose.
+             * @default true
+             */
+            rescore_quantized: boolean;
         };
         /** StrategyRun */
         StrategyRun: {
@@ -6100,6 +6350,28 @@ export interface components {
          * @enum {string}
          */
         ValidationSeverity: "error" | "warning";
+        /**
+         * VectorFootprint
+         * @description An estimate of the vectors alone: no graph links, no text and no overhead of the store.
+         */
+        VectorFootprint: {
+            /** Disk Bytes */
+            disk_bytes: number;
+            /** Search Memory Bytes */
+            search_memory_bytes: number;
+        };
+        /** VectorFormatChoice */
+        VectorFormatChoice: {
+            /** Note */
+            note: string | null;
+            quantization: components["schemas"]["VectorQuantization"];
+            rescore: components["schemas"]["RescoreControl"] | null;
+        };
+        /**
+         * VectorQuantization
+         * @enum {string}
+         */
+        VectorQuantization: "none" | "int8" | "binary";
         /** Verdict */
         Verdict: {
             balance_weights: components["schemas"]["BalanceWeights"];
@@ -7473,6 +7745,59 @@ export interface operations {
             };
         };
     };
+    count_file_pages_knowledge_bases_file_pages_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_count_file_pages_knowledge_bases_file_pages_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilePages"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_index_options_knowledge_bases_index_options_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IndexOptionCatalog"];
+                };
+            };
+        };
+    };
     list_draft_organisers_knowledge_bases_organisers_get: {
         parameters: {
             query?: never;
@@ -8112,6 +8437,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IngestionReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_parse_size_knowledge_bases__knowledge_base_id__parse_size_get: {
+        parameters: {
+            query?: {
+                parser?: components["schemas"]["DocumentParserName"] | null;
+                parser_model?: string | null;
+            };
+            header?: never;
+            path: {
+                knowledge_base_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParseSize"];
                 };
             };
             /** @description Validation Error */

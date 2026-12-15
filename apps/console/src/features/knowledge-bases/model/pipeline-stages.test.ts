@@ -27,6 +27,7 @@ const index = (overrides: Partial<IndexInfo> = {}): IndexInfo => ({
 	uses_current_embedding_model: true,
 	vector_store_connection_id: "builtin:chroma",
 	vector_store_name: "Chroma",
+	options: { quantization: "none" },
 	vector_store_type: "chroma",
 	in_default_vector_store: true,
 	status: "ready",
@@ -86,6 +87,7 @@ describe("the default index", () => {
 			uses_current_embedding_model: false,
 			vector_store_connection_id: "env:lancedb",
 			vector_store_name: "LanceDB",
+			options: { quantization: "none" },
 			vector_store_type: "lancedb",
 			in_default_vector_store: false,
 		});

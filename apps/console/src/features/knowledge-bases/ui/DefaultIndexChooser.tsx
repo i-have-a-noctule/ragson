@@ -82,6 +82,7 @@ export function DefaultIndexChooser({
 								<IndexName
 									indexId={index.index_id}
 									chunking={index.chunking}
+									options={index.options}
 									className="mc-name"
 								/>
 								<span className="mc-sub">{formatInt(index.chunks)} chunks</span>
@@ -91,6 +92,8 @@ export function DefaultIndexChooser({
 								embeddingProviderType={index.embedding_provider_type}
 								vectorStoreName={index.vector_store_name}
 								vectorStoreType={index.vector_store_type}
+								embeddingDimensions={index.embedding_dimensions}
+								quantization={index.options.quantization}
 								extra={describeIndex(index)}
 							/>
 						</div>

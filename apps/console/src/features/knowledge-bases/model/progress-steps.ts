@@ -8,6 +8,7 @@ import {
 // Step names are a wire contract with the server (ragson_sdk/authoring/schemas.py,
 // ragson_sdk/ingestion/schemas.py and knowledge_base_drafts/schemas.py).
 export const PROGRESS_STEP_LABELS = {
+	parsing: "Reading documents",
 	converting: "Converting documents",
 	clustering: "Grouping topics",
 	planning_folders: "Planning folders",
@@ -27,6 +28,7 @@ export const knowledgeBaseProgressCaption = (
 ) => progressCaption(progress, PROGRESS_STEP_LABELS);
 
 const INDEX_BUILD_STEPS: readonly string[] = [
+	"parsing",
 	"converting",
 	"profiling_tables",
 	"chunking",

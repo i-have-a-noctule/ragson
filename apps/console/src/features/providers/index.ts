@@ -17,7 +17,7 @@ export {
 	providerConnectionSearchSchema,
 	providersSearchSchema,
 } from "./model/provider-inventory";
-export { isProviderType } from "./model/provider-logos";
+export { isProviderType, PROVIDER_LOGOS } from "./model/provider-logos";
 export {
 	CAPABILITY_LABELS,
 	isAwaitingBackgroundTest,
@@ -34,6 +34,7 @@ export type {
 	ProviderProvenance,
 	ProviderSelection,
 	ProviderSelections,
+	ProviderType,
 } from "./model/provider-types";
 export { ConnectionName } from "./ui/ConnectionName";
 export { ConnectionSetupPage } from "./ui/ConnectionSetupPage";

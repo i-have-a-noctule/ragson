@@ -13,13 +13,21 @@ const outline = [
 		title: "Deploy",
 		characters: 900,
 		chunks: 2,
+		reads_knowledge_base_parse: false,
 	},
-	{ concept_path: "faq.md", title: "FAQ", characters: 300, chunks: 1 },
+	{
+		concept_path: "faq.md",
+		title: "FAQ",
+		characters: 300,
+		chunks: 1,
+		reads_knowledge_base_parse: false,
+	},
 	{
 		concept_path: "policies/refunds.md",
 		title: "Refunds",
 		characters: 1200,
 		chunks: null,
+		reads_knowledge_base_parse: false,
 	},
 ];
 
