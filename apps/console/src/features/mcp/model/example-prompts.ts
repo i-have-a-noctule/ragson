@@ -5,6 +5,7 @@ import {
 	GaugeIcon,
 	type IconComponent,
 	LayersIcon,
+	NetworkIcon,
 	ScaleIcon,
 } from "@/shared/ui/icons";
 
@@ -26,6 +27,7 @@ export const TEST_PROMPT = "Give me the main capabilities of the Ragson MCP";
 export const RAGSON_SKILLS: readonly string[] = [
 	"compare-configurations",
 	"build-knowledge-base",
+	"build-entity-graph",
 	"make-testset",
 	"read-experiment-result",
 ];
@@ -50,6 +52,22 @@ export const EXAMPLE_PROMPT_GROUPS: readonly ExamplePromptGroup[] = [
 			{
 				text: "Create a knowledge base from the files in my inbox and build its default index.",
 				tools: ["get_status", "upload_documents", "build_index"],
+			},
+		],
+	},
+	{
+		id: "entity-graph",
+		title: "Build an entity graph",
+		icon: NetworkIcon,
+		prompts: [
+			{
+				text: "Build the entity graph of the default index of my knowledge base, and use subagents.",
+				tools: [
+					"get_knowledge_base",
+					"get_entity_graph_batch",
+					"save_entity_graph_batch",
+					"build_entity_graph",
+				],
 			},
 		],
 	},

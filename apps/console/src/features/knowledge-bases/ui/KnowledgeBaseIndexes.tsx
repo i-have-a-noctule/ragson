@@ -12,6 +12,7 @@ import {
 	CpuIcon,
 	DatabaseIcon,
 	LayoutGridIcon,
+	NetworkIcon,
 	RulerIcon,
 	ServerIcon,
 	TrashIcon,
@@ -28,6 +29,7 @@ import {
 	VECTOR_FORMAT_LABELS,
 } from "../model/index-options";
 import type { IndexInfo } from "../model/knowledge-base-types";
+import { EntityGraphStatusCell } from "./EntityGraphStatus";
 import { IndexBuildProgress } from "./IndexBuildProgress";
 import { IndexName } from "./IndexName";
 
@@ -214,6 +216,13 @@ export function KnowledgeBaseIndexes({
 					)}
 				</span>
 			),
+		},
+		{
+			id: "entity-graph",
+			header: "Entity graph",
+			icon: NetworkIcon,
+			sortValue: (index) => index.entity_graph?.status ?? null,
+			cell: (index) => <EntityGraphStatusCell index={index} />,
 		},
 		{
 			id: "chunks",

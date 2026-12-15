@@ -167,6 +167,15 @@ export const knowledgeBaseStatusQueryOptions = (
 			),
 	});
 
+/** An index build and an entity graph build both change the rows while they run. */
+const indexPollInterval = (indexes: readonly IndexInfo[] | undefined) =>
+	indexes?.some(
+		(index) =>
+			index.status === "building" || index.entity_graph?.status === "building",
+	)
+		? FAST_POLL_INTERVAL_MS
+		: false;
+
 export const indexesQueryOptions = (
 	knowledgeBaseId: string,
 	embedding: ProviderSelection | null,
@@ -182,10 +191,7 @@ export const indexesQueryOptions = (
 					},
 				}),
 			),
-		refetchInterval: (query) =>
-			query.state.data?.some((index) => index.status === "building")
-				? FAST_POLL_INTERVAL_MS
-				: false,
+		refetchInterval: (query) => indexPollInterval(query.state.data),
 	});
 
 /** Every index of a knowledge base, with the embedding model each one was built with. */
@@ -203,10 +209,7 @@ export const indexesOfEveryEmbeddingModelQueryOptions = (
 					},
 				}),
 			),
-		refetchInterval: (query) =>
-			query.state.data?.some((index) => index.status === "building")
-				? FAST_POLL_INTERVAL_MS
-				: false,
+		refetchInterval: (query) => indexPollInterval(query.state.data),
 	});
 
 /** The ready indexes of each knowledge base, over every embedding model; a failed load has no count. */

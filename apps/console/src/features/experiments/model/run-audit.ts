@@ -15,6 +15,7 @@ export const AUDIT_DROP_LABELS: Record<AuditDropReason, string> = {
 
 const KIND_LABELS: Record<AuditStageKind, string> = {
 	query: "Query",
+	facts: "Facts",
 	retrieve: "Search",
 	fuse: "Fuse",
 	graph: "Graph",
@@ -42,6 +43,23 @@ const SEARCH_LABELS: Record<string, string> = {
 };
 
 const ENRICHMENT_PREFIX = "enrich.";
+const FACT_FILTER_STEP = "entity_graph.filter_facts";
+
+// The steps of the entity graph search (ragson_sdk/strategies/run.py).
+const ENTITY_GRAPH_LABELS: Record<string, string> = {
+	"entity_graph.link_facts": "Fact search",
+	[FACT_FILTER_STEP]: "Fact filter",
+	"entity_graph.rank": "Graph rank",
+};
+
+const ENTITY_GRAPH_DESCRIPTIONS: Record<string, string> = {
+	"entity_graph.link_facts":
+		"Searched the facts of the entity graph that are nearest to the question.",
+	[FACT_FILTER_STEP]:
+		"A model read the linked facts and dropped the ones that do not help.",
+	"entity_graph.rank":
+		"Walked the graph from the facts and ranked the passages that the walk reached.",
+};
 const SEARCH_PREFIX = "retrieve.";
 const STEP_SUFFIX_SEPARATOR = ":";
 
@@ -50,6 +68,7 @@ export type StationTone = "retrieval" | "scoring" | "model";
 
 const KIND_TONES: Record<AuditStageKind, StationTone> = {
 	query: "retrieval",
+	facts: "retrieval",
 	retrieve: "retrieval",
 	fuse: "retrieval",
 	graph: "retrieval",
@@ -63,8 +82,14 @@ const KIND_TONES: Record<AuditStageKind, StationTone> = {
 const isEnrichment = (stage: AuditStage) =>
 	stage.kind === "query" && stage.step.startsWith(ENRICHMENT_PREFIX);
 
+const baseStepOf = (stage: AuditStage) =>
+	stage.step.split(STEP_SUFFIX_SEPARATOR)[0];
+
+const isFactFilter = (stage: AuditStage) =>
+	baseStepOf(stage) === FACT_FILTER_STEP;
+
 export const stationTone = (stage: AuditStage): StationTone =>
-	isEnrichment(stage) ? "model" : KIND_TONES[stage.kind];
+	isEnrichment(stage) || isFactFilter(stage) ? "model" : KIND_TONES[stage.kind];
 
 const capitalized = (text: string) =>
 	text.charAt(0).toUpperCase() + text.slice(1).replaceAll("_", " ");
@@ -82,6 +107,11 @@ export function stageLabel(stage: AuditStage): string {
 			? name
 			: `${name} · query ${Number(suffix) + 1}`;
 	}
+	const entityGraphLabel = ENTITY_GRAPH_LABELS[base];
+	if (entityGraphLabel !== undefined)
+		return suffix === undefined
+			? entityGraphLabel
+			: `${entityGraphLabel} · query ${Number(suffix) + 1}`;
 	if (stage.kind === "tool_call")
 		return `${KIND_LABELS.tool_call} · ${stage.step.split(STEP_SUFFIX_SEPARATOR).at(-1)}`;
 	return KIND_LABELS[stage.kind];
@@ -97,6 +127,7 @@ const ENRICHMENT_DESCRIPTIONS: Record<string, string> = {
 
 const KIND_DESCRIPTIONS: Record<AuditStageKind, string> = {
 	query: "Searched the question as written, with no enrichment.",
+	facts: "Read facts of the entity graph.",
 	retrieve:
 		"Searched the index with the queries on the left and ranked what it found.",
 	fuse: "Merged the parallel lists into one ranking. A passage that several lists found ranks higher.",
@@ -116,7 +147,10 @@ export function stageDescription(stage: AuditStage): string {
 		const technique = stage.step.slice(ENRICHMENT_PREFIX.length);
 		return ENRICHMENT_DESCRIPTIONS[technique] ?? KIND_DESCRIPTIONS.query;
 	}
-	return KIND_DESCRIPTIONS[stage.kind];
+	return (
+		ENTITY_GRAPH_DESCRIPTIONS[baseStepOf(stage)] ??
+		KIND_DESCRIPTIONS[stage.kind]
+	);
 }
 
 /** Stations in the order of the run; the stages of one parallel group share one row. */
@@ -177,6 +211,7 @@ export function runClock(stages: readonly AuditStage[]): RunClock {
 export type AmountUnit =
 	| "question"
 	| "queries"
+	| "facts"
 	| "passages"
 	| "prompt"
 	| "citations"
@@ -185,6 +220,7 @@ export type AmountUnit =
 const UNIT_WORDS: Record<AmountUnit, [string, string]> = {
 	question: ["question", "questions"],
 	queries: ["query", "queries"],
+	facts: ["fact", "facts"],
 	passages: ["passage", "passages"],
 	prompt: ["prompt", "prompts"],
 	citations: ["citation", "citations"],
@@ -260,6 +296,15 @@ const passageItem = (
 
 const queryItems = (queries: readonly string[]) =>
 	queries.map((query, position) => textItem(`query:${position}`, query, null));
+
+const factItems = (facts: AuditStage["facts"]) =>
+	facts.map((fact) =>
+		textItem(`fact:${fact.text}`, fact.text, scoreText(fact.score)),
+	);
+
+/** The facts that the step right before this one passed on. */
+const factsBefore = (stages: readonly AuditStage[], index: number) =>
+	(stages[index - 1]?.facts ?? []).filter((fact) => fact.kept);
 
 const RANKING_KINDS: ReadonlySet<AuditStageKind> = new Set([
 	"retrieve",
@@ -471,6 +516,47 @@ export function stageFlow(
 			outputUnit: "queries",
 			...noDrops,
 			threads,
+		};
+	}
+
+	if (stage.kind === "facts") {
+		const output = factItems(stage.facts.filter((fact) => fact.kept));
+		if (!isFactFilter(stage)) {
+			const input = queryItems(latestQueries(stages, index, question));
+			return {
+				input,
+				inputUnit: "queries",
+				output,
+				outputUnit: "facts",
+				...noDrops,
+				threads: input.length === 1 ? fanThreads(output) : foundThreads(output),
+			};
+		}
+		const input = factItems(stage.facts);
+		const dropped = factItems(stage.facts.filter((fact) => !fact.kept));
+		return {
+			input,
+			inputUnit: "facts",
+			output,
+			outputUnit: "facts",
+			dropped,
+			droppedLabel: "Do not help",
+			threads: idThreads(input, output, dropped, () => "same"),
+		};
+	}
+
+	const startingFacts = factsBefore(stages, index);
+	if (stage.kind === "graph" && startingFacts.length > 0) {
+		const { output, dropped } = rankingOutcome(stage);
+		return {
+			input: factItems(startingFacts),
+			inputUnit: "facts",
+			output,
+			outputUnit: "passages",
+			dropped,
+			droppedLabel: "Below the cut",
+			threads:
+				startingFacts.length === 1 ? fanThreads(output) : foundThreads(output),
 		};
 	}
 

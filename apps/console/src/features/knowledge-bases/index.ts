@@ -1,3 +1,4 @@
+export { entityGraphQueryOptions } from "./api/entity-graph-queries";
 export {
 	indexOptionsQueryOptions,
 	useIndexOptionCatalog,
@@ -17,6 +18,11 @@ export {
 	useReadyIndexCounts,
 } from "./api/knowledge-base-queries";
 export { DEFAULT_INDEX_ID, describeIndex } from "./model/chunkers";
+export {
+	type EntityGraphStatus,
+	entityGraphSearchOf,
+	entityGraphSearchSchema,
+} from "./model/entity-graph";
 export {
 	indexDescriptionsFor,
 	selectableIndexes,
@@ -51,6 +57,7 @@ export type {
 	SelectableIndex,
 } from "./model/knowledge-base-types";
 export { BenchmarkInstallPage } from "./ui/BenchmarkInstallPage";
+export { EntityGraphPage } from "./ui/EntityGraphPage";
 export { IndexBuildPage } from "./ui/IndexBuildPage";
 export { IndexFacts } from "./ui/IndexFacts";
 export { IndexName } from "./ui/IndexName";

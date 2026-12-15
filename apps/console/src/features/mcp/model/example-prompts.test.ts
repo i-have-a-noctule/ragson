@@ -4,11 +4,13 @@ import { EXAMPLE_PROMPT_GROUPS } from "./example-prompts";
 // The tool list of ragson_cli; update it when the MCP server adds or renames a tool.
 const RAGSON_TOOL_NAMES = new Set([
 	"ask_question",
+	"build_entity_graph",
 	"build_index",
 	"create_experiment",
 	"create_testset",
 	"delete",
 	"edit_testset",
+	"get_entity_graph_batch",
 	"get_experiment",
 	"get_knowledge_base",
 	"get_status",
@@ -16,6 +18,7 @@ const RAGSON_TOOL_NAMES = new Set([
 	"preview_chunking",
 	"rescore_experiment",
 	"cancel_experiment",
+	"save_entity_graph_batch",
 	"save_evaluator",
 	"upload_documents",
 ]);

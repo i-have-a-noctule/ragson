@@ -906,6 +906,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/knowledge-bases/{knowledge_base_id}/indexes/{index_id}/entity-graph": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Entity Graph */
+        get: operations["get_entity_graph_knowledge_bases__knowledge_base_id__indexes__index_id__entity_graph_get"];
+        put?: never;
+        /** Build Entity Graph */
+        post: operations["build_entity_graph_knowledge_bases__knowledge_base_id__indexes__index_id__entity_graph_post"];
+        /** Delete Entity Graph */
+        delete: operations["delete_entity_graph_knowledge_bases__knowledge_base_id__indexes__index_id__entity_graph_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/knowledge-bases/{knowledge_base_id}/indexes/{index_id}/entity-graph/batches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reserve Entity Graph Batch */
+        post: operations["reserve_entity_graph_batch_knowledge_bases__knowledge_base_id__indexes__index_id__entity_graph_batches_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/knowledge-bases/{knowledge_base_id}/indexes/{index_id}/entity-graph/extractions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save Entity Extractions */
+        post: operations["save_entity_extractions_knowledge_bases__knowledge_base_id__indexes__index_id__entity_graph_extractions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/knowledge-bases/{knowledge_base_id}/ingest": {
         parameters: {
             query?: never;
@@ -1762,6 +1815,18 @@ export interface components {
             /** Score */
             score?: number | null;
         };
+        /**
+         * AuditFact
+         * @description A fact of the entity graph that a step read, and whether it passed the fact on.
+         */
+        AuditFact: {
+            /** Kept */
+            kept: boolean;
+            /** Score */
+            score?: number | null;
+            /** Text */
+            text: string;
+        };
         /** AuditInputRank */
         AuditInputRank: {
             /** Rank */
@@ -1806,6 +1871,11 @@ export interface components {
              */
             dropped: components["schemas"]["AuditDrop"][];
             /**
+             * Facts
+             * @default []
+             */
+            facts: components["schemas"]["AuditFact"][];
+            /**
              * Input Queries
              * @default []
              */
@@ -1814,7 +1884,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "query" | "retrieve" | "fuse" | "graph" | "rerank" | "select" | "tool_call" | "prompt" | "answer";
+            kind: "query" | "facts" | "retrieve" | "fuse" | "graph" | "rerank" | "select" | "tool_call" | "prompt" | "answer";
             /** Latency Ms */
             latency_ms?: number | null;
             /** Model */
@@ -2042,6 +2112,11 @@ export interface components {
             evidence_reason?: string | null;
             /** Evidence Verdict */
             evidence_verdict?: ("relevant" | "irrelevant" | "unjudged") | null;
+            /**
+             * Facts
+             * @default []
+             */
+            facts: string[];
             /** Found By */
             found_by?: ("search" | "read_concept" | "follow_links" | "read_document" | "query_table") | null;
             /** Graph Hops */
@@ -2311,7 +2386,7 @@ export interface components {
              * Strategy
              * @enum {string}
              */
-            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "agentic";
+            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "entity_graph" | "agentic";
             /** Temperatures */
             temperatures?: {
                 [key: string]: number | null;
@@ -2387,6 +2462,21 @@ export interface components {
              *         "retriever_candidate_count": 20,
              *         "search_result_count": 5,
              *         "semantic_fusion_weight": 1
+             *       },
+             *       "entity_graph": {
+             *         "answer_generator": "single_prompt",
+             *         "answer_temperature": 0.1,
+             *         "context_delivery": "inject",
+             *         "damping": 0.5,
+             *         "enrichment_temperature": 0.3,
+             *         "fact_filter": true,
+             *         "linked_fact_count": 5,
+             *         "max_searches": 3,
+             *         "minimum_passage_score": 0,
+             *         "passage_diversity": 0,
+             *         "passage_seed_weight": 0.05,
+             *         "rescore_quantized": true,
+             *         "top_k": 5
              *       },
              *       "evidence_judge": {
              *         "answer_generator": "single_prompt",
@@ -2484,7 +2574,7 @@ export interface components {
              * Strategy
              * @enum {string}
              */
-            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "agentic";
+            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "entity_graph" | "agentic";
             /** Vector Store Connection Id */
             vector_store_connection_id?: string | null;
         };
@@ -2559,6 +2649,16 @@ export interface components {
              * @default 0
              */
             chunk_contexts_copied: number;
+            /**
+             * Entity Extractions Copied
+             * @default 0
+             */
+            entity_extractions_copied: number;
+            /**
+             * Entity Graphs Copied
+             * @default 0
+             */
+            entity_graphs_copied: number;
             /** Error */
             error?: string | null;
             /**
@@ -2893,6 +2993,161 @@ export interface components {
             /** Unavailable Reason */
             unavailable_reason?: string | null;
         };
+        /** EntityGraphBatch */
+        EntityGraphBatch: {
+            /** Batch Id */
+            batch_id: string | null;
+            /** Chunks */
+            chunks: components["schemas"]["ExtractionSource"][];
+            /** Remaining */
+            remaining: number;
+            /** Reserved Elsewhere */
+            reserved_elsewhere: number;
+        };
+        /** EntityGraphBatchRequest */
+        EntityGraphBatchRequest: {
+            /**
+             * Size
+             * @default 10
+             */
+            size: number;
+        };
+        /** EntityGraphBuildRequestBody */
+        EntityGraphBuildRequestBody: {
+            extractor: components["schemas"]["EntityGraphExtractor"];
+        };
+        /**
+         * EntityGraphExtractor
+         * @enum {string}
+         */
+        EntityGraphExtractor: "agent" | "model";
+        /** EntityGraphInfo */
+        EntityGraphInfo: {
+            /** Chunks Extracted */
+            chunks_extracted: number;
+            /** Chunks Total */
+            chunks_total: number;
+            /**
+             * Entities
+             * @default 0
+             */
+            entities: number;
+            /** Error */
+            error?: string | null;
+            /** Extractors */
+            extractors: string[];
+            /**
+             * Facts
+             * @default 0
+             */
+            facts: number;
+            /** Model Calls */
+            model_calls: number;
+            progress: components["schemas"]["ProgressUpdate"] | null;
+            status: components["schemas"]["EntityGraphStatus"];
+        };
+        /** EntityGraphParameters */
+        EntityGraphParameters: {
+            /**
+             * Answer style
+             * @description How the model turns the selected passages into an answer. Cite first makes the model name its evidence before it writes.
+             * @default single_prompt
+             */
+            answer_generator: components["schemas"]["AnswerGeneratorName"];
+            /**
+             * Answer temperature
+             * @description Sampling temperature of the answer. A low value keeps answers stable between runs, so contenders differ by retrieval, not by chance.
+             * @default 0.1
+             */
+            answer_temperature: number;
+            /**
+             * Context
+             * @description How the answer model gets the context. Search tool lets the model choose its search queries and filter by type, tags, status, trust tier and folder.
+             * @default inject
+             */
+            context_delivery: components["schemas"]["ContextDeliveryName"];
+            /**
+             * Damping
+             * @description The chance that the walk follows one more edge. A low value stays near the facts of the question, and a high value reaches documents that are further away.
+             * @default 0.5
+             */
+            damping: number;
+            /**
+             * Enrichment temperature
+             * @description Sampling temperature of the query enrichment calls. A higher value gives more varied search queries, expansions and hypothetical answers.
+             * @default 0.3
+             */
+            enrichment_temperature: number;
+            /**
+             * Fact filter
+             * @description A model reads the linked facts and drops the ones that do not help, before the walk. It costs one call for each search. When no fact stays, the passages come from the vector search.
+             * @default true
+             */
+            fact_filter: boolean;
+            /**
+             * Linked facts
+             * @description How many facts nearest to the question can start the walk through the graph. More facts reach more documents and bring more noise.
+             * @default 5
+             */
+            linked_fact_count: number;
+            /**
+             * Max searches
+             * @description How many times the answer model may call the search tool. At the cap it answers with the passages it found.
+             * @default 3
+             */
+            max_searches: number;
+            /**
+             * Minimum passage score
+             * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. A vector score is the cosine similarity, with a negative one at 0. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. A knowledge graph neighbor scores a seed score times the decay per hop, so a minimum above that drops the neighbors. 0 keeps every passage.
+             * @default 0
+             */
+            minimum_passage_score: number;
+            /**
+             * Passage diversity
+             * @description How much a passage loses when it repeats one already chosen (MMR). 0 keeps the order of relevance; a higher value moves near-duplicates below the passages per answer.
+             * @default 0
+             */
+            passage_diversity: number;
+            /**
+             * Passage weight
+             * @description How much the passages of the vector search start the walk beside the facts. At 0 only the facts start it.
+             * @default 0.05
+             */
+            passage_seed_weight: number;
+            /**
+             * Rescore quantized vectors
+             * @description Reads more candidates with the int8 or binary vectors, then orders them with the full vectors. It changes nothing on a float32 index. Off is faster and shows what the smaller vectors lose.
+             * @default true
+             */
+            rescore_quantized: boolean;
+            /**
+             * Passages per answer
+             * @description How many passages reach the answer prompt. Past roughly 10, extra passages cost tokens and bury the useful ones in the middle of the prompt.
+             * @default 5
+             */
+            top_k: number;
+        };
+        /**
+         * EntityGraphStatus
+         * @enum {string}
+         */
+        EntityGraphStatus: "not_built" | "extracting" | "building" | "ready" | "out_of_date" | "failed";
+        /** EntityGraphSummary */
+        EntityGraphSummary: {
+            /**
+             * Entities
+             * @default 0
+             */
+            entities: number;
+            /** Error */
+            error?: string | null;
+            /**
+             * Facts
+             * @default 0
+             */
+            facts: number;
+            status: components["schemas"]["EntityGraphStatus"];
+        };
         /** EvaluationCase */
         EvaluationCase: {
             /** Case Id */
@@ -3196,6 +3451,21 @@ export interface components {
              *         "search_result_count": 5,
              *         "semantic_fusion_weight": 1
              *       },
+             *       "entity_graph": {
+             *         "answer_generator": "single_prompt",
+             *         "answer_temperature": 0.1,
+             *         "context_delivery": "inject",
+             *         "damping": 0.5,
+             *         "enrichment_temperature": 0.3,
+             *         "fact_filter": true,
+             *         "linked_fact_count": 5,
+             *         "max_searches": 3,
+             *         "minimum_passage_score": 0,
+             *         "passage_diversity": 0,
+             *         "passage_seed_weight": 0.05,
+             *         "rescore_quantized": true,
+             *         "top_k": 5
+             *       },
              *       "evidence_judge": {
              *         "answer_generator": "single_prompt",
              *         "answer_temperature": 0.1,
@@ -3294,7 +3564,7 @@ export interface components {
              * Strategy
              * @enum {string}
              */
-            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "agentic";
+            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "entity_graph" | "agentic";
         };
         /** ExecutionDefaults */
         ExecutionDefaults: {
@@ -3501,11 +3771,41 @@ export interface components {
              */
             status: "pending" | "running" | "completed" | "failed" | "cancelled";
             /** Strategies */
-            strategies: ("simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "agentic")[];
+            strategies: ("simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "entity_graph" | "agentic")[];
             /** Testset Id */
             testset_id: string;
             /** Testset Name */
             testset_name?: string | null;
+        };
+        /** ExtractionReceipt */
+        ExtractionReceipt: {
+            /** Rejected */
+            rejected: components["schemas"]["RejectedExtraction"][];
+            /** Remaining */
+            remaining: number;
+            /** Saved */
+            saved: number;
+        };
+        /**
+         * ExtractionSource
+         * @description The part of a chunk that a model or an agent reads to find its facts.
+         */
+        ExtractionSource: {
+            /** Chunk Key */
+            chunk_key: string;
+            /** Heading */
+            heading?: string | null;
+            /** Text */
+            text: string;
+            /** Title */
+            title: string;
+        };
+        /** ExtractionSubmission */
+        ExtractionSubmission: {
+            /** Batch Id */
+            batch_id: string;
+            /** Extractions */
+            extractions: components["schemas"]["SubmittedExtraction"][];
         };
         /** FileHandling */
         FileHandling: {
@@ -3933,6 +4233,7 @@ export interface components {
             embedding_model?: string | null;
             /** Embedding Provider Type */
             embedding_provider_type?: string | null;
+            entity_graph?: components["schemas"]["EntityGraphSummary"] | null;
             /** Error */
             error?: string | null;
             /** In Default Vector Store */
@@ -4957,7 +5258,7 @@ export interface components {
          * PromptName
          * @enum {string}
          */
-        PromptName: "rerank.llm_listwise" | "rerank.evidence_judge" | "answer.generate" | "answer.cite_first" | "answer.forced" | "answer.search_tool" | "agent.navigate" | "agent.navigate_without_graph" | "enrich.rewrite" | "enrich.decompose" | "enrich.expand" | "enrich.hypothetical_answer" | "authoring.folder_plan" | "authoring.file_catalogue" | "ingest.chunk_context" | "conversion.page_transcription" | "testset.test_plan" | "testset.case_writing";
+        PromptName: "rerank.llm_listwise" | "rerank.evidence_judge" | "answer.generate" | "answer.cite_first" | "answer.forced" | "answer.search_tool" | "agent.navigate" | "agent.navigate_without_graph" | "enrich.rewrite" | "enrich.decompose" | "enrich.expand" | "enrich.hypothetical_answer" | "authoring.folder_plan" | "authoring.file_catalogue" | "ingest.chunk_context" | "entity_graph.entities" | "entity_graph.facts" | "retrieval.fact_filter" | "conversion.page_transcription" | "testset.test_plan" | "testset.case_writing";
         /** PromptWrite */
         PromptWrite: {
             /**
@@ -5052,7 +5353,7 @@ export interface components {
          * ProviderRole
          * @enum {string}
          */
-        ProviderRole: "llm" | "judge_llm" | "enrichment_llm" | "chunk_context_llm" | "vision_llm" | "embedding" | "decision" | "rerank";
+        ProviderRole: "llm" | "judge_llm" | "enrichment_llm" | "chunk_context_llm" | "entity_extraction_llm" | "vision_llm" | "embedding" | "decision" | "rerank";
         /** ProviderSelection */
         ProviderSelection: {
             /** Connection Id */
@@ -5194,7 +5495,7 @@ export interface components {
              * Strategy
              * @enum {string}
              */
-            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "agentic";
+            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "entity_graph" | "agentic";
             token_usage: components["schemas"]["TokenUsage"];
             /**
              * Tool Reads
@@ -5239,6 +5540,13 @@ export interface components {
             include_breadcrumb: boolean;
             /** @default table_profiles */
             tabular_strategy: components["schemas"]["TabularStrategy"];
+        };
+        /** RejectedExtraction */
+        RejectedExtraction: {
+            /** Chunk Key */
+            chunk_key: string;
+            /** Reason */
+            reason: string;
         };
         /** RenderedPrompt */
         RenderedPrompt: {
@@ -5302,6 +5610,7 @@ export interface components {
             score: number;
             /**
              * @default {
+             *       "facts": [],
              *       "ranking_fallback": false
              *     }
              */
@@ -5397,7 +5706,7 @@ export interface components {
              * Strategy
              * @enum {string}
              */
-            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "agentic";
+            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "entity_graph" | "agentic";
         };
         /** RunProgress */
         RunProgress: {
@@ -5431,7 +5740,7 @@ export interface components {
              * Strategy
              * @enum {string}
              */
-            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "agentic";
+            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "entity_graph" | "agentic";
         };
         /**
          * ScoringRule
@@ -5741,7 +6050,7 @@ export interface components {
              * Strategy
              * @enum {string}
              */
-            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "agentic";
+            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "entity_graph" | "agentic";
             /** Unavailable Reason */
             unavailable_reason?: string | null;
         };
@@ -5770,6 +6079,24 @@ export interface components {
              *     }
              */
             agentic: components["schemas"]["AgenticParameters"];
+            /**
+             * @default {
+             *       "answer_generator": "single_prompt",
+             *       "answer_temperature": 0.1,
+             *       "context_delivery": "inject",
+             *       "damping": 0.5,
+             *       "enrichment_temperature": 0.3,
+             *       "fact_filter": true,
+             *       "linked_fact_count": 5,
+             *       "max_searches": 3,
+             *       "minimum_passage_score": 0,
+             *       "passage_diversity": 0,
+             *       "passage_seed_weight": 0.05,
+             *       "rescore_quantized": true,
+             *       "top_k": 5
+             *     }
+             */
+            entity_graph: components["schemas"]["EntityGraphParameters"];
             /**
              * @default {
              *       "answer_generator": "single_prompt",
@@ -5904,7 +6231,7 @@ export interface components {
              * Strategy
              * @enum {string}
              */
-            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "agentic";
+            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "entity_graph" | "agentic";
             usage?: components["schemas"]["ModelUsage"] | null;
         };
         /** StrategyScorecard */
@@ -5940,7 +6267,26 @@ export interface components {
              * Strategy
              * @enum {string}
              */
-            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "agentic";
+            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "entity_graph" | "agentic";
+        };
+        /** SubmittedExtraction */
+        SubmittedExtraction: {
+            /** Chunk Key */
+            chunk_key: string;
+            /**
+             * Entities
+             * @default []
+             */
+            entities: string[];
+            /**
+             * Facts
+             * @default []
+             */
+            facts: [
+                string,
+                string,
+                string
+            ][];
         };
         /**
          * TabularStrategy
@@ -8401,6 +8747,196 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_entity_graph_knowledge_bases__knowledge_base_id__indexes__index_id__entity_graph_get: {
+        parameters: {
+            query?: {
+                /** @description The embedding model the index was built with; the Embedding role model if left out. */
+                embedding_model?: string | null;
+                vector_store_connection_id?: string | null;
+            };
+            header?: never;
+            path: {
+                knowledge_base_id: string;
+                index_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntityGraphInfo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    build_entity_graph_knowledge_bases__knowledge_base_id__indexes__index_id__entity_graph_post: {
+        parameters: {
+            query?: {
+                /** @description The embedding model the index was built with; the Embedding role model if left out. */
+                embedding_model?: string | null;
+                vector_store_connection_id?: string | null;
+            };
+            header?: never;
+            path: {
+                knowledge_base_id: string;
+                index_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntityGraphBuildRequestBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntityGraphInfo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_entity_graph_knowledge_bases__knowledge_base_id__indexes__index_id__entity_graph_delete: {
+        parameters: {
+            query?: {
+                /** @description The embedding model the index was built with; the Embedding role model if left out. */
+                embedding_model?: string | null;
+                vector_store_connection_id?: string | null;
+            };
+            header?: never;
+            path: {
+                knowledge_base_id: string;
+                index_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reserve_entity_graph_batch_knowledge_bases__knowledge_base_id__indexes__index_id__entity_graph_batches_post: {
+        parameters: {
+            query?: {
+                /** @description The embedding model the index was built with; the Embedding role model if left out. */
+                embedding_model?: string | null;
+                vector_store_connection_id?: string | null;
+            };
+            header?: never;
+            path: {
+                knowledge_base_id: string;
+                index_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntityGraphBatchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntityGraphBatch"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_entity_extractions_knowledge_bases__knowledge_base_id__indexes__index_id__entity_graph_extractions_post: {
+        parameters: {
+            query?: {
+                /** @description The embedding model the index was built with; the Embedding role model if left out. */
+                embedding_model?: string | null;
+                vector_store_connection_id?: string | null;
+            };
+            header?: never;
+            path: {
+                knowledge_base_id: string;
+                index_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtractionSubmission"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtractionReceipt"];
+                };
             };
             /** @description Validation Error */
             422: {

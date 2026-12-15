@@ -523,6 +523,22 @@
 	color: var(--text-subtle);
 }
 
+.entity-graph-prompt {
+	margin: 0;
+	font-family: var(--font-code);
+	font-size: var(--text-label-sm);
+	line-height: var(--leading-label);
+	color: var(--text-body);
+	overflow-wrap: anywhere;
+}
+
+.entity-graph-prompt-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--spacing-16);
+	margin: 0;
+}
+
 /* The index pipeline: a diagram canvas of the four build stages, joined by teal arrows, with the
    two steps of the screen bracketed under them. The stages of the current step take the spotlight. */
 .index-pipeline {

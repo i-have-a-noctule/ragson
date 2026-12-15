@@ -17,6 +17,7 @@ const stage = (overrides: Partial<AuditStage>): AuditStage => ({
 	input_queries: [],
 	search_queries: [],
 	root_folders: [],
+	facts: [],
 	passages: [],
 	dropped: [],
 	cited_chunk_ids: [],
@@ -113,6 +114,56 @@ describe("stageLabel", () => {
 			stageLabel(stage({ kind: "retrieve", step: "retrieve.hybrid:1" })),
 		).toBe("Hybrid search · query 2");
 		expect(stageLabel(stage({ kind: "query", step: "query" }))).toBe("Query");
+	});
+});
+
+describe("the steps of an entity graph search", () => {
+	const linked = [
+		{ text: "Acme was founded by Ana", score: 0.9, kept: true },
+		{ text: "Acme sells tools", score: 0.6, kept: true },
+	];
+	const entityGraphRun: AuditStage[] = [
+		stage({ kind: "query", step: "query", search_queries: [QUESTION] }),
+		stage({ kind: "facts", step: "entity_graph.link_facts", facts: linked }),
+		stage({
+			kind: "facts",
+			step: "entity_graph.filter_facts",
+			facts: [linked[0], { ...linked[1], kept: false }],
+		}),
+		stage({
+			kind: "graph",
+			step: "entity_graph.rank",
+			passages: [passage("acme", 1), passage("ana", 2, { kept: false })],
+		}),
+	];
+
+	it("names each step, also for one query of an enriched search", () => {
+		expect(entityGraphRun.slice(1).map(stageLabel)).toEqual([
+			"Fact search",
+			"Fact filter",
+			"Graph rank",
+		]);
+		expect(
+			stageLabel(stage({ kind: "facts", step: "entity_graph.link_facts:1" })),
+		).toBe("Fact search · query 2");
+	});
+
+	it("shows the facts before and after the filter", () => {
+		const flow = stageFlow(entityGraphRun, 2, QUESTION);
+
+		expect(flow.input.map((item) => item.label)).toEqual(
+			linked.map((fact) => fact.text),
+		);
+		expect(flow.output.map((item) => item.label)).toEqual([linked[0].text]);
+		expect(flow.dropped.map((item) => item.label)).toEqual([linked[1].text]);
+	});
+
+	it("starts the graph rank at the kept facts", () => {
+		const flow = stageFlow(entityGraphRun, 3, QUESTION);
+
+		expect(flow.inputUnit).toBe("facts");
+		expect(flow.input).toHaveLength(1);
+		expect(flow.output.map((item) => item.id)).toEqual(["acme"]);
 	});
 });
 

@@ -6,7 +6,7 @@ import {
 } from "@/shared/lib/progress";
 
 // Step names are a wire contract with the server (ragson_sdk/authoring/schemas.py,
-// ragson_sdk/ingestion/schemas.py and knowledge_base_drafts/schemas.py).
+// ragson_sdk/ingestion/schemas.py, ragson_sdk/entity_graphs and knowledge_base_drafts/schemas.py).
 export const PROGRESS_STEP_LABELS = {
 	parsing: "Reading documents",
 	converting: "Converting documents",
@@ -21,6 +21,10 @@ export const PROGRESS_STEP_LABELS = {
 	embedding_batch: "Waiting for the provider batch",
 	embedding: "Embedding chunks",
 	linking: "Linking concepts",
+	extracting_facts: "Finding the facts",
+	embedding_facts: "Embedding the facts",
+	connecting_names: "Connecting similar names",
+	writing_graph: "Writing the graph",
 } as const satisfies Record<string, string>;
 
 export const knowledgeBaseProgressCaption = (

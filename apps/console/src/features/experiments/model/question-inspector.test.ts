@@ -38,7 +38,7 @@ const result: RAGResult = {
 				tags: [],
 				trust_tier: "unverified",
 			},
-			signals: { ranking_fallback: false },
+			signals: { ranking_fallback: false, facts: [] },
 		},
 	],
 	created_at: "2026-12-01T10:00:00Z",
@@ -261,12 +261,20 @@ test("a parent passage keeps the small chunk that the search found", () => {
 						{
 							...passage,
 							chunk_id: "refunds::1",
-							signals: { ranking_fallback: false, matched_text: "30 days" },
+							signals: {
+								ranking_fallback: false,
+								facts: [],
+								matched_text: "30 days",
+							},
 						},
 						{
 							...passage,
 							chunk_id: "refunds::2",
-							signals: { ranking_fallback: false, matched_text: passage.text },
+							signals: {
+								ranking_fallback: false,
+								facts: [],
+								matched_text: passage.text,
+							},
 						},
 					],
 				},
