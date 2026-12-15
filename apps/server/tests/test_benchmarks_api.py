@@ -28,3 +28,20 @@ def test_the_catalog_lists_both_benchmarks_as_not_installed(tmp_path):
     assert rows["multihop_rag"]["knowledge_base_id"] == "benchmark_multihop_rag"
     assert rows["multihop_rag"]["case_count"] == 2556
     assert all(row["installed"] is False and row["install"] is None for row in rows.values())
+
+
+def test_an_unknown_benchmark_is_not_found(tmp_path):
+    client, _harness = benchmark_client(tmp_path)
+
+    response = client.post("/benchmarks/squad/install")
+
+    assert response.status_code == 404
+
+
+def test_an_installed_benchmark_is_not_installed_again(tmp_path):
+    client, harness = benchmark_client(tmp_path)
+    (harness.settings.knowledge_bases_directory / "benchmark_multihop_rag").mkdir(parents=True)
+
+    response = client.post("/benchmarks/multihop_rag/install")
+
+    assert response.status_code == 409

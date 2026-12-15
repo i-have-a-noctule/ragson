@@ -51,6 +51,7 @@ from ragson_server.application.auth.setup_token import (
     setup_banner,
 )
 from ragson_server.application.benchmarks.registry import BenchmarkInstallRegistry
+from ragson_server.application.benchmarks.schemas import BenchmarkDownloader
 from ragson_server.application.connections.client_leases import ClientLeases
 from ragson_server.application.connections.schemas import SecretRotationReport
 from ragson_server.application.evaluation.factory import AnswerEvaluatorFactory
@@ -151,6 +152,7 @@ from ragson_server.infrastructure.auth.session_tokens import (
     SessionTokenCodec,
 )
 from ragson_server.infrastructure.auth.sqlite.admin_account_store import SQLiteAdminAccountStore
+from ragson_server.infrastructure.benchmarks.downloads import download_benchmark_files
 from ragson_server.infrastructure.catalogs.schemas import (
     InfrastructureKind,
     InfrastructureType,
@@ -785,6 +787,10 @@ def get_benchmark_installs(request: Request) -> BenchmarkInstallRegistry:
     return request.app.state.benchmark_installs
 
 
+def get_benchmark_downloader() -> BenchmarkDownloader:
+    return download_benchmark_files
+
+
 def get_database_copy_tracker(request: Request) -> DatabaseCopyTracker:
     return request.app.state.database_copy
 
@@ -1228,4 +1234,5 @@ async def _stop_jobs_and_close_clients(
     await app.state.experiments.cancel_running()
     await app.state.testset_generations.cancel_running()
     await app.state.knowledge_base_drafts.cancel_running()
+    await app.state.benchmark_installs.cancel_running()
     await _close_clients(app)
