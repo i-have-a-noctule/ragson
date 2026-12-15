@@ -72,6 +72,18 @@ const TARGET_HINTS: Record<IndexTarget, string> = {
 const OTHER_STORE_HINT =
 	"The default index lives in the default vector store, so an index in another store is always a new index.";
 
+const DEFAULT_IN_OTHER_STORE_HINT =
+	"The default index lives in another vector store, so this build adds a new index. Make it the default from the Indexes tab.";
+
+function targetHint(
+	target: IndexTarget,
+	isDefaultStore: boolean,
+	canReplaceDefault: boolean,
+): string {
+	if (canReplaceDefault) return TARGET_HINTS[target];
+	return isDefaultStore ? DEFAULT_IN_OTHER_STORE_HINT : OTHER_STORE_HINT;
+}
+
 export interface IndexBuildStart {
 	indexId: string;
 	embedding: ProviderSelection | null;
@@ -145,7 +157,10 @@ export function IndexBuildForm({
 	const invalidKey = draft.ok ? null : draft.invalidKey;
 	const isStarting = buildIndex.isPending;
 	const hasDefaultIndex = defaultIndex !== undefined;
-	const isReplacingDefault = !hasDefaultIndex || target === "replace";
+	const canReplaceDefault =
+		isDefaultStore && defaultIndex?.in_default_vector_store === true;
+	const isReplacingDefault = canReplaceDefault && target === "replace";
+	const buildsDefault = !hasDefaultIndex || isReplacingDefault;
 	const readiness = firstUnready(
 		chunkingReadiness(draft),
 		chunkContextReadiness(chunkContext.mode, contextModel, contextCalls),
@@ -160,7 +175,7 @@ export function IndexBuildForm({
 	);
 	const readinessHintId = useId();
 	const isBlocked = !isStarting && !readiness.ready;
-	const indexIdPreview = isReplacingDefault
+	const indexIdPreview = buildsDefault
 		? DEFAULT_INDEX_ID
 		: draft.ok
 			? indexIdFor(draft.chunking)
@@ -302,7 +317,7 @@ export function IndexBuildForm({
 									name="index_target"
 									value="replace"
 									checked={target === "replace"}
-									disabled={!isDefaultStore}
+									disabled={!canReplaceDefault}
 									onChange={() => setTarget("replace")}
 								/>
 								<ReplaceIcon size={14} aria-hidden="true" />
@@ -310,7 +325,7 @@ export function IndexBuildForm({
 							</label>
 						</div>
 						<p className="hint">
-							{isDefaultStore ? TARGET_HINTS[target] : OTHER_STORE_HINT}
+							{targetHint(target, isDefaultStore, canReplaceDefault)}
 						</p>
 					</>
 				)}
