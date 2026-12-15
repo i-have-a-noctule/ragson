@@ -136,7 +136,8 @@ function NextStep({ benchmark }: { benchmark: Benchmark }) {
 
 function InstallBody({ benchmark }: { benchmark: Benchmark }) {
 	const install = useInstallBenchmark();
-	useRefreshAfterInstall(benchmark.installed);
+	const isDone = benchmark.installed && !isInstalling(benchmark);
+	useRefreshAfterInstall(isDone);
 	const startInstall = () => install.mutate(benchmark.benchmark_id);
 	const isRunning = install.isPending || isInstalling(benchmark);
 	const failure =
@@ -178,7 +179,7 @@ function InstallBody({ benchmark }: { benchmark: Benchmark }) {
 				</Alert>
 			)}
 			{isInstalling(benchmark) && <InstallProgress benchmark={benchmark} />}
-			{benchmark.installed && <NextStep benchmark={benchmark} />}
+			{isDone && <NextStep benchmark={benchmark} />}
 			<BenchmarkTerms benchmark={benchmark} />
 		</>
 	);

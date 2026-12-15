@@ -327,8 +327,10 @@ export function CaseGrid({ testset }: { testset: Testset }) {
 	);
 	const page = casePage(shownCases, requestedPageIndex);
 	const shownIds = shownCases.map((testsetCase) => testsetCase.case_id);
-	const chosenIds = shownIds.filter((caseId) => selectedIds.includes(caseId));
-	const selection = selectionState(selectedIds, shownIds);
+	const pageIds = page.cases.map((testsetCase) => testsetCase.case_id);
+	const selectedIdSet = new Set(selectedIds);
+	const chosenIds = shownIds.filter((caseId) => selectedIdSet.has(caseId));
+	const selection = selectionState(selectedIds, pageIds);
 	const isSaving =
 		addCase.isPending ||
 		updateCase.isPending ||
@@ -452,11 +454,15 @@ export function CaseGrid({ testset }: { testset: Testset }) {
 						<TableHead scope="col" className="case-select">
 							{shownCases.length > 0 && (
 								<RowCheckbox
-									label="Select every shown case"
+									label="Select every case on this page"
 									checked={selection === "all"}
 									indeterminate={selection === "some"}
 									onChange={(isChecked) =>
-										setSelectedIds(isChecked ? shownIds : [])
+										setSelectedIds((current) =>
+											isChecked
+												? [...new Set([...current, ...pageIds])]
+												: current.filter((caseId) => !pageIds.includes(caseId)),
+										)
 									}
 								/>
 							)}
@@ -482,7 +488,7 @@ export function CaseGrid({ testset }: { testset: Testset }) {
 						}
 					/>
 					{page.cases.map((testsetCase, position) => {
-						const isSelected = selectedIds.includes(testsetCase.case_id);
+						const isSelected = selectedIdSet.has(testsetCase.case_id);
 						const rowLabel = `case ${page.firstPosition + position}`;
 						return (
 							<TableRow

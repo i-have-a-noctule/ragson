@@ -152,7 +152,7 @@ export function KnowledgeBaseDetailsPage({
 			to: "/knowledge-bases/$knowledgeBaseId",
 			params: { knowledgeBaseId },
 			search: {
-				status: search.status,
+				...sectionSearch,
 				tab: tab === DEFAULT_KNOWLEDGE_BASE_DETAIL_TAB ? undefined : tab,
 			},
 			replace: true,
