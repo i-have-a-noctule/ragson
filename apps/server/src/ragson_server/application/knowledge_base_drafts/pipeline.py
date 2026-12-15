@@ -116,7 +116,7 @@ def stored_original(
     return paths.legacy_originals / document.file_name
 
 
-def convert_documents(
+async def convert_documents(
     converter: DocumentConverter,
     paths: KnowledgeBaseUploadPaths,
     sources: DraftSources,
@@ -144,7 +144,7 @@ def convert_documents(
         conversion = (
             _duplicate_conversion(document, original_name)
             if is_duplicate
-            else converter.convert(ConversionRequest(document=document))
+            else await converter.convert(ConversionRequest(document=document))
         )
         if not is_duplicate:
             conversions.append(conversion)

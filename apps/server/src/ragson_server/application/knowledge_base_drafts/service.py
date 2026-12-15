@@ -456,9 +456,7 @@ class KnowledgeBaseDraftService:
         listener = partial(_record_draft_progress, draft)
         try:
             draft.status = DraftStatus.CONVERTING
-            conversions, outcomes = await run_blocking(
-                BlockingPool.LONG_JOB,
-                convert_documents,
+            conversions, outcomes = await convert_documents(
                 self._converter,
                 paths,
                 sources,
@@ -511,9 +509,7 @@ class KnowledgeBaseDraftService:
                 BlockingPool.LONG_JOB, prepare_imported_bundle, paths, self._settings
             )
             draft.ignored_files = [*draft.ignored_files, *unpacked_ignored]
-            await run_blocking(
-                BlockingPool.LONG_JOB, ensure_parses, paths.draft_bundle, self._converter
-            )
+            await ensure_parses(paths.draft_bundle, self._converter)
             write_okflint_manifest(paths)
             findings, validators_run = await run_blocking(
                 BlockingPool.LONG_JOB,

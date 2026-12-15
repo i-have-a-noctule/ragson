@@ -6,6 +6,7 @@ from ragson_sdk.conversion.base import DocumentConverter
 from ragson_sdk.conversion.errors import UnsupportedDocumentFormatError
 from ragson_sdk.conversion.formats import detect_document_format
 from ragson_sdk.conversion.schemas import ConversionRequest, ConversionStatus, SourceDocument
+from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.knowledge.assets import parse_path_of
 from ragson_sdk.knowledge.okf_loader import claimed_asset_paths
 from ragson_server.logging_config import get_logger
@@ -50,25 +51,40 @@ def assets_without_parse(bundle_root: Path) -> list[str]:
     ]
 
 
-def ensure_parses(bundle_root: Path, converter: DocumentConverter) -> int:
+def _write_text(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding=TEXT_ENCODING, newline=UNIX_NEWLINE)
+
+
+async def ensure_parses(bundle_root: Path, converter: DocumentConverter) -> int:
     """Convert each original that has no parse yet; return how many parses were written."""
     written = 0
-    for asset_path in assets_without_parse(bundle_root):
-        parse_file = bundle_root / parse_path_of(asset_path)
-        document = _source_document(bundle_root, asset_path)
+    for asset_path in await run_blocking(
+        BlockingPool.FILES_AND_CPU, assets_without_parse, bundle_root
+    ):
+        document = await run_blocking(
+            BlockingPool.FILES_AND_CPU, _source_document, bundle_root, asset_path
+        )
         if document is None:
             continue
-        conversion = converter.convert(ConversionRequest(document=document))
+        conversion = await converter.convert(ConversionRequest(document=document))
         has_text = conversion.status is ConversionStatus.CONVERTED and conversion.markdown.strip()
         if not has_text:
             logger.info(
                 "asset_parse_skipped", asset_path=asset_path, status=conversion.status.value
             )
-            no_text_marker = _no_text_marker(bundle_root, asset_path)
-            no_text_marker.parent.mkdir(parents=True, exist_ok=True)
-            no_text_marker.write_text(conversion.status.value, encoding=TEXT_ENCODING)
+            await run_blocking(
+                BlockingPool.FILES_AND_CPU,
+                _write_text,
+                _no_text_marker(bundle_root, asset_path),
+                conversion.status.value,
+            )
             continue
-        parse_file.parent.mkdir(parents=True, exist_ok=True)
-        parse_file.write_text(conversion.markdown, encoding=TEXT_ENCODING, newline=UNIX_NEWLINE)
+        await run_blocking(
+            BlockingPool.FILES_AND_CPU,
+            _write_text,
+            bundle_root / parse_path_of(asset_path),
+            conversion.markdown,
+        )
         written += 1
     return written

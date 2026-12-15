@@ -155,7 +155,7 @@ async def run_ingestion(
     )
     async with lock:
         try:
-            await run_blocking(BlockingPool.LONG_JOB, tables.prepare, knowledge_base_id, progress)
+            await tables.prepare(knowledge_base_id, progress)
             report = await pipeline.ingest(
                 request, progress=progress, stop_requested=stop_requested
             )

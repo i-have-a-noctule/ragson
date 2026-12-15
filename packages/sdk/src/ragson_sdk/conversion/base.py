@@ -3,6 +3,7 @@ from typing import ClassVar, final
 
 from ragson_sdk.conversion.schemas import ConversionRequest, ConversionResult, DocumentConverterName
 from ragson_sdk.core.component import Component
+from ragson_sdk.tracing.payloads import observation_usage
 from ragson_sdk.tracing.schemas import ObservationUpdate, SpanRequest
 
 
@@ -11,7 +12,7 @@ class DocumentConverter(Component):
     name: ClassVar[DocumentConverterName]
 
     @final
-    def convert(self, request: ConversionRequest) -> ConversionResult:
+    async def convert(self, request: ConversionRequest) -> ConversionResult:
         span = SpanRequest(
             name=self.span_name("convert"),
             metadata={
@@ -21,17 +22,19 @@ class DocumentConverter(Component):
             },
         )
         with self._tracing.span(span) as observation:
-            conversion = self._convert(request)
+            conversion = await self._convert(request)
             observation.update(
                 ObservationUpdate(
                     metadata={
                         "status": conversion.status,
                         "converter": conversion.converter,
                         "blocks": len(conversion.blocks),
-                    }
+                        "pages": conversion.pages,
+                    },
+                    usage=observation_usage(conversion.usage),
                 )
             )
             return conversion
 
     @abstractmethod
-    def _convert(self, request: ConversionRequest) -> ConversionResult: ...
+    async def _convert(self, request: ConversionRequest) -> ConversionResult: ...

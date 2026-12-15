@@ -5,7 +5,7 @@ from typing import Literal
 
 from pydantic import Field
 
-from ragson_sdk.core.schemas import FrozenModel
+from ragson_sdk.core.schemas import FrozenModel, ModelUsage
 
 MAXIMUM_HEADING_LEVEL = 6
 
@@ -103,3 +103,5 @@ class ConversionResult(FrozenModel):
     markdown: str = ""
     limitation: ConversionLimitation | None = None
     error: str | None = None
+    pages: int | None = None
+    usage: ModelUsage = ModelUsage()

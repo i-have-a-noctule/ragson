@@ -16,7 +16,6 @@ from ragson_sdk.chunking.schemas import (
     SentenceWindowChunking,
     WholeDocumentChunking,
 )
-from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.cancellation import finish_before_cancel
 from ragson_sdk.core.errors import RagSdkError
 from ragson_sdk.core.progress import ProgressListener, ProgressUpdate
@@ -471,7 +470,7 @@ async def _wait_for_provider_batch(
     progress: ProgressListener,
 ) -> None:
     async with ingest_lock_for(build.knowledge_base_id):
-        await run_blocking(BlockingPool.LONG_JOB, tables.prepare, build.knowledge_base_id, progress)
+        await tables.prepare(build.knowledge_base_id, progress)
     request = IngestionRequest(
         knowledge_base_id=build.knowledge_base_id,
         index_id=build.index_id,

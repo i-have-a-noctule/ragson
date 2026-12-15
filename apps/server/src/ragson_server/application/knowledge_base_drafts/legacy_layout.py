@@ -116,9 +116,7 @@ async def rebuild_legacy_knowledge_base(
         language_model=stored.language_model,
         started_at=datetime.now(UTC),
     )
-    conversions, outcomes = await run_blocking(
-        BlockingPool.LONG_JOB,
-        convert_documents,
+    conversions, outcomes = await convert_documents(
         converter,
         paths,
         DraftSources(existing=manifest.documents, new=()),
