@@ -136,10 +136,11 @@ function NextStep({ benchmark }: { benchmark: Benchmark }) {
 
 function InstallBody({ benchmark }: { benchmark: Benchmark }) {
 	const install = useInstallBenchmark();
-	const isDone = benchmark.installed && !isInstalling(benchmark);
+	const installing = isInstalling(benchmark);
+	const isDone = benchmark.installed && !installing;
 	useRefreshAfterInstall(isDone);
 	const startInstall = () => install.mutate(benchmark.benchmark_id);
-	const isRunning = install.isPending || isInstalling(benchmark);
+	const isRunning = install.isPending || installing;
 	const failure =
 		benchmark.install?.status === "failed" ? benchmark.install.error : null;
 	const size = describeBenchmarkSize(benchmark);
@@ -178,7 +179,7 @@ function InstallBody({ benchmark }: { benchmark: Benchmark }) {
 					</Button>
 				</Alert>
 			)}
-			{isInstalling(benchmark) && <InstallProgress benchmark={benchmark} />}
+			{installing && <InstallProgress benchmark={benchmark} />}
 			{isDone && <NextStep benchmark={benchmark} />}
 			<BenchmarkTerms benchmark={benchmark} />
 		</>

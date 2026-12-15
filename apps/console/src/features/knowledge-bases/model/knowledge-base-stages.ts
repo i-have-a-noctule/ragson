@@ -100,13 +100,6 @@ const MATCHES_ORIGIN_FILTER: Record<
 	yours: isOwnKnowledgeBase,
 };
 
-export const countOfOrigin = (
-	staged: readonly StagedKnowledgeBase[],
-	origin: KnowledgeBaseOriginFilter,
-) =>
-	staged.filter((item) => MATCHES_ORIGIN_FILTER[origin](item.knowledgeBase))
-		.length;
-
 /** The rows the origin filter keeps: every knowledge base when no origin is chosen. */
 export const filteredByOrigin = (
 	staged: readonly StagedKnowledgeBase[],
@@ -115,6 +108,11 @@ export const filteredByOrigin = (
 	origin
 		? staged.filter((item) => MATCHES_ORIGIN_FILTER[origin](item.knowledgeBase))
 		: [...staged];
+
+export const countOfOrigin = (
+	staged: readonly StagedKnowledgeBase[],
+	origin: KnowledgeBaseOriginFilter,
+) => filteredByOrigin(staged, origin).length;
 
 export const knowledgeBasesSearchSchema = z.object({
 	status: z.enum(KNOWLEDGE_BASE_STAGES).optional().catch(undefined),

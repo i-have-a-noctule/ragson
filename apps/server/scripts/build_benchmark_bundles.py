@@ -40,6 +40,7 @@ FRAMES_FOLDER = "wikipedia"
 FRAMES_REASONING_SEPARATOR = "|"
 WIKIPEDIA_API = "https://en.wikipedia.org/w/api.php"
 WIKIPEDIA_ARTICLE_PATH = "/wiki/"
+WIKIPEDIA_ARTICLE_URL = f"https://en.wikipedia.org{WIKIPEDIA_ARTICLE_PATH}"
 WIKIPEDIA_USER_AGENT = "ragson-benchmark-builder"
 WIKIPEDIA_PARALLEL_REQUESTS = 2
 WIKIPEDIA_RATE_LIMIT_ATTEMPTS = 6
@@ -50,6 +51,7 @@ WIKIPEDIA_TIMEOUT_SECONDS = 60.0
 PUBLISH_REPOSITORY = "ragson/benchmarks"
 BUNDLE_VERSION_FOLDER = "v1"
 ARCHIVE_FILE = "knowledge_base.tar.gz"
+BUNDLE_INDEX_FILE = "index.md"
 TESTSET_FILE = "testset.json"
 FACTS_FILE = "benchmark.json"
 OKF_VERSION = "0.3"
@@ -352,7 +354,7 @@ def _frames_document(page: WikipediaPage) -> str:
     header = front_matter(
         title=page.title,
         tags=(FRAMES_FOLDER,),
-        source_url=f"https://en.wikipedia.org/wiki/{page.title.replace(' ', '_')}",
+        source_url=f"{WIKIPEDIA_ARTICLE_URL}{page.title.replace(' ', '_')}",
         source_title="Wikipedia",
         revision_id=revision_id,
     )
@@ -396,19 +398,19 @@ def write_benchmark(build: BenchmarkBuild, output_directory: Path) -> BenchmarkF
         bundle_root = Path(staging)
         _write_bundle(build, bundle_root)
         subprocess.run(["okf-schema", "validate", "--path", str(bundle_root)], check=True)
-        _write_archive(bundle_root, benchmark_directory / ARCHIVE_FILE)
+        archive_path = benchmark_directory / ARCHIVE_FILE
+        _write_archive(bundle_root, archive_path)
     testset_path = benchmark_directory / TESTSET_FILE
     testset_path.write_text(
         build.testset.model_dump_json(indent=JSON_INDENT, exclude_none=True), encoding="utf-8"
     )
+    character_count = sum(len(document.text) for document in build.documents)
     facts = BenchmarkFacts(
         benchmark_id=build.benchmark_id,
         document_count=len(build.documents),
         case_count=len(build.testset.cases),
-        approximate_tokens=sum(len(document.text) for document in build.documents)
-        // CHARACTERS_PER_TOKEN,
-        download_bytes=(benchmark_directory / ARCHIVE_FILE).stat().st_size
-        + testset_path.stat().st_size,
+        approximate_tokens=character_count // CHARACTERS_PER_TOKEN,
+        download_bytes=archive_path.stat().st_size + testset_path.stat().st_size,
     )
     (benchmark_directory / FACTS_FILE).write_text(
         facts.model_dump_json(indent=JSON_INDENT), encoding="utf-8"
@@ -418,7 +420,7 @@ def write_benchmark(build: BenchmarkBuild, output_directory: Path) -> BenchmarkF
 
 
 def _write_bundle(build: BenchmarkBuild, bundle_root: Path) -> None:
-    (bundle_root / "index.md").write_text(
+    (bundle_root / BUNDLE_INDEX_FILE).write_text(
         f'---\nokf_version: "{OKF_VERSION}"\ntitle: {json.dumps(build.title)}\n---\n\n'
         f"# {build.title}\n\n{build.index_text}\n",
         encoding="utf-8",

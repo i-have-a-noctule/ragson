@@ -15,14 +15,41 @@ import {
 	DownloadIcon,
 	FlagIcon,
 	HashIcon,
+	type IconComponent,
 	MessageSquareIcon,
 } from "@/shared/ui/icons";
 import { Loader } from "@/shared/ui/Loader";
 import { Section } from "@/shared/ui/Section";
 import { benchmarksQueryOptions } from "../api/benchmark-queries";
-import { describeBenchmarkSize } from "../model/benchmark-size";
+import {
+	type BenchmarkSize,
+	describeBenchmarkSize,
+} from "../model/benchmark-size";
 import type { Benchmark } from "../model/benchmark-types";
 import { isInstalling } from "../model/install-steps";
+
+const sizeColumn = (
+	id: string,
+	header: string,
+	icon: IconComponent,
+	sortField:
+		| "document_count"
+		| "case_count"
+		| "download_bytes"
+		| "approximate_tokens",
+	shownSize: keyof BenchmarkSize,
+): DataTableColumn<Benchmark> => ({
+	id,
+	header,
+	icon,
+	align: "end",
+	sortValue: (benchmark) => benchmark[sortField],
+	cell: (benchmark) => (
+		<span className="data-table-number">
+			{describeBenchmarkSize(benchmark)[shownSize]}
+		</span>
+	),
+});
 
 const BENCHMARK_COLUMNS: DataTableColumn<Benchmark>[] = [
 	{
@@ -45,54 +72,34 @@ const BENCHMARK_COLUMNS: DataTableColumn<Benchmark>[] = [
 			</>
 		),
 	},
-	{
-		id: "documents",
-		header: "Documents",
-		icon: DocumentIcon,
-		align: "end",
-		sortValue: (benchmark) => benchmark.document_count,
-		cell: (benchmark) => (
-			<span className="data-table-number">
-				{describeBenchmarkSize(benchmark).documents}
-			</span>
-		),
-	},
-	{
-		id: "questions",
-		header: "Questions",
-		icon: MessageSquareIcon,
-		align: "end",
-		sortValue: (benchmark) => benchmark.case_count,
-		cell: (benchmark) => (
-			<span className="data-table-number">
-				{describeBenchmarkSize(benchmark).questions}
-			</span>
-		),
-	},
-	{
-		id: "download",
-		header: "Download",
-		icon: DownloadIcon,
-		align: "end",
-		sortValue: (benchmark) => benchmark.download_bytes,
-		cell: (benchmark) => (
-			<span className="data-table-number">
-				{describeBenchmarkSize(benchmark).download}
-			</span>
-		),
-	},
-	{
-		id: "tokens",
-		header: "Tokens to embed",
-		icon: HashIcon,
-		align: "end",
-		sortValue: (benchmark) => benchmark.approximate_tokens,
-		cell: (benchmark) => (
-			<span className="data-table-number">
-				{describeBenchmarkSize(benchmark).tokensToEmbed}
-			</span>
-		),
-	},
+	sizeColumn(
+		"documents",
+		"Documents",
+		DocumentIcon,
+		"document_count",
+		"documents",
+	),
+	sizeColumn(
+		"questions",
+		"Questions",
+		MessageSquareIcon,
+		"case_count",
+		"questions",
+	),
+	sizeColumn(
+		"download",
+		"Download",
+		DownloadIcon,
+		"download_bytes",
+		"download",
+	),
+	sizeColumn(
+		"tokens",
+		"Tokens to embed",
+		HashIcon,
+		"approximate_tokens",
+		"tokensToEmbed",
+	),
 ];
 
 function BenchmarkAction({ benchmark }: { benchmark: Benchmark }) {
