@@ -11,6 +11,7 @@ from pymilvus import AsyncMilvusClient, CollectionSchema, DataType, MilvusExcept
 from ragson_sdk.chunks.schemas import Chunk, ConceptFilter
 from ragson_sdk.core.batching import batched
 from ragson_sdk.core.schemas import JsonObject
+from ragson_sdk.ingestion.index_options import VectorQuantization
 from ragson_sdk.tracing.base import TracingRuntime
 from ragson_sdk.vector_stores.base import VectorStore
 from ragson_sdk.vector_stores.catalog import (
@@ -21,6 +22,7 @@ from ragson_sdk.vector_stores.catalog import (
     stable_point_id,
 )
 from ragson_sdk.vector_stores.errors import CollectionNotFoundError
+from ragson_sdk.vector_stores.quantization import QUANTIZATION_SUPPORT, RESCORE_OVERSAMPLING
 from ragson_sdk.vector_stores.records import (
     CONCEPT_PATH_FIELD,
     CONCEPT_TYPE_FIELD,
@@ -67,9 +69,22 @@ MAXIMUM_ARRAY_ITEMS = 4096
 # A text field holds 65,535 bytes and a long section needs more, so a chunk is a list of parts.
 # A character takes at most four bytes in UTF-8.
 CHUNK_PART_CHARACTERS = MAXIMUM_TEXT_LENGTH // 4
-# HNSW with no quantization, so a comparison shows the store and not a compressed vector.
 HNSW_PARAMETERS = {"M": 16, "efConstruction": 100}
 MINIMUM_SEARCH_WIDTH = 128
+# `refine` keeps the float32 vectors in the index, and every search scores its best matches again.
+REFINE_PARAMETERS = {"refine": True, "refine_type": "FP32"}
+CLUSTER_COUNT = 128
+SEARCHED_CLUSTER_COUNT = 64
+INDEX_TYPES = {
+    VectorQuantization.NONE: "HNSW",
+    VectorQuantization.INT8: "HNSW_SQ",
+    VectorQuantization.BINARY: "IVF_RABITQ",
+}
+INDEX_PARAMETERS: dict[VectorQuantization, JsonObject] = {
+    VectorQuantization.NONE: {**HNSW_PARAMETERS},
+    VectorQuantization.INT8: {**HNSW_PARAMETERS, "sq_type": "SQ8", **REFINE_PARAMETERS},
+    VectorQuantization.BINARY: {"nlist": CLUSTER_COUNT, **REFINE_PARAMETERS},
+}
 # Milvus needs a vector of at least two dimensions in every collection.
 CATALOG_VECTOR = [1.0, 0.0]
 
@@ -162,6 +177,17 @@ def _filter_expression(concept_filter: ConceptFilter) -> tuple[str, JsonObject]:
     return " and ".join(conditions), parameters
 
 
+def _search_parameters(request: VectorQueryRequest) -> JsonObject:
+    search_width = max(MINIMUM_SEARCH_WIDTH, request.top_k)
+    match request.quantization:
+        case VectorQuantization.NONE:
+            return {"ef": search_width}
+        case VectorQuantization.INT8:
+            return {"ef": search_width, "refine_k": RESCORE_OVERSAMPLING}
+        case VectorQuantization.BINARY:
+            return {"nprobe": SEARCHED_CLUSTER_COUNT, "refine_k": RESCORE_OVERSAMPLING}
+
+
 @contextmanager
 def _existing_collection(collection: str) -> Generator[None, None, None]:
     try:
@@ -181,6 +207,7 @@ def _stored_vector(row: Mapping[str, Any]) -> StoredVector:
 
 class MilvusVectorStore(VectorStore):
     name: ClassVar[VectorStoreName] = VectorStoreName.MILVUS
+    quantization_support = QUANTIZATION_SUPPORT[VectorStoreName.MILVUS]
     vendor_errors: ClassVar[tuple[type[Exception], ...]] = (MilvusException, grpc.RpcError)
 
     def __init__(
@@ -195,7 +222,9 @@ class MilvusVectorStore(VectorStore):
 
     @override
     async def _connect(self) -> None:
-        await self._ensure_collection(CATALOG_NAME, _catalog_schema())
+        await self._ensure_collection(
+            CATALOG_NAME, _catalog_schema(), quantization=VectorQuantization.NONE
+        )
 
     @override
     async def _ping(self) -> bool:
@@ -215,7 +244,9 @@ class MilvusVectorStore(VectorStore):
         dimensions = request.collection_dimensions
         if dimensions is None:
             return
-        await self._ensure_collection(request.collection, _chunk_schema(dimensions))
+        await self._ensure_collection(
+            request.collection, _chunk_schema(dimensions), quantization=request.quantization
+        )
         rows = [
             _chunk_row(chunk, vector)
             for chunk, vector in zip(request.chunks, request.vectors, strict=True)
@@ -233,7 +264,6 @@ class MilvusVectorStore(VectorStore):
         expression, parameters = (
             _filter_expression(request.concept_filter) if request.concept_filter else ("", {})
         )
-        search_width = max(MINIMUM_SEARCH_WIDTH, request.top_k)
         with _existing_collection(request.collection):
             (hits,) = await self._client.search(
                 request.collection,
@@ -242,7 +272,7 @@ class MilvusVectorStore(VectorStore):
                 filter_params=parameters,
                 limit=request.top_k,
                 output_fields=[CHUNK_FIELD],
-                search_params={"params": {"ef": search_width}},
+                search_params={"params": _search_parameters(request)},
                 timeout=REQUEST_TIMEOUT_SECONDS,
                 consistency_level=WRITE_VISIBLE,
             )
@@ -323,10 +353,15 @@ class MilvusVectorStore(VectorStore):
             async for row in self._rows(CATALOG_NAME, [CATALOG_NAME_FIELD])
         ]
 
-    async def _ensure_collection(self, collection: str, schema: CollectionSchema) -> None:
+    async def _ensure_collection(
+        self, collection: str, schema: CollectionSchema, *, quantization: VectorQuantization
+    ) -> None:
         index_params = self._client.prepare_index_params()
         index_params.add_index(
-            VECTOR_FIELD, index_type="HNSW", metric_type="COSINE", params=HNSW_PARAMETERS
+            VECTOR_FIELD,
+            index_type=INDEX_TYPES[quantization],
+            metric_type="COSINE",
+            params=INDEX_PARAMETERS[quantization],
         )
         if not bool(await self._client.has_collection(collection, timeout=REQUEST_TIMEOUT_SECONDS)):
             await self._client.create_collection(

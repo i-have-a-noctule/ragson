@@ -1,11 +1,16 @@
 import pytest
 from qdrant_client.models import SearchParams
+from sqlalchemy.dialects import postgresql
 
 from ragson_sdk.ingestion.index_options import VectorQuantization
 from ragson_sdk.integrations.elasticsearch.vector_store import ElasticsearchVectorStore
+from ragson_sdk.integrations.lancedb.vector_store import QUANTIZED_INDEXES, LanceDbVectorStore
+from ragson_sdk.integrations.milvus.vector_store import INDEX_PARAMETERS, MilvusVectorStore
 from ragson_sdk.integrations.opensearch.vector_store import OpenSearchVectorStore
+from ragson_sdk.integrations.pgvector.vector_store import _binary_candidates
 from ragson_sdk.integrations.qdrant.vector_store import QUANTIZATION_CONFIGS, QdrantVectorStore
 from ragson_sdk.integrations.qdrant.vector_store import _search_params as qdrant_search_params
+from ragson_sdk.integrations.weaviate.vector_store import QUANTIZERS, WeaviateVectorStore
 from ragson_sdk.testing.vector_stores import FakeVectorStore
 from ragson_sdk.vector_stores.errors import QuantizationUnsupportedError
 from ragson_sdk.vector_stores.quantization import QUANTIZATION_SUPPORT
@@ -71,3 +76,28 @@ async def test_opensearch_compresses_only_a_quantized_index():
 
     assert levels == [None, "4x", "32x"]
     assert without_rescore["query"]["knn"]["vector"]["rescore"] is False
+
+
+def test_every_format_that_a_store_declares_has_its_vendor_settings():
+    quantized_by_milvus = {
+        form for form, parameters in INDEX_PARAMETERS.items() if parameters.get("refine")
+    }
+
+    assert set(LanceDbVectorStore.quantization_support) == set(QUANTIZED_INDEXES)
+    assert set(MilvusVectorStore.quantization_support) == quantized_by_milvus
+    assert set(WeaviateVectorStore.quantization_support) <= set(QUANTIZERS)
+
+
+def test_a_float32_collection_in_weaviate_turns_the_default_quantizer_off():
+    assert QUANTIZERS[VectorQuantization.NONE] is not None
+
+
+def test_a_binary_search_in_pgvector_names_its_collection_for_the_partial_index():
+    statement = _binary_candidates(query(VectorQuantization.BINARY), [])
+
+    compiled = str(
+        statement.compile(dialect=postgresql.dialect(), compile_kwargs={"render_postcompile": True})
+    )
+
+    assert "collection = 'demo'" in compiled
+    assert "<~>" in compiled

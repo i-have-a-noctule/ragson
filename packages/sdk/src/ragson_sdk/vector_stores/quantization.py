@@ -17,6 +17,10 @@ _SELECTABLE_FORMATS = {
     VectorQuantization.INT8: RescoreControl.SELECTABLE,
     VectorQuantization.BINARY: RescoreControl.SELECTABLE,
 }
+_ALWAYS_RESCORED_FORMATS = {
+    VectorQuantization.INT8: RescoreControl.ALWAYS,
+    VectorQuantization.BINARY: RescoreControl.ALWAYS,
+}
 # One table, so a listing of the formats of every store imports no vendor SDK. Every store also
 # holds float32 vectors, which need no entry.
 QUANTIZATION_SUPPORT: Mapping[VectorStoreName, Mapping[VectorQuantization, RescoreControl]] = {
@@ -26,8 +30,8 @@ QUANTIZATION_SUPPORT: Mapping[VectorStoreName, Mapping[VectorQuantization, Resco
     VectorStoreName.QDRANT: _SELECTABLE_FORMATS,
     VectorStoreName.ELASTICSEARCH: _SELECTABLE_FORMATS,
     VectorStoreName.OPENSEARCH: _SELECTABLE_FORMATS,
-    VectorStoreName.LANCEDB: {},
-    VectorStoreName.WEAVIATE: {},
-    VectorStoreName.MILVUS: {},
-    VectorStoreName.PGVECTOR: {},
+    VectorStoreName.LANCEDB: _SELECTABLE_FORMATS,
+    VectorStoreName.WEAVIATE: _ALWAYS_RESCORED_FORMATS,
+    VectorStoreName.MILVUS: _ALWAYS_RESCORED_FORMATS,
+    VectorStoreName.PGVECTOR: {VectorQuantization.BINARY: RescoreControl.ALWAYS},
 }
