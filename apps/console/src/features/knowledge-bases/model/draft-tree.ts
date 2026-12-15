@@ -1,40 +1,52 @@
 import type { DraftTreeEntry } from "./knowledge-base-draft-types";
 
-export type DraftTreeNode =
+/** Anything laid out by its path: a bundle file, or a document of a chunking preview. */
+interface PathEntry {
+	path: string;
+}
+
+export type DraftTreeNode<Entry extends PathEntry = DraftTreeEntry> =
 	| {
 			kind: "folder";
 			name: string;
 			path: string;
 			fileCount: number;
-			children: DraftTreeNode[];
+			children: DraftTreeNode<Entry>[];
 	  }
-	| { kind: "file"; name: string; entry: DraftTreeEntry };
+	| { kind: "file"; name: string; entry: Entry };
 
-interface MutableFolder {
+interface MutableFolder<Entry extends PathEntry> {
 	name: string;
 	path: string;
-	folders: Map<string, MutableFolder>;
-	files: DraftTreeEntry[];
+	folders: Map<string, MutableFolder<Entry>>;
+	files: Entry[];
 }
 
 export const ROOT_INDEX_PATH = "index.md";
 
 const PATH_SEPARATOR = "/";
 
-const emptyFolder = (name: string, path: string): MutableFolder => ({
+const emptyFolder = <Entry extends PathEntry>(
+	name: string,
+	path: string,
+): MutableFolder<Entry> => ({
 	name,
 	path,
 	folders: new Map(),
 	files: [],
 });
 
-function folderFor(root: MutableFolder, segments: string[]): MutableFolder {
+function folderFor<Entry extends PathEntry>(
+	root: MutableFolder<Entry>,
+	segments: string[],
+): MutableFolder<Entry> {
 	let folder = root;
 	for (const segment of segments) {
 		const path = folder.path
 			? `${folder.path}${PATH_SEPARATOR}${segment}`
 			: segment;
-		const child = folder.folders.get(segment) ?? emptyFolder(segment, path);
+		const child =
+			folder.folders.get(segment) ?? emptyFolder<Entry>(segment, path);
 		folder.folders.set(segment, child);
 		folder = child;
 	}
@@ -44,14 +56,18 @@ function folderFor(root: MutableFolder, segments: string[]): MutableFolder {
 const byName = (first: { name: string }, second: { name: string }) =>
 	first.name.localeCompare(second.name);
 
-function fileCountOf(folder: MutableFolder): number {
+function fileCountOf<Entry extends PathEntry>(
+	folder: MutableFolder<Entry>,
+): number {
 	let count = folder.files.length;
 	for (const child of folder.folders.values()) count += fileCountOf(child);
 	return count;
 }
 
-function frozenChildren(folder: MutableFolder): DraftTreeNode[] {
-	const folders: DraftTreeNode[] = [...folder.folders.values()]
+function frozenChildren<Entry extends PathEntry>(
+	folder: MutableFolder<Entry>,
+): DraftTreeNode<Entry>[] {
+	const folders: DraftTreeNode<Entry>[] = [...folder.folders.values()]
 		.sort(byName)
 		.map((child) => ({
 			kind: "folder",
@@ -60,7 +76,7 @@ function frozenChildren(folder: MutableFolder): DraftTreeNode[] {
 			fileCount: fileCountOf(child),
 			children: frozenChildren(child),
 		}));
-	const files: DraftTreeNode[] = folder.files
+	const files: DraftTreeNode<Entry>[] = folder.files
 		.map((entry) => ({
 			kind: "file" as const,
 			name: entry.path.split(PATH_SEPARATOR).pop() ?? entry.path,
@@ -70,10 +86,10 @@ function frozenChildren(folder: MutableFolder): DraftTreeNode[] {
 	return [...folders, ...files];
 }
 
-export function draftTreeOf(
-	entries: readonly DraftTreeEntry[],
-): DraftTreeNode[] {
-	const root = emptyFolder("", "");
+export function draftTreeOf<Entry extends PathEntry>(
+	entries: readonly Entry[],
+): DraftTreeNode<Entry>[] {
+	const root = emptyFolder<Entry>("", "");
 	for (const entry of entries) {
 		const segments = entry.path.split(PATH_SEPARATOR);
 		folderFor(root, segments.slice(0, -1)).files.push(entry);

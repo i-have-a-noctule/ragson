@@ -7,10 +7,10 @@ import {
 	BoxesIcon,
 	BrainCircuitIcon,
 	DocumentIcon,
+	EyeIcon,
 	HeadingIcon,
 	type IconComponent,
 	ListTreeIcon,
-	PlayIcon,
 	RefreshIcon,
 	RulerIcon,
 	TextQuoteIcon,
@@ -131,11 +131,11 @@ export function ChunkingStrategyFields({
 								variant="text"
 								className="chunker-play"
 								aria-haspopup="dialog"
-								aria-label={`Play how ${chunkerOption.label.toLowerCase()} works`}
+								aria-label={`See how ${chunkerOption.label.toLowerCase()} works`}
 								onClick={() => setExplainedChunker(chunkerOption.id)}
 							>
-								<PlayIcon size={14} aria-hidden="true" />
-								Play how it works
+								<EyeIcon size={14} aria-hidden="true" />
+								See how it works
 							</Button>
 						</div>
 					))}

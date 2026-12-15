@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { chunkerLabelOf } from "./chunkers";
+import { chunkerLabelOf, describeChunkingSettings } from "./chunkers";
 
 const index = {
 	knowledge_base_id: "handbook",
@@ -18,4 +18,23 @@ const index = {
 test("names the chunker of an index, or says it was not recorded", () => {
 	expect(chunkerLabelOf({ ...index, chunker: "semantic" })).toBe("Semantic");
 	expect(chunkerLabelOf(index)).toBe("Not recorded");
+});
+
+test("describes the settings of a chunking without its chunker name", () => {
+	const shared = {
+		include_breadcrumb: false,
+		tabular_strategy: "table_profiles",
+		chunk_context: "none",
+	} as const;
+	expect(
+		describeChunkingSettings({
+			...shared,
+			chunker: "recursive",
+			chunk_size: 1000,
+			chunk_overlap: 200,
+		}),
+	).toBe("1,000 characters, 200 overlap");
+	expect(describeChunkingSettings({ ...shared, chunker: "whole_doc" })).toBe(
+		"",
+	);
 });

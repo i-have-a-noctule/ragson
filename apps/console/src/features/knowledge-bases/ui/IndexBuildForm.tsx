@@ -1,33 +1,55 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { type SyntheticEvent, useId, useState } from "react";
+import { type SyntheticEvent, useId, useRef, useState } from "react";
 import {
 	infrastructureConnectionsQueryOptions,
+	STORAGE_LOGOS,
 	vectorStoreConnectionsOf,
 } from "@/features/infrastructure";
-import { type ProviderSelection, useProviders } from "@/features/providers";
+import {
+	ModelName,
+	type ProviderSelection,
+	useProviders,
+	useRoleDefault,
+} from "@/features/providers";
 import { messageOf } from "@/shared/api/api-error";
 import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
+import { BrandLogo } from "@/shared/ui/BrandLogo";
 import { Button } from "@/shared/ui/button";
 import {
+	ArrowLeftIcon,
+	ArrowRightIcon,
 	DatabaseIcon,
+	FolderTreeIcon,
 	HammerIcon,
+	LayoutGridIcon,
+	PencilIcon,
 	PlusIcon,
 	ReplaceIcon,
+	SplitIcon,
 } from "@/shared/ui/icons";
+import { Loader } from "@/shared/ui/Loader";
+import { Section } from "@/shared/ui/Section";
 import { StepBar } from "@/shared/ui/StepBar";
 import { useContextCalls } from "../api/chunk-context-queries";
 import { useFileHandling } from "../api/knowledge-base-draft-queries";
 import { useBuildIndex } from "../api/knowledge-base-mutations";
 import {
 	chunkerCatalogQueryOptions,
+	useDocumentChunking,
 	useHoldsSpreadsheet,
 } from "../api/knowledge-base-queries";
-import { chunkContextReadiness } from "../model/chunk-context";
+import {
+	CHUNK_CONTEXT_COPY,
+	chunkContextReadiness,
+} from "../model/chunk-context";
 import {
 	CHUNKERS,
+	chunkerInfo,
 	DEFAULT_INDEX_ID,
+	describeChunking,
+	describeChunkingSettings,
 	describeIndex,
 	indexIdFor,
 } from "../model/chunkers";
@@ -36,6 +58,12 @@ import {
 	type ParameterDrafts,
 	readChunkingDraft,
 } from "../model/chunking-draft";
+import {
+	contextStageMeta,
+	INDEX_BUILD_STEP_COUNT,
+	INDEX_BUILD_STEP_TITLES,
+	type IndexBuildStep,
+} from "../model/index-build-steps";
 import type { TabularStrategy } from "../model/knowledge-base-draft-types";
 import type {
 	ChunkerName,
@@ -50,12 +78,14 @@ import {
 } from "../model/step-readiness";
 import { DEFAULT_TABULAR_STRATEGY } from "../model/tabular-strategy";
 import { ChunkContextField } from "./ChunkContextField";
-import { ChunkingPreviewDrawer } from "./ChunkingPreviewDrawer";
+import { ChunkExplorer } from "./ChunkExplorer";
+import { ChunkingSummary } from "./ChunkingPreview";
 import {
 	ChunkingStrategyFields,
 	parametersFailureOf,
 } from "./ChunkingStrategyFields";
 import { EmbeddingPicker } from "./EmbeddingPicker";
+import { IndexPipelineMap } from "./IndexPipelineMap";
 import { ReadinessHint } from "./ReadinessHint";
 import { TabularStrategyField } from "./TabularStrategyField";
 import { useChunkContextChoice, useContextModel } from "./useChunkContext";
@@ -71,6 +101,8 @@ const TARGET_HINTS: Record<IndexTarget, string> = {
 
 const OTHER_STORE_HINT =
 	"The default index lives in the default vector store, so an index in another store is always a new index.";
+
+const STEP_ICONS = { 1: SplitIcon, 2: DatabaseIcon } as const;
 
 export interface IndexBuildStart {
 	indexId: string;
@@ -90,11 +122,15 @@ export function IndexBuildForm({
 	onStarted,
 }: IndexBuildFormProps) {
 	const providers = useProviders();
+	const roleDefaultEmbedding = useRoleDefault("embedding");
 	const buildIndex = useBuildIndex();
+	const [step, setStep] = useState<IndexBuildStep>(1);
+	const hasMovedStep = useRef(false);
 	const [chunker, setChunker] = useState<ChunkerName>(CHUNKERS[0].id);
 	const [drafts, setDrafts] = useState<ParameterDrafts>({});
 	const [target, setTarget] = useState<IndexTarget>("new");
 	const [embedding, setEmbedding] = useState<ProviderSelection | null>(null);
+	const [explorerPath, setExplorerPath] = useState<string | null>(null);
 	const [failureMessage, setFailureMessage] = useState<string | null>(null);
 	const infrastructureConnections = useQuery(
 		infrastructureConnectionsQueryOptions(),
@@ -142,22 +178,34 @@ export function IndexBuildForm({
 		knowledgeBase.documents,
 		draft.ok ? draft.chunking : null,
 	);
+	// The context changes what the search reads, not where the cuts fall, so the explorer ignores it.
+	const preview = useDocumentChunking(
+		knowledgeBase.id,
+		draft.ok ? { ...draft.chunking, chunk_context: "none" } : null,
+		chosenEmbedding,
+		explorerPath,
+	);
+	const summary = preview.data?.knowledge_base_summary ?? null;
 	const invalidKey = draft.ok ? null : draft.invalidKey;
 	const isStarting = buildIndex.isPending;
 	const hasDefaultIndex = defaultIndex !== undefined;
 	const isReplacingDefault = !hasDefaultIndex || target === "replace";
-	const readiness = firstUnready(
-		chunkingReadiness(draft),
-		chunkContextReadiness(chunkContext.mode, contextModel, contextCalls),
-		embeddingReadiness(embedding),
-		vectorStoreReadiness({
-			workingStoreCount: infrastructureConnections.data
-				? vectorStoreConnections.length
-				: null,
-			isDefaultStore,
-			isReplacingDefault,
-		}),
-	);
+	const chunkingStatus = chunkingReadiness(draft);
+	const readiness =
+		step === 1
+			? chunkingStatus
+			: firstUnready(
+					chunkingStatus,
+					chunkContextReadiness(chunkContext.mode, contextModel, contextCalls),
+					embeddingReadiness(embedding),
+					vectorStoreReadiness({
+						workingStoreCount: infrastructureConnections.data
+							? vectorStoreConnections.length
+							: null,
+						isDefaultStore,
+						isReplacingDefault,
+					}),
+				);
 	const readinessHintId = useId();
 	const isBlocked = !isStarting && !readiness.ready;
 	const indexIdPreview = isReplacingDefault
@@ -165,11 +213,40 @@ export function IndexBuildForm({
 		: draft.ok
 			? indexIdFor(draft.chunking)
 			: "fix the parameters first";
+	const shownEmbedding = chosenEmbedding ?? roleDefaultEmbedding;
+	const providerTypeOf = (connectionId: string) =>
+		providers.status === "ready"
+			? (providers.connections.find(
+					(connection) => connection.connection_id === connectionId,
+				)?.provider_type ?? null)
+			: null;
+	const chunksToEmbed = summary
+		? `${formatInt(summary.chunks)} chunks to embed`
+		: draft.ok && draft.chunking.chunker === "semantic"
+			? "Counted during the build"
+			: "Counting the chunks";
+
+	const goToStep = (nextStep: IndexBuildStep) => {
+		if (nextStep === step) return;
+		if (nextStep === 2 && !chunkingStatus.ready) return;
+		hasMovedStep.current = true;
+		setStep(nextStep);
+	};
+	const focusStepTitle = (heading: HTMLHeadingElement | null) => {
+		if (heading && hasMovedStep.current) {
+			hasMovedStep.current = false;
+			heading.focus();
+		}
+	};
 
 	const submit = async (event: SyntheticEvent) => {
 		event.preventDefault();
+		if (step === 1) {
+			goToStep(2);
+			return;
+		}
 		setFailureMessage(null);
-		if (!draft.ok) return;
+		if (!draft.ok || !readiness.ready) return;
 		try {
 			const submission = await buildIndex.mutateAsync({
 				knowledgeBaseId: knowledgeBase.id,
@@ -190,6 +267,7 @@ export function IndexBuildForm({
 		}
 	};
 
+	const StepIcon = STEP_ICONS[step];
 	return (
 		<form
 			className="index-form"
@@ -199,25 +277,38 @@ export function IndexBuildForm({
 		>
 			<StepBar
 				heading={
-					<h2 className="panel-title" id="index-build-title">
-						<DatabaseIcon className="title-icon" aria-hidden="true" />
-						{hasDefaultIndex ? "Build a new index" : "Build the first index"}
-					</h2>
+					<div className="form-step-heading">
+						<span className="form-step-number">
+							Step {step} of {INDEX_BUILD_STEP_COUNT}
+						</span>
+						<h2
+							className="panel-title"
+							id="index-build-title"
+							key={step}
+							ref={focusStepTitle}
+							tabIndex={-1}
+						>
+							<StepIcon className="title-icon" aria-hidden="true" />
+							{INDEX_BUILD_STEP_TITLES[step]}
+						</h2>
+					</div>
 				}
 				actions={
 					<>
-						<Button asChild variant="quiet">
-							<Link to="/knowledge-bases">Cancel</Link>
-						</Button>
-						<ChunkingPreviewDrawer
-							knowledgeBaseId={knowledgeBase.id}
-							documentCount={knowledgeBase.documents}
-							chunking={draft.ok ? draft.chunking : null}
-							embedding={chosenEmbedding}
-						/>
+						{step === 1 ? (
+							<Button asChild variant="quiet">
+								<Link to="/knowledge-bases">Cancel</Link>
+							</Button>
+						) : (
+							<Button type="button" variant="quiet" onClick={() => goToStep(1)}>
+								<ArrowLeftIcon size={14} aria-hidden="true" />
+								Back
+							</Button>
+						)}
 						{isBlocked && (
 							<ReadinessHint id={readinessHintId} readiness={readiness} />
 						)}
+						{/* Both steps submit, so React can reuse this button without a click turning into a build. */}
 						<Button
 							type="submit"
 							variant="primary"
@@ -225,113 +316,235 @@ export function IndexBuildForm({
 							aria-busy={isStarting || undefined}
 							aria-describedby={isBlocked ? readinessHintId : undefined}
 						>
-							<HammerIcon size={14} aria-hidden="true" />
-							{isStarting ? "Starting build" : "Build index"}
+							{step === 1 ? (
+								<>
+									Continue
+									<ArrowRightIcon size={14} aria-hidden="true" />
+								</>
+							) : (
+								<>
+									<HammerIcon size={14} aria-hidden="true" />
+									{isStarting ? "Starting build" : "Build index"}
+								</>
+							)}
 						</Button>
 					</>
 				}
 			/>
-			{failureMessage && <Alert>{failureMessage}</Alert>}
-			<dl className="knowledge-base-facts">
-				<dt>Documents</dt>
-				<dd className="metric-value">{formatInt(knowledgeBase.documents)}</dd>
-				<dt>Current default</dt>
-				<dd>{defaultIndex ? describeIndex(defaultIndex) : "No index yet"}</dd>
-				<dt>New index id</dt>
-				<dd>
-					<code className="index-chip">{indexIdPreview}</code>
-				</dd>
-			</dl>
-			<p className="hint">
-				Building re-embeds every chunk, so it takes as long as the first
-				ingestion. Semantic chunking also embeds every sentence first.
-			</p>
-
-			<ChunkingStrategyFields
-				chunker={chunker}
-				parameters={parameters}
-				parametersFailure={parametersFailureOf(chunkerCatalog.error)}
-				onRetryParameters={() => void chunkerCatalog.refetch()}
-				drafts={drafts}
-				includeBreadcrumb={includeBreadcrumb}
-				invalidKey={invalidKey}
-				firstStepNumber={1}
-				onChunkerChange={(nextChunker) => {
-					setChunker(nextChunker);
-					setDrafts({});
+			<IndexPipelineMap
+				step={step}
+				stepTwoBlocker={chunkingStatus.ready ? null : chunkingStatus.reason}
+				onStep={goToStep}
+				stages={{
+					split: {
+						value: chunkerInfo(chunker).label,
+						meta: draft.ok
+							? describeChunkingSettings({
+									...draft.chunking,
+									chunk_context: "none",
+								}) || "No settings"
+							: "Fix the settings first",
+					},
+					context: {
+						value: CHUNK_CONTEXT_COPY[chunkContext.mode].label,
+						meta: contextStageMeta(chunkContext.mode, contextCalls),
+						callsModel: chunkContext.mode === "contextual",
+					},
+					embed: {
+						value: shownEmbedding?.model ? (
+							<ModelName
+								model={shownEmbedding.model}
+								providerType={providerTypeOf(shownEmbedding.connection_id)}
+							/>
+						) : (
+							"Server default"
+						),
+						meta: chunksToEmbed,
+					},
+					store: {
+						value: vectorStore ? (
+							<span className="logo-option">
+								<BrandLogo
+									logo={STORAGE_LOGOS[vectorStore.infrastructure_type]}
+								/>
+								{vectorStore.display_name}
+							</span>
+						) : (
+							"Default store"
+						),
+						meta: !hasDefaultIndex
+							? "The first index, made the default"
+							: isReplacingDefault
+								? "Replaces the default index"
+								: "A new index",
+					},
 				}}
-				onDraftChange={(key, value) => setDrafts({ ...drafts, [key]: value })}
-				onIncludeBreadcrumbChange={setIncludeBreadcrumb}
 			/>
-			{holdsSpreadsheet && (
-				<TabularStrategyField
-					value={tabularStrategy}
-					onChange={setChosenTabularStrategy}
-				/>
-			)}
+			{failureMessage && <Alert>{failureMessage}</Alert>}
 
-			<ChunkContextField
-				choice={chunkContext}
-				contextModel={contextModel}
-				contextCalls={contextCalls}
-				stepNumber={3}
-			/>
-
-			<fieldset className="form-step">
-				<legend className="form-step-title">
-					<span className="side-index">4</span>
-					{hasDefaultIndex ? "Embedding and where it goes" : "Embedding"}
-				</legend>
-				{hasDefaultIndex && (
-					<>
-						<div className="segmented">
-							<label>
-								<input
-									type="radio"
-									name="index_target"
-									value="new"
-									checked={target === "new"}
-									onChange={() => setTarget("new")}
+			{step === 1 ? (
+				<>
+					<div className="index-chunking-layout">
+						<ChunkingStrategyFields
+							chunker={chunker}
+							parameters={parameters}
+							parametersFailure={parametersFailureOf(chunkerCatalog.error)}
+							onRetryParameters={() => void chunkerCatalog.refetch()}
+							drafts={drafts}
+							includeBreadcrumb={includeBreadcrumb}
+							invalidKey={invalidKey}
+							onChunkerChange={(nextChunker) => {
+								setChunker(nextChunker);
+								setDrafts({});
+							}}
+							onDraftChange={(key, value) =>
+								setDrafts({ ...drafts, [key]: value })
+							}
+							onIncludeBreadcrumbChange={setIncludeBreadcrumb}
+						/>
+						<Section
+							icon={LayoutGridIcon}
+							title={`What it makes of ${formatInt(knowledgeBase.documents)} documents`}
+							className="index-chunking-totals"
+						>
+							{preview.data ? (
+								<ChunkingSummary summary={summary} />
+							) : preview.isError ? (
+								<p className="hint">The totals could not be counted.</p>
+							) : (
+								<Loader
+									size="inline"
+									motion="trace"
+									label="Counting the chunks"
 								/>
-								<PlusIcon size={14} aria-hidden="true" />
-								Add as a new index
-							</label>
-							<label>
-								<input
-									type="radio"
-									name="index_target"
-									value="replace"
-									checked={target === "replace"}
-									disabled={!isDefaultStore}
-									onChange={() => setTarget("replace")}
-								/>
-								<ReplaceIcon size={14} aria-hidden="true" />
-								Replace the default index
-							</label>
-						</div>
-						<p className="hint">
-							{isDefaultStore ? TARGET_HINTS[target] : OTHER_STORE_HINT}
+							)}
+						</Section>
+						{holdsSpreadsheet && (
+							<TabularStrategyField
+								value={tabularStrategy}
+								onChange={setChosenTabularStrategy}
+							/>
+						)}
+					</div>
+					<Section icon={FolderTreeIcon} title="Chunks of each document">
+						<p className="hint chunk-explorer-lead">
+							Pick a document to see the chunks it makes with these settings.
+							Nothing is embedded or saved.
 						</p>
-					</>
-				)}
-				<VectorStorePicker
-					connections={vectorStoreConnections}
-					value={vectorStore?.connection_id ?? ""}
-					onValueChange={(connectionId) => {
-						setChosenVectorStoreId(connectionId);
-						const isChoosingDefault = vectorStoreConnections.some(
-							(connection) =>
-								connection.connection_id === connectionId && connection.active,
-						);
-						if (!isChoosingDefault) setTarget("new");
-					}}
-				/>
-				<EmbeddingPicker
-					providers={providers}
-					selection={embedding}
-					onSelectionChange={setEmbedding}
-				/>
-			</fieldset>
+						<ChunkExplorer
+							preview={preview}
+							chosenPath={explorerPath}
+							onChoose={setExplorerPath}
+						/>
+					</Section>
+				</>
+			) : (
+				<div className="index-build-columns">
+					<div className="index-build-choices">
+						<ChunkContextField
+							choice={chunkContext}
+							contextModel={contextModel}
+							contextCalls={contextCalls}
+						/>
+						<fieldset className="form-step">
+							<legend className="form-step-title">Embedding</legend>
+							<EmbeddingPicker
+								providers={providers}
+								selection={embedding}
+								onSelectionChange={setEmbedding}
+							/>
+						</fieldset>
+						<fieldset className="form-step">
+							<legend className="form-step-title">Where it goes</legend>
+							{hasDefaultIndex && (
+								<>
+									<div className="segmented">
+										<label>
+											<input
+												type="radio"
+												name="index_target"
+												value="new"
+												checked={target === "new"}
+												onChange={() => setTarget("new")}
+											/>
+											<PlusIcon size={14} aria-hidden="true" />
+											Add as a new index
+										</label>
+										<label>
+											<input
+												type="radio"
+												name="index_target"
+												value="replace"
+												checked={target === "replace"}
+												disabled={!isDefaultStore}
+												onChange={() => setTarget("replace")}
+											/>
+											<ReplaceIcon size={14} aria-hidden="true" />
+											Replace the default index
+										</label>
+									</div>
+									<p className="hint">
+										{isDefaultStore ? TARGET_HINTS[target] : OTHER_STORE_HINT}
+									</p>
+								</>
+							)}
+							<VectorStorePicker
+								connections={vectorStoreConnections}
+								value={vectorStore?.connection_id ?? ""}
+								onValueChange={(connectionId) => {
+									setChosenVectorStoreId(connectionId);
+									const isChoosingDefault = vectorStoreConnections.some(
+										(connection) =>
+											connection.connection_id === connectionId &&
+											connection.active,
+									);
+									if (!isChoosingDefault) setTarget("new");
+								}}
+							/>
+						</fieldset>
+					</div>
+					<Section
+						icon={HammerIcon}
+						title="What the build does"
+						className="index-build-plan"
+					>
+						<dl className="knowledge-base-facts">
+							<dt>Documents</dt>
+							<dd className="metric-value">
+								{formatInt(knowledgeBase.documents)}
+							</dd>
+							<dt>Chunking</dt>
+							<dd>
+								{draft.ok ? describeChunking(draft.chunking) : "Not set"}{" "}
+								<Button
+									type="button"
+									variant="text"
+									onClick={() => goToStep(1)}
+								>
+									<PencilIcon size={14} aria-hidden="true" />
+									Change
+								</Button>
+							</dd>
+							<dt>Embedding</dt>
+							<dd>{chunksToEmbed}</dd>
+							<dt>Current default</dt>
+							<dd>
+								{defaultIndex ? describeIndex(defaultIndex) : "No index yet"}
+							</dd>
+							<dt>New index id</dt>
+							<dd>
+								<code className="index-chip">{indexIdPreview}</code>
+							</dd>
+						</dl>
+						<p className="hint">
+							Building embeds every chunk, so it takes as long as the first
+							ingestion.
+							{chunker === "semantic" &&
+								" Semantic chunking also embeds every sentence first."}
+						</p>
+					</Section>
+				</div>
+			)}
 		</form>
 	);
 }

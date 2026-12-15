@@ -522,3 +522,306 @@
 	margin-top: 2px;
 	color: var(--text-subtle);
 }
+
+/* The index pipeline: a diagram canvas of the four build stages, joined by teal arrows, with the
+   two steps of the screen bracketed under them. The stages of the current step take the spotlight. */
+.index-pipeline {
+	display: grid;
+	gap: var(--spacing-12);
+	padding: var(--spacing-20);
+	border-radius: var(--radius-cards);
+	background: var(--surface-card);
+	box-shadow: var(--elevation-card);
+}
+
+.index-pipeline-stages,
+.index-pipeline-steps {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	column-gap: 28px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.index-pipeline-stage {
+	position: relative;
+	display: flex;
+	min-width: 0;
+}
+
+.index-pipeline-stage:not(:last-child)::after {
+	content: "";
+	position: absolute;
+	top: 50%;
+	right: -22px;
+	width: 16px;
+	height: 1.5px;
+	background: var(--accent-diagram);
+}
+
+.index-pipeline-stage:not(:last-child)::before {
+	content: "";
+	position: absolute;
+	top: calc(50% - 3.25px);
+	right: -27px;
+	border: 4px solid transparent;
+	border-right: 0;
+	border-left: 6px solid var(--accent-diagram);
+}
+
+.index-pipeline-node {
+	flex: 1;
+	display: grid;
+	align-content: start;
+	gap: var(--spacing-8);
+	min-width: 0;
+	padding: 14px var(--spacing-16);
+	border: 0;
+	border-radius: var(--radius-inputs);
+	background: var(--surface-nested);
+	box-shadow: inset 0 0 0 1px
+		color-mix(in srgb, var(--accent-diagram) 40%, transparent);
+	color: var(--text-body);
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+	transition: background-color 150ms;
+}
+
+.index-pipeline-node[data-model] {
+	background: color-mix(in srgb, var(--accent-brand) 8%, var(--surface-nested));
+}
+
+.index-pipeline-node:hover:not(:disabled) {
+	background: var(--surface-raised);
+}
+
+.index-pipeline-node:focus-visible {
+	outline: var(--focus-ring);
+	outline-offset: 2px;
+}
+
+.index-pipeline-node:disabled {
+	cursor: not-allowed;
+}
+
+.index-pipeline-stage[data-state="current"] .index-pipeline-node {
+	background: var(--surface-spotlight);
+	box-shadow: inset 0 0 0 1px var(--accent-diagram);
+	cursor: default;
+}
+
+.index-pipeline-head {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-8);
+	font-size: var(--text-label-sm);
+	font-weight: var(--font-weight-medium);
+	color: var(--text-subtle);
+}
+
+.index-pipeline-icon {
+	width: 16px;
+	height: 16px;
+	color: var(--accent-diagram);
+}
+
+.index-pipeline-done {
+	width: 14px;
+	height: 14px;
+	margin-left: auto;
+	color: var(--accent-brand);
+}
+
+.index-pipeline-value {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-8);
+	min-width: 0;
+	overflow: hidden;
+	font-size: var(--text-body-sm);
+	font-weight: var(--font-weight-medium);
+	color: var(--text-strong);
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+.index-pipeline-value .model-name,
+.index-pipeline-value .logo-option {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.index-pipeline-meta {
+	font-size: var(--text-label-sm);
+	color: var(--text-muted);
+}
+
+.index-pipeline-stage[data-state="upcoming"] .index-pipeline-value {
+	color: var(--text-body);
+}
+
+.index-pipeline-stage[data-state="upcoming"] .index-pipeline-meta {
+	color: var(--text-subtle);
+}
+
+/* The brackets under the stages: which step sets which stages. */
+.index-pipeline-step {
+	position: relative;
+	padding-top: var(--spacing-16);
+	font-size: var(--text-label-sm);
+	color: var(--text-subtle);
+}
+
+.index-pipeline-step::before {
+	content: "";
+	position: absolute;
+	top: 0;
+	right: 0;
+	left: 0;
+	height: 8px;
+	border: 1px solid var(--border-strong);
+	border-top: 0;
+	border-radius: 0 0 6px 6px;
+}
+
+.index-pipeline-step[data-step="2"] {
+	grid-column: 2 / -1;
+}
+
+.index-pipeline-step[data-state="current"] {
+	color: var(--text-strong);
+}
+
+.index-pipeline-step[data-state="current"]::before {
+	border-color: var(--accent-brand);
+}
+
+.index-pipeline-step-number {
+	display: block;
+	font-family: var(--font-code);
+	font-size: var(--text-caption);
+	color: var(--text-subtle);
+}
+
+@media (max-width: 899px) {
+	.index-pipeline-stages {
+		grid-template-columns: minmax(0, 1fr);
+		row-gap: 22px;
+	}
+
+	.index-pipeline-stage:not(:last-child)::after {
+		top: auto;
+		right: auto;
+		bottom: -18px;
+		left: 28px;
+		width: 1.5px;
+		height: 14px;
+	}
+
+	.index-pipeline-stage:not(:last-child)::before {
+		top: auto;
+		right: auto;
+		bottom: -22px;
+		left: 25px;
+		border: 4px solid transparent;
+		border-bottom: 0;
+		border-top: 6px solid var(--accent-diagram);
+	}
+
+	/* The step bar already says the step; the brackets need the stages in one row. */
+	.index-pipeline-steps {
+		display: none;
+	}
+}
+
+/* Step 1: the strategies across the top, then the settings beside what they make. */
+.index-chunking-layout {
+	display: grid;
+	gap: var(--spacing-32);
+}
+
+@media (min-width: 1100px) {
+	.index-chunking-layout {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+		align-items: start;
+	}
+
+	.index-chunking-layout > .form-step:first-child {
+		grid-column: 1 / -1;
+	}
+
+	.index-chunking-totals {
+		grid-column: 2;
+		grid-row: 2;
+	}
+}
+
+.chunk-explorer-lead {
+	margin-bottom: var(--spacing-12);
+}
+
+.chunk-explorer .bundle-viewer {
+	grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
+.chunk-explorer-head {
+	gap: var(--spacing-12);
+}
+
+.chunk-explorer-nav {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--spacing-4);
+}
+
+.chunk-explorer-position {
+	margin-right: var(--spacing-8);
+	font-family: var(--font-code);
+	font-size: var(--text-label-sm);
+	color: var(--text-subtle);
+	white-space: nowrap;
+}
+
+.chunk-explorer-keys {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-4);
+	margin: 0;
+	padding: var(--spacing-8) var(--spacing-16);
+	border-top: 1px solid var(--border-hairline);
+	font-size: var(--text-label-sm);
+	color: var(--text-subtle);
+}
+
+.chunk-explorer-loading {
+	display: grid;
+	place-items: center;
+	min-height: 240px;
+}
+
+/* Step 2: the choices, beside what the build will do. */
+.index-build-columns {
+	display: grid;
+	gap: var(--spacing-32);
+}
+
+@media (min-width: 1100px) {
+	.index-build-columns {
+		grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+		align-items: start;
+	}
+
+	.index-build-plan {
+		position: sticky;
+		top: calc(var(--workspace-bar-height) + 96px);
+	}
+}
+
+.index-build-choices {
+	display: grid;
+	gap: var(--spacing-32);
+}

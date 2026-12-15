@@ -83,6 +83,7 @@ from ragson_server.application.indexes.service import (
     start_index_build,
 )
 from ragson_server.application.indexes.stores import VectorStoreTarget, VectorStoreTargets
+from ragson_server.application.ingestion.errors import UnknownPreviewDocumentError
 from ragson_server.application.ingestion.schemas import ChunkingPreview, ChunkingPreviewRequest
 from ragson_server.application.ingestion.service import preview_chunking
 from ragson_server.application.knowledge_base_drafts.file_routes import file_handling
@@ -458,7 +459,10 @@ async def preview_knowledge_base_chunking(
     bundle = await run_blocking(
         BlockingPool.FILES_AND_CPU, load_bundle_or_404, knowledge_base_id, loader, settings
     )
-    return await preview_chunking(bundle, request, embedding_model)
+    try:
+        return await preview_chunking(bundle, request, embedding_model)
+    except UnknownPreviewDocumentError as error:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
 
 
 @router.post(

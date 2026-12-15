@@ -923,6 +923,38 @@ async def test_chunking_preview_pages_through_every_document_without_touching_th
         ).json()
         assert len(semantic_page["documents"]) == 2
         assert semantic_page["knowledge_base_summary"] is None
+        assert [document["chunks"] is None for document in semantic_page["outline"]] == [
+            False,
+            False,
+            True,
+            True,
+        ]
+
+        assert [document["concept_path"] for document in first_page["outline"]] == [
+            "concepts/bm25.md",
+            "concepts/hybrid.md",
+            "concepts/orphan.md",
+            "concepts/reranking.md",
+        ]
+        assert sum(document["chunks"] for document in first_page["outline"]) == summary["chunks"]
+
+        one_document = client.post(
+            "/knowledge-bases/demo_kb/chunking-preview",
+            json={"chunking": recursive_chunking, "concept_path": "concepts/orphan.md"},
+        ).json()
+        assert [document["concept_path"] for document in one_document["documents"]] == [
+            "concepts/orphan.md"
+        ]
+        assert (one_document["page"], one_document["page_count"]) == (3, 4)
+        assert one_document["documents_per_page"] == 1
+
+        assert (
+            client.post(
+                "/knowledge-bases/demo_kb/chunking-preview",
+                json={"chunking": recursive_chunking, "concept_path": "concepts/absent.md"},
+            ).status_code
+            == 404
+        )
 
         assert (
             client.post(
