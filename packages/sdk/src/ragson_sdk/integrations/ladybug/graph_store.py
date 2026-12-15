@@ -6,8 +6,10 @@ import ladybug
 
 from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.cancellation import finish_before_cancel
+from ragson_sdk.entity_graphs.schemas import EntityGraph
 from ragson_sdk.graph_stores.base import GraphStore
 from ragson_sdk.graph_stores.schemas import (
+    EntityGraphWriteRequest,
     GraphConceptHashes,
     GraphConceptHashesRequest,
     GraphConceptUpsertRequest,
@@ -84,6 +86,18 @@ class LadybugGraphStore(GraphStore):
         return await neighborhood_by_hops(
             request, neighbors_of=self._neighbors_of, links_among=self._links_among
         )
+
+    @override
+    async def _write_entity_graph(self, request: EntityGraphWriteRequest) -> None:
+        await _in_thread(self._database.write_entity_graph, request)
+
+    @override
+    async def _entity_graph(self, graph_id: str) -> EntityGraph:
+        return await _in_thread(self._database.entity_graph, graph_id)
+
+    @override
+    async def _delete_entity_graph(self, graph_id: str) -> None:
+        await _in_thread(self._database.delete_entity_graph, graph_id)
 
     @override
     async def _list_knowledge_base_ids(self) -> Sequence[str]:

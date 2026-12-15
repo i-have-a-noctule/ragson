@@ -7,6 +7,7 @@ from neo4j import AsyncGraphDatabase, AsyncSession
 from neo4j.exceptions import DriverError, Neo4jError
 
 from ragson_sdk.core.logging import get_logger
+from ragson_sdk.entity_graphs.schemas import EntityGraph
 from ragson_sdk.graph_stores.base import GraphStore
 from ragson_sdk.graph_stores.cypher import (
     CONCEPT_HASHES_QUERY,
@@ -19,7 +20,14 @@ from ragson_sdk.graph_stores.cypher import (
     UPSERT_LINKS_QUERY,
     concept_rows,
 )
+from ragson_sdk.graph_stores.entity_graph_cypher import (
+    delete_entity_graph,
+    read_entity_graph,
+    write_entity_graph,
+)
+from ragson_sdk.graph_stores.entity_graph_rows import GraphRow
 from ragson_sdk.graph_stores.schemas import (
+    EntityGraphWriteRequest,
     GraphConceptHashes,
     GraphConceptHashesRequest,
     GraphConceptUpsertRequest,
@@ -42,12 +50,25 @@ CONCEPT_INDEX_QUERY = """
 CREATE INDEX concept_knowledge_base_path IF NOT EXISTS
 FOR (c:Concept) ON (c.knowledge_base_id, c.path)
 """
+ENTITY_INDEX_QUERY = """
+CREATE INDEX entity_graph_name IF NOT EXISTS
+FOR (e:Entity) ON (e.graph_id, e.name)
+"""
+PASSAGE_INDEX_QUERY = """
+CREATE INDEX passage_graph_chunk IF NOT EXISTS
+FOR (p:Passage) ON (p.graph_id, p.chunk_id)
+"""
+ENTITY_GRAPH_PAGE_SIZE = 50_000
 
 
 class Neo4jGraphStore(GraphStore):
     name = GraphStoreName.NEO4J
     vendor_errors = (Neo4jError, DriverError)
-    concept_index_query: ClassVar[LiteralString] = CONCEPT_INDEX_QUERY
+    index_queries: ClassVar[tuple[LiteralString, ...]] = (
+        CONCEPT_INDEX_QUERY,
+        ENTITY_INDEX_QUERY,
+        PASSAGE_INDEX_QUERY,
+    )
 
     def __init__(
         self,
@@ -61,8 +82,8 @@ class Neo4jGraphStore(GraphStore):
         super().__init__(tracing=tracing)
         self._driver = AsyncGraphDatabase.driver(uri, auth=_auth_of(user, password))
         self._database = database
-        self._concept_index_lock = asyncio.Lock()
-        self._concept_index_attempted = False
+        self._indexes_lock = asyncio.Lock()
+        self._indexes_attempted = False
 
     @override
     async def _ping(self) -> bool:
@@ -137,6 +158,20 @@ class Neo4jGraphStore(GraphStore):
             await result.consume()
 
     @override
+    async def _write_entity_graph(self, request: EntityGraphWriteRequest) -> None:
+        await write_entity_graph(self._graph_rows, graph_id=request.graph_id, graph=request.graph)
+
+    @override
+    async def _entity_graph(self, graph_id: str) -> EntityGraph:
+        return await read_entity_graph(
+            self._graph_rows, graph_id=graph_id, page_size=ENTITY_GRAPH_PAGE_SIZE
+        )
+
+    @override
+    async def _delete_entity_graph(self, graph_id: str) -> None:
+        await delete_entity_graph(self._graph_rows, graph_id=graph_id)
+
+    @override
     async def _list_knowledge_base_ids(self) -> Sequence[str]:
         async with await self._session() as session:
             result = await session.run(LIST_KNOWLEDGE_BASE_IDS_QUERY)
@@ -177,21 +212,27 @@ class Neo4jGraphStore(GraphStore):
             for record in records
         ]
 
+    async def _graph_rows(self, query: LiteralString, **parameters: object) -> list[GraphRow]:
+        async with await self._session() as session:
+            result = await session.run(query, parameters)
+            return list(await result.values())
+
     async def _session(self) -> AsyncSession:
-        await self._create_concept_index_once()
+        await self._create_indexes_once()
         return self._driver.session(database=self._database)
 
-    async def _create_concept_index_once(self) -> None:
-        async with self._concept_index_lock:
-            if self._concept_index_attempted:
+    async def _create_indexes_once(self) -> None:
+        async with self._indexes_lock:
+            if self._indexes_attempted:
                 return
-            try:
-                async with self._driver.session(database=self._database) as session:
-                    result = await session.run(self.concept_index_query)
-                    await result.consume()
-            except Neo4jError as error:
-                logger.warning("neo4j_concept_index_not_created", error=str(error))
-            self._concept_index_attempted = True
+            for index_query in self.index_queries:
+                try:
+                    async with self._driver.session(database=self._database) as session:
+                        result = await session.run(index_query)
+                        await result.consume()
+                except Neo4jError as error:
+                    logger.warning("neo4j_index_not_created", error=str(error))
+            self._indexes_attempted = True
 
 
 def _auth_of(user: str, password: str) -> tuple[str, str] | None:

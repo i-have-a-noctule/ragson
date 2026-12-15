@@ -38,6 +38,7 @@ source_modules =
     ragson_sdk.decisions
     ragson_sdk.vector_stores
     ragson_sdk.graph_stores
+    ragson_sdk.entity_graphs
     ragson_sdk.lexical_stores
     ragson_sdk.retrieval
     ragson_sdk.reranking
@@ -65,6 +66,7 @@ source_modules =
     ragson_sdk.language_models
     ragson_sdk.prompts
     ragson_sdk.embedding_batches
+    ragson_sdk.entity_graphs
     ragson_sdk.lexical_stores
     ragson_sdk.retrieval
     ragson_sdk.reranking
@@ -125,6 +127,7 @@ ancestors =
     ragson_sdk.decisions
     ragson_sdk.embedding_batches
     ragson_sdk.embeddings
+    ragson_sdk.entity_graphs
     ragson_sdk.evaluation
     ragson_sdk.fusion
     ragson_sdk.graph_stores
