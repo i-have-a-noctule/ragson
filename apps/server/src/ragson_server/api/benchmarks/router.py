@@ -16,7 +16,7 @@ logger = get_logger(__name__)
 async def list_benchmarks(
     benchmarks: BenchmarkService = Depends(get_benchmark_service),
 ) -> list[BenchmarkInfo]:
-    return benchmarks.list()
+    return await benchmarks.list()
 
 
 @router.post(
@@ -26,6 +26,6 @@ async def install_benchmark(
     benchmark_id: str, benchmarks: BenchmarkService = Depends(get_benchmark_service)
 ) -> BenchmarkInfo:
     with benchmark_errors_to_http():
-        started = benchmarks.install(benchmark_id)
+        started = await benchmarks.install(benchmark_id)
     logger.info("benchmark_install_started", benchmark_id=benchmark_id)
     return started

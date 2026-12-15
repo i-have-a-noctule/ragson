@@ -1,6 +1,8 @@
 import asyncio
 from functools import partial
 
+from pydantic import ValidationError
+
 from ragson_sdk.core.progress import ProgressUpdate
 from ragson_server.application.benchmarks.errors import BenchmarkError, BenchmarkInstallRunningError
 from ragson_server.application.benchmarks.schemas import BenchmarkInstallState, BenchmarkInstallWork
@@ -11,7 +13,13 @@ from ragson_server.logging_config import get_logger
 
 logger = get_logger(__name__)
 
-INSTALL_FAILURES = (BenchmarkError, BenchmarkDownloadError, AppDatabaseOperationError)
+INSTALL_FAILURES = (
+    BenchmarkError,
+    BenchmarkDownloadError,
+    AppDatabaseOperationError,
+    ValidationError,
+    OSError,
+)
 
 
 class BenchmarkInstallRegistry:

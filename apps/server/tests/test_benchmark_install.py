@@ -90,7 +90,7 @@ async def test_an_install_publishes_the_knowledge_base_and_creates_its_testset(t
         harness, FakeBenchmarkDownloader(tmp_path / "downloads", BUNDLE_FILES)
     )
 
-    service.install("frames")
+    await service.install("frames")
     await wait_for_install(registry)
 
     assert registry.state_of(OfficialBenchmarkName.FRAMES) is None
@@ -101,10 +101,10 @@ async def test_an_install_publishes_the_knowledge_base_and_creates_its_testset(t
     testset = await harness.app_database.testsets.get(KNOWLEDGE_BASE_ID)
     assert testset.source == "benchmark"
     assert [case.case_id for case in testset.cases] == ["frames-0001"]
-    frames_info = next(info for info in service.list() if info.benchmark_id == "frames")
+    frames_info = next(info for info in await service.list() if info.benchmark_id == "frames")
     assert frames_info.installed is True
     with pytest.raises(BenchmarkAlreadyInstalledError):
-        service.install("frames")
+        await service.install("frames")
 
 
 async def test_an_archive_that_escapes_its_folder_fails_and_leaves_no_folder(tmp_path):
@@ -114,7 +114,7 @@ async def test_an_archive_that_escapes_its_folder_fails_and_leaves_no_folder(tmp
         harness, FakeBenchmarkDownloader(tmp_path / "downloads", escaping_files)
     )
 
-    service.install("frames")
+    await service.install("frames")
     await wait_for_install(registry)
 
     state = registry.state_of(OfficialBenchmarkName.FRAMES)
@@ -138,3 +138,21 @@ async def test_a_second_install_while_one_runs_is_refused():
         registry.start(OfficialBenchmarkName.FRAMES, partial(wait_for_release, release))
     release.set()
     await registry.cancel_running()
+
+
+async def test_an_install_that_stopped_after_its_publish_creates_only_the_testset(tmp_path):
+    harness = build_harness(tmp_path / "knowledge_bases")
+    service, registry = benchmark_service(
+        harness, FakeBenchmarkDownloader(tmp_path / "downloads", BUNDLE_FILES)
+    )
+    await service.install("frames")
+    await wait_for_install(registry)
+    await harness.app_database.testsets.delete(KNOWLEDGE_BASE_ID)
+    frames_info = next(info for info in await service.list() if info.benchmark_id == "frames")
+    assert frames_info.installed is False
+
+    await service.install("frames")
+    await wait_for_install(registry)
+
+    assert registry.state_of(OfficialBenchmarkName.FRAMES) is None
+    assert (await harness.app_database.testsets.get(KNOWLEDGE_BASE_ID)).source == "benchmark"

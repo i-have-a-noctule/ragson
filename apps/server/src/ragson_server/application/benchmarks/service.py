@@ -17,7 +17,11 @@ from ragson_server.application.benchmarks.installation import (
 )
 from ragson_server.application.benchmarks.registry import BenchmarkInstallRegistry
 from ragson_server.application.benchmarks.schemas import BenchmarkDownloader, BenchmarkInfo
-from ragson_server.application.knowledge_base_drafts.storage import remove_directory
+from ragson_server.application.knowledge_base_drafts.storage import (
+    knowledge_base_origin,
+    remove_directory,
+)
+from ragson_server.application.knowledge_bases.schemas import KnowledgeBaseOrigin
 from ragson_server.application.testsets.service import TestsetService
 from ragson_server.config import Settings
 from ragson_server.infrastructure.app_database.base import AppDatabaseOpener
@@ -55,25 +59,43 @@ class BenchmarkService:
         self._download = download
         self._open_app_database = open_app_database
 
-    def list(self) -> list[BenchmarkInfo]:
-        return [self._info_of(spec) for spec in BENCHMARK_CATALOG]
+    async def list(self) -> list[BenchmarkInfo]:
+        return [
+            self._info_of(spec, installed=await self._is_installed(spec))
+            for spec in BENCHMARK_CATALOG
+        ]
 
-    def install(self, benchmark_id: str) -> BenchmarkInfo:
+    async def install(self, benchmark_id: str) -> BenchmarkInfo:
         spec = benchmark_spec(benchmark_id)
-        if self._is_installed(spec):
+        if await self._is_installed(spec) or self._holds_another_knowledge_base(spec):
             raise BenchmarkAlreadyInstalledError(
                 benchmark_id=spec.benchmark_id, knowledge_base_id=spec.knowledge_base_id
             )
         self._registry.start(spec.benchmark_id, partial(self._install, spec))
-        return self._info_of(spec)
+        return self._info_of(spec, installed=False)
 
-    def _is_installed(self, spec: BenchmarkSpec) -> bool:
+    def _is_published(self, spec: BenchmarkSpec) -> bool:
         return knowledge_base_folder(spec, self._settings).is_dir()
 
-    def _info_of(self, spec: BenchmarkSpec) -> BenchmarkInfo:
+    def _holds_another_knowledge_base(self, spec: BenchmarkSpec) -> bool:
+        is_benchmark = (
+            knowledge_base_origin(spec.knowledge_base_id, self._settings)
+            is KnowledgeBaseOrigin.BENCHMARK
+        )
+        return self._is_published(spec) and not is_benchmark
+
+    # An install that stopped after its publish (a server stop, a crash) left the knowledge base
+    # without its test set; it reads as not installed, so Install creates only the test set.
+    async def _is_installed(self, spec: BenchmarkSpec) -> bool:
+        if not self._is_published(spec):
+            return False
+        async with self._open_app_database() as app_database:
+            return await app_database.testsets.contains(spec.knowledge_base_id)
+
+    def _info_of(self, spec: BenchmarkSpec, *, installed: bool) -> BenchmarkInfo:
         return BenchmarkInfo(
             **spec.model_dump(),
-            installed=self._is_installed(spec),
+            installed=installed,
             install=self._registry.state_of(spec.benchmark_id),
         )
 
@@ -89,17 +111,18 @@ class BenchmarkService:
     ) -> None:
         _report_step(progress, "downloading")
         files = await run_blocking(BlockingPool.LONG_JOB, self._download, spec)
-        _report_step(progress, "unpacking")
-        await run_blocking(BlockingPool.LONG_JOB, unpack_bundle, spec, files.archive, staging)
         testset_file = await run_blocking(
             BlockingPool.FILES_AND_CPU, read_benchmark_testset, spec, files.testset
         )
-        _report_step(progress, "publishing")
-        await finish_before_cancel(
-            run_blocking(
-                BlockingPool.FILES_AND_CPU, publish_benchmark, spec, staging, self._settings
+        if not self._is_published(spec):
+            _report_step(progress, "unpacking")
+            await run_blocking(BlockingPool.LONG_JOB, unpack_bundle, spec, files.archive, staging)
+            _report_step(progress, "publishing")
+            await finish_before_cancel(
+                run_blocking(
+                    BlockingPool.FILES_AND_CPU, publish_benchmark, spec, staging, self._settings
+                )
             )
-        )
         _report_step(progress, "seeding_testset")
         async with self._open_app_database() as app_database:
             testsets = TestsetService(
