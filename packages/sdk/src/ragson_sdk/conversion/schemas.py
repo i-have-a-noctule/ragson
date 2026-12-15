@@ -43,6 +43,9 @@ class DocumentConverterName(StrEnum):
     IMAGE_NOTICE = "image_notice"
     DOCLING = "docling"
     VISION = "vision"
+    MISTRAL_OCR = "mistral_ocr"
+    LLAMAPARSE = "llamaparse"
+    AZURE_DOCUMENT_INTELLIGENCE = "azure_document_intelligence"
 
 
 class SourceDocument(FrozenModel):

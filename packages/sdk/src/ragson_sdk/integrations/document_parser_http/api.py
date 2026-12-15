@@ -38,6 +38,7 @@ FIRST_POLL_SECONDS = 1.0
 SLOWEST_POLL_SECONDS = 10.0
 POLL_SLOWDOWN = 1.5
 MAXIMUM_ERROR_CHARACTERS = 500
+BEARER_PREFIX = "Bearer "
 
 
 @dataclass(frozen=True, slots=True)
@@ -147,7 +148,7 @@ class DocumentParserApi:
         raise AssertionError("a call has at least one attempt")
 
     async def _send(self, method: str, call: ParserCall) -> httpx.Response:
-        is_whole_url = call.path.startswith(f"{self._base_url}/")
+        is_whole_url = call.path.lower().startswith(f"{self._base_url}/".lower())
         return await self._http_client.request(
             method,
             call.path if is_whole_url else f"{self._base_url}{call.path}",
@@ -184,4 +185,5 @@ class DocumentParserApi:
         return DocumentParserRequestError(parser=self._parser, cause=cause)
 
     def _redacted(self, message: str) -> str:
-        return redact_secrets(message, list(self._headers.values()))
+        secrets = [value.removeprefix(BEARER_PREFIX) for value in self._headers.values()]
+        return redact_secrets(message, secrets)
