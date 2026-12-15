@@ -71,6 +71,22 @@ export const failingVectorStoresOf = (
 		(connection) => connection.status.state === "failing",
 	);
 
+// Mirrors unreachable_connection_ids of ragson_server/application/indexes/stores.py: such a
+// store may hold the default index, so the server never makes a first index the default then.
+const UNANSWERING_STATES: ReadonlySet<string> = new Set([
+	"failing",
+	"locked",
+	"unsupported",
+]);
+
+/** The vector stores that do not answer, which the server counts as a possible default. */
+export const unansweringVectorStoresOf = (
+	connections: InfrastructureConnectionView[],
+) =>
+	connectionsForKind(connections, "vector_store").filter((connection) =>
+		UNANSWERING_STATES.has(connection.status.state),
+	);
+
 export const selectableConnectionsFor = (
 	connections: InfrastructureConnectionView[],
 	kind: InfrastructureKind,

@@ -42,6 +42,7 @@ import {
 import { ArchitectureSelect, IndexControl } from "./ContenderFields";
 import { ContenderModelPicker } from "./ContenderModelPicker";
 import { ParameterSettingControl } from "./ParameterSettingControl";
+import { PipelineStages } from "./PipelineStages";
 import { QueryEnrichmentControl } from "./QueryEnrichmentControl";
 
 const CONTENDER_NAME_MAXIMUM_LENGTH = 120;
@@ -113,13 +114,11 @@ export function ContenderSettings(props: ContenderSettingsProps) {
 		<div className="contender-body" id={`${contender.contenderId}-settings`}>
 			<ContenderIdentity {...props} />
 			{layout && (
-				<fieldset className="contender-pipeline">
-					<legend className="sr-only">{architecture} pipeline</legend>
-					<div className="contender-pipeline-head">
-						<span className="contender-pipeline-title">
-							{`Pipeline · ${architecture} · ${layout.stages.length} stages`}
-						</span>
-						{layout.advancedCount > 0 && (
+				<PipelineStages
+					legend={`${architecture} pipeline`}
+					title={`Pipeline · ${architecture} · ${layout.stages.length} stages`}
+					action={
+						layout.advancedCount > 0 && (
 							<Button
 								type="button"
 								variant="text"
@@ -140,22 +139,20 @@ export function ContenderSettings(props: ContenderSettingsProps) {
 									? "Hide all advanced"
 									: `Open all advanced (${layout.advancedCount})`}
 							</Button>
-						)}
-					</div>
-					<div className="contender-stages scroll-visible">
-						{layout.stages.map((stage) => (
-							<StageSettings
-								key={stage.key}
-								{...props}
-								stage={stage}
-								isOpen={openStages.has(stage.key)}
-								onOpenChange={(isOpen) => toggleStage(stage.key, isOpen)}
-								touchedNames={touchedNames}
-								parameterControl={parameterControl}
-							/>
-						))}
-					</div>
-				</fieldset>
+						)
+					}
+					columns={layout.stages}
+					renderColumn={(stage) => (
+						<StageSettings
+							{...props}
+							stage={stage}
+							isOpen={openStages.has(stage.key)}
+							onOpenChange={(isOpen) => toggleStage(stage.key, isOpen)}
+							touchedNames={touchedNames}
+							parameterControl={parameterControl}
+						/>
+					)}
+				/>
 			)}
 		</div>
 	);
@@ -302,18 +299,7 @@ function StageSettings({
 			stage.advancedParameters.length ===
 		0;
 	return (
-		<div className="contender-stage">
-			<span className="contender-stage-nodes">
-				{stage.stages.map((pipelineStage) => (
-					<span
-						key={pipelineStage.id}
-						className="pipeline-flow-node"
-						data-kind={pipelineStage.kind}
-					>
-						{pipelineStage.label}
-					</span>
-				))}
-			</span>
+		<>
 			<div className="contender-stage-settings">
 				{stage.settings.map((setting) => (
 					<StageSettingControl key={setting} {...props} setting={setting} />
@@ -334,6 +320,6 @@ function StageSettings({
 					</CollapsibleContent>
 				</Collapsible>
 			)}
-		</div>
+		</>
 	);
 }

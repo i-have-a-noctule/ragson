@@ -5,7 +5,13 @@ import { formatDateTime, formatInt } from "@/shared/lib/format";
 import { PERCENT_MAX } from "@/shared/lib/progress";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
-import { AlertIcon, ArrowRightIcon, RefreshIcon } from "@/shared/ui/icons";
+import { IconButton } from "@/shared/ui/IconButton";
+import {
+	AlertIcon,
+	ArrowRightIcon,
+	RefreshIcon,
+	XIcon,
+} from "@/shared/ui/icons";
 import { Loader } from "@/shared/ui/Loader";
 import { Panel } from "@/shared/ui/Panel";
 import { ProgressBar } from "@/shared/ui/ProgressBar";
@@ -15,6 +21,7 @@ import {
 	experimentReportQueryOptions,
 	useExperiments,
 } from "../api/experiment-queries";
+import { isDismissedFailure } from "../model/dismissed-failure";
 import {
 	activeExperiments,
 	firstRunError,
@@ -27,6 +34,7 @@ import type {
 	ExperimentSummary,
 } from "../model/experiment-types";
 import { DEFAULT_TIE_BREAK } from "../model/tie-break";
+import { useDismissedFailure } from "./useDismissedFailure";
 
 function OpenExperimentLink({
 	experimentId,
@@ -142,9 +150,11 @@ function RunningProgress({ report }: { report: ExperimentReport }) {
 function AttentionPanel({
 	summary,
 	failedCount,
+	onDismiss,
 }: {
 	summary: ExperimentSummary;
 	failedCount: number;
+	onDismiss: () => void;
 }) {
 	const query = useExperimentDetail(summary.experiment_id);
 	const error = query.data ? firstRunError(query.data) : null;
@@ -155,10 +165,17 @@ function AttentionPanel({
 			titleId="experiment-overview-attention"
 			tone="alert"
 			aside={
-				<OpenExperimentLink
-					experimentId={summary.experiment_id}
-					label="Open experiment"
-				/>
+				<span className="mc-panel-actions">
+					<OpenExperimentLink
+						experimentId={summary.experiment_id}
+						label="Open experiment"
+					/>
+					<IconButton
+						icon={XIcon}
+						label="Close this alert"
+						onClick={onDismiss}
+					/>
+				</span>
 			}
 		>
 			<div>
@@ -184,8 +201,13 @@ function AttentionPanel({
 /** The experiment running now and the latest failure. */
 export function ExperimentOverviewPanels() {
 	const experiments = useExperiments();
+	const { dismissedExperimentId, dismiss } = useDismissedFailure();
 	if (!experiments.data) return null;
 	const failed = latestFailed(experiments.data);
+	const shownFailure =
+		failed && !isDismissedFailure(dismissedExperimentId, failed.experiment_id)
+			? failed
+			: undefined;
 	const active = activeExperiments(experiments.data);
 	const [running] = active;
 	const failedCount = experimentStats(experiments.data).failed;
@@ -194,7 +216,13 @@ export function ExperimentOverviewPanels() {
 			{running && (
 				<RunningNowPanel summary={running} othersCount={active.length - 1} />
 			)}
-			{failed && <AttentionPanel summary={failed} failedCount={failedCount} />}
+			{shownFailure && (
+				<AttentionPanel
+					summary={shownFailure}
+					failedCount={failedCount}
+					onDismiss={() => dismiss(shownFailure.experiment_id)}
+				/>
+			)}
 		</>
 	);
 }

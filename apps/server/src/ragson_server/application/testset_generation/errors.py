@@ -18,6 +18,20 @@ class TestsetGenerationTooLargeError(TestsetGenerationError, ValueError):
         )
 
 
+class TestsetGenerationRateLimitedError(TestsetGenerationError):
+    def __init__(self) -> None:
+        super().__init__(
+            "the model provider kept refusing calls for its rate limit; the kept cases are saved "
+            "and the next server start continues this generation from its last batch"
+        )
+
+
+class TestsetGenerationNotRunningError(TestsetGenerationError):
+    def __init__(self, *, generation_id: str) -> None:
+        self.generation_id = generation_id
+        super().__init__(f"testset generation {generation_id} is not running, so it can not stop")
+
+
 class UnknownTestsetGenerationError(TestsetGenerationError, KeyError):
     def __init__(self, *, generation_id: str) -> None:
         self.generation_id = generation_id

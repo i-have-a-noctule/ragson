@@ -10,7 +10,7 @@ from ragson_cli.mcp.job_waiting import LONG_JOB_TASK, finished_in_task
 from ragson_cli.mcp.payloads import segment
 from ragson_cli.mcp.schemas.common import ApiPayload, ProviderSelection
 from ragson_cli.mcp.schemas.jobs import JobReport
-from ragson_cli.mcp.schemas.knowledge_bases import IndexBuildView, IndexRow
+from ragson_cli.mcp.schemas.knowledge_bases import DEFAULT_INDEX_ID, IndexBuildView, IndexRow
 from ragson_cli.mcp.services import services_of
 from ragson_cli.mcp.tool_errors import api_errors_to_tool_errors
 
@@ -74,6 +74,7 @@ async def build_index(
     index with the embedding model it was built with, in the vector store it was built in.
     Leave embedding out to use the default embedding model. Build the same chunking in two
     vector stores to compare the stores; replace_default works only in the default vector store.
+    The first index of a knowledge base always becomes its default index.
     """
     services = services_of(ctx)
     body: dict[str, JsonValue] = {"chunking": chunking, "replace_default": replace_default}
@@ -92,7 +93,7 @@ async def build_index(
         knowledge_base_id=knowledge_base_id,
         index=IndexRow(
             index_id=submission.index_id,
-            is_default=False,
+            is_default=submission.index_id == DEFAULT_INDEX_ID,
             status=submission.status,
             vector_store_connection_id=submission.vector_store_connection_id,
         ),

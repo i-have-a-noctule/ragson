@@ -21,6 +21,7 @@ from ragson_server.infrastructure.app_database.schemas import (
     ExperimentSummary,
     McpClientRecord,
     PendingIndexBuild,
+    PendingTestsetGeneration,
     SavedChunkContext,
     SavedEvaluatorRecord,
     SavedJudgePromptRecord,
@@ -265,6 +266,60 @@ class IndexBuildResumeStore(AppDatabaseRepository, ABC):
     async def _clear_checkpoint(self, collection: str) -> None: ...
 
 
+class TestsetGenerationResumeStore(AppDatabaseRepository, ABC):
+    """Keeps each unfinished testset generation and its checkpoint, the JSON its owner wrote."""
+
+    __test__ = False
+
+    @final
+    async def save_pending(self, generation: PendingTestsetGeneration) -> None:
+        with self._operation_errors_wrapped("save_pending_testset_generation"):
+            await self._save_pending(generation)
+
+    @final
+    async def delete_pending(self, generation_id: str) -> None:
+        with self._operation_errors_wrapped("delete_pending_testset_generation"):
+            await self._delete_pending(generation_id)
+
+    @final
+    async def list_pending(self) -> tuple[PendingTestsetGeneration, ...]:
+        with self._operation_errors_wrapped("list_pending_testset_generations"):
+            return tuple(await self._list_pending())
+
+    @final
+    async def load_checkpoint(self, generation_id: str) -> str | None:
+        with self._operation_errors_wrapped("load_testset_generation_checkpoint"):
+            return await self._load_checkpoint(generation_id)
+
+    @final
+    async def save_checkpoint(self, generation_id: str, payload: str) -> None:
+        with self._operation_errors_wrapped("save_testset_generation_checkpoint"):
+            await self._save_checkpoint(generation_id, payload)
+
+    @final
+    async def clear_checkpoint(self, generation_id: str) -> None:
+        with self._operation_errors_wrapped("clear_testset_generation_checkpoint"):
+            await self._clear_checkpoint(generation_id)
+
+    @abstractmethod
+    async def _save_pending(self, generation: PendingTestsetGeneration) -> None: ...
+
+    @abstractmethod
+    async def _delete_pending(self, generation_id: str) -> None: ...
+
+    @abstractmethod
+    async def _list_pending(self) -> Sequence[PendingTestsetGeneration]: ...
+
+    @abstractmethod
+    async def _load_checkpoint(self, generation_id: str) -> str | None: ...
+
+    @abstractmethod
+    async def _save_checkpoint(self, generation_id: str, payload: str) -> None: ...
+
+    @abstractmethod
+    async def _clear_checkpoint(self, generation_id: str) -> None: ...
+
+
 class McpClientStore(AppDatabaseRepository, ABC):
     @final
     async def record(self, clients: Sequence[McpClientRecord]) -> None:
@@ -483,6 +538,10 @@ class AppDatabase(ManagedClient):
     @property
     @abstractmethod
     def index_builds(self) -> IndexBuildResumeStore: ...
+
+    @property
+    @abstractmethod
+    def testset_generations(self) -> TestsetGenerationResumeStore: ...
 
     @property
     @abstractmethod

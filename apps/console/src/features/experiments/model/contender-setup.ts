@@ -21,8 +21,8 @@ import type { Contender } from "./experiment-types";
 
 // Mirror the stage ids of ragson_sdk.strategies.rag_strategies: a contender uses the rerank and the
 // evidence judge model only when its pipeline has that stage.
-const RERANK_STAGE_ID = "rerank";
-const EVIDENCE_JUDGE_STAGE_ID = "judge";
+export const RERANK_STAGE_ID = "rerank";
+export const EVIDENCE_JUDGE_STAGE_ID = "judge";
 
 export const NOT_USED = "Not used";
 const OFF = "Off";

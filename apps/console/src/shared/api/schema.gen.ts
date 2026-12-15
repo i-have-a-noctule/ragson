@@ -1261,7 +1261,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** List Testset Generations */
+        get: operations["list_testset_generations_testsets_generations_get"];
         put?: never;
         /** Start Testset Generation */
         post: operations["start_testset_generation_testsets_generations_post"];
@@ -1280,6 +1281,43 @@ export interface paths {
         };
         /** Get Testset Generation */
         get: operations["get_testset_generation_testsets_generations__generation_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/testsets/generations/{generation_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Testset Generation */
+        post: operations["cancel_testset_generation_testsets_generations__generation_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/testsets/generations/{generation_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stream Testset Generation Events
+         * @description The live activity of a generation: the events after Last-Event-ID, then `settled`.
+         */
+        get: operations["stream_testset_generation_events_testsets_generations__generation_id__events_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5753,6 +5791,8 @@ export interface components {
             generation_id: string;
             /** Knowledge Base Id */
             knowledge_base_id: string;
+            /** Knowledge Base Name */
+            knowledge_base_name: string;
             language_model: components["schemas"]["ProviderSelection"];
             plan?: components["schemas"]["TestPlan"] | null;
             progress?: components["schemas"]["ProgressUpdate"] | null;
@@ -8945,6 +8985,26 @@ export interface operations {
             };
         };
     };
+    list_testset_generations_testsets_generations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestsetGeneration"][];
+                };
+            };
+        };
+    };
     start_testset_generation_testsets_generations_post: {
         parameters: {
             query?: never;
@@ -8996,6 +9056,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TestsetGeneration"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_testset_generation_testsets_generations__generation_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                generation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestsetGeneration"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stream_testset_generation_events_testsets_generations__generation_id__events_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Last-Event-ID"?: string | null;
+            };
+            path: {
+                generation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
                 };
             };
             /** @description Validation Error */

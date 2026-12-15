@@ -22,6 +22,9 @@ from ragson_server.infrastructure.app_database.sql.mcp_clients import SqlMcpClie
 from ragson_server.infrastructure.app_database.sql.migrations import migrate_sql_app_database
 from ragson_server.infrastructure.app_database.sql.prompts import SqlPromptStore
 from ragson_server.infrastructure.app_database.sql.tables import METADATA
+from ragson_server.infrastructure.app_database.sql.testset_generations import (
+    SqlTestsetGenerationResumeStore,
+)
 from ragson_server.infrastructure.app_database.sql.testset_rename import (
     rename_previous_testset_storage,
 )
@@ -61,6 +64,7 @@ class SqlAppDatabase(AppDatabase):
         self._testsets = SqlTestsetStore(engine=engine)
         self._experiments = SqlExperimentStore(engine=engine)
         self._index_builds = SqlIndexBuildResumeStore(engine=engine)
+        self._testset_generations = SqlTestsetGenerationResumeStore(engine=engine)
         self._mcp_clients = SqlMcpClientStore(engine=engine)
         self._app_settings = SqlAppSettingStore(engine=engine)
         self._default_indexes = SqlDefaultIndexStore(engine=engine)
@@ -117,6 +121,11 @@ class SqlAppDatabase(AppDatabase):
     @override
     def index_builds(self) -> SqlIndexBuildResumeStore:
         return self._index_builds
+
+    @property
+    @override
+    def testset_generations(self) -> SqlTestsetGenerationResumeStore:
+        return self._testset_generations
 
     @property
     @override

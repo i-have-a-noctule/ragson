@@ -969,6 +969,36 @@
 	color: var(--text-subtle);
 }
 
+/* A saved contender reads its settings as label and value rows on the pipeline canvas, no frame. */
+.contender-readout {
+	display: grid;
+	gap: var(--spacing-12);
+	margin: 0;
+}
+
+.contender-readout-row {
+	display: grid;
+	gap: var(--spacing-4);
+	min-width: 0;
+}
+
+.contender-readout-row dt {
+	font-size: var(--text-label-sm);
+	color: var(--text-subtle);
+}
+
+.contender-readout-row dd {
+	margin: 0;
+	overflow-wrap: anywhere;
+	font-family: var(--font-code);
+	font-size: var(--text-label-sm);
+	color: var(--text-body);
+}
+
+.contender-readout-row[data-changed] dd {
+	color: var(--accent-brand);
+}
+
 .contender-select.select-trigger {
 	width: auto;
 	max-width: 100%;
@@ -2504,4 +2534,30 @@
 .scoring-fields {
 	display: grid;
 	gap: var(--spacing-16);
+}
+
+/* The live activity of a generation: rows on the page tone, the clock in mono, no frame. */
+.generation-activity {
+	display: grid;
+	gap: var(--spacing-4);
+	max-height: 240px;
+	margin: 0;
+	padding: 0;
+	overflow-y: auto;
+	list-style: none;
+	font-size: var(--text-label-sm);
+	color: var(--text-body);
+}
+
+.generation-activity-row {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	gap: var(--spacing-12);
+	overflow-wrap: anywhere;
+}
+
+.generation-activity-time {
+	font-family: var(--font-code);
+	font-variant-numeric: tabular-nums;
+	color: var(--text-subtle);
 }

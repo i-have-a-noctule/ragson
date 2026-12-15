@@ -7,6 +7,7 @@ export { storeConnectionFormSearchSchema } from "./model/connection-form-return"
 export {
 	failingVectorStoresOf,
 	KIND_LABELS,
+	unansweringVectorStoresOf,
 	vectorStoreConnectionsOf,
 } from "./model/infrastructure-catalog";
 export { infrastructureConnectionSearchSchema } from "./model/infrastructure-inventory";
