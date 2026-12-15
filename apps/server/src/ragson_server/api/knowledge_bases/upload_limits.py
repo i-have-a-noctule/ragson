@@ -7,7 +7,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from ragson_server.composition import get_settings, overridden_provider
 
-DRAFT_UPLOAD_PATH = re.compile(r"^/knowledge-bases/[^/]+/draft/?$")
+DRAFT_UPLOAD_PATH = re.compile(r"^/knowledge-bases/(?:[^/]+/draft|file-pages)/?$")
 MULTIPART_OVERHEAD_BYTES = 1024 * 1024
 LENGTH_REQUIRED_DETAIL = "uploads must declare their Content-Length"
 

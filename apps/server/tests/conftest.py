@@ -79,6 +79,7 @@ from ragson_server.composition import (
     get_app_database_opener,
     get_connection_store,
     get_document_converter,
+    get_document_parses,
     get_experiment_store,
     get_generation_settings_service,
     get_infrastructure_connection_service,
@@ -87,6 +88,7 @@ from ragson_server.composition import (
     get_knowledge_base_loader,
     get_lexical_store,
     get_model_call_settings_service,
+    get_pdf_pages,
     get_provider_selection_resolver,
     get_settings,
     get_stores_used,
@@ -269,7 +271,9 @@ class TestHarness:
 
     @property
     def document_parses(self) -> DocumentParses:
-        return DocumentParses(settings=self.settings, parser_of=self._document_parser)
+        return DocumentParses(
+            settings=self.settings, parser_of=self._document_parser, pdf_pages=get_pdf_pages()
+        )
 
     async def _document_parser(self, _options: IndexOptions) -> DocumentConverter:
         return self.document_parser or get_document_converter()
@@ -642,6 +646,7 @@ def install_app_overrides(
     app.dependency_overrides[get_active_infrastructure_key] = active_fake_infrastructure_key
     app.dependency_overrides[get_provider_selection_resolver] = FakeProviderSelectionResolver
     app.dependency_overrides[get_default_custom_evaluator] = lambda: harness.custom_evaluator
+    app.dependency_overrides[get_document_parses] = lambda: harness.document_parses
     app.dependency_overrides[get_strategy_factory] = lambda: harness.strategy_factory
     app.dependency_overrides[get_knowledge_base_loader] = lambda: harness.knowledge_base_loader
     app.dependency_overrides[get_lexical_store] = lambda: harness.lexical_store

@@ -91,7 +91,11 @@ async def _chunk_concepts(
 
 
 async def preview_chunking(
-    bundle: KnowledgeBundle, request: ChunkingPreviewRequest, embedding_model: EmbeddingModel
+    bundle: KnowledgeBundle,
+    request: ChunkingPreviewRequest,
+    embedding_model: EmbeddingModel,
+    *,
+    asset_paths_without_variant: frozenset[str] = frozenset(),
 ) -> ChunkingPreview:
     chunker = build_chunker_router(request.chunking, embedding_model=embedding_model)
     ordered_concepts = sorted(bundle.concepts, key=attrgetter("path"))
@@ -141,6 +145,7 @@ async def preview_chunking(
                     if concept.path in results_by_concept_path
                     else None
                 ),
+                reads_knowledge_base_parse=concept.asset_path in asset_paths_without_variant,
             )
             for concept in ordered_concepts
         ],

@@ -3,10 +3,12 @@ from collections.abc import Generator
 from contextlib import contextmanager
 
 from fastapi import Depends, Form, HTTPException, status
+from pydantic import ValidationError
 
 from ragson_sdk.authoring.validation import BundleValidator
 from ragson_sdk.conversion.base import DocumentConverter
 from ragson_sdk.embeddings.base import EmbeddingModel
+from ragson_sdk.ingestion.index_options import DocumentParserName, IndexOptions
 from ragson_sdk.ingestion.pipeline import IngestionPipeline
 from ragson_sdk.knowledge.errors import (
     KnowledgeBaseError,
@@ -24,6 +26,7 @@ from ragson_server.api.dependencies import (
 )
 from ragson_server.api.knowledge_bases.schemas import IngestRequestBody
 from ragson_server.application.connections.client_leases import ClientLeases
+from ragson_server.application.document_parses.service import DocumentParses
 from ragson_server.application.indexes.defaults import DefaultIndexes
 from ragson_server.application.indexes.errors import (
     DefaultIndexDeletionError,
@@ -65,9 +68,11 @@ from ragson_server.composition import (
     get_client_leases,
     get_default_indexes,
     get_document_converter,
+    get_document_parses,
     get_index_build_stop_requested,
     get_ingestion_pipeline,
     get_knowledge_base_draft_registry,
+    get_pdf_pages,
     get_provider_factory,
     get_provider_selection_resolver,
     get_settings,
@@ -86,6 +91,7 @@ INCOMPLETE_EMBEDDING_SELECTION_DETAIL = (
 INCOMPLETE_LANGUAGE_MODEL_SELECTION_DETAIL = (
     "llm_connection_id and llm_model must be provided together"
 )
+PARSER_MODEL_WITHOUT_PARSER_DETAIL = "parser_model needs a parser"
 DRAFT_NOT_FOUND_ERRORS = (
     UnknownDraftError,
     UnknownDraftFileError,
@@ -291,6 +297,7 @@ def get_knowledge_base_draft_service(
     settings: Settings = Depends(get_settings),
     registry: KnowledgeBaseDraftRegistry = Depends(get_knowledge_base_draft_registry),
     converter: DocumentConverter = Depends(get_document_converter),
+    parses: DocumentParses = Depends(get_document_parses),
     validators: tuple[BundleValidator, ...] = Depends(get_bundle_validators),
     organisers: OrganiserModelResolver = Depends(get_organiser_model_resolver),
     tracing: TracingRuntime = Depends(get_tracing),
@@ -299,10 +306,37 @@ def get_knowledge_base_draft_service(
         settings=settings,
         registry=registry,
         converter=converter,
+        parses=parses,
+        pdf_pages=get_pdf_pages(),
         validators=validators,
         organisers=organisers,
         tracing=tracing,
     )
+
+
+def _parser_options_or_http(
+    parser: DocumentParserName | None, parser_model: str | None
+) -> IndexOptions:
+    try:
+        return IndexOptions(parser=parser, parser_model=parser_model)
+    except ValidationError as error:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=PARSER_MODEL_WITHOUT_PARSER_DETAIL,
+        ) from error
+
+
+def requested_parser(
+    parser: DocumentParserName | None = None, parser_model: str | None = None
+) -> IndexOptions:
+    return _parser_options_or_http(parser, parser_model)
+
+
+def requested_draft_parser(
+    parser: DocumentParserName | None = Form(default=None),
+    parser_model: str | None = Form(default=None),
+) -> IndexOptions:
+    return _parser_options_or_http(parser, parser_model)
 
 
 @contextmanager

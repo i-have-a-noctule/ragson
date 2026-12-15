@@ -1,4 +1,5 @@
 import asyncio
+from pathlib import Path
 
 from fastapi import (
     APIRouter,
@@ -24,6 +25,7 @@ from ragson_sdk.embeddings.errors import (
 )
 from ragson_sdk.graph_stores.base import GraphStore
 from ragson_sdk.ingestion.errors import IngestionError
+from ragson_sdk.ingestion.index_options import IndexOptions
 from ragson_sdk.ingestion.pipeline import IngestionPipeline
 from ragson_sdk.ingestion.schemas import IngestionReport
 from ragson_sdk.knowledge.base import KnowledgeBaseLoader
@@ -55,8 +57,10 @@ from ragson_server.api.knowledge_bases.dependencies import (
     index_deletion_errors_to_http,
     knowledge_base_contents_errors_to_http,
     knowledge_base_draft_errors_to_http,
+    requested_draft_parser,
     requested_embedding_model_name,
     requested_language_model_selection,
+    requested_parser,
     requested_vector_store_target,
     role_embedding_model,
 )
@@ -68,6 +72,8 @@ from ragson_server.api.knowledge_bases.schemas import (
 from ragson_server.api.schemas import BatchDeleteResult
 from ragson_server.api.testsets.dependencies import get_testset_service
 from ragson_server.application.connections.client_leases import ClientLeases
+from ragson_server.application.document_parses.schemas import FilePages, ParseSize
+from ragson_server.application.document_parses.service import DocumentParses
 from ragson_server.application.indexes.defaults import RECORD_STORE_FAILURES, DefaultIndexes
 from ragson_server.application.indexes.errors import (
     IndexAlreadyDefaultError,
@@ -131,6 +137,7 @@ from ragson_server.application.testsets.service import TestsetService
 from ragson_server.composition import (
     get_client_leases,
     get_default_indexes,
+    get_document_parses,
     get_graph_store,
     get_index_build_registry,
     get_knowledge_base_loader,
@@ -462,10 +469,15 @@ async def make_knowledge_base_index_default(
 
 
 def load_bundle_or_404(
-    knowledge_base_id: str, loader: KnowledgeBaseLoader, settings: Settings
+    knowledge_base_id: str,
+    loader: KnowledgeBaseLoader,
+    settings: Settings,
+    parse_root: Path | None = None,
 ) -> KnowledgeBundle:
     try:
-        return load_knowledge_base_bundle(knowledge_base_id, loader, settings)
+        return load_knowledge_base_bundle(
+            knowledge_base_id, loader, settings, parse_root=parse_root
+        )
     except UnknownKnowledgeBaseError as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
 
@@ -477,12 +489,25 @@ async def preview_knowledge_base_chunking(
     settings: Settings = Depends(get_settings),
     loader: KnowledgeBaseLoader = Depends(get_knowledge_base_loader),
     embedding_model: EmbeddingModel = Depends(get_preview_embedding_model),
+    parses: DocumentParses = Depends(get_document_parses),
 ) -> ChunkingPreview:
     bundle = await run_blocking(
-        BlockingPool.FILES_AND_CPU, load_bundle_or_404, knowledge_base_id, loader, settings
+        BlockingPool.FILES_AND_CPU,
+        load_bundle_or_404,
+        knowledge_base_id,
+        loader,
+        settings,
+        parses.parse_root(knowledge_base_id, request.options),
     )
     try:
-        return await preview_chunking(bundle, request, embedding_model)
+        return await preview_chunking(
+            bundle,
+            request,
+            embedding_model,
+            asset_paths_without_variant=await parses.asset_paths_without_variant(
+                knowledge_base_id, request.options
+            ),
+        )
     except UnknownPreviewDocumentError as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
 
@@ -498,6 +523,7 @@ async def create_knowledge_base_draft(
     title: str | None = Form(default=None),
     composer: BundleComposerName | None = Form(default=None),
     language_model: ProviderSelection | None = Depends(requested_language_model_selection),
+    parser_options: IndexOptions = Depends(requested_draft_parser),
     service: KnowledgeBaseDraftService = Depends(get_knowledge_base_draft_service),
 ) -> KnowledgeBaseDraft:
     with provider_selection_errors_to_http(), knowledge_base_draft_errors_to_http():
@@ -507,6 +533,7 @@ async def create_knowledge_base_draft(
             uploads=files,
             composer=composer,
             language_model=language_model,
+            parser_options=parser_options,
         )
 
 
@@ -548,6 +575,27 @@ async def import_knowledge_base_bundle(
         return await service.start_import(
             knowledge_base_id, title=title, uploads=files, relative_paths=relative_paths
         )
+
+
+@router.post("/file-pages", response_model=list[FilePages])
+async def count_file_pages(
+    files: list[UploadFile] = File(...),
+    service: KnowledgeBaseDraftService = Depends(get_knowledge_base_draft_service),
+) -> list[FilePages]:
+    """The pages of files before an upload, so a paid parser shows its size first."""
+    with knowledge_base_draft_errors_to_http():
+        return await service.count_upload_pages(files)
+
+
+@router.get("/{knowledge_base_id}/parse-size", response_model=ParseSize)
+async def get_parse_size(
+    knowledge_base_id: str,
+    options: IndexOptions = Depends(requested_parser),
+    parses: DocumentParses = Depends(get_document_parses),
+    settings: Settings = Depends(get_settings),
+) -> ParseSize:
+    ensure_known_knowledge_base_or_404(knowledge_base_id, settings)
+    return await parses.size(knowledge_base_id, options)
 
 
 @router.get("/{knowledge_base_id}/draft", response_model=KnowledgeBaseDraft)

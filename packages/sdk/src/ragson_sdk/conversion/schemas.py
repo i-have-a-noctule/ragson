@@ -77,6 +77,7 @@ class ConversionStatus(StrEnum):
 class ConversionLimitation(StrEnum):
     IMAGE_TEXT_EXTRACTION_UNSUPPORTED = "image_text_extraction_unsupported"
     SCANNED_PDF_NEEDS_OCR = "scanned_pdf_needs_ocr"
+    NO_TEXT_FOUND = "no_text_found"
 
 
 LIMITATION_MESSAGES: Mapping[ConversionLimitation, str] = {
@@ -87,6 +88,7 @@ LIMITATION_MESSAGES: Mapping[ConversionLimitation, str] = {
         "This PDF has no text layer (scanned). Scanned PDFs are not processed yet: "
         "OCR is not supported."
     ),
+    ConversionLimitation.NO_TEXT_FOUND: "The parser found no text in this file.",
 }
 
 

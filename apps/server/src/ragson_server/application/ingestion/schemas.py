@@ -1,6 +1,7 @@
 from pydantic import BaseModel, ConfigDict, Field
 
 from ragson_sdk.chunking.schemas import ChunkingConfig
+from ragson_sdk.ingestion.index_options import IndexOptions
 from ragson_server.application.providers.role_schemas import ProviderSelection
 
 DEFAULT_PREVIEW_DOCUMENTS_PER_PAGE = 10
@@ -33,6 +34,8 @@ class DocumentOutline(BaseModel):
     characters: int
     # None for semantic chunking, which embeds every sentence: it chunks only the previewed ones.
     chunks: int | None
+    # The chosen parser has not read this file yet, so the preview shows the other parse.
+    reads_knowledge_base_parse: bool = False
 
 
 class ChunkSizeBucket(BaseModel):
@@ -63,6 +66,7 @@ class ChunkingPreviewRequest(BaseModel):
         default=DEFAULT_PREVIEW_DOCUMENTS_PER_PAGE, ge=1, le=MAX_PREVIEW_DOCUMENTS_PER_PAGE
     )
     embedding: ProviderSelection | None = None
+    options: IndexOptions = IndexOptions()
     # Previews this one document in place of a page; page and documents_per_page are then ignored.
     concept_path: str | None = None
 

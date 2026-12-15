@@ -64,6 +64,7 @@ from ragson_server.application.providers.schemas import ResolvedRoleKey
 from ragson_server.composition import (
     get_bundle_validators,
     get_document_converter,
+    get_pdf_pages,
     get_vector_store_targets,
 )
 from ragson_server.infrastructure.local_models.errors import LocalModelNotDownloadedError
@@ -774,6 +775,8 @@ def _draft_service(tmp_path: Path) -> tuple[KnowledgeBaseDraftService, Knowledge
         settings=harness.settings,
         registry=registry,
         converter=get_document_converter(),
+        parses=harness.document_parses,
+        pdf_pages=get_pdf_pages(),
         validators=(OKFSchemaBundleValidator(),),
         organisers=FakeOrganisers(),  # pyright: ignore[reportArgumentType]
         tracing=harness.tracing,

@@ -21,6 +21,7 @@ from ragson_sdk.conversion.base import DocumentConverter
 from ragson_sdk.conversion.converters.image_notice import ImageNoticeConverter
 from ragson_sdk.conversion.converters.passthrough import PassthroughConverter
 from ragson_sdk.conversion.converters.routing import RoutingDocumentConverter
+from ragson_sdk.conversion.page_counting import PdfPages
 from ragson_sdk.conversion.schemas import DocumentFormat
 from ragson_sdk.core.blocking import BlockingPool, run_blocking, shutdown_blocking_pools
 from ragson_sdk.core.call_attempts import CallAttempts
@@ -548,8 +549,18 @@ async def get_document_parser(_options: IndexOptions) -> DocumentConverter:
 
 
 @lru_cache
+def get_pdf_pages() -> PdfPages:
+    # Deferred so the PDFium library loads only when pages are counted or drawn.
+    from ragson_sdk.integrations.pypdfium2.pdf_pages import PdfiumPages  # noqa: PLC0415
+
+    return PdfiumPages()
+
+
+@lru_cache
 def get_document_parses() -> DocumentParses:
-    return DocumentParses(settings=get_settings(), parser_of=get_document_parser)
+    return DocumentParses(
+        settings=get_settings(), parser_of=get_document_parser, pdf_pages=get_pdf_pages()
+    )
 
 
 @lru_cache

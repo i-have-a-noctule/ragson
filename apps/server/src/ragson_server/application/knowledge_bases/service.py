@@ -63,13 +63,18 @@ def ensure_knowledge_base_exists(knowledge_base_id: str, settings: Settings) -> 
 
 
 def load_knowledge_base_bundle(
-    knowledge_base_id: str, loader: KnowledgeBaseLoader, settings: Settings
+    knowledge_base_id: str,
+    loader: KnowledgeBaseLoader,
+    settings: Settings,
+    *,
+    parse_root: Path | None = None,
 ) -> KnowledgeBundle:
     ensure_knowledge_base_exists(knowledge_base_id, settings)
     return loader.load(
         KnowledgeBaseSource(
             knowledge_base_id=knowledge_base_id,
             root=settings.knowledge_bases_directory / knowledge_base_id,
+            parse_root=parse_root,
         )
     )
 

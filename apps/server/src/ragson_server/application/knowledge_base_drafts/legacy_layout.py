@@ -1,10 +1,12 @@
 from collections.abc import Callable
 from datetime import UTC, datetime
+from functools import partial
 
 from pydantic import ValidationError
 
 from ragson_sdk.authoring.schemas import BundleComposerName
 from ragson_sdk.conversion.base import DocumentConverter
+from ragson_sdk.conversion.schemas import ConversionRequest, ConversionResult, SourceDocument
 from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.cancellation import finish_before_cancel
 from ragson_sdk.core.errors import RagSdkError
@@ -90,6 +92,10 @@ async def _composer_and_models(
         )
 
 
+async def _convert(converter: DocumentConverter, document: SourceDocument) -> ConversionResult:
+    return await converter.convert(ConversionRequest(document=document))
+
+
 async def rebuild_legacy_knowledge_base(
     manifest: UploadManifest,
     *,
@@ -117,7 +123,7 @@ async def rebuild_legacy_knowledge_base(
         started_at=datetime.now(UTC),
     )
     conversions, outcomes = await convert_documents(
-        converter,
+        partial(_convert, converter),
         paths,
         DraftSources(existing=manifest.documents, new=()),
         settings.knowledge_bases_directory / knowledge_base_id,

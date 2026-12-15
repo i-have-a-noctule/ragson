@@ -101,6 +101,7 @@ forbidden_modules =
     lettucedetect
     anydoc
     markdownify
+    pypdfium2
     bs4
     sklearn
     scipy
