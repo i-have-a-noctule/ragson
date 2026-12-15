@@ -50,6 +50,7 @@ from ragson_server.application.auth.setup_token import (
     SetupTokenHolder,
     setup_banner,
 )
+from ragson_server.application.benchmarks.registry import BenchmarkInstallRegistry
 from ragson_server.application.connections.client_leases import ClientLeases
 from ragson_server.application.connections.schemas import SecretRotationReport
 from ragson_server.application.evaluation.factory import AnswerEvaluatorFactory
@@ -780,6 +781,10 @@ def get_local_model_downloads(request: Request) -> LocalModelDownloadRegistry:
     return request.app.state.local_model_downloads
 
 
+def get_benchmark_installs(request: Request) -> BenchmarkInstallRegistry:
+    return request.app.state.benchmark_installs
+
+
 def get_database_copy_tracker(request: Request) -> DatabaseCopyTracker:
     return request.app.state.database_copy
 
@@ -1139,6 +1144,7 @@ def _set_up_state(app: FastAPI, settings: Settings) -> None:
     app.state.testset_generations = JobRegistry()
     app.state.index_builds = IndexBuildRegistry()
     app.state.local_model_downloads = LocalModelDownloadRegistry()
+    app.state.benchmark_installs = BenchmarkInstallRegistry()
     app.state.reindex_lock = asyncio.Lock()
     app.state.connection_gates = ConnectionGates(
         runs_per_connection=settings.provider_max_concurrent_runs_per_connection

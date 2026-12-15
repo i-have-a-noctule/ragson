@@ -167,3 +167,24 @@ class LocalModelHardware(FrozenModel):
     estimated_memory_megabytes: int
     accelerator: LocalModelAccelerator
     is_estimated: bool = True
+
+
+class OfficialBenchmarkName(StrEnum):
+    MULTIHOP_RAG = "multihop_rag"
+    FRAMES = "frames"
+
+
+class BenchmarkSpec(FrozenModel):
+    benchmark_id: OfficialBenchmarkName
+    knowledge_base_id: str
+    title: str
+    description: str
+    license: str
+    attribution: str
+    source_url: str
+    repository_id: str
+    revision: str
+    document_count: int
+    case_count: int
+    approximate_tokens: int
+    download_bytes: int
