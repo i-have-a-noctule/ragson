@@ -1,4 +1,4 @@
-from ragson_sdk.core.errors import RagSdkError
+from ragson_sdk.core.errors import ProviderAuthenticationError, ProviderRateLimitError, RagSdkError
 
 
 class DocumentConversionError(RagSdkError):
@@ -25,3 +25,32 @@ class DocumentParseFailedError(DocumentConversionError):
         self.parser = parser
         self.reason = reason
         super().__init__(f"{parser} could not read {file_name}: {reason}")
+
+
+class DocumentParserUnavailableError(DocumentConversionError):
+    """The parser has no usable connection or model, so nothing was read."""
+
+
+class DocumentParserRequestError(DocumentConversionError):
+    """The parser did not answer as expected. It says nothing about the file."""
+
+    def __init__(self, *, parser: str, cause: str) -> None:
+        self.parser = parser
+        self.cause = cause
+        super().__init__(f"{parser} request failed: {cause}")
+
+
+class DocumentParserTimeoutError(DocumentParserRequestError):
+    pass
+
+
+class DocumentParserQuotaError(DocumentParserRequestError):
+    pass
+
+
+class DocumentParserAuthenticationError(DocumentParserRequestError, ProviderAuthenticationError):
+    pass
+
+
+class DocumentParserRateLimitError(DocumentParserRequestError, ProviderRateLimitError):
+    pass

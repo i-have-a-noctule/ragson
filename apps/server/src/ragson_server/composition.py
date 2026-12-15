@@ -33,7 +33,6 @@ from ragson_sdk.evaluation.evaluators.decision_custom_evaluator import DecisionC
 from ragson_sdk.graph_stores.base import GraphStore
 from ragson_sdk.ingestion.chunk_contexts import ChunkContextWriter
 from ragson_sdk.ingestion.errors import ChunkContextModelMissingError
-from ragson_sdk.ingestion.index_options import IndexOptions
 from ragson_sdk.ingestion.pipeline import IngestionPipeline
 from ragson_sdk.ingestion.schemas import IngestionConfig
 from ragson_sdk.integrations.litellm.runtime import close_litellm_clients, configure_litellm_runtime
@@ -56,6 +55,7 @@ from ragson_server.application.benchmarks.registry import BenchmarkInstallRegist
 from ragson_server.application.benchmarks.schemas import BenchmarkDownloader
 from ragson_server.application.connections.client_leases import ClientLeases
 from ragson_server.application.connections.schemas import SecretRotationReport
+from ragson_server.application.document_parses.resolution import DocumentParserResolver
 from ragson_server.application.document_parses.service import DocumentParses
 from ragson_server.application.evaluation.factory import AnswerEvaluatorFactory
 from ragson_server.application.execution.tuning import ExecutionTuning
@@ -544,8 +544,13 @@ def get_document_converter() -> DocumentConverter:
     )
 
 
-async def get_document_parser(_options: IndexOptions) -> DocumentConverter:
-    return get_document_converter()
+@lru_cache
+def get_document_parser_resolver() -> DocumentParserResolver:
+    return DocumentParserResolver(
+        connections=get_provider_connection_service(),
+        factory=get_provider_factory(),
+        text_layer=get_document_converter,
+    )
 
 
 @lru_cache
@@ -559,7 +564,9 @@ def get_pdf_pages() -> PdfPages:
 @lru_cache
 def get_document_parses() -> DocumentParses:
     return DocumentParses(
-        settings=get_settings(), parser_of=get_document_parser, pdf_pages=get_pdf_pages()
+        settings=get_settings(),
+        parser_of=get_document_parser_resolver().converter_for,
+        pdf_pages=get_pdf_pages(),
     )
 
 

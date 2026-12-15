@@ -38,3 +38,11 @@ class DocumentConverter(Component):
 
     @abstractmethod
     async def _convert(self, request: ConversionRequest) -> ConversionResult: ...
+
+
+class RemoteDocumentConverter(DocumentConverter):
+    """A converter that calls a server of its own or of a vendor."""
+
+    @abstractmethod
+    async def check(self) -> None:
+        """Proves the address and the key with a call that reads no document and costs nothing."""

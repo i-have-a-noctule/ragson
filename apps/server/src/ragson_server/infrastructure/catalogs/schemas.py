@@ -40,6 +40,9 @@ class ProviderType(StrEnum):
     OPENAI_COMPATIBLE = "openai_compatible"
     ANTHROPIC_COMPATIBLE = "anthropic_compatible"
     LOCAL = "local"
+    DOCLING = "docling"
+    LLAMAPARSE = "llamaparse"
+    AZURE_DOCUMENT_INTELLIGENCE = "azure_document_intelligence"
 
 
 class ProviderCapability(StrEnum):
@@ -47,6 +50,7 @@ class ProviderCapability(StrEnum):
     EMBEDDING = "embedding"
     DECISION = "decision"
     RERANK = "rerank"
+    DOCUMENT_PARSER = "document_parser"
 
 
 LANGUAGE_MODEL_CAPABILITIES = frozenset({ProviderCapability.LLM, ProviderCapability.DECISION})
@@ -149,8 +153,11 @@ class DocumentParserSpec(FrozenModel):
     label: str
     description: str
     formats: frozenset[DocumentFormat]
+    # The first one is the default.
     models: tuple[str, ...] = ()
     is_paid: bool
+    # None for a parser that needs no connection of its own.
+    provider_type: ProviderType | None = None
 
 
 class ProviderConnection(TypedConnection):

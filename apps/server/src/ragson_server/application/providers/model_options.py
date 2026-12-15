@@ -22,6 +22,7 @@ MODEL_COST_MODE_BY_CAPABILITY: dict[ProviderCapability, str] = {
     ProviderCapability.EMBEDDING: "embedding",
     ProviderCapability.RERANK: "rerank",
     ProviderCapability.DECISION: "evaluation",
+    ProviderCapability.DOCUMENT_PARSER: "ocr",
 }
 API_KEY_ARGUMENT = "api_key"
 API_BASE_ARGUMENT = "api_base"

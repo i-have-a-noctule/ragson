@@ -7,6 +7,7 @@ from pydantic import ValidationError
 
 from ragson_sdk.authoring.validation import BundleValidator
 from ragson_sdk.conversion.base import DocumentConverter
+from ragson_sdk.conversion.errors import DocumentParserUnavailableError
 from ragson_sdk.embeddings.base import EmbeddingModel
 from ragson_sdk.ingestion.index_options import DocumentParserName, IndexOptions
 from ragson_sdk.ingestion.pipeline import IngestionPipeline
@@ -26,6 +27,7 @@ from ragson_server.api.dependencies import (
 )
 from ragson_server.api.knowledge_bases.schemas import IngestRequestBody
 from ragson_server.application.connections.client_leases import ClientLeases
+from ragson_server.application.document_parses.resolution import DocumentParserResolver
 from ragson_server.application.document_parses.service import DocumentParses
 from ragson_server.application.indexes.defaults import DefaultIndexes
 from ragson_server.application.indexes.errors import (
@@ -68,6 +70,7 @@ from ragson_server.composition import (
     get_client_leases,
     get_default_indexes,
     get_document_converter,
+    get_document_parser_resolver,
     get_document_parses,
     get_index_build_stop_requested,
     get_ingestion_pipeline,
@@ -314,7 +317,7 @@ def get_knowledge_base_draft_service(
     )
 
 
-def _parser_options_or_http(
+def _named_parser_or_http(
     parser: DocumentParserName | None, parser_model: str | None
 ) -> IndexOptions:
     try:
@@ -326,17 +329,32 @@ def _parser_options_or_http(
         ) from error
 
 
-def requested_parser(
-    parser: DocumentParserName | None = None, parser_model: str | None = None
+async def parser_options_or_http(
+    options: IndexOptions, parsers: DocumentParserResolver
 ) -> IndexOptions:
-    return _parser_options_or_http(parser, parser_model)
+    """The options with the model of the parser filled in; 422 for a parser that can not read."""
+    try:
+        return await parsers.resolved_options(options)
+    except DocumentParserUnavailableError as error:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error)
+        ) from error
 
 
-def requested_draft_parser(
+async def requested_parser(
+    parser: DocumentParserName | None = None,
+    parser_model: str | None = None,
+    parsers: DocumentParserResolver = Depends(get_document_parser_resolver),
+) -> IndexOptions:
+    return await parser_options_or_http(_named_parser_or_http(parser, parser_model), parsers)
+
+
+async def requested_draft_parser(
     parser: DocumentParserName | None = Form(default=None),
     parser_model: str | None = Form(default=None),
+    parsers: DocumentParserResolver = Depends(get_document_parser_resolver),
 ) -> IndexOptions:
-    return _parser_options_or_http(parser, parser_model)
+    return await parser_options_or_http(_named_parser_or_http(parser, parser_model), parsers)
 
 
 @contextmanager

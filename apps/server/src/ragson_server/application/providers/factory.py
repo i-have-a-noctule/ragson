@@ -3,6 +3,7 @@ from typing import Protocol
 
 import httpx
 
+from ragson_sdk.conversion.base import RemoteDocumentConverter
 from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.call_attempts import CallAttempts
 from ragson_sdk.core.schemas import JsonObject
@@ -17,6 +18,7 @@ from ragson_sdk.reranking.rerankers.decision import DecisionReranker
 from ragson_sdk.reranking.rerankers.evidence_judge import EvidenceJudgeReranker
 from ragson_sdk.tracing.base import TracingRuntime
 from ragson_server.application.connections.client_cache import ClientCache
+from ragson_server.application.document_parses.factory import build_document_parser
 from ragson_server.application.providers.adapters.base import ProviderAdapter
 from ragson_server.application.providers.adapters.litellm import litellm_arguments
 from ragson_server.application.providers.adapters.registry import provider_adapter_for
@@ -165,6 +167,24 @@ class ProviderFactory:
     ) -> DecisionModel:
         return self._adapter_for(credentials).build_decision_model(
             credentials, model, dependencies=self._dependencies, tracing=tracing
+        )
+
+    def build_document_parser(
+        self, credentials: ProviderCredentials, model: str | None, *, tracing: TracingRuntime | None
+    ) -> RemoteDocumentConverter:
+        return build_document_parser(
+            credentials,
+            model,
+            http_client=self._http_client,
+            call_attempts=self._dependencies.call_attempts,
+            tracing=tracing,
+        )
+
+    async def document_parser(
+        self, connection_id: str, model: str | None
+    ) -> RemoteDocumentConverter:
+        return self.build_document_parser(
+            await self._connections.get_credentials(connection_id), model, tracing=self._tracing
         )
 
     async def fetch_live_model_ids(

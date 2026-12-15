@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from functools import partial
 from pathlib import Path
+from typing import override
 
 import pytest
 from fastapi import FastAPI
@@ -18,7 +19,7 @@ from ragson_sdk.evaluation.evaluators.answer_evaluator import AnswerEvaluator
 from ragson_sdk.evaluation.evaluators.decision_custom_evaluator import DecisionCustomEvaluator
 from ragson_sdk.ingestion.checkpoints import EmbeddingBatchCheckpoints
 from ragson_sdk.ingestion.chunk_contexts import ChunkContextWriter, InMemoryChunkContextCache
-from ragson_sdk.ingestion.index_options import IndexOptions
+from ragson_sdk.ingestion.index_options import DocumentParserName, IndexOptions
 from ragson_sdk.ingestion.pipeline import IngestionPipeline
 from ragson_sdk.ingestion.schemas import IngestionConfig, IngestionRequest
 from ragson_sdk.knowledge.okf_loader import OKFKnowledgeBaseLoader
@@ -39,6 +40,7 @@ from ragson_sdk.vector_stores.naming import lexical_collection_name_for
 from ragson_server.api.auth.dependencies import require_admin
 from ragson_server.api.evaluators.dependencies import get_default_custom_evaluator
 from ragson_server.application.connections.schemas import ConnectionKey
+from ragson_server.application.document_parses.resolution import DocumentParserResolver
 from ragson_server.application.document_parses.service import DocumentParses
 from ragson_server.application.evaluation.factory import AnswerEvaluatorFactory
 from ragson_server.application.execution.service import execute_query
@@ -79,6 +81,7 @@ from ragson_server.composition import (
     get_app_database_opener,
     get_connection_store,
     get_document_converter,
+    get_document_parser_resolver,
     get_document_parses,
     get_experiment_store,
     get_generation_settings_service,
@@ -272,11 +275,10 @@ class TestHarness:
     @property
     def document_parses(self) -> DocumentParses:
         return DocumentParses(
-            settings=self.settings, parser_of=self._document_parser, pdf_pages=get_pdf_pages()
+            settings=self.settings,
+            parser_of=FakeDocumentParserResolver(self).converter_for,
+            pdf_pages=get_pdf_pages(),
         )
-
-    async def _document_parser(self, _options: IndexOptions) -> DocumentConverter:
-        return self.document_parser or get_document_converter()
 
     @property
     def knowledge_base_tables(self) -> KnowledgeBaseTables:
@@ -404,6 +406,25 @@ class TestHarness:
             vector_store_connection_id=self.vector_store_connection_id,
             tracing=self.tracing,
         )
+
+
+class FakeDocumentParserResolver(DocumentParserResolver):
+    """Every parser is connected and reads with the parser of the harness."""
+
+    def __init__(self, harness: TestHarness) -> None:
+        self._harness = harness
+
+    @override
+    async def converter_for(self, options: IndexOptions) -> DocumentConverter:
+        return self._harness.document_parser or get_document_converter()
+
+    @override
+    async def resolved_options(self, options: IndexOptions) -> IndexOptions:
+        return options
+
+    @override
+    async def unavailable_reason(self, parser: DocumentParserName) -> str | None:
+        return None
 
 
 def build_harness(
@@ -646,6 +667,9 @@ def install_app_overrides(
     app.dependency_overrides[get_active_infrastructure_key] = active_fake_infrastructure_key
     app.dependency_overrides[get_provider_selection_resolver] = FakeProviderSelectionResolver
     app.dependency_overrides[get_default_custom_evaluator] = lambda: harness.custom_evaluator
+    app.dependency_overrides[get_document_parser_resolver] = lambda: FakeDocumentParserResolver(
+        harness
+    )
     app.dependency_overrides[get_document_parses] = lambda: harness.document_parses
     app.dependency_overrides[get_strategy_factory] = lambda: harness.strategy_factory
     app.dependency_overrides[get_knowledge_base_loader] = lambda: harness.knowledge_base_loader

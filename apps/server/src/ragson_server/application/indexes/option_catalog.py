@@ -2,17 +2,20 @@ from ragson_sdk.embeddings.errors import EmbeddingDimensionsUnsupportedError
 from ragson_sdk.ingestion.index_options import VectorQuantization
 from ragson_sdk.vector_stores.quantization import QUANTIZATION_SUPPORT
 from ragson_sdk.vector_stores.schemas import VectorStoreName
+from ragson_server.application.document_parses.resolution import DocumentParserResolver
 from ragson_server.application.indexes.schemas import (
+    DocumentParserInfo,
     EmbeddingDimensionChoices,
     IndexOptionCatalog,
     StoreVectorFormats,
     VectorFormatChoice,
 )
+from ragson_server.infrastructure.catalogs.document_parser_catalog import DOCUMENT_PARSER_CATALOG
 from ragson_server.infrastructure.catalogs.embedding_dimensions import (
     EMBEDDING_DIMENSIONS_CATALOG,
     embedding_dimensions_spec,
 )
-from ragson_server.infrastructure.catalogs.schemas import InfrastructureType
+from ragson_server.infrastructure.catalogs.schemas import DocumentParserSpec, InfrastructureType
 
 QUANTIZED_FORMATS = (VectorQuantization.INT8, VectorQuantization.BINARY)
 VECTOR_FORMAT_NOTES: dict[tuple[VectorStoreName, VectorQuantization], str] = {
@@ -52,7 +55,21 @@ def _vector_format_choice(
     return VectorFormatChoice(quantization=quantization, rescore=rescore, note=note)
 
 
-def index_option_catalog() -> IndexOptionCatalog:
+async def _parser_info(
+    spec: DocumentParserSpec, parsers: DocumentParserResolver
+) -> DocumentParserInfo:
+    return DocumentParserInfo(
+        parser=spec.parser,
+        label=spec.label,
+        description=spec.description,
+        formats=tuple(sorted(spec.formats)),
+        models=spec.models,
+        is_paid=spec.is_paid,
+        unavailable_reason=await parsers.unavailable_reason(spec.parser),
+    )
+
+
+async def index_option_catalog(parsers: DocumentParserResolver) -> IndexOptionCatalog:
     return IndexOptionCatalog(
         embedding_dimensions=tuple(
             EmbeddingDimensionChoices(
@@ -71,5 +88,8 @@ def index_option_catalog() -> IndexOptionCatalog:
                 ),
             )
             for store in VectorStoreName
+        ),
+        parsers=tuple(
+            [await _parser_info(spec, parsers) for spec in DOCUMENT_PARSER_CATALOG.values()]
         ),
     )

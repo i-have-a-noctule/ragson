@@ -6,9 +6,10 @@ from enum import StrEnum
 from pydantic import BaseModel, Field
 
 from ragson_sdk.chunking.schemas import ChunkerName, ChunkingConfig
+from ragson_sdk.conversion.schemas import DocumentFormat
 from ragson_sdk.core.progress import ProgressUpdate
 from ragson_sdk.core.schemas import FrozenModel
-from ragson_sdk.ingestion.index_options import IndexOptions, VectorQuantization
+from ragson_sdk.ingestion.index_options import DocumentParserName, IndexOptions, VectorQuantization
 from ragson_sdk.vector_stores.footprint import VectorFootprint
 from ragson_sdk.vector_stores.quantization import RescoreControl
 from ragson_server.application.providers.role_schemas import ProviderSelection
@@ -106,9 +107,21 @@ class StoreVectorFormats(FrozenModel):
     formats: tuple[VectorFormatChoice, ...]
 
 
+class DocumentParserInfo(FrozenModel):
+    parser: DocumentParserName
+    label: str
+    description: str
+    formats: tuple[DocumentFormat, ...]
+    # The first one is the default.
+    models: tuple[str, ...]
+    is_paid: bool
+    unavailable_reason: str | None
+
+
 class IndexOptionCatalog(FrozenModel):
     embedding_dimensions: tuple[EmbeddingDimensionChoices, ...]
     vector_formats: tuple[StoreVectorFormats, ...]
+    parsers: tuple[DocumentParserInfo, ...]
 
 
 class IndexBuildSubmission(BaseModel):
