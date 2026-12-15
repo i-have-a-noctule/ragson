@@ -1,5 +1,8 @@
 import { expect, test } from "vitest";
 import {
+	chunkAtLine,
+	chunksUnder,
+	documentsMatching,
 	explorerDocumentsOf,
 	foldersOf,
 	steppedPath,
@@ -62,4 +65,25 @@ test("steps to the next or previous document and stops at either end", () => {
 test("lists the folders that hold a path", () => {
 	expect(foldersOf("a/b/c.md")).toEqual(["a", "a/b"]);
 	expect(foldersOf("c.md")).toEqual([]);
+});
+
+test("finds documents by their folder or their title, in any case", () => {
+	const documents = explorerDocumentsOf(outline);
+	const found = (text: string) =>
+		documentsMatching(documents, text).map(({ path }) => path);
+	expect(found(" POLICIES ")).toEqual(["policies/refunds.md"]);
+	expect(found("deploy")).toEqual(["runbooks/deploy.md"]);
+	expect(found("nothing")).toEqual([]);
+});
+
+test("adds the chunks of a folder, unless one document is not counted yet", () => {
+	const counted = explorerDocumentsOf(outline.slice(0, 2));
+	expect(chunksUnder(draftTreeOf(counted))).toBe(3);
+	expect(chunksUnder(draftTreeOf(explorerDocumentsOf(outline)))).toBeNull();
+});
+
+test("the current chunk is the last one that starts above the reading line", () => {
+	expect(chunkAtLine([0, 400, 900], 48)).toBe(0);
+	expect(chunkAtLine([0, 400, 900], 400)).toBe(1);
+	expect(chunkAtLine([0, 400, 900], 2000)).toBe(2);
 });

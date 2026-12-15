@@ -44,3 +44,40 @@ export function foldersOf(path: string): string[] {
 	const segments = path.split("/").slice(0, -1);
 	return segments.map((_, depth) => segments.slice(0, depth + 1).join("/"));
 }
+
+/** The documents whose path or title holds the text, in any case. */
+export function documentsMatching(
+	documents: readonly ExplorerDocument[],
+	text: string,
+): ExplorerDocument[] {
+	const wanted = text.trim().toLowerCase();
+	return documents.filter(({ path, title }) =>
+		`${path} ${title}`.toLowerCase().includes(wanted),
+	);
+}
+
+/** The chunks of every document under a folder; null when one of them is not counted yet. */
+export function chunksUnder(
+	nodes: readonly DraftTreeNode<ExplorerDocument>[],
+): number | null {
+	let total = 0;
+	for (const node of nodes) {
+		const chunks =
+			node.kind === "folder" ? chunksUnder(node.children) : node.entry.chunks;
+		if (chunks === null) return null;
+		total += chunks;
+	}
+	return total;
+}
+
+/** A map of more segments than this has no segment wide enough to read or to click. */
+export const MAX_MAPPED_CHUNKS = 60;
+
+/** The chunk at the top of the viewer: the last one whose start is above the reading line. */
+export function chunkAtLine(tops: readonly number[], line: number): number {
+	let current = 0;
+	tops.forEach((top, position) => {
+		if (top <= line) current = position;
+	});
+	return current;
+}

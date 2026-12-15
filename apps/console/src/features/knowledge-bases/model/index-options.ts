@@ -131,6 +131,19 @@ export const vectorFormatsOf = (
 	catalog?.vector_formats.find((formats) => formats.store_type === storeType)
 		?.formats ?? [];
 
+/** The vectors a store can hold, in a few words. */
+export function describeVectorFormats(
+	catalog: IndexOptionCatalog | undefined,
+	storeType: StoreType,
+): string {
+	const smaller = vectorFormatsOf(catalog, storeType)
+		.filter((format) => format.quantization !== "none" && format.rescore)
+		.map((format) => VECTOR_FORMAT_LABELS[format.quantization]);
+	return smaller.length > 0
+		? `Full vectors, or ${smaller.join(" and ")}`
+		: "Full vectors only";
+}
+
 export interface SettledOptions {
 	options: IndexOptions;
 	/** What went back to its default, because the new model or store can not do it. */

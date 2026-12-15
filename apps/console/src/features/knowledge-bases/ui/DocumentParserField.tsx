@@ -1,10 +1,11 @@
 import { Link } from "@tanstack/react-router";
-import { useId } from "react";
+import { type ReactNode, useId } from "react";
 import { PROVIDER_LOGOS, type ProviderType } from "@/features/providers";
 import { Alert } from "@/shared/ui/Alert";
 import { BrandLogo } from "@/shared/ui/BrandLogo";
 import {
 	ArrowRightIcon,
+	CheckIcon,
 	CoinsIcon,
 	CpuIcon,
 	DocumentIcon,
@@ -25,11 +26,13 @@ import {
 	type PageCounts,
 	parserChoiceOf,
 } from "../model/document-parser";
+import { PARSER_TECHNOLOGY } from "../model/file-readers";
 import type {
 	DocumentParserInfo,
 	DocumentParserName,
 	ParserChoice,
 } from "../model/index-options";
+import { PickCard } from "./PickCard";
 
 const PARSER_PROVIDERS: Partial<Record<DocumentParserName, ProviderType>> = {
 	docling: "docling",
@@ -38,13 +41,13 @@ const PARSER_PROVIDERS: Partial<Record<DocumentParserName, ProviderType>> = {
 	azure_document_intelligence: "azure_document_intelligence",
 };
 
-function ParserMark({ parser }: { parser: DocumentParserName }) {
+export function ParserMark({ parser }: { parser: DocumentParserName }) {
 	const provider = PARSER_PROVIDERS[parser];
 	if (provider) return <BrandLogo logo={PROVIDER_LOGOS[provider]} />;
 	return parser === "vision" ? (
-		<EyeIcon size={16} aria-hidden="true" />
+		<EyeIcon size={20} aria-hidden="true" />
 	) : (
-		<TextSearchIcon size={16} aria-hidden="true" />
+		<TextSearchIcon size={20} aria-hidden="true" />
 	);
 }
 
@@ -52,12 +55,19 @@ interface DocumentParserFieldProps {
 	parsers: readonly DocumentParserInfo[];
 	value: ParserChoice;
 	pageCounts: PageCounts;
-	/** The row of no parser of its own; a new knowledge base has none to offer. */
-	inherited: { label: string; description: string };
-	/** The rows left out because the inherited one means the same. */
+	/** The card of no parser of its own; a new knowledge base has none to offer. */
+	inherited: {
+		label: string;
+		description: string;
+		/** The parser that this choice already stands for. */
+		parser: DocumentParserName;
+	};
+	/** The cards left out because the inherited one means the same. */
 	hiddenParser?: DocumentParserName;
 	disabled?: boolean;
 	onChange: (choice: ParserChoice) => void;
+	/** What the choice means for the files, under the cards. */
+	children?: ReactNode;
 }
 
 /** Who reads the files. A parser that is not connected is off and says where to connect it. */
@@ -69,116 +79,94 @@ export function DocumentParserField({
 	hiddenParser,
 	disabled = false,
 	onChange,
+	children,
 }: DocumentParserFieldProps) {
 	const groupName = useId();
 	const shownParsers = parsers.filter(
 		(parser) => parser.parser !== hiddenParser,
 	);
+	const chosenParser = shownParsers.find(
+		(parser) => parser.parser === value.parser,
+	);
 	return (
 		<fieldset className="form-step" disabled={disabled}>
-			<legend className="form-step-title">Document parser</legend>
-			<div className="parser-rows">
-				<ParserRow
-					groupName={groupName}
-					rowValue="inherited"
+			<legend className="form-step-title">
+				<DocumentIcon aria-hidden="true" />
+				Document parser
+			</legend>
+			<div className="pick-grid pick-grid-thirds">
+				<PickCard
+					name={groupName}
+					value="inherited"
 					checked={!value.parser}
-					mark={<DocumentIcon size={16} aria-hidden="true" />}
-					label={inherited.label}
-					description={inherited.description}
-					work="Free"
+					mark={<ParserMark parser={inherited.parser} />}
+					title={inherited.label}
+					technology={PARSER_TECHNOLOGY[inherited.parser]}
+					summary={inherited.description}
 					onChoose={() => onChange(parserChoiceOf(null))}
-				/>
+				>
+					<ParserWork work="Free" />
+				</PickCard>
 				{shownParsers.map((parser) => (
-					<ParserRow
+					<PickCard
 						key={parser.parser}
-						groupName={groupName}
-						rowValue={parser.parser}
+						name={groupName}
+						value={parser.parser}
 						checked={value.parser === parser.parser}
+						disabled={parser.unavailable_reason !== null}
 						mark={<ParserMark parser={parser.parser} />}
-						label={parser.label}
-						description={parser.description}
-						work={describeParserWork(parser, pageCounts[parser.parser])}
-						isPaid={parser.is_paid}
-						unavailableReason={parser.unavailable_reason}
+						title={parser.label}
+						technology={PARSER_TECHNOLOGY[parser.parser]}
+						summary={parser.description}
 						onChoose={() => onChange(parserChoiceOf(parser))}
 					>
-						{value.parser === parser.parser && parser.models.length > 1 && (
-							<ParserModelSelect
-								parser={parser}
-								model={value.parser_model ?? parser.models[0]}
-								onChange={(parser_model) =>
-									onChange({ parser: parser.parser, parser_model })
-								}
+						{parser.unavailable_reason ? (
+							<p className="chunk-context-note">
+								<InfoIcon size={14} aria-hidden="true" />
+								<span>
+									{parser.unavailable_reason}{" "}
+									<Link to="/providers">
+										Open Models
+										<ArrowRightIcon size={12} aria-hidden="true" />
+									</Link>
+								</span>
+							</p>
+						) : (
+							<ParserWork
+								work={describeParserWork(parser, pageCounts[parser.parser])}
+								isPaid={parser.is_paid}
 							/>
 						)}
-					</ParserRow>
+					</PickCard>
 				))}
 			</div>
+			{chosenParser && chosenParser.models.length > 1 && (
+				<ParserModelSelect
+					parser={chosenParser}
+					model={value.parser_model ?? chosenParser.models[0]}
+					onChange={(parser_model) =>
+						onChange({ parser: chosenParser.parser, parser_model })
+					}
+				/>
+			)}
+			{children}
 		</fieldset>
 	);
 }
 
-interface ParserRowProps {
-	groupName: string;
-	rowValue: string;
-	checked: boolean;
-	mark: React.ReactNode;
-	label: string;
-	description: string;
-	work: string;
-	isPaid?: boolean;
-	unavailableReason?: string | null;
-	onChoose: () => void;
-	children?: React.ReactNode;
-}
-
-function ParserRow({
-	groupName,
-	rowValue,
-	checked,
-	mark,
-	label,
-	description,
+function ParserWork({
 	work,
 	isPaid = false,
-	unavailableReason = null,
-	onChoose,
-	children,
-}: ParserRowProps) {
+}: {
+	work: string;
+	isPaid?: boolean;
+}) {
+	const Icon = isPaid ? CoinsIcon : CheckIcon;
 	return (
-		<div className="parser-row" data-selected={checked || undefined}>
-			<label className="parser-row-choice">
-				<input
-					type="radio"
-					name={groupName}
-					value={rowValue}
-					checked={checked}
-					disabled={unavailableReason !== null}
-					onChange={onChoose}
-				/>
-				<span className="parser-row-mark">{mark}</span>
-				<span className="parser-row-text">
-					<span className="parser-row-name">{label}</span>
-					<span className="parser-row-description">{description}</span>
-				</span>
-			</label>
-			{unavailableReason === null ? (
-				<span className="parser-row-work" data-paid={isPaid || undefined}>
-					{isPaid && <CoinsIcon size={14} aria-hidden="true" />}
-					{work}
-				</span>
-			) : (
-				<span className="parser-row-work">
-					<InfoIcon size={14} aria-hidden="true" />
-					{unavailableReason}
-					<Link to="/providers">
-						Models
-						<ArrowRightIcon size={12} aria-hidden="true" />
-					</Link>
-				</span>
-			)}
-			{children}
-		</div>
+		<p className="chunk-context-note">
+			<Icon size={14} aria-hidden="true" />
+			<span>{work}</span>
+		</p>
 	);
 }
 
@@ -193,7 +181,7 @@ function ParserModelSelect({
 }) {
 	const fieldId = useId();
 	return (
-		<div className="field parser-row-model">
+		<div className="field parser-model">
 			<Label htmlFor={fieldId} icon={CpuIcon}>
 				{parser.parser === "docling" ? "OCR engine" : "Tier"}
 			</Label>

@@ -13,7 +13,7 @@ import {
 	vectorFormatsOf,
 } from "../model/index-options";
 import type { IndexInfo } from "../model/knowledge-base-types";
-import { ChoiceCard } from "./ChoiceCard";
+import { PickCard } from "./PickCard";
 
 const FORMATS: readonly {
 	quantization: VectorQuantization;
@@ -68,9 +68,12 @@ export function VectorFormatField({
 }: VectorFormatFieldProps) {
 	const formats = vectorFormatsOf(catalog, storeType);
 	return (
-		<fieldset className="form-step">
-			<legend className="form-step-title">Vector format</legend>
-			<div className="choice-grid">
+		<fieldset className="vector-format">
+			<legend className="field-label">
+				<BinaryIcon className="field-label-icon" aria-hidden="true" />
+				Vector format
+			</legend>
+			<div className="pick-grid pick-grid-thirds">
 				{FORMATS.map(({ quantization, title, summary, icon: Icon }) => {
 					const choice = formats.find(
 						(format) => format.quantization === quantization,
@@ -80,13 +83,13 @@ export function VectorFormatField({
 						? estimatedFootprint(size.chunks, size.dimensions, quantization)
 						: null;
 					return (
-						<ChoiceCard
+						<PickCard
 							key={quantization}
 							name="vector_format"
 							value={quantization}
 							checked={value === quantization}
 							disabled={isOff}
-							icon={<Icon size={16} aria-hidden="true" />}
+							mark={<Icon size={16} aria-hidden="true" />}
 							title={title}
 							summary={summary}
 							facts={[
@@ -109,7 +112,7 @@ export function VectorFormatField({
 									</span>
 								</p>
 							)}
-						</ChoiceCard>
+						</PickCard>
 					);
 				})}
 			</div>

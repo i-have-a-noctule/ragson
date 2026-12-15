@@ -48,11 +48,7 @@ const barStyle = (percent: number) => ({
 	width: `${percent.toFixed(BAR_DECIMAL_PLACES)}%`,
 });
 
-export function ChunkingSummary({
-	summary,
-}: {
-	summary: ChunkSizeSummary | null;
-}) {
+function ChunkingSummary({ summary }: { summary: ChunkSizeSummary | null }) {
 	if (!summary) {
 		return (
 			<p className="hint">
@@ -142,14 +138,41 @@ function Chunk({
 	);
 }
 
-export function PreviewedDocument({
+export function PreviewedChunks({
+	chunks,
+	sizeScale,
+}: {
+	chunks: ChunkPreview[];
+	sizeScale: number;
+}) {
+	const overlapLengths = highlightedOverlapLengths(chunks);
+	if (chunks.length === 0)
+		return (
+			<p className="hint">
+				This document produces no chunks: its body is empty.
+			</p>
+		);
+	return (
+		<ol className="preview-chunks">
+			{chunks.map((chunk, position) => (
+				<Chunk
+					key={chunk.ordinal}
+					chunk={chunk}
+					overlapLength={overlapLengths[position]}
+					sizeScale={sizeScale}
+				/>
+			))}
+		</ol>
+	);
+}
+
+function PreviewedDocument({
 	previewedDocument,
 	sizeScale,
 }: {
 	previewedDocument: DocumentChunkingPreview;
 	sizeScale: number;
 }) {
-	const overlapLengths = highlightedOverlapLengths(previewedDocument.chunks);
 	const chunkCount = previewedDocument.chunks.length;
 	return (
 		<article className="preview-document-group">
@@ -161,22 +184,10 @@ export function PreviewedDocument({
 					{formatInt(chunkCount)} {chunkCount === 1 ? "chunk" : "chunks"}
 				</p>
 			</header>
-			{chunkCount ? (
-				<ol className="preview-chunks">
-					{previewedDocument.chunks.map((chunk, position) => (
-						<Chunk
-							key={chunk.ordinal}
-							chunk={chunk}
-							overlapLength={overlapLengths[position]}
-							sizeScale={sizeScale}
-						/>
-					))}
-				</ol>
-			) : (
-				<p className="hint">
-					This document produces no chunks: its body is empty.
-				</p>
-			)}
+			<PreviewedChunks
+				chunks={previewedDocument.chunks}
+				sizeScale={sizeScale}
+			/>
 		</article>
 	);
 }

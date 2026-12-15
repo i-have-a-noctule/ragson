@@ -55,6 +55,18 @@ export const ACCEPT_ATTRIBUTE = ACCEPTED_EXTENSIONS.map(
 
 const acceptedExtensions: ReadonlySet<string> = new Set(ACCEPTED_EXTENSIONS);
 
+/**
+ * The path of the uploaded file behind a document. Each upload gets a metadata file with `.md` after
+ * its full name ("prices.csv.md"); a document of an imported bundle has no upload and keeps its path.
+ */
+export function uploadedPathOf(conceptPath: string): string {
+	const withoutSuffix = conceptPath.replace(/\.md$/, "");
+	const extension = withoutSuffix.split("/").at(-1)?.split(".").slice(1).at(-1);
+	return extension && acceptedExtensions.has(extension.toLowerCase())
+		? withoutSuffix
+		: conceptPath;
+}
+
 export type UploadSelectionCheck =
 	| { ok: true }
 	| { ok: false; message: string };
