@@ -1,6 +1,6 @@
 from datetime import datetime
 from enum import StrEnum
-from typing import Literal, Self
+from typing import Literal, Self, get_args
 
 from pydantic import AliasChoices, Field, field_validator, model_validator
 
@@ -9,7 +9,7 @@ from ragson_sdk.core.schemas import MAXIMUM_QUESTION_CHARACTERS, FrozenModel, Mo
 from ragson_sdk.evaluation.schemas import JudgePrompt
 from ragson_sdk.strategies.schemas import RETIRED_STRATEGY_NAMES, StrategyName
 
-MAXIMUM_TESTSET_CASES = 1000
+MAXIMUM_TESTSET_CASES = 3000
 MAXIMUM_TESTSET_NAME_LENGTH = 120
 MAXIMUM_TESTSET_DESCRIPTION_LENGTH = 2000
 MAXIMUM_CATEGORY_LENGTH = 80
@@ -18,7 +18,8 @@ MAXIMUM_TESTSET_PAGE_SIZE = 200
 MAXIMUM_PLAN_SUMMARY_LENGTH = 800
 MAXIMUM_QUOTA_RATIONALE_LENGTH = 400
 
-TestsetSource = Literal["user", "seed", "generated"]
+TestsetSource = Literal["user", "seed", "generated", "benchmark"]
+TESTSET_SOURCES: tuple[TestsetSource, ...] = get_args(TestsetSource)
 
 
 # Testsets were called datasets: saved experiments, legacy rows and old files keep the old keys.

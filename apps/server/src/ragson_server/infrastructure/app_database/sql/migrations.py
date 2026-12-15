@@ -11,6 +11,7 @@ from ragson_server.infrastructure.app_database.sql.tables import (
     EXPERIMENTS,
     LEGACY_EVALUATION_DATASETS,
     TESTSETS,
+    testset_source_condition,
 )
 from ragson_server.infrastructure.app_database.sql.testsets import write_testset
 from ragson_server.logging_config import get_logger
@@ -18,7 +19,7 @@ from ragson_server.logging_config import get_logger
 EXPERIMENT_COLUMNS_ADDED_LATER = ("testset_name", "knowledge_base_id", "contender_names")
 TESTSET_GENERATION_COLUMN = "generation"
 TESTSET_SOURCE_CONSTRAINT = "testsets_source_check"
-GENERATED_SOURCE_LITERAL = "'generated'"
+NEWEST_SOURCE_LITERAL = "'benchmark'"
 REBUILT_TESTSETS_TABLE = "testsets_new"
 SQLITE_DIALECT = "sqlite"
 MIGRATION_CLIENT = "SqlAppDatabase"
@@ -34,7 +35,7 @@ def migrate_sql_app_database(connection: Connection) -> None:
     with connection.begin():
         _add_missing_experiment_columns(connection)
         if not is_sqlite:
-            _allow_generated_testset_source(connection)
+            _allow_every_testset_source(connection)
         _add_testset_generation_column(connection)
         migrated_testset_count = _migrate_legacy_evaluation_datasets(connection)
     if migrated_testset_count:
@@ -52,19 +53,19 @@ def _add_missing_experiment_columns(connection: Connection) -> None:
             )
 
 
-def _sqlite_testsets_allow_generated_source(connection: Connection) -> bool:
+def _sqlite_testsets_allow_every_source(connection: Connection) -> bool:
     table_sql = connection.exec_driver_sql(
         f"SELECT sql FROM sqlite_master WHERE type = 'table' AND name = '{TESTSETS.name}'"
     ).scalar_one_or_none()
-    return table_sql is None or GENERATED_SOURCE_LITERAL in table_sql
+    return table_sql is None or NEWEST_SOURCE_LITERAL in table_sql
 
 
 # SQLite cannot alter a CHECK constraint, so the table is rebuilt with foreign keys off;
 # that pragma is ignored inside a transaction, hence the separate connection-level steps.
 def _rebuild_sqlite_testsets_if_needed(connection: Connection) -> None:
-    allows_generated_source = _sqlite_testsets_allow_generated_source(connection)
+    allows_every_source = _sqlite_testsets_allow_every_source(connection)
     connection.commit()
-    if allows_generated_source:
+    if allows_every_source:
         return
     foreign_keys_enabled = connection.exec_driver_sql("PRAGMA foreign_keys").scalar_one()
     connection.commit()
@@ -104,7 +105,7 @@ def _rebuild_sqlite_testsets(connection: Connection) -> None:
         )
 
 
-def _allow_generated_testset_source(connection: Connection) -> None:
+def _allow_every_testset_source(connection: Connection) -> None:
     source_constraint = next(
         (
             constraint
@@ -113,7 +114,7 @@ def _allow_generated_testset_source(connection: Connection) -> None:
         ),
         None,
     )
-    if source_constraint is None or GENERATED_SOURCE_LITERAL in source_constraint["sqltext"]:
+    if source_constraint is None or NEWEST_SOURCE_LITERAL in source_constraint["sqltext"]:
         return
     connection.execute(
         text(f"ALTER TABLE {TESTSETS.name} DROP CONSTRAINT {TESTSET_SOURCE_CONSTRAINT}")
@@ -121,7 +122,7 @@ def _allow_generated_testset_source(connection: Connection) -> None:
     connection.execute(
         text(
             f"ALTER TABLE {TESTSETS.name} ADD CONSTRAINT {TESTSET_SOURCE_CONSTRAINT} "
-            "CHECK (source IN ('user', 'seed', 'generated'))"
+            f"CHECK ({testset_source_condition()})"
         )
     )
     logger.info("testset_source_constraint_migrated", dialect=connection.dialect.name)

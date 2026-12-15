@@ -41,6 +41,7 @@ USER_TESTSET_SOURCE: TestsetSource = "user"
 SEED_TESTSET_SOURCE: TestsetSource = "seed"
 RETIRED_SEED_TESTSET_IDS = ("noctule_corp",)
 GENERATED_TESTSET_SOURCE: TestsetSource = "generated"
+BENCHMARK_TESTSET_SOURCE: TestsetSource = "benchmark"
 
 logger = get_logger(__name__)
 
