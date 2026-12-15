@@ -36,7 +36,18 @@ def _tool_calls_payload(tool_calls: Sequence[ToolCall]) -> list[JsonValue]:
 
 
 def messages_payload(messages: Sequence[ChatMessage]) -> list[JsonValue]:
-    return [message.model_dump(mode="json", exclude_defaults=True) for message in messages]
+    """An image is named by its type and size: its bytes would fill the trace."""
+    return [
+        {
+            **message.model_dump(mode="json", exclude_defaults=True, exclude={"images"}),
+            **({"images": _images_payload(message)} if message.images else {}),
+        }
+        for message in messages
+    ]
+
+
+def _images_payload(message: ChatMessage) -> list[JsonValue]:
+    return [{"media_type": image.media_type, "bytes": len(image.data)} for image in message.images]
 
 
 def completion_payload(result: CompletionResult) -> JsonObject:

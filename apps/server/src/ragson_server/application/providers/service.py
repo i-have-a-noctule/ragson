@@ -67,6 +67,7 @@ LLM_FALLBACK_ROLES = (
     ProviderRole.JUDGE_LLM,
     ProviderRole.ENRICHMENT_LLM,
     ProviderRole.CHUNK_CONTEXT_LLM,
+    ProviderRole.VISION_LLM,
 )
 BROKEN_DEFAULT_ERRORS = (
     UnknownConnectionError,

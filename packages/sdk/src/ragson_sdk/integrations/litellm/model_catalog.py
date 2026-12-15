@@ -68,13 +68,21 @@ def model_catalog_entry(model_ids: Iterable[str]) -> ModelCatalogEntry | None:
 
 
 def tool_calling_support(model_ids: Iterable[str]) -> bool | None:
+    return _stated_support(model_ids, "supports_function_calling")
+
+
+def vision_support(model_ids: Iterable[str]) -> bool | None:
+    return _stated_support(model_ids, "supports_vision")
+
+
+def _stated_support(model_ids: Iterable[str], feature: str) -> bool | None:
     """The first answer the cost map gives for these ids; None when no entry says."""
     model_cost = get_litellm().model_cost
     for model_id in model_ids:
         details = _details_of(model_cost, model_id) or {}
-        supports_function_calling = details.get("supports_function_calling")
-        if isinstance(supports_function_calling, bool):
-            return supports_function_calling
+        is_supported = details.get(feature)
+        if isinstance(is_supported, bool):
+            return is_supported
     return None
 
 

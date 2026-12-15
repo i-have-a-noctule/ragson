@@ -42,6 +42,7 @@ class DocumentConverterName(StrEnum):
     PASSTHROUGH = "passthrough"
     IMAGE_NOTICE = "image_notice"
     DOCLING = "docling"
+    VISION = "vision"
 
 
 class SourceDocument(FrozenModel):
@@ -79,6 +80,7 @@ class ConversionLimitation(StrEnum):
     IMAGE_TEXT_EXTRACTION_UNSUPPORTED = "image_text_extraction_unsupported"
     SCANNED_PDF_NEEDS_OCR = "scanned_pdf_needs_ocr"
     NO_TEXT_FOUND = "no_text_found"
+    IMAGE_TYPE_UNSUPPORTED = "image_type_unsupported"
 
 
 LIMITATION_MESSAGES: Mapping[ConversionLimitation, str] = {
@@ -90,6 +92,9 @@ LIMITATION_MESSAGES: Mapping[ConversionLimitation, str] = {
         "OCR is not supported."
     ),
     ConversionLimitation.NO_TEXT_FOUND: "The parser found no text in this file.",
+    ConversionLimitation.IMAGE_TYPE_UNSUPPORTED: (
+        "A vision model reads PNG, JPEG and WebP images. Convert this image first."
+    ),
 }
 
 

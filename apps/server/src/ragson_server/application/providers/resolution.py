@@ -5,8 +5,9 @@ from ragson_server.application.providers.errors import (
     MissingEmbeddingConnectionError,
     MissingProviderRoleError,
     ModelCannotCallToolsError,
+    ModelCannotReadImagesError,
 )
-from ragson_server.application.providers.model_listing import tool_calling_support
+from ragson_server.application.providers.model_listing import tool_calling_support, vision_support
 from ragson_server.application.providers.role_schemas import (
     ProviderRole,
     ProviderSelection,
@@ -96,15 +97,22 @@ class ProviderSelectionResolver:
 
     async def resolve_chunk_context_llm(self) -> ResolvedRoleKey:
         """The default that writes the chunk contexts; only a build uses it, never a request."""
-        own_default = await self._optional(ProviderRole.CHUNK_CONTEXT_LLM, None)
-        if own_default is not None:
-            return own_default
-        return await self._resolved_with_llm_fallback(
-            ProviderRole.CHUNK_CONTEXT_LLM,
-            None,
-            await self._required(ProviderRole.LLM, None),
-            self._settings.chunk_context_model,
+        return await self._default_or_llm(
+            ProviderRole.CHUNK_CONTEXT_LLM, self._settings.chunk_context_model
         )
+
+    async def resolve_vision_llm(self, model: str | None = None) -> ResolvedRoleKey:
+        """The default that reads pages, or another model of its connection."""
+        key = await self._default_or_llm(ProviderRole.VISION_LLM, self._settings.vision_model)
+        if model is not None and model != key.model:
+            key = await self._required(
+                ProviderRole.VISION_LLM,
+                ProviderSelection(connection_id=key.connection_id, model=model),
+            )
+        provider_type = (await self._connections.get_connection(key.connection_id)).provider_type
+        if vision_support(provider_type, key.model) is False:
+            raise ModelCannotReadImagesError(model=key.model)
+        return key
 
     async def resolve_tool_calling_language_model(
         self, selection: ProviderSelection | None
@@ -115,6 +123,14 @@ class ProviderSelectionResolver:
         if cannot_call_tools:
             raise ModelCannotCallToolsError(model=key.model)
         return key
+
+    async def _default_or_llm(self, role: ProviderRole, environment_model: str) -> ResolvedRoleKey:
+        own_default = await self._optional(role, None)
+        if own_default is not None:
+            return own_default
+        return await self._resolved_with_llm_fallback(
+            role, None, await self._required(ProviderRole.LLM, None), environment_model
+        )
 
     async def _required(
         self, role: ProviderRole, explicit_selection: ProviderSelection | None

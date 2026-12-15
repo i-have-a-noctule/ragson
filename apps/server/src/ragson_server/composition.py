@@ -549,7 +549,10 @@ def get_document_parser_resolver() -> DocumentParserResolver:
     return DocumentParserResolver(
         connections=get_provider_connection_service(),
         factory=get_provider_factory(),
+        roles=get_provider_selection_resolver(),
+        pdf_pages=get_pdf_pages(),
         text_layer=get_document_converter,
+        tracing=get_tracing(),
     )
 
 

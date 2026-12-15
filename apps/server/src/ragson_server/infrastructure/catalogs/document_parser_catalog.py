@@ -38,6 +38,16 @@ DOCUMENT_PARSER_CATALOG: Mapping[DocumentParserName, DocumentParserSpec] = Mappi
                 is_paid=False,
                 provider_type=ProviderType.DOCLING,
             ),
+            DocumentParserSpec(
+                parser=DocumentParserName.VISION,
+                label="Vision model",
+                description=(
+                    "Sends each page as an image to the vision model of your Models screen, and "
+                    "describes each figure."
+                ),
+                formats=frozenset({DocumentFormat.PDF, DocumentFormat.IMAGE}),
+                is_paid=True,
+            ),
         )
     }
 )
