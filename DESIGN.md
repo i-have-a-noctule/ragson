@@ -202,7 +202,7 @@ The Ragson brand files live in `apps/console/public/brand/`, and the app loads t
 - **Search:** a full-width search button that opens the command palette (`⌘K`).
 - **Groups:** Run, Data, Configure, Agents, with 11px uppercase labels.
 - **Item:** 18px icon, label, a 12px status line under the label, and an LED on the right. The status line is live data from that section (for example "1 running", "2 failed", "1 not indexed"). Hide the status line when there is no data. The current item has a Graphite fill, a hairline, a violet icon and a 3px violet marker on the left edge.
-- **Running now:** a block that lists running experiments with a progress line. Hide it when nothing runs.
+- **Running now:** a block that lists running experiments and the test sets being generated, each with its section icon and a progress line, linked to its page. Hide it when nothing runs.
 - **Foot:** the account row, pinned to the bottom of the sidebar: a round avatar with the initial of the admin, the username in mono, and a `EllipsisVertical` mark. Collapsed, only the avatar shows, with an Account tooltip. The row opens a popover that names the admin and holds two `text` actions: Change password (`KeyRound`, `ArrowRightIcon`) and, under a hairline, Sign out (`LogOut`, `tone="danger"`). Sign out ends every session of the admin, so it is Coral; it needs no confirm, because no data is lost.
 - Collapsed: icons only, with a tooltip that names the section and its status.
 

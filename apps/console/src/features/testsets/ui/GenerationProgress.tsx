@@ -7,11 +7,13 @@ import { formatCost, formatInt } from "@/shared/lib/format";
 import { progressPercent } from "@/shared/lib/progress";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
-import { SparklesIcon } from "@/shared/ui/icons";
+import { ConfirmButton } from "@/shared/ui/ConfirmButton";
+import { SparklesIcon, XIcon } from "@/shared/ui/icons";
 import { Loader } from "@/shared/ui/Loader";
 import { ProgressBar } from "@/shared/ui/ProgressBar";
 import { StatusPill } from "@/shared/ui/StatusPill";
 import { testsetGenerationQueryOptions } from "../api/testset-generation-queries";
+import { useCancelTestsetGeneration } from "../api/testset-mutations";
 import { GENERATION_MESSAGES } from "../model/generation-messages";
 import { generationCaption, targetCaseCount } from "../model/generation-steps";
 import type { TestsetGeneration } from "../model/testset-types";
@@ -22,18 +24,63 @@ const isForgotten = (error: Error) =>
 
 function RunningGeneration({ generation }: { generation: TestsetGeneration }) {
 	const message = useRotatingMessage(GENERATION_MESSAGES);
+	const cancelGeneration = useCancelTestsetGeneration(generation.generation_id);
 	return (
-		<ProgressBar
-			motion="fill"
-			percent={progressPercent(generation.progress)}
-			label="Test set generation progress"
-			caption={generationCaption(generation.progress)}
-			message={message}
-		/>
+		<>
+			<ProgressBar
+				motion="fill"
+				percent={progressPercent(generation.progress)}
+				label="Test set generation progress"
+				caption={generationCaption(generation.progress)}
+				message={message}
+			/>
+			<div className="run-actions">
+				<ConfirmButton
+					label="Cancel generation"
+					confirmLabel="Cancel and discard the cases"
+					confirmNote="The cases written so far are discarded. Nothing is saved."
+					tone="danger"
+					labelIcon={XIcon}
+					onConfirm={async () => {
+						await cancelGeneration.mutateAsync();
+					}}
+				/>
+			</div>
+			{cancelGeneration.isError && (
+				<Alert>
+					<span>
+						{messageOf(
+							cancelGeneration.error,
+							"Could not cancel this generation.",
+						)}
+					</span>
+				</Alert>
+			)}
+		</>
 	);
 }
 
 function FinishedGeneration({ generation }: { generation: TestsetGeneration }) {
+	if (generation.status === "cancelled")
+		return (
+			<div className="draft-stages">
+				<div className="draft-stage">
+					<span>The generation was cancelled, so no test set was saved.</span>
+					<StatusPill status="cancelled" />
+				</div>
+				<div className="run-actions">
+					<Button asChild variant="quiet">
+						<Link
+							to="/testsets/generate"
+							search={{ knowledgeBaseId: generation.knowledge_base_id }}
+						>
+							<SparklesIcon size={14} aria-hidden="true" />
+							Start a new one
+						</Link>
+					</Button>
+				</div>
+			</div>
+		);
 	if (generation.status === "failed")
 		return (
 			<Alert>
@@ -103,7 +150,7 @@ export function GenerationProgress({ generationId }: { generationId: string }) {
 				<h2 className="panel-title" id="generation-progress-title">
 					<SparklesIcon className="title-icon" aria-hidden="true" />
 					{isRunning ? "Writing a test set for" : "Test set for"}{" "}
-					{generation.knowledge_base_id}
+					{generation.knowledge_base_name}
 				</h2>
 				<p className="hint">
 					<code className="index-chip">{generation.language_model.model}</code>{" "}

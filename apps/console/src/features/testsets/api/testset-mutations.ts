@@ -73,6 +73,19 @@ export function useStartTestsetGeneration() {
 	});
 }
 
+export function useCancelTestsetGeneration(generationId: string) {
+	const invalidateTestsets = useInvalidateTestsets();
+	return useMutation({
+		mutationFn: async () =>
+			dataOf(
+				await api.POST("/testsets/generations/{generation_id}/cancel", {
+					params: { path: { generation_id: generationId } },
+				}),
+			),
+		onSettled: invalidateTestsets,
+	});
+}
+
 export function useExportTestset() {
 	return useMutation({
 		mutationFn: async (testsetId: string) =>

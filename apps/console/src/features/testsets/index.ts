@@ -1,4 +1,7 @@
-export { testsetGenerationQueryOptions } from "./api/testset-generation-queries";
+export {
+	testsetGenerationQueryOptions,
+	testsetGenerationsQueryOptions,
+} from "./api/testset-generation-queries";
 export {
 	testsetKeys,
 	testsetQueryOptions,

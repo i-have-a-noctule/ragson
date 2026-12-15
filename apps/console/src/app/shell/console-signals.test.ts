@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import type { components } from "@/shared/api/schema.gen";
 
 import {
 	architecturesSignal,
@@ -9,6 +10,7 @@ import {
 	knowledgeBasesSignal,
 	mcpHealth,
 	mcpSignal,
+	runningJobsOf,
 	testsetsSignal,
 } from "./console-signals";
 
@@ -156,4 +158,59 @@ test("the evals line counts the saved evaluators beside the built-in ones", () =
 		]),
 	).toEqual({ line: "1 saved", level: "ok", count: "3", attention: false });
 	expect(evalsSignal([{ source: "built_in" }]).level).toBe("idle");
+});
+
+const experimentSummary = (
+	experimentId: string,
+	status: components["schemas"]["ExperimentSummary"]["status"],
+): components["schemas"]["ExperimentSummary"] => ({
+	contender_names: [],
+	created_at: "2026-12-14T10:00:00Z",
+	experiment_id: experimentId,
+	name: `Experiment ${experimentId}`,
+	status,
+	strategies: ["simple"],
+	testset_id: "testset",
+});
+
+const generation = (
+	generationId: string,
+	status: components["schemas"]["TestsetGeneration"]["status"],
+): components["schemas"]["TestsetGeneration"] => ({
+	generation_id: generationId,
+	knowledge_base_id: "handbook",
+	knowledge_base_name: "Handbook",
+	depth: "balanced",
+	case_count: 30,
+	status,
+	language_model: { connection_id: "c", model: "m" },
+	cases_kept: 0,
+	cases_dropped: 0,
+	usage: {
+		prompt_tokens: 0,
+		completion_tokens: 0,
+		cached_prompt_tokens: 0,
+		calls: 0,
+	},
+	started_at: "2026-12-14T10:00:00Z",
+});
+
+test("running now lists the running experiments, then the test sets being written", () => {
+	expect(
+		runningJobsOf(
+			[
+				experimentSummary("done", "completed"),
+				experimentSummary("live", "running"),
+			],
+			[
+				generation("queued", "pending"),
+				generation("writing", "running"),
+				generation("stopped", "cancelled"),
+			],
+		),
+	).toEqual([
+		{ kind: "experiment", id: "live", name: "Experiment live" },
+		{ kind: "generation", id: "queued", name: "Test set · Handbook" },
+		{ kind: "generation", id: "writing", name: "Test set · Handbook" },
+	]);
 });
