@@ -5,6 +5,7 @@ import {
 	fileSizeLabel,
 	MAX_FILE_BYTES,
 	MAX_FILES,
+	uploadedPathOf,
 	uploadFormData,
 } from "./upload-limits";
 
@@ -64,4 +65,14 @@ test("the form data carries the agent model as two fields, only when one is chos
 	const withoutModel = uploadFormData("Handbook", files, "agentic");
 	expect(withoutModel.has("llm_connection_id")).toBe(false);
 	expect(withoutModel.has("llm_model")).toBe(false);
+});
+
+test.each([
+	["prices.csv.md", "prices.csv"],
+	["guides/setup.md.md", "guides/setup.md"],
+	["SCAN.PDF.md", "SCAN.PDF"],
+	["customers/renewals.md", "customers/renewals.md"],
+	["notes/release-1.2.md", "notes/release-1.2.md"],
+])("%s shows as %s", (conceptPath, shownPath) => {
+	expect(uploadedPathOf(conceptPath)).toBe(shownPath);
 });

@@ -1,14 +1,12 @@
 import { Link } from "@tanstack/react-router";
+import { useState } from "react";
 import { Alert } from "@/shared/ui/Alert";
 import {
-	AlignLeftIcon,
 	ArrowRightIcon,
 	CoinsIcon,
 	CpuIcon,
-	type IconComponent,
 	InfoIcon,
-	LayersIcon,
-	SparklesIcon,
+	TextSearchIcon,
 } from "@/shared/ui/icons";
 import { Loader } from "@/shared/ui/Loader";
 import {
@@ -18,14 +16,11 @@ import {
 	describeContextCalls,
 } from "../model/chunk-context";
 import type { ChunkContextMode } from "../model/knowledge-base-types";
-import { ChoiceCard } from "./ChoiceCard";
+import { ChunkContextArt } from "./ChunkContextArt";
+import { ChunkContextExplainer } from "./ChunkContextExplainer";
+import { ExplainButton } from "./ExplainButton";
+import { PickCard } from "./PickCard";
 import type { ChunkContextChoice } from "./useChunkContext";
-
-const MODE_ICONS: Record<ChunkContextMode, IconComponent> = {
-	none: AlignLeftIcon,
-	contextual: SparklesIcon,
-	late: LayersIcon,
-};
 
 interface ChunkContextFieldProps {
 	choice: ChunkContextChoice;
@@ -41,12 +36,16 @@ export function ChunkContextField({
 	contextCalls,
 	stepNumber,
 }: ChunkContextFieldProps) {
+	const [explainedMode, setExplainedMode] = useState<ChunkContextMode | null>(
+		null,
+	);
 	return (
 		<fieldset className="form-step">
 			<legend className="form-step-title">
 				{stepNumber !== undefined && (
 					<span className="side-index">{stepNumber}</span>
 				)}
+				<TextSearchIcon aria-hidden="true" />
 				Context for search
 			</legend>
 			{choice.isLateTurnedOff && (
@@ -54,20 +53,23 @@ export function ChunkContextField({
 					{`Late chunking went back to None: ${choice.lateProblem}`}
 				</Alert>
 			)}
-			<div className="choice-grid">
+			<p className="hint context-lead">
+				A chunk can lose its meaning when it leaves its document. Choose what
+				the model reads before it makes the vector.
+			</p>
+			<div className="pick-grid pick-grid-thirds">
 				{CHUNK_CONTEXT_ORDER.map((mode) => {
 					const copy = CHUNK_CONTEXT_COPY[mode];
-					const Icon = MODE_ICONS[mode];
 					const problem = mode === "late" ? choice.lateProblem : null;
 					const isChosen = choice.mode === mode;
 					return (
-						<ChoiceCard
+						<PickCard
 							key={mode}
 							name="chunk_context"
 							value={mode}
 							checked={isChosen}
 							disabled={problem !== null}
-							icon={<Icon size={16} aria-hidden="true" />}
+							art={<ChunkContextArt mode={mode} />}
 							title={copy.label}
 							summary={copy.summary}
 							facts={copy.facts}
@@ -76,7 +78,7 @@ export function ChunkContextField({
 							{problem !== null && (
 								<p className="chunk-context-note">
 									<InfoIcon size={14} aria-hidden="true" />
-									<span>Not available: {problem}</span>
+									<span>Needs another embedding model</span>
 								</p>
 							)}
 							{mode === "contextual" && isChosen && (
@@ -85,10 +87,24 @@ export function ChunkContextField({
 									contextCalls={contextCalls}
 								/>
 							)}
-						</ChoiceCard>
+							<ExplainButton
+								subject={copy.label}
+								onExplain={() => setExplainedMode(mode)}
+							/>
+						</PickCard>
 					);
 				})}
 			</div>
+			<ChunkContextExplainer
+				mode={explainedMode}
+				lateProblem={choice.lateProblem}
+				onModeChange={setExplainedMode}
+				onUseMode={(mode) => {
+					choice.onChange(mode);
+					setExplainedMode(null);
+				}}
+				onClose={() => setExplainedMode(null)}
+			/>
 		</fieldset>
 	);
 }

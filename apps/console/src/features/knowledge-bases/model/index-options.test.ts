@@ -3,6 +3,7 @@ import { indexIdFor } from "./chunkers";
 import { indexLabelText } from "./index-label";
 import {
 	DEFAULT_INDEX_OPTIONS,
+	describeVectorFormats,
 	embeddingSizesOf,
 	estimatedFootprint,
 	footprintLabel,
@@ -145,5 +146,14 @@ describe("the options of a build", () => {
 			disk_bytes: 2_560_000,
 		});
 		expect(footprintLabel(512_000)).toBe("512 KB");
+	});
+});
+
+describe("the vectors of a store", () => {
+	it("names only the formats that the store can hold", () => {
+		expect(describeVectorFormats(CATALOG, "qdrant")).toBe(
+			"Full vectors, or int8 and binary",
+		);
+		expect(describeVectorFormats(CATALOG, "chroma")).toBe("Full vectors only");
 	});
 });

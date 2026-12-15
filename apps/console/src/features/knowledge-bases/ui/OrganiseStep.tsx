@@ -238,6 +238,7 @@ export function OrganiseStep({
 					label: "Text layer",
 					description:
 						"Reads the text that a file already holds. It skips scans and images.",
+					parser: "text_layer",
 				}}
 				hiddenParser="text_layer"
 				disabled={isStarting}
