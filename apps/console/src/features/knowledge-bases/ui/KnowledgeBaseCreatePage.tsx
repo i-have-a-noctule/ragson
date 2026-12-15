@@ -30,7 +30,11 @@ import {
 	type SetupStep,
 	stepSummaries,
 } from "../model/creation-steps";
-import { describeParserWork, parserReadiness } from "../model/document-parser";
+import {
+	describeParserWork,
+	parserReadiness,
+	readsNoFile,
+} from "../model/document-parser";
 import { groupByRoute } from "../model/file-routes";
 import type { DocumentParserInfo, IndexOptions } from "../model/index-options";
 import { displayNameOf } from "../model/knowledge-base-details";
@@ -166,14 +170,17 @@ export function KnowledgeBaseCreatePage({
 	const addedParser = addingTo
 		? readerOf({ parser: addingTo.parser })
 		: undefined;
-	const sourceStepReadiness =
-		addedParser && setup.documents.length > 0
-			? firstUnready(fileReadiness, readinessOf(addedParser))
-			: fileReadiness;
-	const addedParserWork =
-		addedParser && setup.documents.length > 0
-			? `Read by ${addedParser.label}, the parser of this knowledge base: ${describeParserWork(addedParser, pageCounts[addedParser.parser])}.`
-			: null;
+	// The parser of the knowledge base is fixed, so files that need no parser must not wait for it.
+	const isParserUsed =
+		setup.documents.length > 0 &&
+		addedParser !== undefined &&
+		!readsNoFile(pageCounts[addedParser.parser]);
+	const sourceStepReadiness = isParserUsed
+		? firstUnready(fileReadiness, readinessOf(addedParser))
+		: fileReadiness;
+	const addedParserWork = isParserUsed
+		? `Read by ${addedParser.label}, the parser of this knowledge base: ${describeParserWork(addedParser, pageCounts[addedParser.parser])}.`
+		: null;
 
 	const showDraft = (draftKnowledgeBaseId: string) =>
 		navigate({

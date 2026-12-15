@@ -267,6 +267,7 @@ export interface StageFlow {
 	outputUnit: AmountUnit;
 	dropped: readonly AuditItem[];
 	droppedLabel: string;
+	droppedUnit: AmountUnit;
 	threads: readonly Thread[];
 }
 
@@ -483,7 +484,11 @@ export function stageFlow(
 	question: string,
 ): StageFlow {
 	const stage = stages[index];
-	const noDrops = { dropped: [], droppedLabel: "Dropped" };
+	const noDrops = {
+		dropped: [],
+		droppedLabel: "Dropped",
+		droppedUnit: "passages",
+	} as const;
 
 	if (stage.kind === "query") {
 		const input =
@@ -541,6 +546,7 @@ export function stageFlow(
 			outputUnit: "facts",
 			dropped,
 			droppedLabel: "Do not help",
+			droppedUnit: "facts",
 			threads: idThreads(input, output, dropped, () => "same"),
 		};
 	}
@@ -555,6 +561,7 @@ export function stageFlow(
 			outputUnit: "passages",
 			dropped,
 			droppedLabel: "Below the cut",
+			droppedUnit: "passages",
 			threads:
 				startingFacts.length === 1 ? fanThreads(output) : foundThreads(output),
 		};
@@ -608,6 +615,7 @@ export function stageFlow(
 			outputUnit: "passages",
 			dropped,
 			droppedLabel: "Below the cut",
+			droppedUnit: "passages",
 			threads: fanned,
 		};
 	}
@@ -642,6 +650,7 @@ export function stageFlow(
 			outputUnit: "passages",
 			dropped,
 			droppedLabel: "Below the cut",
+			droppedUnit: "passages",
 			threads: idThreads(input, output, dropped, agreed),
 		};
 	}
@@ -659,6 +668,7 @@ export function stageFlow(
 			outputUnit: "passages",
 			dropped,
 			droppedLabel: "Dropped",
+			droppedUnit: "passages",
 			threads: idThreads(input, output, dropped, rankMoveOf),
 		};
 	}
@@ -702,6 +712,7 @@ export function stageFlow(
 		outputUnit: "citations",
 		dropped,
 		droppedLabel: "Not cited",
+		droppedUnit: "passages",
 		threads: idThreads(evidence, output, dropped, () => "agreed"),
 	};
 }

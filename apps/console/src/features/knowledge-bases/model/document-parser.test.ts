@@ -4,6 +4,7 @@ import {
 	type PageCount,
 	pageCountOfFiles,
 	parserReadiness,
+	readsNoFile,
 } from "./document-parser";
 import type { DocumentParserInfo } from "./index-options";
 
@@ -64,6 +65,12 @@ describe("the work of a parser", () => {
 describe("the parser of a step", () => {
 	const ready = (parser: DocumentParserInfo, count?: PageCount) =>
 		parserReadiness({ parser: parser.parser }, parser, count);
+
+	it("knows when the files need no parser", () => {
+		expect(readsNoFile(counted(0, { files: 0 }))).toBe(true);
+		expect(readsNoFile(counted(4))).toBe(false);
+		expect(readsNoFile({ status: "counting" })).toBe(false);
+	});
 
 	it("waits until a paid parser shows its pages", () => {
 		expect(ready(MISTRAL, { status: "counting" }).ready).toBe(false);

@@ -43,12 +43,16 @@ export function pageCountOfFiles(
 	};
 }
 
+/** The files are counted and the parser reads none of them, such as a Markdown file. */
+export const readsNoFile = (count: PageCount | undefined): boolean =>
+	count?.status === "counted" && count.files === 0;
+
 /** The size of the work of one parser, said before the click that pays for it. */
 export function describeParserWork(
 	parser: DocumentParserInfo,
 	count: PageCount | undefined,
 ): string {
-	if (count?.status === "counted" && count.files === 0) return NO_FILE_TO_READ;
+	if (readsNoFile(count)) return NO_FILE_TO_READ;
 	if (!parser.is_paid) return "Free";
 	if (!count || count.status === "counting") return "Counting the pages";
 	if (count.status === "failed") return "The pages could not be counted";
@@ -71,7 +75,7 @@ export function parserReadiness(
 	if (parser?.unavailable_reason)
 		return { ready: false, reason: parser.unavailable_reason };
 	if (!parser) return { ready: false, reason: "Loading the parsers." };
-	if (count?.status === "counted" && count.files === 0)
+	if (readsNoFile(count))
 		return {
 			ready: false,
 			reason: `${parser.label} has no file to read here. Choose another parser.`,

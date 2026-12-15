@@ -43,6 +43,7 @@ import {
 import {
 	chunksToExtract,
 	describeExtractionCalls,
+	describeExtractors,
 	type EntityGraphExtractor,
 	type EntityGraphInfo,
 	type EntityGraphSearch,
@@ -196,7 +197,7 @@ function ReadyEntityGraph({
 		>
 			<p className="hint">
 				A contender on this index can use the Entity graph architecture. The
-				facts come from {graph.extractors.join(" and ")}.
+				facts come from {describeExtractors(graph.extractors)}.
 			</p>
 			{deleteGraph.isError && (
 				<Alert>
@@ -375,7 +376,6 @@ function AgentExtraction({
 				</Button>
 			</p>
 			<ProgressBar
-				motion="trace"
 				percent={
 					graph.chunks_total === 0
 						? 0

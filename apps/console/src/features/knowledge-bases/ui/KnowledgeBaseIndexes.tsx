@@ -13,7 +13,6 @@ import {
 	DatabaseIcon,
 	LayoutGridIcon,
 	NetworkIcon,
-	RulerIcon,
 	ServerIcon,
 	TrashIcon,
 } from "@/shared/ui/icons";
@@ -32,28 +31,6 @@ import type { IndexInfo } from "../model/knowledge-base-types";
 import { EntityGraphStatusCell } from "./EntityGraphStatus";
 import { IndexBuildProgress } from "./IndexBuildProgress";
 import { IndexName } from "./IndexName";
-
-const BAR_DECIMAL_PLACES = 1;
-const PERCENT = 100;
-
-function SizeBar({
-	measurement,
-	maximum,
-}: {
-	measurement: number | null | undefined;
-	maximum: number;
-}) {
-	if (measurement == null || maximum <= 0) return null;
-	return (
-		<span className="bar" aria-hidden="true">
-			<span
-				style={{
-					width: `${((measurement / maximum) * PERCENT).toFixed(BAR_DECIMAL_PLACES)}%`,
-				}}
-			/>
-		</span>
-	);
-}
 
 export function IndexStatusPill({ index }: { index: IndexInfo }) {
 	switch (index.status) {
@@ -124,14 +101,6 @@ export function KnowledgeBaseIndexes({
 	onDelete,
 	onMakeDefault,
 }: KnowledgeBaseIndexesProps) {
-	const largestChunkCount = Math.max(
-		0,
-		...indexes.map((index) => index.chunks),
-	);
-	const largestAverage = Math.max(
-		0,
-		...indexes.map((index) => index.average_chunk_characters ?? 0),
-	);
 	const columns: DataTableColumn<IndexInfo>[] = [
 		{
 			id: "index",
@@ -154,6 +123,29 @@ export function KnowledgeBaseIndexes({
 					{index.error && <p className="row-error">{index.error}</p>}
 				</>
 			),
+		},
+		{
+			id: "status",
+			header: "Status",
+			icon: ActivityIcon,
+			sortValue: (index) => index.status,
+			// The progress cell keeps a wide minimum, so only a running build takes it.
+			cell: (index) =>
+				index.status === "building" ? (
+					<span className="data-table-progress">
+						<IndexStatusPill index={index} />
+						<IndexBuildProgress progress={index.progress} />
+					</span>
+				) : (
+					<IndexStatusPill index={index} />
+				),
+		},
+		{
+			id: "entity-graph",
+			header: "Entity graph",
+			icon: NetworkIcon,
+			sortValue: (index) => index.entity_graph?.status ?? null,
+			cell: (index) => <EntityGraphStatusCell index={index} />,
 		},
 		{
 			id: "embedding",
@@ -204,57 +196,21 @@ export function KnowledgeBaseIndexes({
 			),
 		},
 		{
-			id: "status",
-			header: "Status",
-			icon: ActivityIcon,
-			sortValue: (index) => index.status,
-			cell: (index) => (
-				<span className="data-table-progress">
-					<IndexStatusPill index={index} />
-					{index.status === "building" && (
-						<IndexBuildProgress progress={index.progress} />
-					)}
-				</span>
-			),
-		},
-		{
-			id: "entity-graph",
-			header: "Entity graph",
-			icon: NetworkIcon,
-			sortValue: (index) => index.entity_graph?.status ?? null,
-			cell: (index) => <EntityGraphStatusCell index={index} />,
-		},
-		{
 			id: "chunks",
 			header: "Chunks",
 			icon: LayoutGridIcon,
 			align: "end",
 			sortValue: (index) => index.chunks,
 			cell: (index) => (
-				<span className="data-table-meter">
-					<SizeBar measurement={index.chunks} maximum={largestChunkCount} />
+				<>
 					<span className="data-table-number">{formatInt(index.chunks)}</span>
-				</span>
-			),
-		},
-		{
-			id: "average",
-			header: "Average chunk",
-			icon: RulerIcon,
-			align: "end",
-			sortValue: (index) => index.average_chunk_characters ?? null,
-			cell: (index) => (
-				<span className="data-table-meter">
-					<SizeBar
-						measurement={index.average_chunk_characters}
-						maximum={largestAverage}
-					/>
-					<span className="data-table-number">
-						{index.average_chunk_characters == null
-							? "n/a"
-							: `${formatInt(Math.round(index.average_chunk_characters))} characters`}
-					</span>
-				</span>
+					{index.average_chunk_characters != null && (
+						<p className="data-table-meta">
+							{formatInt(Math.round(index.average_chunk_characters))} characters
+							each
+						</p>
+					)}
+				</>
 			),
 		},
 	];

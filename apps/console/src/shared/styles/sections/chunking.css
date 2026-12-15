@@ -532,6 +532,11 @@
 	overflow-wrap: anywhere;
 }
 
+/* The selected card has the tone of a resting track, so the track takes one step up. */
+.choice-card .progress-bar-track {
+	background: var(--surface-raised-hover);
+}
+
 .entity-graph-prompt-actions {
 	display: flex;
 	flex-wrap: wrap;

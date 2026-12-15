@@ -81,6 +81,17 @@ export const describeExtractionCalls = (
 		? "No paid model calls: every chunk has its facts."
 		: `Up to ${formatInt(graph.model_calls)} paid model calls, two for each chunk. A chunk that has its facts is free.`;
 
+// The server saves the facts of any agent under this name (AGENT_EXTRACTOR).
+const AGENT_EXTRACTOR = "agent";
+
+/** Who found the facts: "your coding agent and gpt-5-mini". */
+export const describeExtractors = (extractors: readonly string[]): string =>
+	extractors
+		.map((extractor) =>
+			extractor === AGENT_EXTRACTOR ? "your coding agent" : extractor,
+		)
+		.join(" and ");
+
 /** Why Build can not start; null when it can. */
 export function entityGraphBuildProblem(
 	extractor: EntityGraphExtractor,
@@ -94,7 +105,7 @@ export function entityGraphBuildProblem(
 	const missing = chunksToExtract(graph);
 	if (extractor === "agent")
 		return missing > 0
-			? `${formatInt(missing)} chunks have no facts yet`
+			? `${formatInt(missing)} ${missing === 1 ? "chunk has" : "chunks have"} no facts yet`
 			: null;
 	return missing > 0 && extractionModel === null
 		? "Choose an entity extraction LLM in Models"

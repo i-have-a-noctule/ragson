@@ -667,6 +667,14 @@ legend.field-label + * {
 	transition: border-color 150ms ease;
 }
 
+/* Radix wraps the value in its own span; a long index name is cut inside the trigger. */
+.select-trigger-value > span:has(.index-name),
+.select-trigger-value .index-name {
+	display: flex;
+	min-width: 0;
+	max-width: 100%;
+}
+
 .select-trigger:hover:not(:disabled) {
 	border-color: var(--border-strong);
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	describeExtractionCalls,
+	describeExtractors,
 	entityGraphAction,
 	entityGraphBuildProblem,
 	entityGraphSearchOf,
@@ -44,6 +45,12 @@ describe("entityGraphBuildProblem", () => {
 				"graph store",
 			);
 	});
+});
+
+it("names who found the facts", () => {
+	expect(describeExtractors(["agent", "gpt-5-mini"])).toBe(
+		"your coding agent and gpt-5-mini",
+	);
 });
 
 it("names the size of the paid work", () => {

@@ -156,6 +156,7 @@ describe("the steps of an entity graph search", () => {
 		);
 		expect(flow.output.map((item) => item.label)).toEqual([linked[0].text]);
 		expect(flow.dropped.map((item) => item.label)).toEqual([linked[1].text]);
+		expect(flow.droppedUnit).toBe("facts");
 	});
 
 	it("starts the graph rank at the kept facts", () => {

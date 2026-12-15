@@ -149,7 +149,7 @@ export const entityGraphScene: ExplainerScene = (root, timeline) => {
 		});
 		const sample = SAMPLE_PASSAGES[passage.id];
 		label(card, 12, 18, sample.shortLabel, "diagram-label-sm");
-		label(card, 12, 34, clipText(sample.text, 30), "diagram-mono-sm");
+		label(card, 12, 34, clipText(sample.text, 27), "diagram-mono-sm");
 		timeline.show(card, 900 + index * 150, 400);
 		return frame;
 	});
