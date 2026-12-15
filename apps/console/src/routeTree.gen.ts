@@ -36,6 +36,7 @@ import { Route as EvalsEvaluatorIdIndexRouteImport } from './routes/evals/$evalu
 import { Route as EvalsEvaluatorIdEditRouteImport } from './routes/evals/$evaluatorId/edit'
 import { Route as InfrastructureConnectionsNewRouteImport } from './routes/infrastructure/connections/new'
 import { Route as InfrastructureStoresKindRouteImport } from './routes/infrastructure/stores/$kind'
+import { Route as KnowledgeBasesBenchmarksBenchmarkIdRouteImport } from './routes/knowledge-bases/benchmarks.$benchmarkId'
 import { Route as ProvidersConnectionsNewRouteImport } from './routes/providers/connections/new'
 import { Route as ProvidersRolesRoleRouteImport } from './routes/providers/roles/$role'
 import { Route as EvalsJudgeCriterionIndexRouteImport } from './routes/evals/judge/$criterion/index'
@@ -184,6 +185,12 @@ const InfrastructureStoresKindRoute =
     path: '/infrastructure/stores/$kind',
     getParentRoute: () => rootRouteImport,
   } as any)
+const KnowledgeBasesBenchmarksBenchmarkIdRoute =
+  KnowledgeBasesBenchmarksBenchmarkIdRouteImport.update({
+    id: '/knowledge-bases/benchmarks/$benchmarkId',
+    path: '/knowledge-bases/benchmarks/$benchmarkId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ProvidersConnectionsNewRoute = ProvidersConnectionsNewRouteImport.update({
   id: '/providers/connections/new',
   path: '/providers/connections/new',
@@ -263,6 +270,7 @@ export interface FileRoutesByFullPath {
   '/evals/$evaluatorId/edit': typeof EvalsEvaluatorIdEditRoute
   '/infrastructure/connections/new': typeof InfrastructureConnectionsNewRoute
   '/infrastructure/stores/$kind': typeof InfrastructureStoresKindRoute
+  '/knowledge-bases/benchmarks/$benchmarkId': typeof KnowledgeBasesBenchmarksBenchmarkIdRoute
   '/providers/connections/new': typeof ProvidersConnectionsNewRoute
   '/providers/roles/$role': typeof ProvidersRolesRoleRoute
   '/evals/$evaluatorId/': typeof EvalsEvaluatorIdIndexRoute
@@ -301,6 +309,7 @@ export interface FileRoutesByTo {
   '/evals/$evaluatorId/edit': typeof EvalsEvaluatorIdEditRoute
   '/infrastructure/connections/new': typeof InfrastructureConnectionsNewRoute
   '/infrastructure/stores/$kind': typeof InfrastructureStoresKindRoute
+  '/knowledge-bases/benchmarks/$benchmarkId': typeof KnowledgeBasesBenchmarksBenchmarkIdRoute
   '/providers/connections/new': typeof ProvidersConnectionsNewRoute
   '/providers/roles/$role': typeof ProvidersRolesRoleRoute
   '/evals/$evaluatorId': typeof EvalsEvaluatorIdIndexRoute
@@ -340,6 +349,7 @@ export interface FileRoutesById {
   '/evals/$evaluatorId/edit': typeof EvalsEvaluatorIdEditRoute
   '/infrastructure/connections/new': typeof InfrastructureConnectionsNewRoute
   '/infrastructure/stores/$kind': typeof InfrastructureStoresKindRoute
+  '/knowledge-bases/benchmarks/$benchmarkId': typeof KnowledgeBasesBenchmarksBenchmarkIdRoute
   '/providers/connections/new': typeof ProvidersConnectionsNewRoute
   '/providers/roles/$role': typeof ProvidersRolesRoleRoute
   '/evals/$evaluatorId/': typeof EvalsEvaluatorIdIndexRoute
@@ -380,6 +390,7 @@ export interface FileRouteTypes {
     | '/evals/$evaluatorId/edit'
     | '/infrastructure/connections/new'
     | '/infrastructure/stores/$kind'
+    | '/knowledge-bases/benchmarks/$benchmarkId'
     | '/providers/connections/new'
     | '/providers/roles/$role'
     | '/evals/$evaluatorId/'
@@ -418,6 +429,7 @@ export interface FileRouteTypes {
     | '/evals/$evaluatorId/edit'
     | '/infrastructure/connections/new'
     | '/infrastructure/stores/$kind'
+    | '/knowledge-bases/benchmarks/$benchmarkId'
     | '/providers/connections/new'
     | '/providers/roles/$role'
     | '/evals/$evaluatorId'
@@ -456,6 +468,7 @@ export interface FileRouteTypes {
     | '/evals/$evaluatorId/edit'
     | '/infrastructure/connections/new'
     | '/infrastructure/stores/$kind'
+    | '/knowledge-bases/benchmarks/$benchmarkId'
     | '/providers/connections/new'
     | '/providers/roles/$role'
     | '/evals/$evaluatorId/'
@@ -495,6 +508,7 @@ export interface RootRouteChildren {
   EvalsEvaluatorIdEditRoute: typeof EvalsEvaluatorIdEditRoute
   InfrastructureConnectionsNewRoute: typeof InfrastructureConnectionsNewRoute
   InfrastructureStoresKindRoute: typeof InfrastructureStoresKindRoute
+  KnowledgeBasesBenchmarksBenchmarkIdRoute: typeof KnowledgeBasesBenchmarksBenchmarkIdRoute
   ProvidersConnectionsNewRoute: typeof ProvidersConnectionsNewRoute
   ProvidersRolesRoleRoute: typeof ProvidersRolesRoleRoute
   EvalsEvaluatorIdIndexRoute: typeof EvalsEvaluatorIdIndexRoute
@@ -698,6 +712,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof InfrastructureStoresKindRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/knowledge-bases/benchmarks/$benchmarkId': {
+      id: '/knowledge-bases/benchmarks/$benchmarkId'
+      path: '/knowledge-bases/benchmarks/$benchmarkId'
+      fullPath: '/knowledge-bases/benchmarks/$benchmarkId'
+      preLoaderRoute: typeof KnowledgeBasesBenchmarksBenchmarkIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/providers/connections/new': {
       id: '/providers/connections/new'
       path: '/providers/connections/new'
@@ -791,6 +812,8 @@ const rootRouteChildren: RootRouteChildren = {
   EvalsEvaluatorIdEditRoute: EvalsEvaluatorIdEditRoute,
   InfrastructureConnectionsNewRoute: InfrastructureConnectionsNewRoute,
   InfrastructureStoresKindRoute: InfrastructureStoresKindRoute,
+  KnowledgeBasesBenchmarksBenchmarkIdRoute:
+    KnowledgeBasesBenchmarksBenchmarkIdRoute,
   ProvidersConnectionsNewRoute: ProvidersConnectionsNewRoute,
   ProvidersRolesRoleRoute: ProvidersRolesRoleRoute,
   EvalsEvaluatorIdIndexRoute: EvalsEvaluatorIdIndexRoute,

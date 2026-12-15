@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { batchFailureMessage } from "@/shared/lib/batch-delete";
 import { formatInt } from "@/shared/lib/format";
@@ -65,8 +65,10 @@ function KnowledgeBaseStatTiles({ stats }: { stats: KnowledgeBaseStats }) {
 
 export function KnowledgeBasesPage({
 	search,
+	benchmarks,
 }: {
 	search: KnowledgeBasesSearch;
+	benchmarks?: ReactNode;
 }) {
 	const navigate = useNavigate();
 	const knowledgeBases = useKnowledgeBases();
@@ -137,6 +139,7 @@ export function KnowledgeBasesPage({
 				<KnowledgeBaseStatTiles stats={knowledgeBaseStats(knowledgeBaseList)} />
 			)}
 			{deleteFailure && <Alert>{deleteFailure}</Alert>}
+			{benchmarks}
 			<KnowledgeBaseTable
 				staged={everyStaged}
 				tableStatus={tableStatus}
