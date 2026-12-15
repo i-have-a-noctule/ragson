@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Fragment, useState } from "react";
+import { Fragment, type ReactNode, useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
@@ -126,8 +126,10 @@ function LastIngestion({ knowledgeBaseId }: { knowledgeBaseId: string }) {
 /** The default tab of a knowledge base: its published OKF files, and the way to add more. */
 export function KnowledgeBaseFilesTab({
 	knowledgeBase,
+	attribution,
 }: {
 	knowledgeBase: KnowledgeBaseInfo;
+	attribution?: ReactNode;
 }) {
 	const canAddDocuments = knowledgeBase.origin === "uploaded";
 	if (knowledgeBase.documents === 0)
@@ -157,6 +159,7 @@ export function KnowledgeBaseFilesTab({
 				}
 			>
 				<p className="hint">{SOURCE_NOTES[knowledgeBase.origin]}</p>
+				{attribution}
 				<BundleFiles knowledgeBaseId={knowledgeBase.id} />
 				<KnowledgeBaseFileRoutes knowledgeBase={knowledgeBase} />
 			</Section>
