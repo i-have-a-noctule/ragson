@@ -112,6 +112,10 @@ ELASTICSEARCH_RANK_FUSION_SOURCE = ParameterSource(
     label="Elasticsearch reciprocal rank fusion reference",
     url="https://www.elastic.co/docs/reference/elasticsearch/rest-apis/reciprocal-rank-fusion",
 )
+QUANTIZATION_RESCORE_SOURCE = ParameterSource(
+    label="Qdrant: rescoring and oversampling of quantized vectors",
+    url="https://qdrant.tech/documentation/guides/quantization/",
+)
 SQLITE_FTS5_BM25_SOURCE = ParameterSource(
     label="SQLite FTS5, the bm25() function",
     url="https://www.sqlite.org/fts5.html#the_bm25_function",
@@ -242,6 +246,18 @@ class StrategyParameters(FrozenModel):
         ),
         json_schema_extra=parameter_guidance(
             recommended_range="0-0.5", sources=(TEMPERATURE_SOURCE,)
+        ),
+    )
+    rescore_quantized: bool = Field(
+        default=True,
+        title="Rescore quantized vectors",
+        description=(
+            "Reads more candidates with the int8 or binary vectors, then orders them with the "
+            "full vectors. It changes nothing on a float32 index. Off is faster and shows what "
+            "the smaller vectors lose."
+        ),
+        json_schema_extra=parameter_guidance(
+            recommended_range="on", sources=(QUANTIZATION_RESCORE_SOURCE,)
         ),
     )
 

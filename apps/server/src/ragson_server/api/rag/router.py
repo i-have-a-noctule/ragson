@@ -13,6 +13,7 @@ from ragson_server.api.dependencies import (
     UPSTREAM_PROVIDER_ERRORS,
     ensure_knowledge_bases_ready_or_http,
     ensure_query_enrichment_possible_or_http,
+    ensure_rescore_selectable_or_http,
     ensure_strategy_available_or_http,
 )
 from ragson_server.api.rag.dependencies import get_execution_components, get_execution_evaluator
@@ -101,6 +102,9 @@ async def execute_rag(
         components.embedding_model.model_name,
         [query.index_id],
         vector_store_connection_id=components.vector_store_connection_id,
+    )
+    await ensure_rescore_selectable_or_http(
+        query.strategy, query.parameters, components, query.knowledge_base_ids, query.index_id
     )
     try:
         result = await execute_query(

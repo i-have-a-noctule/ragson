@@ -8,6 +8,7 @@ from ragson_server.api.batch_deletion import BatchDeletion
 from ragson_server.api.dependencies import (
     ensure_knowledge_bases_ready_or_http,
     ensure_query_enrichment_possible_or_http,
+    ensure_rescore_selectable_or_http,
     ensure_strategy_available_or_http,
 )
 from ragson_server.api.evaluators.dependencies import get_evaluator_library, get_judge_prompts
@@ -39,7 +40,7 @@ from ragson_server.application.experiment_reports.service import (
     build_experiment_report,
 )
 from ragson_server.application.jobs.audit import run_audit, without_audits
-from ragson_server.application.jobs.contenders import ensure_tool_calling
+from ragson_server.application.jobs.contenders import contender_name, ensure_tool_calling
 from ragson_server.application.jobs.registry import JobRegistry
 from ragson_server.application.jobs.runtime import ConnectionGates
 from ragson_server.application.jobs.schemas import (
@@ -138,6 +139,16 @@ async def submit_experiment(
     for readiness in await asyncio.gather(*readiness_checks, return_exceptions=True):
         if isinstance(readiness, BaseException):
             raise readiness
+    for contender_execution in execution.contenders:
+        contender = contender_execution.contender
+        await ensure_rescore_selectable_or_http(
+            contender.strategy,
+            contender.parameters,
+            contender_execution.components,
+            [request.knowledge_base_id],
+            contender.index_id,
+            contender_name=contender_name(contender),
+        )
     with experiment_errors_to_http():
         testset = await testsets.get_testset(request.testset_id)
         experiment = submit_experiment_job(

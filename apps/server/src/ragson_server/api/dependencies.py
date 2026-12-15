@@ -43,7 +43,9 @@ from ragson_server.application.providers.resolution import ProviderSelectionReso
 from ragson_server.application.providers.role_schemas import ProviderSelection, ProviderSelections
 from ragson_server.application.providers.schemas import ResolvedProviders, ResolvedRoleKey
 from ragson_server.application.strategies.availability import ensure_strategy_available
+from ragson_server.application.strategies.errors import RescoreNotSelectableError
 from ragson_server.application.strategies.query_enrichment import ensure_query_enrichment_possible
+from ragson_server.application.strategies.rescore import ensure_rescore_selectable
 from ragson_server.application.strategies.schemas import StrategyComponents
 from ragson_server.config import Settings
 from ragson_server.infrastructure.connections.errors import (
@@ -206,6 +208,27 @@ def ensure_strategy_available_or_http(
     try:
         ensure_strategy_available(strategy, parameters.parameters_of(strategy), components)
     except StrategyUnavailableError as error:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
+
+
+async def ensure_rescore_selectable_or_http(
+    strategy: StrategyName,
+    parameters: StrategyParameterSet,
+    components: StrategyComponents,
+    knowledge_base_ids: Sequence[str],
+    index_id: str,
+    *,
+    contender_name: str | None = None,
+) -> None:
+    try:
+        await ensure_rescore_selectable(
+            parameters.parameters_of(strategy),
+            components,
+            knowledge_base_ids,
+            index_id,
+            contender_name=contender_name,
+        )
+    except RescoreNotSelectableError as error:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
 
 

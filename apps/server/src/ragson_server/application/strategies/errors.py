@@ -18,3 +18,14 @@ class StrategyRegistriesDisagreeError(StrategyError):
             for registry, strategies in missing_by_registry.items()
         )
         super().__init__(f"strategy registries disagree: {missing}")
+
+
+class RescoreNotSelectableError(StrategyError):
+    def __init__(self, *, store: str, index_id: str, contender_name: str | None) -> None:
+        self.store = store
+        self.index_id = index_id
+        subject = f"{contender_name} turns" if contender_name else "the request turns"
+        super().__init__(
+            f"{subject} the rescore off, but {store} always rescores the quantized index "
+            f"{index_id}; leave the rescore on"
+        )

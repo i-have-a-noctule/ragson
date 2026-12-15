@@ -9,6 +9,7 @@ from ragson_sdk.chunking.schemas import ChunkerName, ChunkingConfig
 from ragson_sdk.core.progress import ProgressUpdate
 from ragson_sdk.core.schemas import FrozenModel
 from ragson_sdk.ingestion.index_options import IndexOptions, VectorQuantization
+from ragson_sdk.vector_stores.footprint import VectorFootprint
 from ragson_sdk.vector_stores.quantization import RescoreControl
 from ragson_server.application.providers.role_schemas import ProviderSelection
 from ragson_server.infrastructure.app_database.base import AppDatabaseOpener
@@ -51,6 +52,8 @@ class IndexInfo(FrozenModel):
     average_chunk_characters: float | None = None
     embedding_model: str | None = None
     embedding_provider_type: str | None = None
+    embedding_dimensions: int | None = None
+    vector_footprint: VectorFootprint | None = None
     last_ingested_at: datetime | None = None
     progress: ProgressUpdate | None = None
     error: str | None = None

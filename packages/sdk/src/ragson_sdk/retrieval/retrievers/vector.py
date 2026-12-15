@@ -25,11 +25,13 @@ class VectorRetriever(Retriever):
         *,
         embedding_model: EmbeddingModel,
         vector_store: VectorStore,
+        rescores_quantized: bool = True,
         tracing: TracingRuntime | None = None,
     ) -> None:
         super().__init__(tracing=tracing)
         self._embedding_model = embedding_model
         self._vector_store = vector_store
+        self._rescores_quantized = rescores_quantized
 
     @override
     async def _retrieve(self, request: RetrievalRequest) -> Ranking:
@@ -80,5 +82,6 @@ class VectorRetriever(Retriever):
                 top_k=request.top_k,
                 concept_filter=request.concept_filter,
                 quantization=manifest.options.quantization,
+                rescore=self._rescores_quantized,
             )
         )

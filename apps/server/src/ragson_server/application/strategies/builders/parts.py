@@ -8,7 +8,6 @@ from ragson_sdk.fusion.base import RankFusion
 from ragson_sdk.fusion.factory import build_rank_fusion
 from ragson_sdk.fusion.schemas import RankFusionConfig
 from ragson_sdk.knowledge.concept_lookup import ConceptLookup
-from ragson_sdk.lexical_stores.schemas import LexicalColumnWeights
 from ragson_sdk.query_enrichment.chain import QueryEnrichmentChain
 from ragson_sdk.retrieval.base import Retriever
 from ragson_sdk.retrieval.retrievers.bm25 import BM25Retriever
@@ -28,6 +27,7 @@ from ragson_sdk.strategies.schemas import (
     KnowledgeGraphParameters,
     RAGQuery,
     RankedRetrievalParameters,
+    StrategyParameters,
     StrategyRequirement,
 )
 from ragson_sdk.strategies.search_tool_answering import SearchToolAnswering
@@ -122,35 +122,36 @@ class StrategyParts:
     async def vocabulary(self, knowledge_base_ids: tuple[str, ...]) -> KnowledgeBaseVocabulary:
         return await self.resources.vocabularies.vocabulary(knowledge_base_ids)
 
-    def vector_retriever(self) -> VectorRetriever:
+    def vector_retriever(self, parameters: StrategyParameters) -> VectorRetriever:
         return VectorRetriever(
             embedding_model=self.components.embedding_model,
             vector_store=self.components.vector_store,
+            rescores_quantized=parameters.rescore_quantized,
             tracing=self.tracing,
         )
 
     def hybrid_retriever(
         self,
         *,
-        parameters: HybridSearchParameters | None = None,
-        candidate_count: int | None = None,
+        parameters: HybridSearchParameters,
+        candidate_count: int,
     ) -> HybridRetriever:
         lexical_retriever = BM25Retriever(
             lexical_store=self.components.lexical_store,
             collection_namer=self._collection_namer(),
-            column_weights=(
-                parameters.lexical_column_weights if parameters else LexicalColumnWeights()
-            ),
+            column_weights=parameters.lexical_column_weights,
             tracing=self.tracing,
         )
-        component_retrievers: tuple[Retriever, ...] = (self.vector_retriever(), lexical_retriever)
-        rank_fusion_config = parameters.rank_fusion_config if parameters else RankFusionConfig()
+        component_retrievers: tuple[Retriever, ...] = (
+            self.vector_retriever(parameters),
+            lexical_retriever,
+        )
         return HybridRetriever(
             retrievers=component_retrievers,
-            rank_fusion=self.rank_fusion(rank_fusion_config),
+            rank_fusion=self.rank_fusion(parameters.rank_fusion_config),
             config=HybridRetrievalConfig(
                 candidate_count_per_retriever=candidate_count,
-                retriever_weights=parameters.fusion_weights if parameters else None,
+                retriever_weights=parameters.fusion_weights,
             ),
             tracing=self.tracing,
         )
@@ -165,7 +166,7 @@ class StrategyParts:
                 reason=REQUIREMENT_UNAVAILABLE_REASONS[StrategyRequirement.GRAPH_STORE],
             )
         return GraphRetriever(
-            seed_retriever=self.vector_retriever(),
+            seed_retriever=self.vector_retriever(parameters),
             vector_store=self.components.vector_store,
             graph_store=self.components.graph_store,
             collection_namer=self._collection_namer(),

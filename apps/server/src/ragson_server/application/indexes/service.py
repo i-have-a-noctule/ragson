@@ -29,6 +29,7 @@ from ragson_sdk.lexical_stores.base import LexicalStore
 from ragson_sdk.lexical_stores.schemas import LexicalCopyRequest
 from ragson_sdk.tables.schemas import TabularStrategy
 from ragson_sdk.vector_stores.base import VectorStore
+from ragson_sdk.vector_stores.footprint import estimated_footprint
 from ragson_sdk.vector_stores.naming import (
     INDEX_DIGEST_LENGTH,
     collection_name_for,
@@ -191,6 +192,16 @@ def _stored_index_info(
         ),
         embedding_model=manifest.embedding_model if manifest else None,
         embedding_provider_type=manifest.embedding_provider_type if manifest else None,
+        embedding_dimensions=manifest.embedding_dimensions if manifest else None,
+        vector_footprint=(
+            estimated_footprint(
+                chunks=collection.chunk_count,
+                dimensions=manifest.embedding_dimensions,
+                quantization=manifest.options.quantization,
+            )
+            if manifest
+            else None
+        ),
         last_ingested_at=manifest.last_ingested_at if manifest else None,
     )
 
