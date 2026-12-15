@@ -2,6 +2,24 @@ from pydantic import Field
 
 from ragson_sdk.core.schemas import FrozenModel, Score
 
+# Subject, predicate, object.
+FactParts = tuple[str, str, str]
+
+
+class ExtractionSource(FrozenModel):
+    """The part of a chunk that a model or an agent reads to find its facts."""
+
+    chunk_key: str
+    title: str
+    heading: str | None = None
+    text: str
+
+
+class ChunkExtraction(FrozenModel):
+    chunk_key: str
+    entities: tuple[str, ...] = ()
+    facts: tuple[FactParts, ...] = ()
+
 
 class GraphPassage(FrozenModel):
     """A chunk of the index, with the entities it names."""

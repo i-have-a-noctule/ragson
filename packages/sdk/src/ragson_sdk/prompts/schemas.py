@@ -19,6 +19,8 @@ class PromptName(StrEnum):
     AUTHORING_FOLDER_PLAN = "authoring.folder_plan"
     AUTHORING_FILE_CATALOGUE = "authoring.file_catalogue"
     INGEST_CHUNK_CONTEXT = "ingest.chunk_context"
+    ENTITY_GRAPH_ENTITIES = "entity_graph.entities"
+    ENTITY_GRAPH_FACTS = "entity_graph.facts"
     CONVERSION_PAGE_TRANSCRIPTION = "conversion.page_transcription"
     TESTSET_TEST_PLAN = "testset.test_plan"
     TESTSET_CASE_WRITING = "testset.case_writing"
