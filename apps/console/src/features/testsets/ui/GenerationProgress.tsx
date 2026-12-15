@@ -17,6 +17,7 @@ import { useCancelTestsetGeneration } from "../api/testset-mutations";
 import { GENERATION_MESSAGES } from "../model/generation-messages";
 import { generationCaption, targetCaseCount } from "../model/generation-steps";
 import type { TestsetGeneration } from "../model/testset-types";
+import { GenerationActivity } from "./GenerationActivity";
 import { TestPlanTable } from "./TestPlanTable";
 
 const isForgotten = (error: Error) =>
@@ -164,6 +165,7 @@ export function GenerationProgress({ generationId }: { generationId: string }) {
 			) : (
 				<FinishedGeneration generation={generation} />
 			)}
+			<GenerationActivity generationId={generation.generation_id} />
 			{generation.plan && (
 				<>
 					<p className="subhead">{generation.plan.summary}</p>

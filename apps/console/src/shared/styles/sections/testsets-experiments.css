@@ -2535,3 +2535,29 @@
 	display: grid;
 	gap: var(--spacing-16);
 }
+
+/* The live activity of a generation: rows on the page tone, the clock in mono, no frame. */
+.generation-activity {
+	display: grid;
+	gap: var(--spacing-4);
+	max-height: 240px;
+	margin: 0;
+	padding: 0;
+	overflow-y: auto;
+	list-style: none;
+	font-size: var(--text-label-sm);
+	color: var(--text-body);
+}
+
+.generation-activity-row {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	gap: var(--spacing-12);
+	overflow-wrap: anywhere;
+}
+
+.generation-activity-time {
+	font-family: var(--font-code);
+	font-variant-numeric: tabular-nums;
+	color: var(--text-subtle);
+}
