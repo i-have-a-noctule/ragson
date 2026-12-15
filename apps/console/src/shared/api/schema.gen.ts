@@ -1834,6 +1834,8 @@ export interface components {
             description: string;
             /** Document Count */
             document_count: number;
+            /** Documentation Url */
+            documentation_url: string;
             /** Download Bytes */
             download_bytes: number;
             install: components["schemas"]["BenchmarkInstallState"] | null;

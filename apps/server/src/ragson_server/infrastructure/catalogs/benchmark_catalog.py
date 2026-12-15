@@ -1,6 +1,6 @@
 from ragson_server.infrastructure.catalogs.schemas import BenchmarkSpec, OfficialBenchmarkName
 
-BENCHMARK_REPOSITORY = "ragson/benchmarks"
+BENCHMARK_REPOSITORY = "ragson-oficial/benchmarks"
 # Until `make build-benchmarks ARGS=--publish` runs once, this follows the branch; then pin the
 # commit it prints, so every install reads the same files.
 BENCHMARK_REVISION = "main"
@@ -18,6 +18,7 @@ BENCHMARK_CATALOG: tuple[BenchmarkSpec, ...] = (
             "MultiHop-RAG by Yixuan Tang and Yi Yang (2024), shared under the ODC-BY 1.0 license."
         ),
         source_url="https://huggingface.co/datasets/yixuantt/MultiHopRAG",
+        documentation_url="https://arxiv.org/abs/2401.15391",
         repository_id=BENCHMARK_REPOSITORY,
         revision=BENCHMARK_REVISION,
         document_count=609,
@@ -39,6 +40,7 @@ BENCHMARK_CATALOG: tuple[BenchmarkSpec, ...] = (
             "Wikipedia text, shared under CC BY-SA 4.0."
         ),
         source_url="https://huggingface.co/datasets/google/frames-benchmark",
+        documentation_url="https://arxiv.org/abs/2409.12941",
         repository_id=BENCHMARK_REPOSITORY,
         revision=BENCHMARK_REVISION,
         document_count=2474,

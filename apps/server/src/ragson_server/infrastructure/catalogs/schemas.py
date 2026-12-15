@@ -182,6 +182,7 @@ class BenchmarkSpec(FrozenModel):
     license: str
     attribution: str
     source_url: str
+    documentation_url: str
     repository_id: str
     revision: str
     document_count: int
