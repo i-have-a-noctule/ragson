@@ -35,6 +35,7 @@ class IndexRow(ApiReadModel):
     is_default: bool
     status: str
     chunker: str | None = None
+    options: dict[str, JsonValue] = Field(default_factory=dict[str, JsonValue])
     chunks: int = 0
     embedding_model: str | None = None
     vector_store_connection_id: str

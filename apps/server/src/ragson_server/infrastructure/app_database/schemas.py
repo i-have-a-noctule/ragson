@@ -7,6 +7,7 @@ from pydantic import AliasChoices, Field, field_validator, model_validator
 from ragson_sdk.chunking.schemas import ChunkingConfig
 from ragson_sdk.core.schemas import MAXIMUM_QUESTION_CHARACTERS, FrozenModel, ModelUsage
 from ragson_sdk.evaluation.schemas import JudgePrompt
+from ragson_sdk.ingestion.index_options import IndexOptions
 from ragson_sdk.strategies.schemas import RETIRED_STRATEGY_NAMES, StrategyName
 
 MAXIMUM_TESTSET_CASES = 3000
@@ -166,6 +167,7 @@ class PendingIndexBuild(FrozenModel):
     embedding_model: str
     embedding_connection_id: str
     chunking: ChunkingConfig
+    options: IndexOptions = IndexOptions()
     started_at: datetime
 
 

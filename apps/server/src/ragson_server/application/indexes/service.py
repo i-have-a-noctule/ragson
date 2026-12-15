@@ -1,3 +1,4 @@
+import re
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from functools import partial
@@ -21,6 +22,7 @@ from ragson_sdk.core.errors import RagSdkError
 from ragson_sdk.core.progress import ProgressListener, ProgressUpdate
 from ragson_sdk.core.schemas import DEFAULT_INDEX_ID
 from ragson_sdk.ingestion.errors import IngestionInterruptedError
+from ragson_sdk.ingestion.index_options import IndexOptions, VectorQuantization
 from ragson_sdk.ingestion.pipeline import IngestionPipeline
 from ragson_sdk.ingestion.schemas import IngestionRequest
 from ragson_sdk.lexical_stores.base import LexicalStore
@@ -73,9 +75,32 @@ CHUNK_CONTEXT_INDEX_SUFFIXES = {
     ChunkContextMode.CONTEXTUAL: "-contextual",
     ChunkContextMode.LATE: "-late",
 }
+UNSAFE_INDEX_ID_CHARACTERS = re.compile(r"[^a-z0-9.]+")
 
 
-def index_id_for(chunking: ChunkingConfig) -> str:
+def index_id_for(chunking: ChunkingConfig, options: IndexOptions) -> str:
+    return f"{_chunking_index_id(chunking)}{_options_suffix(options)}"
+
+
+def _index_id_part(text: str) -> str:
+    return UNSAFE_INDEX_ID_CHARACTERS.sub("-", text.lower()).strip("-")
+
+
+# The parser comes first: its model name can hold any text, so the fixed parts end the id.
+def _options_suffix(options: IndexOptions) -> str:
+    suffix = ""
+    if options.parser is not None:
+        suffix += f"-parser-{_index_id_part(options.parser)}"
+    if options.parser_model is not None:
+        suffix += f"-{_index_id_part(options.parser_model)}"
+    if options.embedding_dimensions is not None:
+        suffix += f"-dim-{options.embedding_dimensions}"
+    if options.quantization is not VectorQuantization.NONE:
+        suffix += f"-{options.quantization}"
+    return suffix
+
+
+def _chunking_index_id(chunking: ChunkingConfig) -> str:
     chunker_index_id = _chunker_index_id(chunking)
     if chunking.tabular_strategy is TabularStrategy.ROWS_AS_TEXT:
         chunker_index_id = f"{chunker_index_id}{ROWS_AS_TEXT_INDEX_SUFFIX}"
@@ -156,6 +181,7 @@ def _stored_index_info(
         status=IndexStatus.READY if manifest and not manifest.building else IndexStatus.BUILDING,
         chunker=manifest.chunking.chunker if manifest else None,
         chunking=manifest.chunking if manifest else None,
+        options=manifest.options if manifest else IndexOptions(),
         chunks=collection.chunk_count,
         average_chunk_characters=(
             manifest.last_report.average_chunk_characters
@@ -191,6 +217,7 @@ def _with_build_state(
             "status": build.status,
             "chunker": build.chunking.chunker,
             "chunking": build.chunking,
+            "options": build.options,
             "progress": build.progress,
             "error": build.error,
         }
@@ -370,6 +397,7 @@ async def _build_index(
             pipeline,
             build.knowledge_base_id,
             chunking=build.chunking,
+            options=build.options,
             index_id=build.index_id,
             rebuild=True,
             tables=tables,
@@ -436,6 +464,7 @@ async def _wait_for_provider_batch(
         knowledge_base_id=build.knowledge_base_id,
         index_id=build.index_id,
         chunking=build.chunking,
+        options=build.options,
         rebuild=True,
         use_provider_batch=True,
     )
@@ -454,6 +483,7 @@ async def _save_pending_build(build: IndexBuild, batching: IndexBuildBatching) -
                 embedding_model=build.embedding_model,
                 embedding_connection_id=batching.embedding_connection_id,
                 chunking=build.chunking,
+                options=build.options,
                 started_at=build.started_at,
             )
         )
@@ -491,7 +521,9 @@ def start_index_build(
     embedding_model = pipeline.embedding_model_name
     is_first_index = not has_default_index and not registry.is_building_default(knowledge_base_id)
     builds_default = request.replace_default or is_first_index
-    index_id = DEFAULT_INDEX_ID if builds_default else index_id_for(request.chunking)
+    index_id = (
+        DEFAULT_INDEX_ID if builds_default else index_id_for(request.chunking, request.options)
+    )
     # The build key leaves the store out, so one index id builds in one store at a time.
     if registry.is_building(knowledge_base_id, embedding_model, index_id):
         raise IndexBuildInProgressError(knowledge_base_id=knowledge_base_id, index_id=index_id)
@@ -501,6 +533,7 @@ def start_index_build(
         embedding_model=embedding_model,
         vector_store_connection_id=target.connection_id,
         chunking=request.chunking,
+        options=request.options,
     )
     # A pending build resumes into the active store after a restart, so only it batches.
     use_provider_batch = pipeline.supports_provider_batch and target.is_active
@@ -647,8 +680,10 @@ async def _swap_default_index(
     default_collection = collection_name_for(knowledge_base_id, embedding_model)
     current_default = await vector_store.describe_collection(default_collection)
     if current_default is not None and current_default.manifest is not None:
-        demoted_index_id = index_id_for(current_default.manifest.chunking)
-        # The same chunking as the promoted index needs no copy: it is about to become the default.
+        demoted_index_id = index_id_for(
+            current_default.manifest.chunking, current_default.manifest.options
+        )
+        # The same index as the promoted one needs no copy: it is about to become the default.
         if demoted_index_id != index_id:
             demoted_collection = collection_name_for(
                 knowledge_base_id, embedding_model, demoted_index_id

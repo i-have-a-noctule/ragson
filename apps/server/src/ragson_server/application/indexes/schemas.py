@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from ragson_sdk.chunking.schemas import ChunkerName, ChunkingConfig
 from ragson_sdk.core.progress import ProgressUpdate
 from ragson_sdk.core.schemas import FrozenModel
+from ragson_sdk.ingestion.index_options import IndexOptions
 from ragson_server.application.providers.role_schemas import ProviderSelection
 from ragson_server.infrastructure.app_database.base import AppDatabaseOpener
 from ragson_server.infrastructure.catalogs.schemas import InfrastructureType
@@ -25,6 +26,7 @@ class IndexBuild(BaseModel):
     embedding_model: str
     vector_store_connection_id: str
     chunking: ChunkingConfig
+    options: IndexOptions = IndexOptions()
     status: IndexStatus = IndexStatus.BUILDING
     progress: ProgressUpdate | None = None
     error: str | None = None
@@ -43,6 +45,7 @@ class IndexInfo(FrozenModel):
     in_default_vector_store: bool
     chunker: ChunkerName | None = None
     chunking: ChunkingConfig | None = None
+    options: IndexOptions = IndexOptions()
     chunks: int = 0
     average_chunk_characters: float | None = None
     embedding_model: str | None = None
@@ -74,6 +77,7 @@ class DefaultIndexSearch:
 
 class IndexBuildRequest(BaseModel):
     chunking: ChunkingConfig
+    options: IndexOptions = IndexOptions()
     replace_default: bool = False
     embedding: ProviderSelection | None = None
     vector_store_connection_id: str | None = None

@@ -8,6 +8,7 @@ from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.errors import RagSdkError
 from ragson_sdk.core.progress import ProgressListener, ignore_progress
 from ragson_sdk.core.schemas import DEFAULT_INDEX_ID
+from ragson_sdk.ingestion.index_options import IndexOptions
 from ragson_sdk.ingestion.pipeline import IngestionPipeline
 from ragson_sdk.ingestion.schemas import IngestionReport, IngestionRequest
 from ragson_sdk.knowledge.base import KnowledgeBaseLoader
@@ -137,6 +138,7 @@ async def run_ingestion(
     rebuild: bool,
     tables: KnowledgeBaseTables,
     index_id: str = DEFAULT_INDEX_ID,
+    options: IndexOptions | None = None,
     progress: ProgressListener = ignore_progress,
     use_provider_batch: bool = False,
     stop_requested: asyncio.Event | None = None,
@@ -147,6 +149,7 @@ async def run_ingestion(
         knowledge_base_id=knowledge_base_id,
         index_id=index_id,
         chunking=chunking,
+        options=options,
         rebuild=rebuild,
         use_provider_batch=use_provider_batch,
     )

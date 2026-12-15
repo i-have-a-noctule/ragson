@@ -236,9 +236,17 @@ async def test_an_index_build_task_waits_for_the_building_row_of_its_store(fake_
 
     async with mcp_client as client:
         build = await client.call_tool(
-            "build_index", {"knowledge_base_id": "docs", "chunking": chunking}
+            "build_index",
+            {
+                "knowledge_base_id": "docs",
+                "chunking": chunking,
+                "options": {"embedding_dimensions": 512},
+            },
         )
 
+    assert fake_api.json_sent("POST", "/knowledge-bases/docs/indexes")["options"] == {
+        "embedding_dimensions": 512
+    }
     assert build.structured_content["status"] == "ready"
     assert len(fake_api.sent("GET", "/knowledge-bases/docs/indexes")) == 2
 
