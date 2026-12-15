@@ -28,7 +28,7 @@ import {
 import type {
 	DocumentParserInfo,
 	DocumentParserName,
-	IndexOptions,
+	ParserChoice,
 } from "../model/index-options";
 
 const PARSER_PROVIDERS: Partial<Record<DocumentParserName, ProviderType>> = {
@@ -47,8 +47,6 @@ function ParserMark({ parser }: { parser: DocumentParserName }) {
 		<TextSearchIcon size={16} aria-hidden="true" />
 	);
 }
-
-type ParserChoice = Pick<IndexOptions, "parser" | "parser_model">;
 
 interface DocumentParserFieldProps {
 	parsers: readonly DocumentParserInfo[];

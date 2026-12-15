@@ -26,6 +26,7 @@ PARSER_LABEL = "Azure Document Intelligence"
 API_VERSION = "2024-11-30"
 OPERATION_HEADER = "Operation-Location"
 RUNNING_STATUSES = frozenset({"notStarted", "running"})
+FINISHED_STATUS = "succeeded"
 
 
 class AzureDocumentIntelligenceConverter(RemoteDocumentConverter):
@@ -95,7 +96,7 @@ class AzureDocumentIntelligenceConverter(RemoteDocumentConverter):
         )
         if operation.status in RUNNING_STATUSES:
             return None
-        if operation.status != "succeeded" or operation.result is None:
+        if operation.status != FINISHED_STATUS or operation.result is None:
             raise DocumentParseFailedError(
                 file_name=file_name,
                 parser=PARSER_LABEL,

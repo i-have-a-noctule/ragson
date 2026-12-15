@@ -79,6 +79,7 @@ import {
 	describeParser,
 	embeddingSizesOf,
 	type IndexOptions,
+	type ParserChoice,
 	settledOptions,
 	VECTOR_FORMAT_LABELS,
 } from "../model/index-options";
@@ -138,7 +139,7 @@ function targetHint(
 	return isDefaultStore ? DEFAULT_IN_OTHER_STORE_HINT : OTHER_STORE_HINT;
 }
 
-const parserOf = ({ parser, parser_model }: IndexOptions) => ({
+const parserOf = ({ parser, parser_model }: IndexOptions): ParserChoice => ({
 	parser,
 	parser_model,
 });

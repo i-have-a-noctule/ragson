@@ -11,9 +11,9 @@ from ragson_sdk.authoring.schemas import (
 )
 from ragson_sdk.authoring.validation import BundleValidator
 from ragson_sdk.conversion.base import DocumentConverter
-from ragson_sdk.conversion.errors import UnreadablePdfError, UnsupportedDocumentFormatError
+from ragson_sdk.conversion.errors import UnsupportedDocumentFormatError
 from ragson_sdk.conversion.formats import detect_document_format
-from ragson_sdk.conversion.page_counting import PdfPages, page_count_of
+from ragson_sdk.conversion.page_counting import PdfPages
 from ragson_sdk.conversion.schemas import (
     ConversionRequest,
     ConversionResult,
@@ -35,6 +35,7 @@ from ragson_server.application.document_parses.schemas import FilePages
 from ragson_server.application.document_parses.service import (
     DocumentParses,
     knowledge_base_parses_path,
+    pages_to_parse,
 )
 from ragson_server.application.entity_graphs.service import EntityGraphs
 from ragson_server.application.indexes.registry import IndexBuildRegistry
@@ -234,10 +235,7 @@ class KnowledgeBaseDraftService:
                     limit=self._settings.upload_max_file_bytes,
                     actual=len(content),
                 )
-            try:
-                pages = await page_count_of(content, document_format, self._pdf_pages)
-            except UnreadablePdfError:
-                pages = 1
+            pages = await pages_to_parse(content, document_format, self._pdf_pages)
             counted.append(
                 FilePages(file_name=upload.filename or "", format=document_format, pages=pages)
             )

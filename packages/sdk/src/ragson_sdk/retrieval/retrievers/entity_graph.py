@@ -32,8 +32,12 @@ from ragson_sdk.retrieval.schemas import (
 from ragson_sdk.retrieval.vector_search import query_vector_for, search_index
 from ragson_sdk.tracing.base import TracingRuntime
 from ragson_sdk.vector_stores.base import VectorStore
-from ragson_sdk.vector_stores.naming import CollectionNamer
-from ragson_sdk.vector_stores.schemas import ChunkFetchRequest, VectorQueryRequest
+from ragson_sdk.vector_stores.naming import CollectionNamer, EntityGraphNames
+from ragson_sdk.vector_stores.schemas import (
+    ChunkFetchRequest,
+    CollectionManifest,
+    VectorQueryRequest,
+)
 
 # The vector search also starts the walk, so it reaches past the passages of the answer.
 MINIMUM_DENSE_PASSAGES = 50
@@ -117,6 +121,26 @@ class EntityGraphRetriever(Retriever):
         usage = embedding.usage.plus(filter_usage)
         if not kept:
             return Ranking(candidates=dense, details=details, usage=usage)
+        candidates, entities, edges = await self._graph_candidates(request, kept, dense)
+        return Ranking(
+            candidates=candidates,
+            details=details.model_copy(
+                update={
+                    "entities": entities,
+                    "edges": edges,
+                    "rank_latency_ms": elapsed_milliseconds_since(rank_started),
+                }
+            ),
+            usage=usage,
+        )
+
+    async def _graph_candidates(
+        self,
+        request: RetrievalRequest,
+        kept: Sequence[_MatchedFact],
+        dense: Sequence[RetrievedChunk],
+    ) -> tuple[tuple[RetrievedChunk, ...], int, int]:
+        """The passages of every knowledge base, with the entities and edges of their graphs."""
         candidates: list[RetrievedChunk] = []
         best_fact_score = max(fact.score for fact in kept)
         best_dense_score = max((chunk.score for chunk in dense), default=0.0)
@@ -141,17 +165,7 @@ class EntityGraphRetriever(Retriever):
                     scale=max(fact.score for fact in facts) / best_fact_score,
                 )
             )
-        return Ranking(
-            candidates=tuple(candidates),
-            details=details.model_copy(
-                update={
-                    "entities": entities,
-                    "edges": edges,
-                    "rank_latency_ms": elapsed_milliseconds_since(rank_started),
-                }
-            ),
-            usage=usage,
-        )
+        return tuple(candidates), entities, edges
 
     async def _linked_facts(
         self, request: RetrievalRequest, query_vector: EmbeddingVector
@@ -159,11 +173,7 @@ class EntityGraphRetriever(Retriever):
         facts: list[_MatchedFact] = []
         for knowledge_base_id in request.knowledge_base_ids:
             names = self._collection_namer.entity_graph_for(knowledge_base_id, request.index_id)
-            manifest = await self._vector_store.read_manifest(names.facts_collection)
-            if manifest is None:
-                raise EntityGraphMissingError(
-                    knowledge_base_id=knowledge_base_id, index_id=request.index_id
-                )
+            manifest = await self._facts_manifest(names, knowledge_base_id, request.index_id)
             matches = await self._vector_store.query(
                 VectorQueryRequest(
                     collection=names.facts_collection,
@@ -224,16 +234,20 @@ class EntityGraphRetriever(Retriever):
     async def _graph(self, knowledge_base_id: str, index_id: str) -> SearchableGraph:
         names = self._collection_namer.entity_graph_for(knowledge_base_id, index_id)
         with measure_latency("graph_traversal"):
-            manifest = await self._vector_store.read_manifest(names.facts_collection)
-            if manifest is None:
-                raise EntityGraphMissingError(
-                    knowledge_base_id=knowledge_base_id, index_id=index_id
-                )
+            manifest = await self._facts_manifest(names, knowledge_base_id, index_id)
             return await self._graph_cache.graph(
                 names.graph_id,
                 version=manifest.last_ingested_at.isoformat(),
                 load=partial(self._loaded_graph, knowledge_base_id, index_id, names.graph_id),
             )
+
+    async def _facts_manifest(
+        self, names: EntityGraphNames, knowledge_base_id: str, index_id: str
+    ) -> CollectionManifest:
+        manifest = await self._vector_store.read_manifest(names.facts_collection)
+        if manifest is None:
+            raise EntityGraphMissingError(knowledge_base_id=knowledge_base_id, index_id=index_id)
+        return manifest
 
     async def _loaded_graph(
         self, knowledge_base_id: str, index_id: str, graph_id: str

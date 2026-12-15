@@ -15,11 +15,13 @@ import {
 	PREVIEW_DOCUMENTS_PER_PAGE,
 	WHOLE_DOCUMENT_CHUNKING,
 } from "../model/chunking-preview";
+import type { EntityGraphSearch } from "../model/entity-graph";
 import { holdsSpreadsheetAsset } from "../model/file-routes";
 import { readyIndexCount } from "../model/index-catalog";
 import {
 	DEFAULT_INDEX_OPTIONS,
 	type IndexOptions,
+	type ParserChoice,
 } from "../model/index-options";
 import type {
 	ChunkingConfig,
@@ -84,6 +86,15 @@ export const knowledgeBaseKeys = {
 			"indexes",
 			knowledgeBaseId,
 			"every-embedding-model",
+		] as const,
+	entityGraph: (index: EntityGraphSearch) =>
+		[
+			...knowledgeBaseKeys.all,
+			"entity-graph",
+			index.knowledgeBaseId,
+			index.indexId,
+			index.embeddingModel,
+			index.vectorStoreConnectionId,
 		] as const,
 	chunkingPreview: (
 		knowledgeBaseId: string,
@@ -358,7 +369,7 @@ export function useDocumentChunking(
 	chunking: ChunkingConfig | null,
 	embedding: ProviderSelection | null,
 	conceptPath: string | null,
-	parser: Pick<IndexOptions, "parser" | "parser_model">,
+	parser: ParserChoice,
 ) {
 	const requestKey = chunking
 		? JSON.stringify({ chunking, embedding, conceptPath, parser })

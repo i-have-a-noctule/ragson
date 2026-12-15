@@ -1,6 +1,10 @@
 from typing import override
 
 from ragson_sdk.core.schemas import FrozenModel
+from ragson_sdk.entity_graphs.normalization import (
+    MAXIMUM_ENTITIES_PER_CHUNK,
+    MAXIMUM_FACTS_PER_CHUNK,
+)
 from ragson_sdk.entity_graphs.schemas import ExtractionSource
 from ragson_sdk.prompts.base import Prompt
 from ragson_sdk.prompts.schemas import PromptName
@@ -18,7 +22,7 @@ Rules:
 technical terms.
 - Use the full name when the passage has it, not "it", "the company" or "this policy".
 - Leave out general words that fit any document, such as "customer" or "process".
-- List each entity once, and at most 60.
+- List each entity once, and at most {MAXIMUM_ENTITIES_PER_CHUNK}.
 Output: a JSON array of strings. Write [] when the passage names nothing.
 Example: for "Radio City is the first private FM radio station of India. It started on \
 3 July 2001." write ["Radio City", "India", "3 July 2001"]"""
@@ -30,7 +34,8 @@ Rules:
 - Use at least one of the given entities in each triple, and two when the passage connects them.
 - Copy the name of an entity exactly as the list writes it.
 - Replace "it", "they" and "this" with the name.
-- Write one fact per triple, with a predicate of a few words, and at most 60 triples.
+- Write one fact per triple, with a predicate of a few words, and at most \
+{MAXIMUM_FACTS_PER_CHUNK} triples.
 Output: a JSON array of arrays of three strings. Write [] when the passage states no fact.
 Example: for "Radio City is the first private FM radio station of India. It started on \
 3 July 2001." write [["Radio City", "is located in", "India"], \

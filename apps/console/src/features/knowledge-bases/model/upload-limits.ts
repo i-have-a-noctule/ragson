@@ -1,5 +1,5 @@
 import type { ProviderSelection } from "@/features/providers";
-import type { IndexOptions } from "./index-options";
+import type { ParserChoice } from "./index-options";
 import type { BundleComposerName } from "./knowledge-base-draft-types";
 
 const MEBIBYTE = 1024 * 1024;
@@ -106,7 +106,7 @@ export function uploadFormData(
 	files: readonly File[],
 	composer: BundleComposerName | null = null,
 	languageModel: ProviderSelection | null = null,
-	parser: Pick<IndexOptions, "parser" | "parser_model"> = {},
+	parser: ParserChoice = {},
 ): FormData {
 	const form = new FormData();
 	if (title) form.append("title", title);

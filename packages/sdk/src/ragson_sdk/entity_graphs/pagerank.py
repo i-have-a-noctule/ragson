@@ -1,6 +1,6 @@
 from collections.abc import Sequence
 
-DEFAULT_TOLERANCE = 1e-6
+TOLERANCE = 1e-6
 MAXIMUM_ITERATIONS = 50
 
 # For each node: its neighbors, each with the weight of the edge.
@@ -12,8 +12,6 @@ def personalized_pagerank(
     reset: Sequence[float],
     *,
     damping: float,
-    tolerance: float = DEFAULT_TOLERANCE,
-    maximum_iterations: int = MAXIMUM_ITERATIONS,
 ) -> list[float]:
     """The share of a walk that each node gets when it restarts at `reset`.
 
@@ -27,7 +25,7 @@ def personalized_pagerank(
     restart = [weight / total_reset for weight in reset]
     total_weights = [sum(weight for _, weight in edges) for edges in neighbors]
     shares = list(restart)
-    for _ in range(maximum_iterations):
+    for _ in range(MAXIMUM_ITERATIONS):
         followed = [0.0] * len(neighbors)
         stranded = 0.0
         for node, share in enumerate(shares):
@@ -46,6 +44,6 @@ def personalized_pagerank(
         ]
         change = sum(abs(new - old) for new, old in zip(next_shares, shares, strict=True))
         shares = next_shares
-        if change < tolerance:
+        if change < TOLERANCE:
             break
     return shares

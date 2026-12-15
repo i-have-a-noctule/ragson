@@ -4,6 +4,7 @@ import type {
 	DocumentParserInfo,
 	DocumentParserName,
 	IndexOptions,
+	ParserChoice,
 } from "./index-options";
 import { READY, type Readiness } from "./step-readiness";
 
@@ -94,7 +95,7 @@ export function parserReadiness(
 /** The parser choice of a row: its default model first, or no parser at all. */
 export const parserChoiceOf = (
 	parser: DocumentParserInfo | null,
-): Pick<IndexOptions, "parser" | "parser_model"> => ({
+): ParserChoice => ({
 	parser: parser?.parser ?? null,
 	parser_model: parser?.models[0] ?? null,
 });

@@ -37,6 +37,7 @@ from ragson_server.logging_config import get_logger
 logger = get_logger(__name__)
 
 INDEX_BUILD_STEP_PARSING = "parsing"
+PAGES_OF_UNREADABLE_PDF = 1
 UNSAFE_FOLDER_CHARACTERS = re.compile(r"[^a-z0-9._-]+")
 
 # Two builds with one parser would pay for the same files twice, so the second one waits.
@@ -88,6 +89,17 @@ def _asset_paths_without_variant(
         for asset_path, document in _documents_by_asset_path(bundle_root, formats)
         if not parse_variant_path(parse_root, document.sha256).is_file()
     )
+
+
+async def pages_to_parse(
+    content: bytes, document_format: DocumentFormat, pdf_pages: PdfPages
+) -> int | None:
+    """The size of the work of a parser; None for a format that has no fixed pages."""
+    try:
+        return await page_count_of(content, document_format, pdf_pages)
+    except UnreadablePdfError:
+        # The parser is asked for the file all the same, so it is never shown as free.
+        return PAGES_OF_UNREADABLE_PDF
 
 
 class DocumentParses(ParseVariants):
@@ -203,11 +215,7 @@ class DocumentParses(ParseVariants):
 
     async def _pages_of(self, document: SourceDocument) -> int:
         content = await run_blocking(BlockingPool.FILES_AND_CPU, document.path.read_bytes)
-        try:
-            return await page_count_of(content, document.format, self._pdf_pages) or 0
-        except UnreadablePdfError:
-            # The parser is asked for the file all the same, so it is never shown as free.
-            return 1
+        return await pages_to_parse(content, document.format, self._pdf_pages) or 0
 
 
 def _cached_conversion(document: SourceDocument, parse_root: Path) -> ConversionResult | None:

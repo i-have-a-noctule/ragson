@@ -104,7 +104,7 @@ class KnowledgeBaseExpansion(FrozenModel):
 
 
 RetrievalDetails = Annotated[
-    FusionDetails | GraphExpansionDetails | EntityGraphDetails | EnrichmentDetails,
+    SearchDetails | EnrichmentDetails,
     Field(discriminator="kind"),
 ]
 

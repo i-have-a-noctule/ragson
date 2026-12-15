@@ -8,6 +8,9 @@ import type {
 } from "../model/entity-graph";
 import { knowledgeBaseKeys } from "./knowledge-base-queries";
 
+export const ENTITY_GRAPH_PATH =
+	"/knowledge-bases/{knowledge_base_id}/indexes/{index_id}/entity-graph";
+
 export const entityGraphRequest = (index: EntityGraphSearch) => ({
 	path: {
 		knowledge_base_id: index.knowledgeBaseId,
@@ -35,20 +38,10 @@ function pollIntervalOf(status: EntityGraphStatus | undefined) {
 
 export const entityGraphQueryOptions = (index: EntityGraphSearch) =>
 	queryOptions({
-		queryKey: [
-			...knowledgeBaseKeys.all,
-			"entity-graph",
-			index.knowledgeBaseId,
-			index.indexId,
-			index.embeddingModel,
-			index.vectorStoreConnectionId,
-		] as const,
+		queryKey: knowledgeBaseKeys.entityGraph(index),
 		queryFn: async () =>
 			dataOf(
-				await api.GET(
-					"/knowledge-bases/{knowledge_base_id}/indexes/{index_id}/entity-graph",
-					{ params: entityGraphRequest(index) },
-				),
+				await api.GET(ENTITY_GRAPH_PATH, { params: entityGraphRequest(index) }),
 			),
 		refetchInterval: (query) => pollIntervalOf(query.state.data?.status),
 	});

@@ -36,7 +36,9 @@ def searchable_graph(
     first_entity = len(graph.passages)
     node_by_entity = {name: first_entity + position for position, name in enumerate(entities)}
     first_document = first_entity + len(entities)
-    linked_paths = dict.fromkeys(path for link in document_links for path in link_ends(link))
+    linked_paths = dict.fromkeys(
+        path for link in document_links for path in (link.source, link.target)
+    )
     node_by_document = {path: first_document + place for place, path in enumerate(linked_paths)}
 
     weight_by_edge: defaultdict[tuple[int, int], float] = defaultdict(float)
@@ -49,14 +51,14 @@ def searchable_graph(
         if document is not None:
             weight_by_edge[position, document] += DOCUMENT_LINK_WEIGHT
     for fact in graph.facts:
-        ends = sorted((node_by_entity[fact.subject], node_by_entity[fact.object]))
-        weight_by_edge[ends[0], ends[1]] += fact.occurrences
+        weight_by_edge[_edge(node_by_entity[fact.subject], node_by_entity[fact.object])] += (
+            fact.occurrences
+        )
     for pair in graph.similar:
-        ends = sorted((node_by_entity[pair.first], node_by_entity[pair.second]))
-        weight_by_edge[ends[0], ends[1]] += pair.score
+        weight_by_edge[_edge(node_by_entity[pair.first], node_by_entity[pair.second])] += pair.score
     for link in document_links:
-        ends = sorted(node_by_document[path] for path in link_ends(link))
-        weight_by_edge[ends[0], ends[1]] += DOCUMENT_LINK_WEIGHT
+        edge = _edge(node_by_document[link.source], node_by_document[link.target])
+        weight_by_edge[edge] += DOCUMENT_LINK_WEIGHT
 
     neighbors: list[list[tuple[int, float]]] = [
         [] for _ in range(first_document + len(node_by_document))
@@ -78,5 +80,6 @@ def searchable_graph(
     )
 
 
-def link_ends(link: ConceptLink) -> tuple[str, str]:
-    return (link.source, link.target)
+def _edge(first: int, second: int) -> tuple[int, int]:
+    """One key for both directions, so every weight between two nodes adds up."""
+    return (first, second) if first <= second else (second, first)

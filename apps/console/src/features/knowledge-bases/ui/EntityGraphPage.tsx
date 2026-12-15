@@ -5,7 +5,7 @@ import { infrastructureDefaultsQueryOptions } from "@/features/infrastructure";
 import { useRoleDefault } from "@/features/providers";
 import { messageOf } from "@/shared/api/api-error";
 import { formatInt } from "@/shared/lib/format";
-import { progressPercent } from "@/shared/lib/progress";
+import { PERCENT_MAX, progressPercent } from "@/shared/lib/progress";
 import { Alert } from "@/shared/ui/Alert";
 import { BackLink } from "@/shared/ui/BackLink";
 import { Button } from "@/shared/ui/button";
@@ -379,7 +379,7 @@ function AgentExtraction({
 				percent={
 					graph.chunks_total === 0
 						? 0
-						: (graph.chunks_extracted / graph.chunks_total) * 100
+						: (graph.chunks_extracted / graph.chunks_total) * PERCENT_MAX
 				}
 				label="Chunks with facts"
 				caption={`${formatInt(graph.chunks_extracted)} of ${formatInt(graph.chunks_total)} chunks have their facts`}

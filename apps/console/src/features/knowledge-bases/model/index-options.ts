@@ -2,6 +2,8 @@ import type { components } from "@/shared/api/schema.gen";
 import { formatBytes, formatInt } from "@/shared/lib/format";
 
 export type IndexOptions = components["schemas"]["IndexOptions"];
+/** Who reads the files; null keeps the parse they already have or the text parser of each format. */
+export type ParserChoice = Pick<IndexOptions, "parser" | "parser_model">;
 export type IndexOptionCatalog = components["schemas"]["IndexOptionCatalog"];
 export type DocumentParserInfo = components["schemas"]["DocumentParserInfo"];
 export type DocumentParserName = components["schemas"]["DocumentParserName"];

@@ -4,7 +4,7 @@ import type { ProviderSelection } from "@/features/providers";
 
 import { api, dataOf } from "@/shared/api/client";
 import { bundleFormData, relativePathOf } from "../model/bundle-selection";
-import type { IndexOptions } from "../model/index-options";
+import type { ParserChoice } from "../model/index-options";
 import type { BundleComposerName } from "../model/knowledge-base-draft-types";
 import { uploadFormData } from "../model/upload-limits";
 import { knowledgeBaseKeys } from "./knowledge-base-queries";
@@ -19,7 +19,7 @@ interface StartDraftInput {
 	files: readonly File[];
 	composer: BundleComposerName | null;
 	languageModel: ProviderSelection | null;
-	parser: Pick<IndexOptions, "parser" | "parser_model">;
+	parser: ParserChoice;
 }
 
 export function useStartDraft() {

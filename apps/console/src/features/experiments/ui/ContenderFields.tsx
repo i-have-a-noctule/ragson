@@ -178,7 +178,7 @@ export function IndexControl({
 	providers: ProvidersState;
 	onChange: (contender: ContenderDraft) => void;
 }) {
-	const { choices, isLoaded, indexValueOf } = useContenderIndexes(
+	const { choices, isLoaded, indexValueOf, currentOf } = useContenderIndexes(
 		knowledgeBaseId,
 		sharedEmbedding,
 		providers,
@@ -186,7 +186,7 @@ export function IndexControl({
 	const embeddingModel = contenderEmbeddingModel(contender, sharedEmbedding);
 	const value = indexValueOf(contender);
 	const isKnown = choices.some((choice) => choice.value === value);
-	const current = choices.find((choice) => choice.value === value) ?? null;
+	const current = currentOf(contender);
 	const graphProblem =
 		current && entityGraphProblem(contender.strategy, current);
 	const id = `${contender.contenderId}-index`;
