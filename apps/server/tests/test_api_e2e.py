@@ -1656,3 +1656,34 @@ def test_a_contender_keeps_its_answer_approach_after_the_prompt_is_deleted(tmp_p
     assert direct_contender["answer_approach"]["approach_id"] == "direct"
     assert refused.status_code == 422
     assert "pick another answer approach" in refused.json()["detail"]
+
+
+def test_a_contender_searches_only_inside_its_retrieval_scope(tmp_path):
+    client, _ = make_experiment_client(tmp_path)
+    with client:
+        client.post("/knowledge-bases/demo_kb/ingest")
+        experiment_id = client.post(
+            "/experiments",
+            json=demo_experiment_request(
+                contenders=[
+                    contender(
+                        "inside", strategy="simple", concept_filter={"root_folders": ["concepts"]}
+                    ),
+                    contender(
+                        "outside", strategy="simple", concept_filter={"root_folders": ["nowhere"]}
+                    ),
+                ]
+            ),
+        ).json()["experiment_id"]
+        experiment = wait_for_experiment(client, experiment_id)
+        vocabulary = client.get("/knowledge-bases/demo_kb/vocabulary")
+
+    runs = {run["contender_id"]: run for run in experiment["cases"][0]["runs"]}
+    inside_paths = [chunk["concept_path"] for chunk in runs["inside"]["result"]["chunks"]]
+    assert inside_paths
+    assert all(path.startswith("concepts/") for path in inside_paths)
+    assert runs["outside"]["result"]["chunks"] == []
+    contenders = {item["contender_id"]: item for item in experiment["contenders"]}
+    assert contenders["inside"]["concept_filter"]["root_folders"] == ["concepts"]
+    assert vocabulary.status_code == 200
+    assert "concepts" in vocabulary.json()["root_folders"]

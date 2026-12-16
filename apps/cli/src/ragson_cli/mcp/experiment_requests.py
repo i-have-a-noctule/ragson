@@ -39,4 +39,6 @@ def _contender_body(contender: ContenderInput) -> dict[str, JsonValue]:
         body["name"] = contender.name
     if contender.vector_store_connection_id:
         body["vector_store_connection_id"] = contender.vector_store_connection_id
+    if contender.concept_filter is not None:
+        body["concept_filter"] = contender.concept_filter.model_dump()
     return body

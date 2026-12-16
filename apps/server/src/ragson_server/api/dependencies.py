@@ -3,6 +3,7 @@ from contextlib import contextmanager
 
 from fastapi import HTTPException, status
 
+from ragson_sdk.chunks.schemas import ConceptFilter
 from ragson_sdk.core.errors import ModelUnavailableError
 from ragson_sdk.decisions.errors import DecisionError
 from ragson_sdk.embeddings.errors import EmbeddingError
@@ -47,10 +48,14 @@ from ragson_server.application.providers.resolution import ProviderSelectionReso
 from ragson_server.application.providers.role_schemas import ProviderSelection, ProviderSelections
 from ragson_server.application.providers.schemas import ResolvedProviders, ResolvedRoleKey
 from ragson_server.application.strategies.availability import ensure_strategy_available
-from ragson_server.application.strategies.errors import RescoreNotSelectableError
+from ragson_server.application.strategies.errors import (
+    RescoreNotSelectableError,
+    ScopeNotFilterableError,
+)
 from ragson_server.application.strategies.query_enrichment import ensure_query_enrichment_possible
 from ragson_server.application.strategies.rescore import ensure_rescore_selectable
 from ragson_server.application.strategies.schemas import StrategyComponents
+from ragson_server.application.strategies.scope import ensure_scope_filterable
 from ragson_server.config import Settings
 from ragson_server.infrastructure.connections.errors import (
     InvalidConnectionConfigurationError,
@@ -234,6 +239,26 @@ async def ensure_rescore_selectable_or_http(
             contender_name=contender_name,
         )
     except RescoreNotSelectableError as error:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
+
+
+async def ensure_scope_filterable_or_http(
+    concept_filter: ConceptFilter | None,
+    components: StrategyComponents,
+    knowledge_base_ids: Sequence[str],
+    index_id: str,
+    *,
+    contender_name: str | None = None,
+) -> None:
+    try:
+        await ensure_scope_filterable(
+            concept_filter,
+            components,
+            knowledge_base_ids,
+            index_id,
+            contender_name=contender_name,
+        )
+    except ScopeNotFilterableError as error:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
 
 

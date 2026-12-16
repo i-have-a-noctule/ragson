@@ -7,6 +7,7 @@ from typing import Self
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from ragson_sdk.answering.schemas import AnswerApproach
+from ragson_sdk.chunks.schemas import ConceptFilter
 from ragson_sdk.core.schemas import DEFAULT_INDEX_ID, ModelUsage
 from ragson_sdk.evaluation.base import CustomEvaluator
 from ragson_sdk.evaluation.evaluators.answer_evaluator import AnswerEvaluator
@@ -100,6 +101,8 @@ class ContenderRequest(BaseModel):
     providers: ProviderSelections = ProviderSelections()
     vector_store_connection_id: str | None = Field(default=None, min_length=1)
     answer_approach: AnswerApproachChoice | None = None
+    # None searches the whole index.
+    concept_filter: ConceptFilter | None = None
 
     @model_validator(mode="after")
     def correctness_judge_is_shared(self) -> Self:
@@ -181,6 +184,8 @@ class Contender(BaseModel):
     temperatures: dict[str, float | None] | None = None
     # The approach the contender ran with, copied in full; None in experiments saved before.
     answer_approach: AnswerApproach | None = None
+    # The retrieval scope; None searches the whole index, as every experiment saved before did.
+    concept_filter: ConceptFilter | None = None
 
 
 class EvaluationCaseResult(BaseModel):

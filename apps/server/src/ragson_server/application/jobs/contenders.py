@@ -76,6 +76,7 @@ def _contender(
         vector_store_connection_id=execution.components.vector_store_connection_id,
         vector_store=execution.vector_store,
         answer_approach=answer_approach,
+        concept_filter=request.concept_filter,
     )
 
 
@@ -242,6 +243,7 @@ def runs_the_same_configuration(contender: Contender, candidate: Contender) -> b
         and candidate.query_enrichment == contender.query_enrichment
         and candidate.provider_selections == contender.provider_selections
         and approach_text_of(candidate) == approach_text_of(contender)
+        and candidate.concept_filter == contender.concept_filter
     )
 
 
