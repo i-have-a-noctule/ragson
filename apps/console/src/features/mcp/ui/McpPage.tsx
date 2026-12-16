@@ -62,8 +62,8 @@ function McpTabs({ status, search, onSearchChange }: McpTabsProps) {
 			<TabsPrimitive.Content value="connect" className="mcp-tab">
 				<McpConnectTab
 					status={status}
-					selectedHostId={search.host}
-					onSelectHost={(host) => onSearchChange({ ...search, host })}
+					search={search}
+					onSearchChange={onSearchChange}
 				/>
 			</TabsPrimitive.Content>
 			<TabsPrimitive.Content value="examples" className="mcp-tab">

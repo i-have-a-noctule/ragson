@@ -14,7 +14,13 @@ export const MCP_HOST_IDS = [
 export type McpHostId = (typeof MCP_HOST_IDS)[number];
 
 export type McpSetupStep =
-	| { kind: "command"; title: string; command: (mcpUrl: string) => string }
+	| {
+			kind: "command";
+			title: string;
+			command: (mcpUrl: string) => string;
+			/** An existing entry can belong to another Ragson, and some hosts refuse to replace it. */
+			removeCommand: string;
+	  }
 	| {
 			kind: "config";
 			title: string;
@@ -72,6 +78,7 @@ export const MCP_HOSTS: readonly McpHost[] = [
 			title: "Add Ragson",
 			command: (mcpUrl) =>
 				`claude mcp add --scope user --transport http ${MCP_SERVER_NAME} ${mcpUrl}`,
+			removeCommand: `claude mcp remove ${MCP_SERVER_NAME}`,
 		},
 		reload: newSession("claude", "show as connected"),
 		listCommand: "claude mcp list",
@@ -111,6 +118,7 @@ export const MCP_HOSTS: readonly McpHost[] = [
 			kind: "command",
 			title: "Add Ragson",
 			command: (mcpUrl) => `codex mcp add ${MCP_SERVER_NAME} --url ${mcpUrl}`,
+			removeCommand: `codex mcp remove ${MCP_SERVER_NAME}`,
 		},
 		reload: newSession("codex", "be in the list"),
 		listCommand: "codex mcp list",
@@ -127,6 +135,7 @@ export const MCP_HOSTS: readonly McpHost[] = [
 			title: "Add Ragson",
 			command: (mcpUrl) =>
 				`gemini mcp add --scope user --transport http ${MCP_SERVER_NAME} ${mcpUrl}`,
+			removeCommand: `gemini mcp remove --scope user ${MCP_SERVER_NAME}`,
 		},
 		reload: newSession("gemini", "be in the list"),
 		listCommand: "gemini mcp list",
@@ -164,6 +173,7 @@ export const MCP_HOSTS: readonly McpHost[] = [
 			title: "Add Ragson",
 			command: (mcpUrl) =>
 				`copilot mcp add --transport http ${MCP_SERVER_NAME} ${mcpUrl}`,
+			removeCommand: `copilot mcp remove ${MCP_SERVER_NAME}`,
 		},
 		reload: newSession("copilot", "be in the list"),
 		listCommand: "copilot mcp list",

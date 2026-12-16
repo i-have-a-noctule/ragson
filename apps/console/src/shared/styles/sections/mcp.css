@@ -23,6 +23,11 @@
 .mcp-server-url {
 	display: grid;
 	gap: var(--spacing-8);
+	padding-top: var(--spacing-24);
+	border-top: 1px solid var(--border-hairline);
+}
+
+.mcp-server-url .code-snippet {
 	max-width: 640px;
 }
 
@@ -62,6 +67,10 @@
 		padding-left: var(--spacing-32);
 		border-left: 1px solid var(--border-hairline);
 	}
+}
+
+.mcp-host-setup {
+	width: 100%;
 }
 
 .mcp-host-options {
@@ -121,6 +130,14 @@
 	color: var(--text-strong);
 	text-overflow: ellipsis;
 	white-space: nowrap;
+}
+
+/* The quiet line of a connected agent, under its name. */
+.mcp-host-option-call {
+	display: block;
+	font-size: var(--text-label-sm);
+	font-weight: var(--font-weight-regular);
+	color: var(--text-subtle);
 }
 
 .mcp-host-option-state {

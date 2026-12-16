@@ -1,41 +1,43 @@
 ---
 title: Admin account
-description: The admin session, the setup token, a forgotten password and where the keys are kept.
+description: The admin session, the setup link, a forgotten password and where the keys are kept.
 ---
 
 The console and the API require an admin session. Only `/health` and `/auth/*` are public. There is a single admin account.
 
 ## Create the first user
 
-1. Start the project with `make dev` (or `make dev-server` and `make dev-web`).
-2. If there is no admin yet, the server prints a block like this one in its terminal:
+1. Start the project with `make up` or `make dev`.
+2. If there is no admin yet, the terminal prints a setup link when Ragson is ready:
 
    ```text
-   ════════════════════════════════════════════════════════════════
-    Ragson has no admin yet.
-    Open http://localhost:5174/setup and enter this setup token:
+   No admin yet. Open this link to create it:
 
-        7c1e0b9a4f2d4e61a3b8c5d7e9f01234
-
-    The token works once. A restart prints a new one.
-   ════════════════════════════════════════════════════════════════
+     http://localhost:8080/setup#token=7c1e0b9a4f2d4e61a3b8c5d7e9f01234
    ```
 
-3. Open http://localhost:5174. The console takes you to `/setup`.
-4. Paste the token, choose a username and a password, and press **Create admin account**:
+3. Open the link. With `make dev`, its port is 5174.
+4. Choose a username and a password, and press **Create admin account**:
    - Username: 3 to 64 letters, digits, dots, hyphens or underscores.
    - Password: 12 to 72 characters (72 bytes in UTF-8; an accented letter counts as two).
-5. The console creates the admin, signs you in and opens **Experiments**.
+5. The console creates the admin, signs you in and shows how to connect a coding agent.
 
-About the setup token:
+You can also create the admin in the terminal, which needs [uv](https://docs.astral.sh/uv/):
+`uv run --project apps/cli ragson setup`. With `make dev`, add `--web-url http://localhost:5174`.
 
-- It works only once and lives only in the process memory; it is never written to disk or to the
-  logs. After the admin is created it stops working.
-- Every server restart, and every `--reload` when you save code, prints a new
-  token and invalidates the previous one. If `/setup` says "Wrong setup token", copy the last block from the
-  terminal.
+About the setup link:
+
+- The part after `#token=` is the setup token. It proves that you can read the terminal of the
+  server, so a person who only reaches the port cannot create the admin first. The browser never
+  sends it in an address, and the console removes it from the address bar.
+- It works only once. The server prints the link in its output, and keeps a copy of the token in
+  `data/auth/setup-token` (mode 0600) until the admin is created.
+- Every server restart, and every `--reload` when you save code, prints a new link and
+  invalidates the previous one. If `/setup` says "This setup link no longer works", open the last
+  link in the terminal. After `make up`, `make logs` shows it again.
+- If you open the console without the link, `/setup` has a field where you can paste it.
 - Use a single uvicorn worker (no `--workers`) until the admin is created: each worker
-  prints its own token.
+  prints its own link.
 
 ## Sign in and sign out
 

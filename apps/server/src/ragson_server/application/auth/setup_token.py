@@ -63,13 +63,17 @@ class SetupTokenHolder:
             logger.warning("setup_token_file_not_written", token_file=str(self._token_file))
 
 
-def setup_banner(setup_token: str, *, setup_url: str) -> str:
+def setup_link(setup_token: str, *, console_origin: str) -> str:
+    # A browser never sends the fragment, so the token stays out of every access log.
+    return f"{console_origin}{SETUP_PATH}#token={setup_token}"
+
+
+def setup_banner(link: str) -> str:
     return (
         f"\n{BANNER_RULE}\n"
         " Ragson has no admin yet.\n"
-        f" Open {setup_url} and enter this setup token:\n\n"
-        f"     {setup_token}\n\n"
-        " The token works once. A restart prints a new one.\n"
-        " In a terminal, `uv run --project apps/cli ragson setup` reads it for you.\n"
+        " Open this link to create the admin:\n\n"
+        f"     {link}\n\n"
+        " The link works once. A restart prints a new one.\n"
         f"{BANNER_RULE}\n\n"
     )
