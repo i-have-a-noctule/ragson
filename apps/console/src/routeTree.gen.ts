@@ -14,6 +14,7 @@ import { Route as McpRouteImport } from './routes/mcp'
 import { Route as SetupRouteImport } from './routes/setup'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as StrategiesRouteImport } from './routes/strategies'
+import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as AccountPasswordRouteImport } from './routes/account/password'
 import { Route as DatasetsIndexRouteImport } from './routes/datasets/index'
 import { Route as DatasetsSplatRouteImport } from './routes/datasets/$'
@@ -71,6 +72,11 @@ const SignInRoute = SignInRouteImport.update({
 const StrategiesRoute = StrategiesRouteImport.update({
   id: '/strategies',
   path: '/strategies',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WelcomeRoute = WelcomeRouteImport.update({
+  id: '/welcome',
+  path: '/welcome',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AccountPasswordRoute = AccountPasswordRouteImport.update({
@@ -256,6 +262,7 @@ export interface FileRoutesByFullPath {
   '/setup': typeof SetupRoute
   '/sign-in': typeof SignInRoute
   '/strategies': typeof StrategiesRoute
+  '/welcome': typeof WelcomeRoute
   '/account/password': typeof AccountPasswordRoute
   '/datasets/$': typeof DatasetsSplatRoute
   '/evals/new': typeof EvalsNewRoute
@@ -296,6 +303,7 @@ export interface FileRoutesByTo {
   '/setup': typeof SetupRoute
   '/sign-in': typeof SignInRoute
   '/strategies': typeof StrategiesRoute
+  '/welcome': typeof WelcomeRoute
   '/account/password': typeof AccountPasswordRoute
   '/datasets/$': typeof DatasetsSplatRoute
   '/evals/new': typeof EvalsNewRoute
@@ -337,6 +345,7 @@ export interface FileRoutesById {
   '/setup': typeof SetupRoute
   '/sign-in': typeof SignInRoute
   '/strategies': typeof StrategiesRoute
+  '/welcome': typeof WelcomeRoute
   '/account/password': typeof AccountPasswordRoute
   '/datasets/$': typeof DatasetsSplatRoute
   '/evals/new': typeof EvalsNewRoute
@@ -379,6 +388,7 @@ export interface FileRouteTypes {
     | '/setup'
     | '/sign-in'
     | '/strategies'
+    | '/welcome'
     | '/account/password'
     | '/datasets/$'
     | '/evals/new'
@@ -419,6 +429,7 @@ export interface FileRouteTypes {
     | '/setup'
     | '/sign-in'
     | '/strategies'
+    | '/welcome'
     | '/account/password'
     | '/datasets/$'
     | '/evals/new'
@@ -459,6 +470,7 @@ export interface FileRouteTypes {
     | '/setup'
     | '/sign-in'
     | '/strategies'
+    | '/welcome'
     | '/account/password'
     | '/datasets/$'
     | '/evals/new'
@@ -500,6 +512,7 @@ export interface RootRouteChildren {
   SetupRoute: typeof SetupRoute
   SignInRoute: typeof SignInRoute
   StrategiesRoute: typeof StrategiesRoute
+  WelcomeRoute: typeof WelcomeRoute
   AccountPasswordRoute: typeof AccountPasswordRoute
   DatasetsSplatRoute: typeof DatasetsSplatRoute
   EvalsNewRoute: typeof EvalsNewRoute
@@ -570,6 +583,13 @@ declare module '@tanstack/react-router' {
       path: '/strategies'
       fullPath: '/strategies'
       preLoaderRoute: typeof StrategiesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/welcome': {
+      id: '/welcome'
+      path: '/welcome'
+      fullPath: '/welcome'
+      preLoaderRoute: typeof WelcomeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/account/password': {
@@ -812,6 +832,7 @@ const rootRouteChildren: RootRouteChildren = {
   SetupRoute: SetupRoute,
   SignInRoute: SignInRoute,
   StrategiesRoute: StrategiesRoute,
+  WelcomeRoute: WelcomeRoute,
   AccountPasswordRoute: AccountPasswordRoute,
   DatasetsSplatRoute: DatasetsSplatRoute,
   EvalsNewRoute: EvalsNewRoute,

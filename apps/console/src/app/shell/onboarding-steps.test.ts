@@ -82,8 +82,12 @@ function experiment(
 	};
 }
 
-function mcpStatus(clientNames: string[]): Schemas["McpStatus"] {
+function mcpStatus(
+	clientNames: string[],
+	agentStep: Schemas["McpStatus"]["agent_step"] = "pending",
+): Schemas["McpStatus"] {
 	return {
+		agent_step: clientNames.length > 0 ? "connected" : agentStep,
 		active_window_minutes: 15,
 		checked_at: "2026-12-01T00:00:00Z",
 		clients: clientNames.map((clientName) => ({
@@ -155,10 +159,10 @@ const statesOf = (data: OnboardingData) =>
 	);
 
 describe("onboardingStepsOf", () => {
-	test("a fresh install starts at the providers and counts no built-in data", () => {
+	test("a fresh install starts at the agent and counts no built-in data", () => {
 		expect(statesOf(freshInstall())).toEqual({
-			providers: "current",
-			agent: "upcoming",
+			agent: "current",
+			providers: "upcoming",
 			"knowledge-base": "upcoming",
 			index: "upcoming",
 			testset: "upcoming",
@@ -171,8 +175,8 @@ describe("onboardingStepsOf", () => {
 
 		expect(steps.map((step) => step.state)).toEqual(Array(6).fill("done"));
 		expect(steps.map((step) => step.label)).toEqual([
-			"Configure your AI providers",
 			"Connect your AI agent",
+			"Configure your AI providers",
 			"Create a knowledge base",
 			"Build an index",
 			"Create a test set",
@@ -202,10 +206,26 @@ describe("onboardingStepsOf", () => {
 		expect(statesOf(fallbackLlm).providers).toBe("current");
 	});
 
-	test("the agent step needs one known MCP host", () => {
+	test("the agent step needs one known MCP host and opens the welcome screen until then", () => {
+		const agentStepOf = (data: OnboardingData) =>
+			onboardingStepsOf(data).find((step) => step.id === "agent");
+
 		expect(
-			statesOf({ ...finishedInstall(), mcpStatus: mcpStatus([]) }).agent,
-		).toBe("current");
+			agentStepOf({ ...finishedInstall(), mcpStatus: mcpStatus([]) }),
+		).toMatchObject({ state: "current", link: { to: "/welcome" } });
+		expect(agentStepOf(finishedInstall())).toMatchObject({
+			state: "done",
+			link: { to: "/mcp" },
+		});
+	});
+
+	test("a skipped agent step stays open and the next step becomes current", () => {
+		const states = statesOf({
+			...freshInstall(),
+			mcpStatus: mcpStatus([], "skipped"),
+		});
+
+		expect(states).toMatchObject({ agent: "upcoming", providers: "current" });
 	});
 
 	test("the index step links to the first user knowledge base without an index", () => {

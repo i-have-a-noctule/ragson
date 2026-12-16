@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
 import { Button } from "@/shared/ui/button";
 import {
 	BookOpenIcon,
@@ -12,26 +11,12 @@ import type { McpSetupStep } from "../model/mcp-hosts";
 import { CodeSnippet } from "./CodeSnippet";
 import { HostMark } from "./HostMark";
 import { McpConnectionCheck } from "./McpConnectionCheck";
+import { useFastPollWindow } from "./useFastPollWindow";
 
 interface McpHostDetailProps {
 	connection: HostConnection;
 	mcpUrl: string;
 	isServerRunning: boolean;
-}
-
-const FAST_POLL_WINDOW_MS = 120_000;
-
-// A host that never calls must not keep the 2 s poll for as long as the screen stays open.
-function useFastPollWindow() {
-	const [isOpen, setIsOpen] = useState(true);
-	useEffect(() => {
-		const closeTimer = window.setTimeout(
-			() => setIsOpen(false),
-			FAST_POLL_WINDOW_MS,
-		);
-		return () => window.clearTimeout(closeTimer);
-	}, []);
-	return isOpen;
 }
 
 interface SetupStepProps {
@@ -90,11 +75,9 @@ export function McpHostDetail({
 						</Button>
 					</li>
 				)}
-				{host.setup.map((step) => (
-					<li key={step.title}>
-						<SetupStep step={step} mcpUrl={mcpUrl} hostLabel={host.label} />
-					</li>
-				))}
+				<li>
+					<SetupStep step={host.setup} mcpUrl={mcpUrl} hostLabel={host.label} />
+				</li>
 				<li>
 					<McpConnectionCheck connection={connection} />
 				</li>

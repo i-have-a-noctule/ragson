@@ -5,7 +5,7 @@ import {
 } from "@tanstack/react-router";
 import { type ReactNode, useCallback, useState } from "react";
 
-import { isStandaloneAuthPath } from "@/features/auth";
+import { rendersWithoutShell } from "@/features/auth";
 import { useKeyboardShortcuts } from "@/shared/hooks/useKeyboardShortcuts";
 import { SidebarInset, SidebarProvider } from "@/shared/ui/sidebar";
 import { CommandPalette } from "./CommandPalette";
@@ -16,15 +16,15 @@ import { useConsoleSignals } from "./useConsoleSignals";
 import { WorkspaceBar } from "./WorkspaceBar";
 
 /**
- * The gate screens (setup, sign-in) and the session check of a full page load render alone,
- * so the shell's list queries never start before sign-in.
+ * The gate screens (setup, sign-in, welcome) and the session check of a full page load render alone,
+ * so the shell's list queries never start before the console opens.
  */
 export function AppShell({ children }: { children: ReactNode }) {
 	const { pathname } = useLocation();
 	const isCheckingSession = useRouterState({
 		select: (state) => state.matches[0]?.status !== "success",
 	});
-	if (isCheckingSession || isStandaloneAuthPath(pathname))
+	if (isCheckingSession || rendersWithoutShell(pathname))
 		return <>{children}</>;
 	return <ConsoleShell>{children}</ConsoleShell>;
 }

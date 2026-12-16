@@ -24,24 +24,10 @@ import { McpConnectTab } from "./McpConnectTab";
 import { McpExamplesTab } from "./McpExamplesTab";
 import { McpStatTiles } from "./McpStatTiles";
 import { McpToolsTab } from "./McpToolsTab";
+import { UnreachableServerAlert } from "./UnreachableServerAlert";
 
 const isMcpTab = (value: string): value is McpTab =>
 	MCP_TABS.some((tab) => tab === value);
-
-function UnreachableServerAlert({ onRetry }: { onRetry: () => void }) {
-	return (
-		<Alert>
-			<strong>The MCP server is not running</strong>
-			<span>
-				Start it with <code>make dev-mcp</code>, or start the whole stack with{" "}
-				<code>make up</code>. Every host keeps its history.
-			</span>
-			<Button type="button" variant="quiet" onClick={onRetry}>
-				Try again
-			</Button>
-		</Alert>
-	);
-}
 
 interface McpTabsProps {
 	status: McpStatus;

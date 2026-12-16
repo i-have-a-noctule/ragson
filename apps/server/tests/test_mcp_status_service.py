@@ -53,7 +53,7 @@ def test_a_call_inside_the_active_window_is_active_and_an_older_one_is_seen():
 
 
 async def test_known_clients_stay_listed_when_the_mcp_server_stops(tmp_path):
-    store = connected_app_database(tmp_path / "rag.sqlite3").mcp_clients
+    app_database = connected_app_database(tmp_path / "rag.sqlite3")
     now = datetime.now(UTC)
     running = McpStatusService(
         status_client=ReportingStatusClient(
@@ -62,12 +62,14 @@ async def test_known_clients_stay_listed_when_the_mcp_server_stops(tmp_path):
                 _reported_client("claude-code", now),
             )
         ),
-        client_store=store,
+        client_store=app_database.mcp_clients,
+        setting_store=app_database.app_settings,
         fallback_mcp_url=PUBLIC_MCP_URL,
     )
     stopped = McpStatusService(
         status_client=ReportingStatusClient(None),
-        client_store=store,
+        client_store=app_database.mcp_clients,
+        setting_store=app_database.app_settings,
         fallback_mcp_url=PUBLIC_MCP_URL,
     )
 
@@ -92,3 +94,23 @@ async def test_the_status_client_reads_a_closed_port_as_no_report():
         )
 
         assert await status_client.read() is None
+
+
+async def test_a_skip_is_saved_until_an_agent_connects(tmp_path):
+    def service(report: McpServerStatusReport | None) -> McpStatusService:
+        app_database = connected_app_database(tmp_path / "rag.sqlite3")
+        return McpStatusService(
+            status_client=ReportingStatusClient(report),
+            client_store=app_database.mcp_clients,
+            setting_store=app_database.app_settings,
+            fallback_mcp_url=PUBLIC_MCP_URL,
+        )
+
+    assert (await service(None).status()).agent_step == "pending"
+
+    await service(None).skip_agent_step()
+    assert (await service(_report()).status()).agent_step == "skipped"
+
+    called = _report(_reported_client("claude-code", datetime.now(UTC)))
+    assert (await service(called).status()).agent_step == "connected"
+    assert (await service(None).status()).agent_step == "connected"

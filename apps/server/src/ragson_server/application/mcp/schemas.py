@@ -6,6 +6,7 @@ from ragson_server.infrastructure.mcp.schemas import McpToolEffect
 
 McpServerState = Literal["running", "unreachable"]
 McpClientActivity = Literal["active", "seen"]
+AgentStep = Literal["pending", "connected", "skipped"]
 
 
 class McpToolStatus(FrozenModel):
@@ -29,5 +30,6 @@ class McpStatus(FrozenModel):
     started_at: datetime | None
     tools: tuple[McpToolStatus, ...]
     clients: tuple[McpClientStatus, ...]
+    agent_step: AgentStep
     active_window_minutes: int
     checked_at: datetime
