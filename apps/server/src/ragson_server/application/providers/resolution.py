@@ -86,17 +86,25 @@ class ProviderSelectionResolver:
     async def resolve_decision(self, selection: ProviderSelection | None) -> ResolvedRoleKey | None:
         return await self._optional(ProviderRole.DECISION, selection)
 
-    async def has_default_decision_model(self) -> bool:
-        try:
-            return await self.resolve_decision(None) is not None
-        except BROKEN_DEFAULT_ERRORS as error:
-            logger.warning("default_decision_model_unusable", reason=str(error))
-            return False
+    async def has_default_decision_model(
+        self, stage_role: ProviderRole = ProviderRole.DECISION
+    ) -> bool:
+        """A usable default of the stage role, or of the decision role it falls back to."""
+        roles = dict.fromkeys((stage_role, ProviderRole.DECISION))
+        for role in roles:
+            try:
+                if await self._optional(role, None) is not None:
+                    return True
+            except BROKEN_DEFAULT_ERRORS as error:
+                logger.warning("default_decision_model_unusable", role=role, reason=str(error))
+        return False
 
     async def has_default_reranker(self) -> bool:
         """A default rerank model, or a default decision model that reranks instead."""
         has_default_rerank_model = await self._resolved_rerank(None) is not None
-        return has_default_rerank_model or await self.has_default_decision_model()
+        return has_default_rerank_model or await self.has_default_decision_model(
+            ProviderRole.RERANK_DECISION
+        )
 
     async def resolve_language_model(self, selection: ProviderSelection | None) -> ResolvedRoleKey:
         return await self._required(ProviderRole.LLM, selection)
@@ -217,7 +225,14 @@ class ProviderSelectionResolver:
         decision: ResolvedRoleKey | None,
     ) -> ResolvedRoleKey | None:
         """The role's own model, else the decision model, so a stage runs on the judge's model."""
-        resolved = await self._optional(role, explicit_selection)
+        try:
+            resolved = await self._optional(role, explicit_selection)
+        except BROKEN_DEFAULT_ERRORS as error:
+            # A broken stage default must not stop every run; a picked model still fails loudly.
+            if explicit_selection is not None:
+                raise
+            logger.warning("default_stage_decision_model_unusable", role=role, reason=str(error))
+            resolved = None
         if resolved is not None:
             return resolved
         return replace(decision, via_fallback=True) if decision is not None else None

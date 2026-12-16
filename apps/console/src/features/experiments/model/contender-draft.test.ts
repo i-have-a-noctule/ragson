@@ -739,3 +739,32 @@ test("only a contender with a scope sends a concept filter", () => {
 			),
 	).toEqual([undefined, ["policies"]]);
 });
+
+test("a stage model is dropped once its stage stops running", () => {
+	const routed = {
+		...newContender([], "simple", simple),
+		enrichment: { routing: {} },
+		routingModel: { connection_id: "openrouter", model: "jev-mini" },
+	};
+	expect(withEnrichment(routed, NO_ENRICHMENT).routingModel).toBeNull();
+	expect(withEnrichment(routed, routed.enrichment).routingModel).toEqual(
+		routed.routingModel,
+	);
+});
+
+test("0 is the off value of a list depth, any other value needs the floor", () => {
+	const depth = spec({
+		name: "vector_candidate_count",
+		title: "Vector candidates",
+		default: 0,
+		minimum: 0,
+		at_least_parameter: "top_k",
+	});
+	const catalog = { ...simple, parameters: [topK, depth] };
+	const off = newContender([], "simple", catalog);
+	const tooShallow = withParameter(off, depth, 2);
+	expect(contenderParameterErrors(off, catalog)).toEqual({});
+	expect(contenderParameterErrors(tooShallow, catalog)).toEqual({
+		vector_candidate_count: "Must be 0 or at least top k (5).",
+	});
+});

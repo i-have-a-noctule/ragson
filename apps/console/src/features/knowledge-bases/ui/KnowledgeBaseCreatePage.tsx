@@ -63,7 +63,13 @@ export function KnowledgeBaseCreatePage({
 }: KnowledgeBaseCreatePageProps) {
 	const navigate = useNavigate();
 	// The server forgets a published draft, so the page stops reading it and keeps the cached one.
-	const [isPublished, setIsPublished] = useState(false);
+	// It holds the id, so another address (New knowledge base from the rail) starts a new wizard.
+	const [publishedKnowledgeBaseId, setPublishedKnowledgeBaseId] = useState<
+		string | null
+	>(null);
+	const isPublished =
+		publishedKnowledgeBaseId !== null &&
+		publishedKnowledgeBaseId === knowledgeBaseId;
 	const knowledgeBases = useKnowledgeBases();
 	const fileHandling = useFileHandling();
 	const defaultLanguageModel = useRoleDefault("llm");
@@ -332,7 +338,7 @@ export function KnowledgeBaseCreatePage({
 						<DraftReview
 							draft={draft.data}
 							isPublished={isPublished}
-							onPublished={() => setIsPublished(true)}
+							onPublished={() => setPublishedKnowledgeBaseId(knowledgeBaseId)}
 							onDiscarded={startOver}
 						/>
 					)}

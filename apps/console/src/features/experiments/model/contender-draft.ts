@@ -2,8 +2,10 @@ import { DEFAULT_INDEX_ID, indexLabelOf } from "@/features/knowledge-bases";
 import { DIRECT_APPROACH_ID, type PromptEntry } from "@/features/prompts";
 import type { ProviderSelection } from "@/features/providers";
 import {
+	atLeastMessage,
 	ENRICHMENT_COPY,
 	formatParameterValue,
+	isOffValue,
 	type ParameterSpec,
 	type ParameterValue,
 	type StrategyName,
@@ -120,17 +122,39 @@ export function newContender(
 	};
 }
 
+const RERANK_STRATEGY: StrategyName = "hybrid_bm25_rerank";
+const RERANKER_PARAMETER = "reranker";
+const DECISION_RERANKER = "decision";
+
+/** A stage model is dropped once its stage stops running, so it is never sent or counted unseen. */
+export const withRunningStageModels = (
+	contender: ContenderDraft,
+): ContenderDraft => {
+	const routes = contender.enrichment.routing !== undefined;
+	const reranksWithDecisionModel =
+		contender.strategy === RERANK_STRATEGY &&
+		contender.parameters[RERANKER_PARAMETER] === DECISION_RERANKER;
+	return {
+		...contender,
+		routingModel: routes ? contender.routingModel : null,
+		rerankDecisionModel: reranksWithDecisionModel
+			? contender.rerankDecisionModel
+			: null,
+	};
+};
+
 /** New query techniques; the enrichment model goes back to shared once no technique calls it. */
 export const withEnrichment = (
 	contender: ContenderDraft,
 	enrichment: EnrichmentDraft,
-): ContenderDraft => ({
-	...contender,
-	enrichment,
-	enrichmentModel: usesEnrichmentModel(enrichment)
-		? contender.enrichmentModel
-		: null,
-});
+): ContenderDraft =>
+	withRunningStageModels({
+		...contender,
+		enrichment,
+		enrichmentModel: usesEnrichmentModel(enrichment)
+			? contender.enrichmentModel
+			: null,
+	});
 
 export const duplicatedContender = (
 	contenders: readonly ContenderDraft[],
@@ -153,7 +177,7 @@ export const withStrategy = (
 ): ContenderDraft =>
 	contender.strategy === strategy
 		? contender
-		: {
+		: withRunningStageModels({
 				...withEnrichment(
 					contender,
 					supportedEnrichment(
@@ -164,7 +188,7 @@ export const withStrategy = (
 				name: null,
 				strategy,
 				parameters: meaningfulParameters(catalog, savedValues),
-			};
+			});
 
 export function withParameter(
 	contender: ContenderDraft,
@@ -187,10 +211,10 @@ export const withShownParameter = (
 	catalog: StrategyParameterCatalog | undefined,
 ): ContenderDraft => {
 	const changed = withParameter(contender, spec, value);
-	return {
+	return withRunningStageModels({
 		...changed,
 		parameters: meaningfulParameters(catalog, changed.parameters),
-	};
+	});
 };
 
 const CONTEXT_DELIVERY = "context_delivery";
@@ -459,9 +483,9 @@ export function contenderParameterErrors(
 		);
 		if (!floorSpec) continue;
 		const floor = Number(parameterValueOf(contender, floorSpec));
-		if (Number(parameterValueOf(contender, spec)) < floor)
-			errors[spec.name] =
-				`Must be at least ${floorSpec.title.toLowerCase()} (${floor}).`;
+		const value = Number(parameterValueOf(contender, spec));
+		if (value < floor && !isOffValue(spec, value))
+			errors[spec.name] = atLeastMessage(spec, floorSpec.title, floor);
 	}
 	return errors;
 }

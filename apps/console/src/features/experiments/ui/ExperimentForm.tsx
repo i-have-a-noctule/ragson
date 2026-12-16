@@ -97,6 +97,7 @@ import {
 	withSavedApproach,
 	withStrategy,
 } from "../model/contender-draft";
+import { WHOLE_INDEX } from "../model/contender-scope";
 import {
 	ENTITY_GRAPH_STRATEGY,
 	entityGraphProblem,
@@ -454,6 +455,14 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 	const chooseKnowledgeBase = (nextKnowledgeBaseId: string) => {
 		setChosenKnowledgeBaseId(nextKnowledgeBaseId);
 		setChosenTestsetId(null);
+		// A scope names values of one knowledge base, so another one starts on its whole index.
+		if (editedContenders !== null)
+			setEditedContenders(
+				editedContenders.map((contender) => ({
+					...contender,
+					scope: WHOLE_INDEX,
+				})),
+			);
 	};
 
 	const submit = async (event: SyntheticEvent<HTMLFormElement>) => {

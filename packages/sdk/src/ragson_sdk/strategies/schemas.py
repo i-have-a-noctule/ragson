@@ -510,7 +510,9 @@ LIST_DEPTH_RANGE = "0, or 20-50"
 SAME_LIST_DEPTH = 0
 
 
-def _list_depth_field(*, title: str, list_name: str, minimum_title: str) -> int:
+def _list_depth_field(
+    *, title: str, list_name: str, minimum_title: str, at_least_parameter: str
+) -> int:
     return Field(
         default=SAME_LIST_DEPTH,
         ge=SAME_LIST_DEPTH,
@@ -521,8 +523,11 @@ def _list_depth_field(*, title: str, list_name: str, minimum_title: str) -> int:
             f"0 uses the same depth as the other list; any other value must be at least the "
             f"{minimum_title}."
         ),
+        # The console reads a minimum of 0 as an off value that the floor does not apply to.
         json_schema_extra=parameter_guidance(
-            recommended_range=LIST_DEPTH_RANGE, sources=(ELASTICSEARCH_RANK_FUSION_SOURCE,)
+            at_least_parameter=at_least_parameter,
+            recommended_range=LIST_DEPTH_RANGE,
+            sources=(ELASTICSEARCH_RANK_FUSION_SOURCE,),
         ),
     )
 
@@ -540,10 +545,16 @@ def _list_depths_cover(
 
 class HybridRetrievalParameters(RankedRetrievalParameters, HybridSearchParameters):
     vector_candidate_count: int = _list_depth_field(
-        title="Vector candidates", list_name="vector", minimum_title="passages per answer"
+        title="Vector candidates",
+        list_name="vector",
+        minimum_title="passages per answer",
+        at_least_parameter="top_k",
     )
     lexical_candidate_count: int = _list_depth_field(
-        title="BM25 candidates", list_name="BM25", minimum_title="passages per answer"
+        title="BM25 candidates",
+        list_name="BM25",
+        minimum_title="passages per answer",
+        at_least_parameter="top_k",
     )
 
     @model_validator(mode="after")
@@ -845,10 +856,16 @@ class AgenticParameters(AnsweringParameters, HybridSearchParameters):
         ),
     )
     vector_candidate_count: int = _list_depth_field(
-        title="Vector candidates", list_name="vector", minimum_title="results per search"
+        title="Vector candidates",
+        list_name="vector",
+        minimum_title="results per search",
+        at_least_parameter="search_result_count",
     )
     lexical_candidate_count: int = _list_depth_field(
-        title="BM25 candidates", list_name="BM25", minimum_title="results per search"
+        title="BM25 candidates",
+        list_name="BM25",
+        minimum_title="results per search",
+        at_least_parameter="search_result_count",
     )
     max_tool_result_characters: int = Field(
         default=DEFAULT_AGENT_MAX_TOOL_RESULT_CHARACTERS,

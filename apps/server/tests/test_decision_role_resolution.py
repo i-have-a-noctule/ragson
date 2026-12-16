@@ -3,11 +3,21 @@ from pydantic import ValidationError
 
 from ragson_server.application.jobs.contenders import merged_selections
 from ragson_server.application.jobs.schemas import ContenderRequest
+from ragson_server.application.providers.resolution import ProviderSelectionResolver
 from ragson_server.application.providers.role_schemas import (
+    ProviderRole,
     ProviderSelection,
     ProviderSelections,
 )
-from tests.test_enrichment_role_resolution import CONNECTION_ID, resolver
+from ragson_server.application.providers.schemas import ResolvedRoleKey, RoleDefault
+from ragson_server.infrastructure.connections.errors import UnknownConnectionError
+from ragson_server.infrastructure.connections.schemas import ConnectionDomain
+from tests.conftest import build_harness
+from tests.test_enrichment_role_resolution import (
+    CONNECTION_ID,
+    LanguageModelOnlyConnections,
+    resolver,
+)
 
 DECISION_SELECTION = ProviderSelection(connection_id=CONNECTION_ID, model="jev")
 ROUTING_SELECTION = ProviderSelection(connection_id=CONNECTION_ID, model="jev-mini")
@@ -63,3 +73,32 @@ def test_a_contender_picks_its_stage_models_and_keeps_the_shared_judge():
             strategy="simple",
             providers=ProviderSelections(decision=DECISION_SELECTION),
         )
+
+
+class BrokenRoutingDefaultConnections(LanguageModelOnlyConnections):
+    async def default_selection(self, role: ProviderRole) -> RoleDefault:
+        if role is ProviderRole.ROUTING_DECISION:
+            return RoleDefault(
+                selection=ProviderSelection(connection_id="removed", model="jev-mini"),
+                source="user",
+            )
+        return await super().default_selection(role)
+
+    async def validate_selection(
+        self, role: ProviderRole, selection: ProviderSelection
+    ) -> ResolvedRoleKey:
+        if selection.connection_id == "removed":
+            raise UnknownConnectionError(connection_id="removed", domain=ConnectionDomain.PROVIDER)
+        return await super().validate_selection(role, selection)
+
+
+async def test_a_broken_stage_default_falls_back_to_the_decision_model(tmp_path):
+    resolver = ProviderSelectionResolver(
+        connections=BrokenRoutingDefaultConnections(),  # pyright: ignore[reportArgumentType]
+        settings=build_harness(tmp_path / "kbs").settings,
+    )
+
+    resolved = await resolver.resolve(ProviderSelections(decision=DECISION_SELECTION))
+
+    assert resolved.key.routing_decision is not None
+    assert resolved.key.routing_decision.model == DECISION_SELECTION.model
