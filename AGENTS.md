@@ -13,7 +13,7 @@ Every comparison must show, without manual work: which configuration wins on whi
 
 ## Layout
 
-Monorepo: a uv workspace (root `pyproject.toml`) for Python and a pnpm workspace (`pnpm-workspace.yaml`) for JavaScript. Run every command from the repo root; `.env`, `data/` and `examples/` live there. `data/` is local and ignored; the demo knowledge base and testset ship in `examples/`, and `scripts/ensure-examples.sh` (run by `make install`, `make up` and `make dev`) copies the demo knowledge base into `data/knowledge_bases/` once.
+Monorepo: a uv workspace (root `pyproject.toml`) for Python and a pnpm workspace (`pnpm-workspace.yaml`) for JavaScript. Run every command from the repo root; `.env`, `data/` and `examples/` live there. `data/` is local and ignored; the demo knowledge base and testset ship in `examples/`, and `scripts/ensure-examples.sh` (run by `make install`, `make dev` and the server container) copies the demo knowledge base into `data/knowledge_bases/` once.
 
 | Path | Package | Import name | Role |
 |---|---|---|---|
@@ -176,8 +176,18 @@ make format
 make check              # lint + test + build-web
 ```
 
+- Ragson runs in Docker: `git clone`, `cp .env.example .env` and `docker compose up` are the whole setup on Windows, macOS and Linux, and users have no other mode. It needs no `make` and no script on the host, so a new setup step goes into `docker-compose.yml` or `docker/`. The app keeps its files in the `ragson_data` volume; only `data/inbox` is a folder of the host. `make dev` and `make infra-up` are tools to work on the code, so only `CONTRIBUTING.md` and this file name them; the READMEs, the site, the console and the CLI never do.
 - Add or remove dependencies only through the CLIs: `uv add --package <ragson-sdk|ragson-server> ...` and `pnpm --filter console add ...`; never by editing `pyproject.toml` or `package.json`.
 - If imports of `ragson_sdk` / `ragson_server` fail with `ModuleNotFoundError`, macOS may have hidden the editable-install `.pth` files. The Makefile already exports `PYTHONPATH=packages/sdk/src:apps/server/src`; prefix raw `uv run` commands with it.
+
+## Settings and `.env`
+
+`.env.example` is the one list of everything that the environment can configure, and each user copies it to `.env`. `apps/server/tests/test_env_example.py` and `apps/cli/tests/test_env_example.py` enforce these rules:
+
+- **Complete.** A new setting, provider, store or parser variable goes into `.env.example` in the same change, and a removed one leaves it. A variable that the code does not read never stays there.
+- **Empty.** Every value is empty. A default goes in the comment above the variable (`# Default: 1200`), never in the value, and it must be the default of the code.
+- **Empty means not set.** An empty value never replaces a default, never turns on a provider, a store or a parser, and never reaches a library. `Settings` and `AgentSettings` use `env_ignore_empty`, `read_provider_environment` drops empty values, `docker/entrypoint.sh` unsets them, and `docker-compose.yml` reads them with `${VARIABLE:-default}`, never `${VARIABLE-default}`. A connection turns on only when a full set of its `environment_activation_variable_sets` has values. New code that reads the environment follows the same rule.
+- **Grouped.** Each variable sits in its numbered group, in the order in which a user needs it: providers, models, stores, parsers, then limits, security and startup. Work on the code comes last. Do not append a variable at the end of the file.
 
 ## Data migrations (automatic, on boot)
 

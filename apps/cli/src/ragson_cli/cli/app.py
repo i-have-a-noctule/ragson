@@ -68,7 +68,7 @@ def mcp() -> None:
 def mcp_command(ctx: typer.Context) -> None:
     """Print the command that registers the Ragson MCP server in Claude Code."""
     settings = settings_of(ctx)
-    typer.echo(f"claude mcp add --transport http {MCP_SERVER_NAME} {settings.mcp_url}")
+    typer.echo(f"claude mcp add --scope user --transport http {MCP_SERVER_NAME} {settings.mcp_url}")
 
 
 def main() -> None:

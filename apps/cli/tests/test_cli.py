@@ -165,5 +165,5 @@ def test_the_mcp_command_uses_the_configured_port(cli, monkeypatch):
     outcome = cli.invoke(app, ["mcp-command"])
 
     assert outcome.output.strip() == (
-        "claude mcp add --transport http ragson http://localhost:9000/mcp"
+        "claude mcp add --scope user --transport http ragson http://localhost:9000/mcp"
     )

@@ -12,7 +12,7 @@ const icon = (name) => iconSvg(name);
 const HAT =
 	'<svg class="hat" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 15c0-5 1.6-9 5-9s5 4 5 9H7Z"/><rect fill="currentColor" x="2.5" y="15.5" width="19" height="2.4" rx="1.2"/></svg>';
 
-// The startup banner of `make up`: the hat of ragson_server/startup_banner.py beside the facts.
+// The startup banner of the server: the hat of ragson_server/startup_banner.py beside the facts.
 const BANNER_HAT = [
 	"     ▗▄▟█████▄▄",
 	"    ▗███████████▄",
@@ -125,12 +125,12 @@ const setupCopy = () => {
 
 /* ---------- Terminal ---------- */
 
-// The Docker path: `make up` copies .env.example to .env when it is missing (scripts/ensure-env.sh).
-const INSTALL_COMMANDS = ["git clone https://github.com/i-have-a-noctule/ragson.git", "cd ragson", "make up"];
+// The quick start of the README.
+const INSTALL_COMMANDS = ["git clone https://github.com/i-have-a-noctule/ragson.git", "cd ragson", "cp .env.example .env", "docker compose up"];
 
 const INSTALL_OUTPUT = {
 	0: ["Cloning into 'ragson'..."],
-	2: ["docker compose up --build --wait ... done"],
+	3: ["Open this link to create the admin: http://localhost:8080/setup#token=..."],
 };
 
 const renderTerminal = (node) => {
@@ -475,7 +475,7 @@ const renderTrace = (node) => {
 /* ---------- Agent chat ---------- */
 
 // The link the MCP server returns for an experiment ({web_url}/experiments/{experiment_id}?view=overview,
-// apps/cli/src/ragson_cli/ui_urls.py), with a sample id and the console port of `make up`.
+// apps/cli/src/ragson_cli/ui_urls.py), with a sample id and the console port of docker-compose.yml.
 const RESULTS_URL = "http://localhost:8080/experiments/3f9c2a71d84e4b0f9a6c15e2b7d0c843?view=overview";
 
 // One request, the whole process: knowledge base, index, test set, experiment, then the result.

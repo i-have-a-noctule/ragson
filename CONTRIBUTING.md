@@ -10,7 +10,9 @@ Thank you for your help. Ragson has one goal: to make it easy to compare RAG pip
 
 ## Set up
 
-You need [uv](https://docs.astral.sh/uv/), Node 22 with [pnpm](https://pnpm.io), Docker and `make`.
+To use Ragson, follow the [quick start](README.md#quick-start): the app runs in Docker with `docker compose up`. This section is only for work on the code. `make dev` runs the server and the console from your working copy, with reload, and only the stores in Docker.
+
+You need Python 3.12+, [uv](https://docs.astral.sh/uv/), Node 22.12+ (22.23.4+ for the site) with [pnpm](https://pnpm.io) 10, Docker and `make`.
 
 ```bash
 git clone https://github.com/i-have-a-noctule/ragson.git
@@ -19,7 +21,11 @@ make install    # Python and JavaScript dependencies, the git hooks, .env and th
 make dev        # the stores in Docker, then the server, the console and the MCP server
 ```
 
-The console opens at http://localhost:5174. Run every command from the repository root.
+The console opens at http://localhost:5174 and the API at http://localhost:8000. The terminal prints a setup link for the first admin. Run every command from the repository root.
+
+`make dev` keeps its files in `./data`, and the app in Docker keeps them in the `ragson_data` volume. Both use the same stores and ports, so run `docker compose down` before `make dev`. Check your change in the real app with `docker compose up --build` before you open the pull request.
+
+If you forget the admin password while `make dev` runs, use `PYTHONPATH=packages/sdk/src:apps/server/src uv run python -m ragson_server.admin_cli reset-password`.
 
 ## Where things are
 
@@ -31,7 +37,7 @@ The console opens at http://localhost:5174. Run every command from the repositor
 | `apps/cli` | The `ragson` CLI and the MCP server |
 | `apps/site` | The landing page and the documentation (Astro, Starlight) |
 | `examples/` | The demo knowledge base and testset |
-| `docker/`, `docker-compose.yml` | The local stack that `make up` starts |
+| `docker/`, `docker-compose.yml` | The app that `docker compose up` starts |
 
 ## The rules
 
@@ -49,9 +55,10 @@ The rules of the project are in these files. A pull request must follow them:
 make check                      # lint, type checks, import contracts, tests and the console build
 pnpm --filter console test      # the console tests
 pnpm --filter console check     # Biome
+make format                     # fix the lint and the format of the Python code
 ```
 
-CI runs the same checks on every pull request. A new behavior needs a test next to it.
+A new setting also goes into its group in `.env.example`, with an empty value and its default in the comment; a test fails without it. CI runs the same checks on every pull request. A new behavior needs a test next to it.
 
 ## Pull requests
 

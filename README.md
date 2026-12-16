@@ -5,7 +5,6 @@
 <p align="center">
   <a href="https://github.com/i-have-a-noctule/ragson/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/i-have-a-noctule/ragson/ci.yml?branch=develop&style=flat-square&label=CI&color=b6abff" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-b6abff?style=flat-square" alt="License: AGPL-3.0"></a>
-  <img src="https://img.shields.io/badge/python-3.12%2B-b6abff?style=flat-square" alt="Python 3.12+">
   <img src="https://img.shields.io/badge/runs%20with-Docker-b6abff?style=flat-square" alt="Runs with Docker">
   <img src="https://img.shields.io/badge/MCP-ready-b6abff?style=flat-square" alt="MCP ready">
 </p>
@@ -15,7 +14,7 @@
   <a href="#how-it-works">How it works</a> ·
   <a href="#what-you-can-compare">What you can compare</a> ·
   <a href="#use-it-from-a-coding-agent">MCP</a> ·
-  <a href="#development">Development</a>
+  <a href="#contributing">Contributing</a>
 </p>
 
 English · [Español](README.es.md)
@@ -28,7 +27,7 @@ You give it your documents and a set of test questions. You choose two or more p
 
 - **Which contender answers best**, and by how much over your baseline.
 - **How long each stage takes**: retrieval, rerank, agent turns, answer.
-- **What it costs**, per contender, before and after you run it.
+- **What it costs**, per contender. Ragson shows the number of model calls before you start.
 - **Why a case failed**: the stage, the passage that was missing, and the reason.
 
 No spreadsheets, no notebooks, no guessing. It runs on your machine, and your documents and keys stay there.
@@ -40,29 +39,37 @@ No spreadsheets, no notebooks, no guessing. It runs on your machine, and your do
 
 ## Quick start
 
-You need [Docker](https://docs.docker.com/get-docker/), `make`, and an API key from a model provider ([OpenRouter](https://openrouter.ai) is the default).
+You need [Docker](https://docs.docker.com/get-docker/) with Compose 2.24 or later, on Windows, macOS or Linux, and an API key from a model provider.
 
-1. Get the code and create your settings file:
+```bash
+git clone https://github.com/i-have-a-noctule/ragson.git
+cd ragson
+cp .env.example .env
+docker compose up
+```
 
-   ```bash
-   git clone https://github.com/i-have-a-noctule/ragson.git
-   cd ragson
-   cp .env.example .env
-   ```
+`.env` is the one place for every setting, in groups. Put the key of your model provider in group 1, or add it later in the console. You can leave everything else empty: an empty value uses the default and turns nothing on.
 
-2. Put your provider key in `.env`: `OPENROUTER_API_KEY=...`
-3. Start Ragson. This builds the app, starts the stores in Docker, and waits until everything answers:
+The first start builds the app, so it takes a few minutes. Then:
 
-   ```bash
-   make up
-   ```
+1. Open the setup link that the terminal prints, and choose a username and a password. That creates the admin account and signs you in.
+2. Connect your coding agent, or skip that step.
+3. If you left the provider key empty, add your model provider on the **Models** screen.
 
-4. Open the setup link that `make up` prints at the end, and choose a username and a password. That creates the admin account and signs you in. Next time, open **http://localhost:8080**.
+Next time, open **http://localhost:8080**.
 
-You can also add or change model providers later in the console, on the **Models** screen.
+### Everyday commands
 
-> [!TIP]
-> `make down` stops the containers and keeps your data. `make logs` shows the server output.
+| Command | What it does |
+|---|---|
+| `docker compose up -d` | Start Ragson in the background. `docker compose logs welcome` shows the setup link, and `docker compose logs server` shows the log of the app |
+| `docker compose down` | Stop Ragson and keep your data |
+| `docker compose up` | Start Ragson, or apply a change in `.env` |
+| `docker compose up --build` | Start the new version after a `git pull` |
+| `docker compose exec server python -m ragson_server.admin_cli reset-password` | Set a new admin password and end every session |
+| `docker compose down -v` | Delete all the data of Ragson and start from zero |
+
+The [admin account guide](apps/site/src/content/docs/running-locally/admin-account.md) explains the setup link, the sign-in and where the keys are stored.
 
 ## Your first experiment
 
@@ -71,7 +78,7 @@ The console guides each step. A step that is not done shows in the sidebar under
 | Step | Where | What you do |
 |---|---|---|
 | 1. Add documents | **Knowledge bases** → New knowledge base | Upload PDFs, Office files, Markdown, spreadsheets or images. Ragson reads them, organises them, and builds a first index. |
-| 2. Get test questions | **Testsets** → New testset | Write your questions with the expected answers, import a file, or let a model generate them from your documents. |
+| 2. Get test questions | **Test sets** → New test set | Write your questions with the expected answers, import a file, or let a model generate them from your documents. |
 | 3. Pick the contenders | **Experiments** → New experiment | Start from a baseline and add contenders. Change one thing per contender, or sweep one setting over several values. |
 | 4. Read the verdict | The experiment | The Overview shows the winner. The other tabs show the evidence: scoreboard, latency, categories and every question. |
 
@@ -119,59 +126,25 @@ Each answer gets two kinds of scores. One judge model scores every contender, so
 
 ## Works with what you already use
 
-- **Model providers:** OpenRouter, OpenAI, Anthropic, Google AI Studio, Vertex AI, Azure OpenAI, Azure AI Foundry, AWS Bedrock, Mistral, Groq, Cerebras, xAI, DeepSeek, Together AI, Fireworks AI, Cohere, Jina AI, Voyage AI, Ollama, any OpenAI-compatible or Anthropic-compatible endpoint, and local models (sentence-transformers).
-- **Vector stores:** Qdrant (default), Chroma, pgvector, Weaviate, Pinecone.
-- **Graph stores:** Memgraph (default), Neo4j.
-- **BM25:** SQLite FTS5, built in.
-- **App database:** PostgreSQL in Docker, SQLite without Docker.
+- **Model providers:** OpenRouter, Vercel AI Gateway, OpenAI, Anthropic, Google AI Studio, Vertex AI, Azure OpenAI, Azure AI Foundry, AWS Bedrock, Mistral, Groq, Cerebras, xAI, DeepSeek, Z.ai, Together AI, Fireworks AI, Cohere, Jina AI, Voyage AI, Ollama, any OpenAI-compatible or Anthropic-compatible endpoint, and local models (sentence-transformers).
+- **Vector stores:** Qdrant (default), Chroma, pgvector, Weaviate, Pinecone, Elasticsearch, OpenSearch, Milvus, LanceDB, AWS S3 Vectors.
+- **Graph stores:** Memgraph (default), Neo4j, FalkorDB, LadybugDB.
+- **BM25:** SQLite FTS5 (default, built in), Elasticsearch, OpenSearch.
+- **App database:** PostgreSQL (default), SQLite.
 
 ## Use it from a coding agent
 
-Ragson includes an MCP server, so a coding agent can create knowledge bases, run experiments and read the verdict for you. With `make up`, the server listens on port 8765:
+Ragson includes an MCP server, so a coding agent can create knowledge bases, run experiments and read the verdict for you. It runs on port 8765:
 
 ```bash
-claude mcp add --transport http ragson http://localhost:8765/mcp
+claude mcp add --scope user --transport http ragson http://localhost:8765/mcp
 ```
 
 The **MCP** screen in the console shows the steps for other hosts, the tools, and the agents that are connected.
 
-## Development
-
-Run the server and the console on your machine, with only the stores in Docker. You need Python 3.12+, [uv](https://docs.astral.sh/uv/), Node 22.12+, pnpm 10 and Docker.
-
-```bash
-cp .env.example .env
-cp apps/console/.env.example apps/console/.env
-make install      # uv sync + pnpm install
-make infra-up     # Qdrant, Memgraph and PostgreSQL in Docker
-make dev          # API on :8000, console on :5174
-```
-
-On the first start, the terminal prints a one-time setup link. Open it and choose a username and a password. The [admin account guide](apps/site/src/content/docs/running-locally/admin-account.md) explains the link, the sign-in, a forgotten password and where the keys are stored.
-
-| Command | What it does |
-|---|---|
-| `make test` | All Python tests (`make test-sdk`, `make test-server` for one package) |
-| `make lint` | ruff, ruff format, pyright and import-linter |
-| `make format` | Fix lint and format the Python code |
-| `make build-web` | Production build of the console |
-| `make check` | Lint, tests and the console build: run it before a pull request |
-| `make admin-reset-password` | Set a new admin password and end every session |
-
-### Project layout
-
-| Path | What it is |
-|---|---|
-| [`packages/sdk`](packages/sdk) | `ragson_sdk`: the open RAG primitives (chunkers, retrievers, rerankers, stores, models, strategies, evaluation) and test fakes. It has no web framework. |
-| [`apps/server`](apps/server) | `ragson_server`: the FastAPI API that runs and scores the experiments |
-| [`apps/console`](apps/console) | The console (Vite, React, TanStack Router and Query) |
-| [`apps/cli`](apps/cli) | The `ragson` CLI and the MCP server |
-| [`apps/site`](apps/site) | The public landing page and the documentation (Astro, Starlight) |
-| [`examples`](examples) | The demo knowledge base and its testset |
-
 ## Contributing
 
-Issues and pull requests are welcome. Read [`CONTRIBUTING.md`](CONTRIBUTING.md) first: it explains the setup, the rules and the checks. Report security problems as [`SECURITY.md`](SECURITY.md) describes, and follow the [code of conduct](CODE_OF_CONDUCT.md). The changes of each release are in [`CHANGELOG.md`](CHANGELOG.md).
+Issues and pull requests are welcome. Read [`CONTRIBUTING.md`](CONTRIBUTING.md) first: it explains how to work on the code, the rules and the checks. Report security problems as [`SECURITY.md`](SECURITY.md) describes, and follow the [code of conduct](CODE_OF_CONDUCT.md). The changes of each release are in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## License
 
