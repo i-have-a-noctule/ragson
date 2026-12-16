@@ -170,7 +170,9 @@ async def activate_database(
     try:
         async with ClientLeases() as leases:
             app_database = await factory.app_database(current_key, leases)
-            seeded_testsets = await seed_testsets(app_database.testsets, testsets_directory)
+            seeded_testsets = await seed_testsets(
+                app_database.testsets, app_database.app_settings, testsets_directory
+            )
     except DATABASE_COPY_FAILURES:
         logger.exception("testsets_seed_failed", target=current_key.connection_id)
         return

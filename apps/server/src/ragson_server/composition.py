@@ -1007,9 +1007,11 @@ async def _prepare_infrastructure(app: FastAPI, settings: Settings) -> None:
     if await connections.active_connection_id(InfrastructureKind.GRAPH_STORE) is None:
         logger.info("graph_store_disabled")
     async with ClientLeases() as leases:
-        testsets = (await leased_client(app, get_app_database, leases)).testsets
-        await retire_seed_testsets(testsets, settings.knowledge_bases_directory)
-        seeded_testsets = await seed_testsets(testsets, settings.evaluation_testsets_directory)
+        app_database = await leased_client(app, get_app_database, leases)
+        await retire_seed_testsets(app_database.testsets, settings.knowledge_bases_directory)
+        seeded_testsets = await seed_testsets(
+            app_database.testsets, app_database.app_settings, settings.evaluation_testsets_directory
+        )
     logger.info("testsets_seeded", count=seeded_testsets)
 
 

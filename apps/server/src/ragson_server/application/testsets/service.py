@@ -3,6 +3,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
+from pydantic import TypeAdapter
+
 from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.evaluation.schemas import EvaluationCase
 from ragson_sdk.knowledge.errors import UnknownKnowledgeBaseError
@@ -21,10 +23,12 @@ from ragson_server.application.testsets.schemas import (
     TestsetDraft,
     TestsetPatch,
 )
-from ragson_server.infrastructure.app_database.base import TestsetStore
+from ragson_server.infrastructure.app_database.base import AppSettingStore, TestsetStore
 from ragson_server.infrastructure.app_database.errors import UnknownTestsetCaseError
 from ragson_server.infrastructure.app_database.schemas import (
     MAXIMUM_TESTSET_CASES,
+    AppSettingName,
+    AppSettingRecord,
     Testset,
     TestsetCase,
     TestsetGenerationSummary,
@@ -39,7 +43,8 @@ from ragson_server.logging_config import get_logger
 
 USER_TESTSET_SOURCE: TestsetSource = "user"
 SEED_TESTSET_SOURCE: TestsetSource = "seed"
-RETIRED_SEED_TESTSET_IDS = ("noctule_corp",)
+RETIRED_SEED_TESTSET_IDS = ("noctule_corp", "demo_noctule_corp")
+SEEDED_TESTSET_IDS_ADAPTER = TypeAdapter(tuple[str, ...])
 GENERATED_TESTSET_SOURCE: TestsetSource = "generated"
 BENCHMARK_TESTSET_SOURCE: TestsetSource = "benchmark"
 
@@ -330,26 +335,53 @@ async def retire_seed_testsets(store: TestsetStore, knowledge_bases_directory: P
             logger.info("retired_seed_testset_removed", testset_id=testset_id)
 
 
-async def seed_testsets(store: TestsetStore, testsets_directory: Path) -> int:
+async def seed_testsets(
+    store: TestsetStore, setting_store: AppSettingStore, testsets_directory: Path
+) -> int:
+    """Saves each shipped testset once, so a seed testset the user deleted stays deleted."""
+    seeded_testset_ids = set(await _seeded_testset_ids(setting_store))
     seeded_count = 0
     for testset_file in read_testset_files(testsets_directory):
-        if testset_file.testset_id is None:
+        testset_id = testset_file.testset_id
+        if testset_id is None:
             logger.warning(
                 "testset_seed_file_skipped", name=testset_file.name, reason="missing_testset_id"
             )
             continue
-        if await store.contains(testset_file.testset_id):
+        if testset_id in seeded_testset_ids:
             continue
-        await store.save(
-            testset_from_file(
-                testset_file,
-                testset_id=testset_file.testset_id,
-                source=SEED_TESTSET_SOURCE,
-                recorded_at=datetime.now(UTC),
+        if not await store.contains(testset_id):
+            await store.save(
+                testset_from_file(
+                    testset_file,
+                    testset_id=testset_id,
+                    source=SEED_TESTSET_SOURCE,
+                    recorded_at=datetime.now(UTC),
+                )
             )
-        )
-        seeded_count += 1
+            seeded_count += 1
+        seeded_testset_ids.add(testset_id)
+        await _record_seeded_testset_ids(setting_store, seeded_testset_ids)
     return seeded_count
+
+
+async def _seeded_testset_ids(setting_store: AppSettingStore) -> tuple[str, ...]:
+    stored = await setting_store.get(AppSettingName.SEEDED_TESTSET_IDS)
+    if stored is None:
+        return ()
+    return SEEDED_TESTSET_IDS_ADAPTER.validate_json(stored.value)
+
+
+async def _record_seeded_testset_ids(
+    setting_store: AppSettingStore, seeded_testset_ids: set[str]
+) -> None:
+    await setting_store.save(
+        AppSettingRecord(
+            name=AppSettingName.SEEDED_TESTSET_IDS,
+            value=SEEDED_TESTSET_IDS_ADAPTER.dump_json(tuple(sorted(seeded_testset_ids))).decode(),
+            updated_at=datetime.now(UTC),
+        )
+    )
 
 
 def _cases_by_ids(testset: Testset, case_ids: Sequence[str] | None) -> tuple[TestsetCase, ...]:
