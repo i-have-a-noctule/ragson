@@ -1,9 +1,9 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
-
 import type { EnrichmentTechniqueCatalog } from "@/features/strategies";
 import type { ContenderDraft } from "../model/contender-draft";
+import { WHOLE_INDEX } from "../model/contender-scope";
 import { QueryEnrichmentControl } from "./QueryEnrichmentControl";
 
 const entry = (
@@ -32,6 +32,7 @@ const contender: ContenderDraft = {
 	embeddingModel: null,
 	vectorStore: null,
 	answerApproach: null,
+	scope: WHOLE_INDEX,
 };
 
 const techniques = [

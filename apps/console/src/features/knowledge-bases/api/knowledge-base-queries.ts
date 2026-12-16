@@ -76,6 +76,8 @@ export const knowledgeBaseKeys = {
 		[...knowledgeBaseKeys.all, "files", knowledgeBaseId] as const,
 	file: (knowledgeBaseId: string, filePath: string) =>
 		[...knowledgeBaseKeys.files(knowledgeBaseId), filePath] as const,
+	vocabulary: (knowledgeBaseId: string) =>
+		[...knowledgeBaseKeys.all, "vocabulary", knowledgeBaseId] as const,
 	status: (knowledgeBaseId: string, embedding: ProviderSelection | null) =>
 		[...knowledgeBaseKeys.all, "status", knowledgeBaseId, embedding] as const,
 	indexes: (knowledgeBaseId: string, embedding: ProviderSelection | null) =>
@@ -159,6 +161,18 @@ export const knowledgeBaseFileQueryOptions = (
 				),
 			),
 		retry: false,
+	});
+
+/** The values a retrieval scope can choose: the types, tags, statuses, trust tiers and root folders. */
+export const knowledgeBaseVocabularyQueryOptions = (knowledgeBaseId: string) =>
+	queryOptions({
+		queryKey: knowledgeBaseKeys.vocabulary(knowledgeBaseId),
+		queryFn: async () =>
+			dataOf(
+				await api.GET("/knowledge-bases/{knowledge_base_id}/vocabulary", {
+					params: { path: { knowledge_base_id: knowledgeBaseId } },
+				}),
+			),
 	});
 
 export const knowledgeBaseStatusQueryOptions = (

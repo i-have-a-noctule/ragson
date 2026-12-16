@@ -13,6 +13,7 @@ export {
 	indexesQueryOptions,
 	knowledgeBaseKeys,
 	knowledgeBasesQueryOptions,
+	knowledgeBaseVocabularyQueryOptions,
 	useIndexCatalog,
 	useKnowledgeBases,
 	useReadyIndexCounts,

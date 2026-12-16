@@ -1,5 +1,4 @@
 import { expect, test } from "vitest";
-
 import type { IndexInfo } from "@/features/knowledge-bases";
 import type { ContenderDraft } from "./contender-draft";
 import {
@@ -8,6 +7,7 @@ import {
 	contenderIndexValue,
 	withIndexChoice,
 } from "./contender-index";
+import { WHOLE_INDEX } from "./contender-scope";
 
 const SMALL = "openai/text-embedding-3-small";
 const LARGE = "openai/text-embedding-3-large";
@@ -48,6 +48,7 @@ const contender: ContenderDraft = {
 	embeddingModel: null,
 	vectorStore: null,
 	answerApproach: null,
+	scope: WHOLE_INDEX,
 };
 
 test("each ready index is one choice with its embedding model, the shared model first", () => {
