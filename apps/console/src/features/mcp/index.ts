@@ -6,5 +6,8 @@ export {
 export { type McpSummary, mcpSummaryOf } from "./model/host-connection";
 export { type McpSearch, mcpSearchSchema } from "./model/mcp-search";
 export type { McpStatus } from "./model/mcp-types";
-export { ConnectAgentPage } from "./ui/ConnectAgentPage";
+export {
+	ConnectAgentPage,
+	type GateLayoutProps,
+} from "./ui/ConnectAgentPage";
 export { McpPage } from "./ui/McpPage";

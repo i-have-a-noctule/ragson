@@ -9,6 +9,7 @@ import { PERCENT_MAX, progressPercent } from "@/shared/lib/progress";
 import { Alert } from "@/shared/ui/Alert";
 import { BackLink } from "@/shared/ui/BackLink";
 import { Button } from "@/shared/ui/button";
+import { ChoiceCard } from "@/shared/ui/ChoiceCard";
 import { ConfirmButton } from "@/shared/ui/ConfirmButton";
 import { CopyPromptButton } from "@/shared/ui/CopyPromptButton";
 import {
@@ -53,7 +54,6 @@ import { entityGraphPrompt } from "../model/entity-graph-prompt";
 import { indexLabelText } from "../model/index-label";
 import { displayNameOf } from "../model/knowledge-base-details";
 import { knowledgeBaseProgressCaption } from "../model/progress-steps";
-import { ChoiceCard } from "./ChoiceCard";
 import { EntityGraphStatusPill } from "./EntityGraphStatus";
 
 /** The entity graph of one index: who finds its facts, what that costs, and the build. */

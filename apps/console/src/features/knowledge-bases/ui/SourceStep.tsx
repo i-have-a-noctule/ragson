@@ -1,6 +1,7 @@
 import { type SyntheticEvent, useId, useRef, useState } from "react";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import { ChoiceCard } from "@/shared/ui/ChoiceCard";
 import {
 	ArrowRightIcon,
 	DocumentIcon,
@@ -16,7 +17,6 @@ import type { FileRoute } from "../model/knowledge-base-draft-types";
 import type { KnowledgeBaseInfo } from "../model/knowledge-base-types";
 import { NAME_FIRST_MESSAGE, type Readiness } from "../model/step-readiness";
 import { BundleDropZone } from "./BundleDropZone";
-import { ChoiceCard } from "./ChoiceCard";
 import { CreationStepHeading } from "./CreationStepHeading";
 import { DocumentDropZone } from "./DocumentDropZone";
 import { FileHandlingDrawer } from "./FileHandlingDrawer";

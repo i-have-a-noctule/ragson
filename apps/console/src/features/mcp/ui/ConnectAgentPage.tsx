@@ -1,7 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
-import { AuthLayout } from "@/features/auth";
+import { type ComponentType, type ReactNode, useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
@@ -34,7 +33,25 @@ function AgentPlinth({ host, isLit }: { host: McpHost; isLit: boolean }) {
 }
 
 /** A gate screen outside the three navigation levels: it follows the admin setup. */
-export function ConnectAgentPage({ search }: { search: ConnectAgentSearch }) {
+/** The props of the gate screen layout that the route passes in, so this feature imports no other. */
+export interface GateLayoutProps {
+	title: ReactNode;
+	description: string;
+	children: ReactNode;
+	visual?: ReactNode;
+	back?: ReactNode;
+	isWide?: boolean;
+}
+
+interface ConnectAgentPageProps {
+	search: ConnectAgentSearch;
+	layout: ComponentType<GateLayoutProps>;
+}
+
+export function ConnectAgentPage({
+	search,
+	layout: GateLayout,
+}: ConnectAgentPageProps) {
 	const navigate = useNavigate();
 	const skipAgentStep = useSkipAgentStep();
 	const statusQuery = useQuery(agentStepQueryOptions());
@@ -70,7 +87,7 @@ export function ConnectAgentPage({ search }: { search: ConnectAgentSearch }) {
 
 	if (connected)
 		return (
-			<AuthLayout
+			<GateLayout
 				visual={plinth}
 				title={
 					<span className="connect-agent-title" role="status">
@@ -83,12 +100,12 @@ export function ConnectAgentPage({ search }: { search: ConnectAgentSearch }) {
 				isWide
 			>
 				<AgentConnected />
-			</AuthLayout>
+			</GateLayout>
 		);
 
 	if (!search.host)
 		return (
-			<AuthLayout
+			<GateLayout
 				visual={plinth}
 				title="Connect your coding agent"
 				description="Ragson works best from the agent you already use. Connect it once, then ask it to build, run and compare for you."
@@ -100,12 +117,12 @@ export function ConnectAgentPage({ search }: { search: ConnectAgentSearch }) {
 					onContinue={() => showSearch({ host: host.id })}
 					skipAction={skipAction}
 				/>
-			</AuthLayout>
+			</GateLayout>
 		);
 
 	const way = search.way ?? "manual";
 	return (
-		<AuthLayout
+		<GateLayout
 			visual={plinth}
 			back={
 				<Button
@@ -181,6 +198,6 @@ export function ConnectAgentPage({ search }: { search: ConnectAgentSearch }) {
 				)}
 				{skipAction}
 			</div>
-		</AuthLayout>
+		</GateLayout>
 	);
 }

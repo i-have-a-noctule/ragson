@@ -9,6 +9,7 @@ import {
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import { ChoiceCard } from "@/shared/ui/ChoiceCard";
 import {
 	ArrowRightIcon,
 	CpuIcon,
@@ -37,7 +38,6 @@ import {
 	shortModelName,
 } from "../model/organisers";
 import type { Readiness } from "../model/step-readiness";
-import { ChoiceCard } from "./ChoiceCard";
 import { CreationStepHeading } from "./CreationStepHeading";
 import { DocumentParserField } from "./DocumentParserField";
 import { FileRouteIcon } from "./FileRouteIcon";
