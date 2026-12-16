@@ -57,13 +57,7 @@ Necesitas [Docker](https://docs.docker.com/get-docker/), `make` y una clave de A
    make up
    ```
 
-4. Crea la cuenta de administrador. Este paso necesita [uv](https://docs.astral.sh/uv/):
-
-   ```bash
-   uv run --project apps/cli ragson setup
-   ```
-
-5. Abre **http://localhost:8080** e inicia sesión.
+4. Abre el enlace de configuración que `make up` imprime al final y elige un usuario y una contraseña. Eso crea la cuenta de administrador e inicia tu sesión. La próxima vez, abre **http://localhost:8080**.
 
 También puedes agregar o cambiar proveedores de modelos más tarde en la consola, en la pantalla **Models**.
 
@@ -153,7 +147,7 @@ make infra-up     # Qdrant, Memgraph y PostgreSQL en Docker
 make dev          # API en :8000, consola en :5174
 ```
 
-En el primer inicio, el servidor imprime un token de configuración de un solo uso. Abre http://localhost:5174/setup y pégalo. La [guía de la cuenta de administrador](apps/site/src/content/docs/running-locally/admin-account.md) (en inglés) explica el token, el inicio de sesión, una contraseña olvidada y dónde se guardan las claves.
+En el primer inicio, la terminal imprime un enlace de configuración de un solo uso. Ábrelo y elige un usuario y una contraseña. La [guía de la cuenta de administrador](apps/site/src/content/docs/running-locally/admin-account.md) (en inglés) explica el enlace, el inicio de sesión, una contraseña olvidada y dónde se guardan las claves.
 
 | Comando | Qué hace |
 |---|---|

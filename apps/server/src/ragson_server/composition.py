@@ -52,6 +52,7 @@ from ragson_server.application.auth.setup_token import (
     SETUP_TOKEN_FILE_NAME,
     SetupTokenHolder,
     setup_banner,
+    setup_link,
 )
 from ragson_server.application.benchmarks.registry import BenchmarkInstallRegistry
 from ragson_server.application.benchmarks.schemas import BenchmarkDownloader
@@ -1012,17 +1013,13 @@ async def _prepare_infrastructure(app: FastAPI, settings: Settings) -> None:
     logger.info("testsets_seeded", count=seeded_testsets)
 
 
-def _setup_url(settings: Settings) -> str:
-    console_origin = settings.trusted_origins[0] if settings.trusted_origins else ""
-    return f"{console_origin}{SETUP_PATH}"
-
-
 async def _announce_admin_setup(app: FastAPI, settings: Settings) -> None:
     auth = overridden_provider(app, get_admin_auth_service)()
     if not (await auth.state(None)).setup_required:
         return
     setup_token = await app.state.admin_setup.issue()
-    sys.stderr.write(setup_banner(setup_token, setup_url=_setup_url(settings)))
+    console_origin = settings.trusted_origins[0] if settings.trusted_origins else ""
+    sys.stderr.write(setup_banner(setup_link(setup_token, console_origin=console_origin)))
     sys.stderr.flush()
     logger.warning("admin_setup_required", setup_path=SETUP_PATH)
 

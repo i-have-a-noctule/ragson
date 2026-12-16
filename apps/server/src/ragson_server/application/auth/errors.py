@@ -9,7 +9,9 @@ class SetupAlreadyCompletedError(AuthError):
 
 class InvalidSetupTokenError(AuthError):
     def __init__(self) -> None:
-        super().__init__("the setup token is wrong or expired; use the token in the server console")
+        super().__init__(
+            "the setup token is wrong or expired; use the newest setup link in the terminal"
+        )
 
 
 class AdminNotSetUpError(AuthError):

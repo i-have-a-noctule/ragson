@@ -43,9 +43,9 @@ export function setupFailure(error: unknown): AuthFailure {
 	switch (statusOf(error)) {
 		case HTTP_FORBIDDEN:
 			return {
-				title: "Wrong setup token",
+				title: "This setup link no longer works",
 				detail:
-					"Copy the token from the server terminal. A restart prints a new token.",
+					"Open the newest setup link in the terminal. Each restart prints a new one.",
 			};
 		case HTTP_CONFLICT:
 			return {

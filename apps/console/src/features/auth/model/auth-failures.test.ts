@@ -14,9 +14,9 @@ describe("auth failures", () => {
 		);
 	});
 
-	it("names a wrong setup token and a finished setup", () => {
+	it("names an old setup link and a finished setup", () => {
 		expect(setupFailure(new ApiError("token", 403)).title).toBe(
-			"Wrong setup token",
+			"This setup link no longer works",
 		);
 		expect(setupFailure(new ApiError("done", 409)).title).toBe(
 			"The admin account already exists",

@@ -8,6 +8,7 @@ STACK_WEB_PORT=8080
 READY_TIMEOUT_SECONDS=120
 STACK_READY_TIMEOUT_SECONDS=300
 SETUP_COMMAND='uv run --project apps/cli ragson setup'
+SETUP_TOKEN_FILE=data/auth/setup-token
 SYNC_POLL_INTERVAL_SECONDS=5
 
 if [ -t 1 ]; then
@@ -59,13 +60,31 @@ check_stack_ports() {
 	fi
 }
 
+# The container writes the token file as root, so on Linux only the container can read it.
+read_setup_token() {
+	if [ "$1" = "http://localhost:$STACK_WEB_PORT" ]; then
+		docker compose --profile app exec -T server cat "$SETUP_TOKEN_FILE" </dev/null 2>/dev/null
+	else
+		cat "$SETUP_TOKEN_FILE" 2>/dev/null
+	fi
+}
+
+print_setup_step() {
+	local web_url=$1 setup_token setup_command=$SETUP_COMMAND
+	setup_token=$(read_setup_token "$web_url")
+	if [ -n "$setup_token" ]; then
+		printf '\n  %sNo admin yet. Open this link to create it:%s\n\n    %s/setup#token=%s\n' "$YELLOW$BOLD" "$RESET" "$web_url" "$setup_token"
+		return
+	fi
+	[ "$web_url" != "http://localhost:$STACK_WEB_PORT" ] && setup_command+=" --web-url $web_url"
+	printf '\n  %sNo admin yet. Run: %s%s\n' "$YELLOW$BOLD" "$setup_command" "$RESET"
+}
+
 print_agent_lines() {
 	local web_url=$1
 	printf '  MCP       claude mcp add --transport http ragson http://localhost:%s/mcp\n' "$MCP_PORT"
-	local setup_command=$SETUP_COMMAND
-	[ "$web_url" != "http://localhost:$STACK_WEB_PORT" ] && setup_command+=" --web-url $web_url"
 	if [[ $(curl -sf -m 5 "$web_url/api/auth/session") == *'"setup_required":true'* ]]; then
-		printf '\n  %sNo admin yet. Run: %s%s\n' "$YELLOW$BOLD" "$setup_command" "$RESET"
+		print_setup_step "$web_url"
 	fi
 	printf '\n'
 }

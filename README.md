@@ -57,13 +57,7 @@ You need [Docker](https://docs.docker.com/get-docker/), `make`, and an API key f
    make up
    ```
 
-4. Create the admin account. This step needs [uv](https://docs.astral.sh/uv/):
-
-   ```bash
-   uv run --project apps/cli ragson setup
-   ```
-
-5. Open **http://localhost:8080** and sign in.
+4. Open the setup link that `make up` prints at the end, and choose a username and a password. That creates the admin account and signs you in. Next time, open **http://localhost:8080**.
 
 You can also add or change model providers later in the console, on the **Models** screen.
 
@@ -153,7 +147,7 @@ make infra-up     # Qdrant, Memgraph and PostgreSQL in Docker
 make dev          # API on :8000, console on :5174
 ```
 
-On the first start, the server prints a one-time setup token. Open http://localhost:5174/setup and paste it. The [admin account guide](apps/site/src/content/docs/running-locally/admin-account.md) explains the token, the sign-in, a forgotten password and where the keys are stored.
+On the first start, the terminal prints a one-time setup link. Open it and choose a username and a password. The [admin account guide](apps/site/src/content/docs/running-locally/admin-account.md) explains the link, the sign-in, a forgotten password and where the keys are stored.
 
 | Command | What it does |
 |---|---|
