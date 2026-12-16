@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { MCP_HOST_IDS } from "./mcp-hosts";
+import { MCP_HOST_IDS, type McpHost } from "./mcp-hosts";
 
 export const INSTALL_WAYS = ["manual", "prompt"] as const;
 
@@ -12,3 +12,9 @@ export const connectAgentSearchSchema = z.object({
 });
 
 export type ConnectAgentSearch = z.infer<typeof connectAgentSearchSchema>;
+
+/** The prompt is the first choice: the agent installs and tests Ragson by itself. */
+export const installWayOf = (
+	host: McpHost,
+	way: InstallWay | undefined,
+): InstallWay => (host.installsFromPrompt ? (way ?? "prompt") : "manual");

@@ -24,7 +24,7 @@ export function AgentPicker({
 }: AgentPickerProps) {
 	return (
 		<>
-			<fieldset className="mcp-host-options connect-agent-hosts">
+			<fieldset className="mcp-host-options connect-agent-hosts connect-agent-body scroll-visible">
 				<legend className="sr-only">Agent to connect</legend>
 				{MCP_HOSTS.map((host) => (
 					<label key={host.id} className="mcp-host-option">

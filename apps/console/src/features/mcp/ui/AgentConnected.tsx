@@ -7,7 +7,7 @@ import { FIRST_PROMPTS } from "../model/example-prompts";
 export function AgentConnected() {
 	return (
 		<>
-			<ul className="connect-agent-prompts">
+			<ul className="connect-agent-prompts connect-agent-body scroll-visible">
 				{FIRST_PROMPTS.map(({ text, icon: Icon, need }) => (
 					<li key={text}>
 						<Icon size={16} aria-hidden="true" />
