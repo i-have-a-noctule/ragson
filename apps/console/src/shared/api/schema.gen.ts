@@ -1010,6 +1010,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mcp/agent-step/skip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Skip Agent Step */
+        post: operations["skip_agent_step_mcp_agent_step_skip_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mcp/status": {
         parameters: {
             query?: never;
@@ -4894,6 +4911,11 @@ export interface components {
         McpStatus: {
             /** Active Window Minutes */
             active_window_minutes: number;
+            /**
+             * Agent Step
+             * @enum {string}
+             */
+            agent_step: "pending" | "connected" | "skipped";
             /**
              * Checked At
              * Format: date-time
@@ -9051,6 +9073,24 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    skip_agent_step_mcp_agent_step_skip_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
