@@ -90,3 +90,42 @@ test("the pipeline counts every advanced setting, and each stage counts its chan
 		"1 advanced",
 	]);
 });
+
+test("a stage model folds under its stage only while that stage runs", () => {
+	const rerankCatalog: StrategyParameterCatalog = {
+		...CATALOG,
+		strategy: "hybrid_bm25_rerank",
+		enrichment_techniques: ["routing"],
+		parameters: [
+			...CATALOG.parameters,
+			{ ...spec("reranker"), type: "choice", default: "model" },
+		],
+		pipeline: [
+			[stage("vector", "retrieval", ["retriever_candidate_count"])],
+			[stage("rerank", "scoring", ["reranker"])],
+			[stage("answer", "model", ["top_k"])],
+		],
+	};
+	const base = newContender([], "hybrid_bm25_rerank", rerankCatalog);
+	const modelsOf = (contender: typeof base) =>
+		contenderLayout(contender, rerankCatalog).stages.map(
+			(layoutStage) => layoutStage.advancedModels,
+		);
+
+	expect(modelsOf(base)).toEqual([[], [], [], []]);
+	const routed = {
+		...base,
+		enrichment: { routing: {} },
+		parameters: { reranker: "decision" },
+		rerankDecisionModel: { connection_id: "openrouter", model: "jev-mini" },
+	};
+	expect(modelsOf(routed)).toEqual([
+		["routingModel"],
+		[],
+		["rerankDecisionModel"],
+		[],
+	]);
+	expect(
+		describeStageAdvanced(contenderLayout(routed, rerankCatalog).stages[2]),
+	).toBe("2 advanced, 2 changed");
+});

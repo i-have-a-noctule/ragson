@@ -284,6 +284,24 @@ describe("contenderSetupGroups", () => {
 		]);
 	});
 
+	it("shows the routing model only for a contender that routes", () => {
+		const routed = contender({
+			contender_id: "routed",
+			query_enrichment: {
+				routing: { maximum_folders: 2, minimum_probability: 0.5 },
+			},
+			provider_selections: {
+				routing_decision: { connection_id: "c", model: "jev-mini" },
+			},
+		});
+		const groups = groupsFor([baseline, routed]);
+		expect(rowOf(groups, "models", "routing_decision")?.cells).toEqual([
+			{ text: "Not used", tone: "absent" },
+			{ text: "jev-mini", tone: "changed" },
+		]);
+		expect(rowOf(groups, "models", "rerank_decision")).toBeUndefined();
+	});
+
 	it("says an experiment saved before stores per index did not record its store", () => {
 		const groups = groupsFor([baseline, proContender]);
 		expect(rowOf(groups, "index", "vector-store")?.cells).toEqual([

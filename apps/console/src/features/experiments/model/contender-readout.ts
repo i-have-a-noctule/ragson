@@ -5,6 +5,7 @@ import type {
 } from "@/features/strategies";
 import type { ContenderSetting } from "./contender-draft";
 import { contenderLayout, type StageLayout } from "./contender-layout";
+import { QUERY_STAGE } from "./contender-pipeline";
 import {
 	EVIDENCE_JUDGE_STAGE_ID,
 	RERANK_STAGE_ID,
@@ -84,7 +85,15 @@ function stageModelRowKeys(stage: StageLayout): string[] {
 		stage.stages.map((pipelineStage) => pipelineStage.id),
 	);
 	return [
-		...(stageIds.has(RERANK_STAGE_ID) ? [rowKey(MODELS_GROUP, "rerank")] : []),
+		...(stageIds.has(QUERY_STAGE.id)
+			? [rowKey(MODELS_GROUP, "routing_decision")]
+			: []),
+		...(stageIds.has(RERANK_STAGE_ID)
+			? [
+					rowKey(MODELS_GROUP, "rerank"),
+					rowKey(MODELS_GROUP, "rerank_decision"),
+				]
+			: []),
 		...(stageIds.has(EVIDENCE_JUDGE_STAGE_ID)
 			? [rowKey(MODELS_GROUP, "judge_llm")]
 			: []),

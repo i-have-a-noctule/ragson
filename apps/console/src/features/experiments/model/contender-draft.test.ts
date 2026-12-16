@@ -95,6 +95,8 @@ test("new contenders take the next free id and the saved values that differ", ()
 		languageModel: null,
 		enrichmentModel: null,
 		embeddingModel: null,
+		routingModel: null,
+		rerankDecisionModel: null,
 		vectorStore: null,
 		answerApproach: null,
 		scope: WHOLE_INDEX,

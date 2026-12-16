@@ -381,6 +381,14 @@ function parameterGroup(
 	};
 }
 
+const routesQuestions = (contender: Contender): boolean =>
+	contender.query_enrichment.routing !== undefined &&
+	contender.query_enrichment.routing !== null;
+
+const reranksWithDecisionModel = (contender: Contender): boolean =>
+	contender.parameters.hybrid_bm25_rerank?.reranker === "decision" &&
+	contender.strategy === "hybrid_bm25_rerank";
+
 function modelGroup(
 	input: ContenderSetupInput,
 	baselinePosition: number,
@@ -416,11 +424,23 @@ function modelGroup(
 			baselinePosition,
 		),
 		rowOf(
+			"routing_decision",
+			ROLE_LABELS.routing_decision,
+			modelWhen("routing_decision", routesQuestions),
+			baselinePosition,
+		),
+		rowOf(
 			"rerank",
 			ROLE_LABELS.rerank,
 			modelWhen("rerank", (contender) =>
 				hasStage(input.directory.get(contender.strategy), RERANK_STAGE_ID),
 			),
+			baselinePosition,
+		),
+		rowOf(
+			"rerank_decision",
+			ROLE_LABELS.rerank_decision,
+			modelWhen("rerank_decision", reranksWithDecisionModel),
 			baselinePosition,
 		),
 		rowOf(

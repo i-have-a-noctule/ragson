@@ -883,15 +883,6 @@
 	cursor: not-allowed;
 }
 
-.enrichment-note {
-	display: flex;
-	align-items: center;
-	gap: var(--spacing-4);
-	margin: 0;
-	color: var(--text-subtle);
-	font-size: var(--text-label-sm);
-}
-
 .contender-name {
 	min-width: 0;
 	font-size: var(--text-body-sm);

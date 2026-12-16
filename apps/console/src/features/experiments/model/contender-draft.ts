@@ -42,6 +42,10 @@ export interface ContenderDraft {
 	languageModel: ProviderSelection | null;
 	enrichmentModel: ProviderSelection | null;
 	embeddingModel: ProviderSelection | null;
+	/** The decision model that routes the question; null uses the shared one, the judge's by default. */
+	routingModel: ProviderSelection | null;
+	/** The decision model of a decision rerank; null uses the shared one, the judge's by default. */
+	rerankDecisionModel: ProviderSelection | null;
 	/** The store of the index; null searches the default vector store. */
 	vectorStore: ContenderVectorStore | null;
 	/** How the answer model works toward its answer; null runs Direct, the answer prompt as it was. */
@@ -108,6 +112,8 @@ export function newContender(
 		languageModel: null,
 		enrichmentModel: null,
 		embeddingModel: null,
+		routingModel: null,
+		rerankDecisionModel: null,
 		vectorStore: null,
 		answerApproach: null,
 		scope: WHOLE_INDEX,
@@ -245,6 +251,8 @@ export const withDefaults = (contender: ContenderDraft): ContenderDraft => ({
 	languageModel: null,
 	enrichmentModel: null,
 	embeddingModel: null,
+	routingModel: null,
+	rerankDecisionModel: null,
 	vectorStore: null,
 	answerApproach: null,
 	scope: WHOLE_INDEX,
@@ -307,6 +315,8 @@ export function changedSettingCount(contender: ContenderDraft): number {
 		changesIndex(contender),
 		contender.languageModel !== null,
 		contender.enrichmentModel !== null,
+		contender.routingModel !== null,
+		contender.rerankDecisionModel !== null,
 		contender.answerApproach !== null,
 	].filter(Boolean).length;
 	return (
@@ -339,6 +349,8 @@ export function contenderName(
 		contender.languageModel,
 		contender.enrichmentModel,
 		contender.embeddingModel,
+		contender.routingModel,
+		contender.rerankDecisionModel,
 	]) {
 		const modelName = model?.model.trim();
 		if (modelName) changes.push(modelName);
