@@ -173,12 +173,11 @@ describe("onboardingStepsOf", () => {
 		});
 	});
 
-	test("every step is done on a finished install", () => {
+	test("every step is done on a finished install, which no longer lists the agent", () => {
 		const steps = onboardingStepsOf(finishedInstall());
 
-		expect(steps.map((step) => step.state)).toEqual(Array(6).fill("done"));
+		expect(steps.map((step) => step.state)).toEqual(Array(5).fill("done"));
 		expect(steps.map((step) => step.label)).toEqual([
-			"Connect your AI agent",
 			"Configure your AI providers",
 			"Create a knowledge base",
 			"Build an index",
@@ -209,16 +208,22 @@ describe("onboardingStepsOf", () => {
 		expect(statesOf(fallbackLlm).providers).toBe("current");
 	});
 
-	test("the agent step needs one known MCP host and opens the welcome screen until then", () => {
+	test("the agent step opens the welcome screen and leaves the list once an agent connects", () => {
 		const agentStepOf = (data: OnboardingData) =>
 			onboardingStepsOf(data).find((step) => step.id === "agent");
 
 		expect(
 			agentStepOf({ ...finishedInstall(), mcpStatus: mcpStatus([]) }),
 		).toMatchObject({ state: "current", link: { to: "/welcome" } });
-		expect(agentStepOf(finishedInstall())).toMatchObject({
-			state: "done",
-			link: { to: "/mcp" },
+		expect(agentStepOf(finishedInstall())).toBeUndefined();
+		expect(
+			statesOf({ ...freshInstall(), mcpStatus: mcpStatus(["claude-code"]) }),
+		).toEqual({
+			providers: "current",
+			"knowledge-base": "upcoming",
+			index: "upcoming",
+			testset: "upcoming",
+			experiment: "upcoming",
 		});
 	});
 

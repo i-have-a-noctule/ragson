@@ -196,7 +196,7 @@ export function AgentInstall({
 	const { icon: ManualIcon, label: manualLabel } = manualWayOf(host);
 	return (
 		<TabsPrimitive.Root
-			value={host.installsFromPrompt ? way : "manual"}
+			value={way}
 			onValueChange={(value) => {
 				if (isInstallWay(value)) onWayChange(value);
 			}}
@@ -207,10 +207,6 @@ export function AgentInstall({
 					className="view-tabs view-tabs-line"
 					aria-label="How to add Ragson"
 				>
-					<TabsPrimitive.Trigger value="manual" className="view-tab">
-						<ManualIcon size={14} aria-hidden="true" />
-						{manualLabel}
-					</TabsPrimitive.Trigger>
 					<TabsPrimitive.Trigger
 						value="prompt"
 						className="view-tab"
@@ -218,6 +214,10 @@ export function AgentInstall({
 					>
 						<MessageSquareIcon size={14} aria-hidden="true" />
 						Start with a prompt
+					</TabsPrimitive.Trigger>
+					<TabsPrimitive.Trigger value="manual" className="view-tab">
+						<ManualIcon size={14} aria-hidden="true" />
+						{manualLabel}
 					</TabsPrimitive.Trigger>
 				</TabsPrimitive.List>
 				{!host.installsFromPrompt && (

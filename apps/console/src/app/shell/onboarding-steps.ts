@@ -20,7 +20,6 @@ export type OnboardingStepState = "done" | "current" | "upcoming";
 
 export type OnboardingLink =
 	| { to: "/providers" }
-	| { to: "/mcp" }
 	| { to: "/welcome" }
 	| { to: "/knowledge-bases" }
 	| { to: "/knowledge-bases/new" }
@@ -146,8 +145,8 @@ function experimentLinkOf(
 
 /**
  * The setup order of a new install, each step done from live data. Built-in knowledge bases and
- * seeded test sets never count, because a fresh install already has them. A skipped agent step stays
- * open, but it is never the current one.
+ * seeded test sets never count, because a fresh install already has them. The agent step shows only
+ * until an agent connects; a skipped agent step stays open, but it is never the current one.
  */
 export function onboardingStepsOf(data: OnboardingData): OnboardingStep[] {
 	const userKnowledgeBases = data.knowledgeBases.filter(isUserKnowledgeBase);
@@ -176,7 +175,7 @@ export function onboardingStepsOf(data: OnboardingData): OnboardingStep[] {
 	};
 	const links: Record<OnboardingStepId, OnboardingLink> = {
 		providers: { to: "/providers" },
-		agent: { to: isDone.agent ? "/mcp" : "/welcome" },
+		agent: { to: "/welcome" },
 		"knowledge-base": { to: "/knowledge-bases/new" },
 		index: indexLinkOf(userKnowledgeBases, indexedIds),
 		testset: {
@@ -189,10 +188,12 @@ export function onboardingStepsOf(data: OnboardingData): OnboardingStep[] {
 	const currentId = STEP_ORDER.find(
 		(id) => !isDone[id] && !(id === "agent" && isAgentSkipped),
 	);
-	return STEP_ORDER.map((id) => ({
-		id,
-		label: STEP_LABELS[id],
-		state: isDone[id] ? "done" : id === currentId ? "current" : "upcoming",
-		link: links[id],
-	}));
+	return STEP_ORDER.filter((id) => !(id === "agent" && isDone.agent)).map(
+		(id) => ({
+			id,
+			label: STEP_LABELS[id],
+			state: isDone[id] ? "done" : id === currentId ? "current" : "upcoming",
+			link: links[id],
+		}),
+	);
 }

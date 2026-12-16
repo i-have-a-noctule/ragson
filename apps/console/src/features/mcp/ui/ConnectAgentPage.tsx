@@ -8,7 +8,10 @@ import { ArrowLeftIcon } from "@/shared/ui/icons";
 import { Loader } from "@/shared/ui/Loader";
 import { useSkipAgentStep } from "../api/mcp-mutations";
 import { agentStepQueryOptions } from "../api/mcp-queries";
-import type { ConnectAgentSearch } from "../model/connect-agent-search";
+import {
+	type ConnectAgentSearch,
+	installWayOf,
+} from "../model/connect-agent-search";
 import { connectedHostOf, hostConnectionsOf } from "../model/host-connection";
 import {
 	DEFAULT_HOST_ID,
@@ -120,7 +123,7 @@ export function ConnectAgentPage({
 			</GateLayout>
 		);
 
-	const way = search.way ?? "manual";
+	const way = installWayOf(host, search.way);
 	return (
 		<GateLayout
 			visual={plinth}
@@ -145,36 +148,40 @@ export function ConnectAgentPage({
 				</span>
 			}
 			description={
-				way === "prompt" && host.installsFromPrompt
+				way === "prompt"
 					? "Your agent installs Ragson by itself, then tests it."
 					: "Add it yourself, then test it from your agent."
 			}
 			isWide
 		>
-			{statusQuery.isPending && (
-				<Loader size="block" label="Loading the MCP status" />
-			)}
-			{statusQuery.isError && (
-				<Alert>
-					<span>
-						{messageOf(statusQuery.error, "Could not read the MCP status.")}
-					</span>
-					<Button type="button" variant="quiet" onClick={retry}>
-						Try again
-					</Button>
-				</Alert>
-			)}
-			{status?.server_state === "unreachable" && (
-				<UnreachableServerAlert onRetry={retry} />
-			)}
-			{status && (
-				<AgentInstall
-					host={host}
-					mcpUrl={status.mcp_url}
-					way={way}
-					onWayChange={(nextWay) => showSearch({ host: host.id, way: nextWay })}
-				/>
-			)}
+			<div className="connect-agent-body scroll-visible">
+				{statusQuery.isPending && (
+					<Loader size="block" label="Loading the MCP status" />
+				)}
+				{statusQuery.isError && (
+					<Alert>
+						<span>
+							{messageOf(statusQuery.error, "Could not read the MCP status.")}
+						</span>
+						<Button type="button" variant="quiet" onClick={retry}>
+							Try again
+						</Button>
+					</Alert>
+				)}
+				{status?.server_state === "unreachable" && (
+					<UnreachableServerAlert onRetry={retry} />
+				)}
+				{status && (
+					<AgentInstall
+						host={host}
+						mcpUrl={status.mcp_url}
+						way={way}
+						onWayChange={(nextWay) =>
+							showSearch({ host: host.id, way: nextWay })
+						}
+					/>
+				)}
+			</div>
 			<div className="connect-agent-wait">
 				{status?.server_state === "running" && (
 					<>
