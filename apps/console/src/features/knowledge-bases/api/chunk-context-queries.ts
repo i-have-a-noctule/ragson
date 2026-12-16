@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useDebouncedValue } from "@/shared/hooks/useDebouncedValue";
 import type { ContextCalls } from "../model/chunk-context";
 import {
+	FIRST_PAGE,
 	PREVIEW_DEBOUNCE_MS,
 	previewAvailability,
 	WHOLE_DOCUMENT_CHUNKING,
@@ -11,7 +12,6 @@ import {
 	type IndexOptions,
 } from "../model/index-options";
 import type { ChunkingConfig } from "../model/knowledge-base-types";
-import { FIRST_PAGE } from "../model/preview-pages";
 import { chunkingPreviewQueryOptions } from "./knowledge-base-queries";
 
 /**

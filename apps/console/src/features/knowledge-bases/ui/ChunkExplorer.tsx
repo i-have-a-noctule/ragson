@@ -44,8 +44,8 @@ import type {
 } from "../model/knowledge-base-types";
 import { uploadedPathOf } from "../model/upload-limits";
 import { FileBreadcrumb } from "./BundleBrowser";
-import { PreviewedChunks } from "./ChunkingPreview";
 import { UnreadDocumentNotice } from "./DocumentParserField";
+import { PreviewedChunks } from "./PreviewedChunks";
 
 /** How far under the top edge of the viewer a chunk counts as the one on the screen. */
 const READING_LINE = 48;

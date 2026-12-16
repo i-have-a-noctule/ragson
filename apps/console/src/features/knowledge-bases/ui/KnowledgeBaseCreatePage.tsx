@@ -42,16 +42,12 @@ import {
 	knowledgeBaseIdFromName,
 	knowledgeBaseNamingFor,
 } from "../model/knowledge-base-slug";
-import type { ChunkingConfig } from "../model/knowledge-base-types";
 import {
 	firstUnready,
 	organiseReadiness,
 	sourceReadiness,
 } from "../model/step-readiness";
-import { ChunkingStep } from "./ChunkingStep";
-
 import { DraftReview } from "./DraftReview";
-import { IndexStep } from "./IndexStep";
 import { OrganiseStep } from "./OrganiseStep";
 import { SourceStep } from "./SourceStep";
 
@@ -60,15 +56,14 @@ const ADDING_SKIP_REASON = "Uses the organiser it was built with";
 
 interface KnowledgeBaseCreatePageProps {
 	knowledgeBaseId?: string;
-	step?: "chunking";
 }
 
 export function KnowledgeBaseCreatePage({
 	knowledgeBaseId,
-	step,
 }: KnowledgeBaseCreatePageProps) {
 	const navigate = useNavigate();
-	const isPublished = step === "chunking";
+	// The server forgets a published draft, so the page stops reading it and keeps the cached one.
+	const [isPublished, setIsPublished] = useState(false);
 	const knowledgeBases = useKnowledgeBases();
 	const fileHandling = useFileHandling();
 	const defaultLanguageModel = useRoleDefault("llm");
@@ -79,7 +74,6 @@ export function KnowledgeBaseCreatePage({
 	const startImport = useStartImport();
 	const [setup, setSetup] = useState<CreationSetup>(EMPTY_SETUP);
 	const [setupStep, setSetupStep] = useState<SetupStep>("source");
-	const [chunking, setChunking] = useState<ChunkingConfig | null>(null);
 	const [failureMessage, setFailureMessage] = useState<string | null>(null);
 
 	const knowledgeBaseList = knowledgeBases.data ?? [];
@@ -96,9 +90,7 @@ export function KnowledgeBaseCreatePage({
 		? draft.data.mode === "import_bundle"
 		: setup.source === "okf_bundle" || knowledgeBase?.origin === "imported";
 	const current = currentCreationStep({
-		isPublished,
-		hasChunking: chunking !== null,
-		hasDraft,
+		hasDraft: hasDraft || isPublished,
 		setupStep,
 	});
 	const steps = creationSteps({
@@ -110,9 +102,8 @@ export function KnowledgeBaseCreatePage({
 				: null,
 		summaries: stepSummaries({
 			setup,
-			draft: draft.data,
+			draft: isPublished ? undefined : draft.data,
 			publishedKnowledgeBase: isPublished ? knowledgeBase : null,
-			chunking,
 		}),
 	});
 
@@ -241,11 +232,9 @@ export function KnowledgeBaseCreatePage({
 			await navigate({ to: "/knowledge-bases/new", search: {}, replace: true });
 	};
 
-	const title = isPublished
-		? `Index ${knowledgeBaseId}`
-		: isAddingDocuments
-			? `Add documents to ${knowledgeBaseId}`
-			: "New knowledge base";
+	const title = isAddingDocuments
+		? `Add documents to ${knowledgeBaseId}`
+		: "New knowledge base";
 
 	return (
 		<div className="workspace-section">
@@ -262,7 +251,7 @@ export function KnowledgeBaseCreatePage({
 				icon={LayersIcon}
 				title={title}
 				titleId="knowledge-base-create-title"
-				description="5 steps. After you publish, you can leave and continue later from Knowledge bases."
+				description="3 steps. After you publish, build an index here or later from Knowledge bases."
 			/>
 
 			{hasLostDraft && !uploadedKnowledgeBase && (
@@ -339,29 +328,9 @@ export function KnowledgeBaseCreatePage({
 					{current === "review" && draft.data && knowledgeBaseId && (
 						<DraftReview
 							draft={draft.data}
-							onPublished={async () => {
-								await navigate({
-									to: "/knowledge-bases/new",
-									search: { knowledgeBaseId, step: "chunking" },
-									replace: true,
-								});
-							}}
+							isPublished={isPublished}
+							onPublished={() => setIsPublished(true)}
 							onDiscarded={startOver}
-						/>
-					)}
-					{current === "chunking" && knowledgeBaseId && (
-						<ChunkingStep
-							knowledgeBaseId={knowledgeBaseId}
-							documentCount={knowledgeBase?.documents}
-							onConfirm={setChunking}
-						/>
-					)}
-					{current === "index" && knowledgeBaseId && chunking && (
-						<IndexStep
-							knowledgeBaseId={knowledgeBaseId}
-							documentCount={knowledgeBase?.documents}
-							chunking={chunking}
-							onBack={() => setChunking(null)}
 						/>
 					)}
 				</div>

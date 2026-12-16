@@ -413,8 +413,8 @@ function ContinueSetup({ staged }: { staged: StagedKnowledgeBase }) {
 	return (
 		<Button asChild variant="text">
 			<Link
-				to="/knowledge-bases/new"
-				search={{ knowledgeBaseId: knowledgeBase.id, step: "chunking" }}
+				to="/knowledge-bases/new-index"
+				search={{ knowledgeBaseId: knowledgeBase.id }}
 			>
 				Continue setup
 				<ArrowRightIcon size={14} aria-hidden="true" />

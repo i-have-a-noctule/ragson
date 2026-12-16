@@ -1,22 +1,16 @@
 import type { ProviderSelection } from "@/features/providers";
 import { formatInt } from "@/shared/lib/format";
 import { bundleSelectionLabel } from "./bundle-selection";
-import { describeChunking } from "./chunkers";
 import { draftStepOf } from "./draft-steps";
 import type { ParserChoice } from "./index-options";
 import type {
 	BundleComposerName,
 	KnowledgeBaseDraft,
 } from "./knowledge-base-draft-types";
-import type { ChunkingConfig, KnowledgeBaseInfo } from "./knowledge-base-types";
+import type { KnowledgeBaseInfo } from "./knowledge-base-types";
 import { composerLabel, type OfferedComposer } from "./organisers";
 
-export type CreationStepId =
-	| "source"
-	| "organise"
-	| "review"
-	| "chunking"
-	| "index";
+export type CreationStepId = "source" | "organise" | "review";
 export type CreationStepState = "done" | "current" | "upcoming" | "skipped";
 export type CreationSource = "documents" | "okf_bundle";
 export type SetupStep = Extract<CreationStepId, "source" | "organise">;
@@ -46,24 +40,18 @@ export const CREATION_STEP_ORDER: readonly CreationStepId[] = [
 	"source",
 	"organise",
 	"review",
-	"chunking",
-	"index",
 ];
 
 export const CREATION_STEP_LABELS: Record<CreationStepId, string> = {
 	source: "Source",
 	organise: "Organise",
-	review: "Review bundle",
-	chunking: "Chunking",
-	index: "Build index",
+	review: "Review and publish",
 };
 
 const PENDING_SUMMARIES: Record<CreationStepId, string> = {
 	source: "Not chosen yet",
 	organise: "Not chosen yet",
 	review: "Not started",
-	chunking: "Not chosen yet",
-	index: "Not started",
 };
 
 export interface CreationStepView {
@@ -111,19 +99,14 @@ export function creationSteps({
 }
 
 interface CurrentStepInput {
-	isPublished: boolean;
-	hasChunking: boolean;
 	hasDraft: boolean;
 	setupStep: SetupStep;
 }
 
 export function currentCreationStep({
-	isPublished,
-	hasChunking,
 	hasDraft,
 	setupStep,
 }: CurrentStepInput): CreationStepId {
-	if (isPublished) return hasChunking ? "index" : "chunking";
 	return hasDraft ? "review" : setupStep;
 }
 
@@ -182,16 +165,13 @@ interface SummaryInput {
 	setup: CreationSetup;
 	draft: KnowledgeBaseDraft | undefined;
 	publishedKnowledgeBase: KnowledgeBaseInfo | null;
-	chunking: ChunkingConfig | null;
 }
 
 export function stepSummaries({
 	setup,
 	draft,
 	publishedKnowledgeBase,
-	chunking,
 }: SummaryInput): Partial<Record<CreationStepId, string>> {
-	const chunkingSummary = chunking ? describeChunking(chunking) : undefined;
 	if (draft)
 		return {
 			source: sourceSummary({
@@ -206,7 +186,6 @@ export function stepSummaries({
 					)
 				: undefined,
 			review: reviewSummary(draft),
-			chunking: chunkingSummary,
 		};
 	if (publishedKnowledgeBase)
 		return {
@@ -220,7 +199,6 @@ export function stepSummaries({
 			}),
 			organise: PUBLISHED_ORGANISE_SUMMARY,
 			review: "Published",
-			chunking: chunkingSummary,
 		};
 	const hasSourceFiles =
 		setup.source === "documents"
