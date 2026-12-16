@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { testsetStats } from "./testset-stats";
+import { readinessNote, testsetStats } from "./testset-stats";
 
 const knowledgeBases = [
 	{ id: "policies", ingested: true },
@@ -30,6 +30,8 @@ test("counts testsets, cases, sources, coverage and testsets ready to run", () =
 		knowledgeBases: 3,
 		coveredKnowledgeBases: 2,
 		readyToRun: 2,
+		notReady: 1,
+		needAttention: 1,
 	});
 });
 
@@ -41,5 +43,19 @@ test("returns zeros for no testsets", () => {
 		knowledgeBases: 0,
 		coveredKnowledgeBases: 0,
 		readyToRun: 0,
+		notReady: 0,
+		needAttention: 0,
 	});
+});
+
+test("names the waiting and the broken testsets apart", () => {
+	expect(readinessNote({ notReady: 2, needAttention: 1 })).toBe(
+		"2 not ready · 1 needs attention",
+	);
+	expect(readinessNote({ notReady: 0, needAttention: 3 })).toBe(
+		"3 need attention",
+	);
+	expect(readinessNote({ notReady: 0, needAttention: 0 })).toBe(
+		"Every test set can run",
+	);
 });

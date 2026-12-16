@@ -86,7 +86,17 @@ test("filters by status from the readiness of each knowledge base", () => {
 			),
 		),
 	).toEqual(["seed", "by-hand"]);
-	expect(countOfStatus(testsets, "attention", readiness)).toBe(2);
+	expect(countOfStatus(testsets, "not_ready", readiness)).toBe(1);
+	expect(countOfStatus(testsets, "attention", readiness)).toBe(1);
+	expect(
+		idsOf(
+			filteredTestsets(
+				testsets,
+				{ source: undefined, knowledgeBaseId: undefined, status: "not_ready" },
+				readiness,
+			),
+		),
+	).toEqual(["smoke"]);
 });
 
 test("lists each asked knowledge base once, by name, with its testset count", () => {
