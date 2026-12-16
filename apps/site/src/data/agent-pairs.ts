@@ -1,5 +1,5 @@
 /*
- * The agent section pairs four MCP hosts with a model provider each one can run on, so the connect
+ * The agent section pairs each MCP host with a model provider it can run on, so the connect
  * command on the left and the chat on the right change together. Its last host is the generic one:
  * any other MCP client. The host labels and their setup (a command or a config file) copy the
  * console's apps/console/src/features/mcp/model/mcp-hosts.ts. The port is the default of `make up`
@@ -28,6 +28,15 @@ export const AGENT_PAIRS: readonly AgentPair[] = [
 		setup: { kind: "command", code: `claude mcp add --scope user --transport http ${SERVER_NAME} ${MCP_URL}` },
 	},
 	{
+		provider: { logo: "claude", name: "Claude" },
+		host: { logo: "claudeDesktop", label: "Claude Desktop" },
+		setup: {
+			kind: "config",
+			file: "~/Library/Application Support/Claude/claude_desktop_config.json",
+			code: json({ mcpServers: { [SERVER_NAME]: { command: "npx", args: ["-y", "mcp-remote", MCP_URL] } } }),
+		},
+	},
+	{
 		provider: { logo: "openai", name: "OpenAI" },
 		host: { logo: "codex", label: "Codex CLI" },
 		setup: { kind: "command", code: `codex mcp add ${SERVER_NAME} --url ${MCP_URL}` },
@@ -41,6 +50,10 @@ export const AGENT_PAIRS: readonly AgentPair[] = [
 		provider: { logo: "xai", name: "Grok" },
 		host: { logo: "cursor", label: "Cursor" },
 		setup: { kind: "config", file: "~/.cursor/mcp.json", code: json({ mcpServers: { [SERVER_NAME]: { url: MCP_URL } } }) },
+	},
+	{
+		host: { logo: "copilot", label: "GitHub Copilot CLI" },
+		setup: { kind: "command", code: `copilot mcp add --transport http ${SERVER_NAME} ${MCP_URL}` },
 	},
 ];
 
