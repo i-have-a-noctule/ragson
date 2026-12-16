@@ -50,6 +50,7 @@ import { chunkContextReadiness } from "../model/chunk-context";
 import {
 	CHUNKERS,
 	chunkerInfo,
+	chunkerRecommendationOf,
 	DEFAULT_INDEX_ID,
 	describeChunking,
 	describeChunkingSettings,
@@ -156,7 +157,10 @@ export function IndexBuildForm({
 	const buildIndex = useBuildIndex();
 	const [step, setStep] = useState<IndexBuildStep>(1);
 	const hasMovedStep = useRef(false);
-	const [chunker, setChunker] = useState<ChunkerName>(CHUNKERS[0].id);
+	const recommendation = chunkerRecommendationOf(knowledgeBase.origin);
+	const [chunker, setChunker] = useState<ChunkerName>(
+		recommendation?.chunker ?? CHUNKERS[0].id,
+	);
 	const [drafts, setDrafts] = useState<ParameterDrafts>({});
 	const [target, setTarget] = useState<IndexTarget>("new");
 	const [embedding, setEmbedding] = useState<ProviderSelection | null>(null);
@@ -448,6 +452,8 @@ export function IndexBuildForm({
 					<div className="index-chunking-layout">
 						<ChunkingStrategyFields
 							chunker={chunker}
+							recommendedChunker={recommendation?.chunker}
+							recommendationLabel={recommendation?.label}
 							parameters={parameters}
 							parametersFailure={parametersFailureOf(chunkerCatalog.error)}
 							onRetryParameters={() => void chunkerCatalog.refetch()}

@@ -74,7 +74,10 @@ function PublishedView({ draft }: { draft: KnowledgeBaseDraft }) {
 					<Button asChild variant="primary">
 						<Link
 							to="/knowledge-bases/new-index"
-							search={{ knowledgeBaseId: draft.knowledge_base_id }}
+							search={{
+								knowledgeBaseId: draft.knowledge_base_id,
+								from: "created",
+							}}
 						>
 							<PlusIcon size={14} aria-hidden="true" />
 							Create index

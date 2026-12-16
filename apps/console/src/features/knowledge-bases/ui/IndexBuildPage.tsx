@@ -44,7 +44,7 @@ export function IndexBuildPage({ knowledgeBaseId, from }: IndexBuildPageProps) {
 	return (
 		<div className="workspace-section">
 			<section className="intro" aria-labelledby="index-build-page-title">
-				{from === "details" ? (
+				{from !== undefined ? (
 					<BackLink
 						to="/knowledge-bases/$knowledgeBaseId"
 						params={{ knowledgeBaseId }}

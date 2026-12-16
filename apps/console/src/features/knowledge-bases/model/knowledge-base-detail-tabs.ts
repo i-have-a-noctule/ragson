@@ -54,10 +54,13 @@ export type KnowledgeBaseDetailsSearch = z.infer<
 	typeof knowledgeBaseDetailsSearchSchema
 >;
 
-/** A screen opened from the details screen sends `from: "details"`, so its Back returns there. */
+/**
+ * A screen opened from the details screen sends `from: "details"`, and the done state of the
+ * creation wizard sends `from: "created"`, so Back returns to the details screen of the knowledge base.
+ */
 export const indexBuildSearchSchema = z.object({
 	knowledgeBaseId: z.string(),
-	from: z.enum(["details"]).optional().catch(undefined),
+	from: z.enum(["details", "created"]).optional().catch(undefined),
 });
 
 export type IndexBuildSearch = z.infer<typeof indexBuildSearchSchema>;

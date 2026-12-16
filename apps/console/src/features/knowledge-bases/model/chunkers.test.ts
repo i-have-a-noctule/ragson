@@ -1,6 +1,10 @@
 import { expect, test } from "vitest";
 
-import { chunkerLabelOf, describeChunkingSettings } from "./chunkers";
+import {
+	chunkerLabelOf,
+	chunkerRecommendationOf,
+	describeChunkingSettings,
+} from "./chunkers";
 
 const index = {
 	knowledge_base_id: "handbook",
@@ -38,4 +42,12 @@ test("describes the settings of a chunking without its chunker name", () => {
 	expect(describeChunkingSettings({ ...shared, chunker: "whole_doc" })).toBe(
 		"",
 	);
+});
+
+test("an imported bundle starts on its Markdown headings", () => {
+	expect(chunkerRecommendationOf("imported")).toEqual({
+		chunker: "markdown_headings",
+		label: "Recommended for OKF bundles",
+	});
+	expect(chunkerRecommendationOf("uploaded")).toBeNull();
 });
