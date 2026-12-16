@@ -47,6 +47,7 @@ function knowledgeBase(
 		origin,
 		source_files: [],
 		text_language: "english",
+		preloaded: false,
 	};
 }
 
@@ -116,7 +117,9 @@ function freshInstall(): OnboardingData {
 		},
 		connections: [connection("env:openrouter", "unverified")],
 		mcpStatus: mcpStatus([]),
-		knowledgeBases: [knowledgeBase("handbook", "built_in")],
+		knowledgeBases: [
+			{ ...knowledgeBase("handbook", "imported"), preloaded: true },
+		],
 		readyIndexCounts: new Map([["handbook", 1]]),
 		testsets: [testset("seeded", "seed", ["handbook"])],
 		experiments: [],

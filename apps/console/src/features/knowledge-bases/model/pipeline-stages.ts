@@ -19,7 +19,7 @@ export const ORIGIN_LABELS: Record<KnowledgeBaseInfo["origin"], string> = {
 export const NO_INDEX_NOTES: Record<KnowledgeBaseInfo["origin"], string> = {
 	uploaded: "No index yet. Choose how to split the documents.",
 	imported: "No index yet. Choose how to split the documents.",
-	built_in: "No index yet. The backend builds the default one on startup.",
+	built_in: "No index yet. Choose how to split the documents.",
 	benchmark: "No index yet. Build one to run experiments.",
 };
 

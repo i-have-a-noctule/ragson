@@ -23,7 +23,6 @@ import {
 	type DataTableColumn,
 	DataTableRowLink,
 } from "@/shared/ui/DataTable";
-import { DemoTag } from "@/shared/ui/DemoTag";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import {
 	ActivityIcon,
@@ -215,7 +214,6 @@ function testsetColumnsFor(
 							{benchmark && (
 								<BenchmarkDocumentationLink benchmark={benchmark} />
 							)}
-							<DemoTag recordId={testset.testset_id} />
 							{attention && <TestsetAttentionMark attention={attention} />}
 						</span>
 						<p className="data-table-meta testset-row-meta">

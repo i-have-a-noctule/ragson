@@ -8,7 +8,7 @@ import {
 } from "./data-table";
 
 const rows = [
-	{ name: "noctule_corp", cases: 27 },
+	{ name: "northwind_corp", cases: 27 },
 	{ name: "E2E import", cases: null },
 	{ name: "testset 10", cases: 2 },
 	{ name: "testset 9", cases: 15 },
@@ -17,7 +17,7 @@ const rows = [
 test("sorts text by its natural order and numbers by value", () => {
 	expect(
 		sortRows(rows, (row) => row.name, "ascending").map((row) => row.name),
-	).toEqual(["E2E import", "noctule_corp", "testset 9", "testset 10"]);
+	).toEqual(["E2E import", "northwind_corp", "testset 9", "testset 10"]);
 	expect(
 		sortRows(rows, (row) => row.cases, "descending").map((row) => row.cases),
 	).toEqual([27, 15, 2, null]);

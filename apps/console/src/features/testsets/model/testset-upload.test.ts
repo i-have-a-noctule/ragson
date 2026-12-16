@@ -9,9 +9,9 @@ test("names a testset after its file without the extension", () => {
 
 test("sends the file, the knowledge base and a name only when given", () => {
 	const file = new File(["question,expected_answer\n"], "cases.csv");
-	const named = testsetUploadFormData(file, "noctule_corp", " Support ");
-	const unnamed = testsetUploadFormData(file, "noctule_corp", "  ");
-	expect(named.get("knowledge_base_id")).toBe("noctule_corp");
+	const named = testsetUploadFormData(file, "acme_corp", " Support ");
+	const unnamed = testsetUploadFormData(file, "acme_corp", "  ");
+	expect(named.get("knowledge_base_id")).toBe("acme_corp");
 	expect(named.get("name")).toBe("Support");
 	expect(named.get("file")).toBeInstanceOf(File);
 	expect(unnamed.has("name")).toBe(false);

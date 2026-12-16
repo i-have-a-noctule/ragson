@@ -26,9 +26,9 @@ const summary = (
 });
 
 const testsets = [
-	summary("seed", "seed", ["noctule"]),
+	summary("seed", "seed", ["northwind"]),
 	summary("smoke", "generated", ["general"]),
-	summary("by-hand", "user", ["noctule", "general"]),
+	summary("by-hand", "user", ["northwind", "general"]),
 	summary("orphan", "user", []),
 ];
 
@@ -58,7 +58,7 @@ test("filters by source, by knowledge base, and by both", () => {
 		idsOf(
 			filteredTestsets(testsets, {
 				source: undefined,
-				knowledgeBaseId: "noctule",
+				knowledgeBaseId: "northwind",
 			}),
 		),
 	).toEqual(["seed", "by-hand"]);
@@ -74,7 +74,7 @@ test("filters by source, by knowledge base, and by both", () => {
 
 test("filters by status from the readiness of each knowledge base", () => {
 	const readiness = [
-		{ id: "noctule", ingested: true },
+		{ id: "northwind", ingested: true },
 		{ id: "general", ingested: false },
 	];
 	expect(
@@ -92,23 +92,25 @@ test("filters by status from the readiness of each knowledge base", () => {
 test("lists each asked knowledge base once, by name, with its testset count", () => {
 	expect(
 		knowledgeBaseFilterOptions(testsets, (knowledgeBaseId) =>
-			knowledgeBaseId === "noctule" ? "Noctule corp" : undefined,
+			knowledgeBaseId === "northwind" ? "Northwind corp" : undefined,
 		),
 	).toEqual([
 		{ knowledgeBaseId: "general", label: "general", testsetCount: 1 },
-		{ knowledgeBaseId: "noctule", label: "Noctule corp", testsetCount: 2 },
+		{ knowledgeBaseId: "northwind", label: "Northwind corp", testsetCount: 2 },
 	]);
 });
 
 test("flags a knowledge base that is gone from this server, or none at all", () => {
-	expect(knowledgeBaseLinkOf(testsets[2], ["noctule", "general"])).toEqual({
-		knowledgeBaseId: "noctule",
+	expect(knowledgeBaseLinkOf(testsets[2], ["northwind", "general"])).toEqual({
+		knowledgeBaseId: "northwind",
 		isListed: true,
 	});
 	expect(
-		knowledgeBaseLinkOf({ knowledge_base_ids: ["deleted"] }, ["noctule"]),
+		knowledgeBaseLinkOf({ knowledge_base_ids: ["deleted"] }, ["northwind"]),
 	).toEqual({ knowledgeBaseId: "deleted", isListed: false });
-	expect(knowledgeBaseLinkOf({ knowledge_base_ids: [] }, ["noctule"])).toEqual({
+	expect(
+		knowledgeBaseLinkOf({ knowledge_base_ids: [] }, ["northwind"]),
+	).toEqual({
 		knowledgeBaseId: null,
 		isListed: false,
 	});

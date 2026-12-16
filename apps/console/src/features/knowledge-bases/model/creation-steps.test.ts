@@ -181,6 +181,7 @@ test("a published knowledge base reads as organised and published", () => {
 			last_ingestion_error: null,
 			source_files: [],
 			text_language: "english",
+			preloaded: false,
 		},
 		chunking: null,
 	});

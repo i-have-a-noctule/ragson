@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { newTestsetProblem } from "./new-testset";
 
 const choice = {
-	knowledgeBaseId: "noctule",
+	knowledgeBaseId: "acme",
 	hasFile: false,
 	fileErrorCount: 0,
 	name: "",

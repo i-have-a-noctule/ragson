@@ -8,8 +8,8 @@ test("an old datasets link opens the same testsets screen with its search", () =
 		"/testsets?source=generated",
 	);
 	expect(testsetHrefOf("/datasets/abc123")).toBe("/testsets/abc123");
-	expect(testsetHrefOf("/datasets/new?knowledgeBaseId=noctule")).toBe(
-		"/testsets/new?knowledgeBaseId=noctule",
+	expect(testsetHrefOf("/datasets/new?knowledgeBaseId=acme")).toBe(
+		"/testsets/new?knowledgeBaseId=acme",
 	);
 });
 
