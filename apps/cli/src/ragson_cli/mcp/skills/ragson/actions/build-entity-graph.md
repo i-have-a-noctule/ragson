@@ -1,8 +1,3 @@
----
-name: build-entity-graph
-description: Extract the entities and facts of a Ragson index yourself, so the user pays no API price for the extraction, then build its entity graph. Use when the user wants the entity_graph architecture and the index has no graph, or its graph is out of date.
----
-
 # Build an entity graph
 
 The `entity_graph` architecture finds passages through the facts that connect them. Each index needs its own graph. You read the chunks and write the facts; Ragson saves each batch and builds the graph.
@@ -15,7 +10,7 @@ The `entity_graph` architecture finds passages through the facts that connect th
 6. Repeat from step 3 until `remaining` is 0.
 7. Call `build_entity_graph(index=...)`. If it returned a job that is not finished, read it with `get_knowledge_base(knowledge_base_id=...)` until `entity_graph.status` is `ready`. Give the user `ui_url`.
 
-**In parallel.** If you can run subagents, give each one its own loop of steps 3 to 5, with the `index` value. Start with three. Each batch is reserved for one agent, so two agents never get the same chunk. A batch holds its own rules, so a subagent does not need this skill.
+**In parallel.** If you can run subagents, give each one its own loop of steps 3 to 5, with the `index` value. Start with three. Each batch is reserved for one agent, so two agents never get the same chunk. A batch holds its own rules, so a subagent does not need this file.
 
 **Stop and resume.** You can stop after any saved batch. A later session starts again at step 3 and gets only the chunks that have no facts. A batch that you did not save is free again after 30 minutes.
 

@@ -1,8 +1,3 @@
----
-name: read-experiment-result
-description: Read the result of a finished Ragson experiment and explain it. Use when the user asks who won a comparison, why a contender lost a question, or how two runs or two contenders differ.
----
-
 # Read an experiment result
 
 One experiment gives one verdict: who answers best on quality. Latency, cost and the other metrics are evidence for that verdict, never a second winner.

@@ -32,8 +32,8 @@ The usual order: a knowledge base (upload_documents: upload, then publish), an i
 (build_index), a testset (create_testset), then an experiment (create_experiment) and its
 result (get_experiment). Read a long job with the read tool its next_step names.
 The entity_graph strategy also needs the entity graph of its index (build_entity_graph).
-The skills compare-configurations, build-knowledge-base, build-entity-graph, make-testset
-and read-experiment-result hold each workflow step by step.
+The ragson skill holds each workflow step by step: read skill://ragson/SKILL.md, then the
+actions/<action>.md file it names. Ask the user open decisions with your question tool.
 Every tool that creates or tracks work returns a UI URL: give it to the user.
 Models and stores are set in the console, never through these tools."""
 
