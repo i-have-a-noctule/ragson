@@ -8,7 +8,7 @@ import { Button } from "@/shared/ui/button";
 import { ArrowLeftIcon } from "@/shared/ui/icons";
 import { Loader } from "@/shared/ui/Loader";
 import { useSkipAgentStep } from "../api/mcp-mutations";
-import { mcpStatusQueryOptions } from "../api/mcp-queries";
+import { agentStepQueryOptions } from "../api/mcp-queries";
 import type { ConnectAgentSearch } from "../model/connect-agent-search";
 import { connectedHostOf, hostConnectionsOf } from "../model/host-connection";
 import {
@@ -22,7 +22,6 @@ import { AgentInstall } from "./AgentInstall";
 import { AgentPicker } from "./AgentPicker";
 import { HostMark } from "./HostMark";
 import { UnreachableServerAlert } from "./UnreachableServerAlert";
-import { useFastPollWindow } from "./useFastPollWindow";
 
 /** The bowler of the setup screen, with the mark of the agent on its plinth. The first call lights it. */
 function AgentPlinth({ host, isLit }: { host: McpHost; isLit: boolean }) {
@@ -38,10 +37,7 @@ function AgentPlinth({ host, isLit }: { host: McpHost; isLit: boolean }) {
 export function ConnectAgentPage({ search }: { search: ConnectAgentSearch }) {
 	const navigate = useNavigate();
 	const skipAgentStep = useSkipAgentStep();
-	const isFastPollWindowOpen = useFastPollWindow();
-	const statusQuery = useQuery(
-		mcpStatusQueryOptions({ waitingForHost: isFastPollWindowOpen }),
-	);
+	const statusQuery = useQuery(agentStepQueryOptions());
 	const [pickedHostId, setPickedHostId] = useState<McpHostId>(
 		search.host ?? DEFAULT_HOST_ID,
 	);
@@ -82,7 +78,8 @@ export function ConnectAgentPage({ search }: { search: ConnectAgentSearch }) {
 						{host.label} is connected
 					</span>
 				}
-				description="Give it a first prompt. It reads the options and the next step from Ragson."
+				// A check such as "claude mcp list" connects too, while the open session still has its old servers.
+				description={`Start a new session in ${host.label}, then give it a first prompt. It reads the options and the next step from Ragson.`}
 				isWide
 			>
 				<AgentConnected />
@@ -163,10 +160,24 @@ export function ConnectAgentPage({ search }: { search: ConnectAgentSearch }) {
 			)}
 			<div className="connect-agent-wait">
 				{status?.server_state === "running" && (
-					<p className="mcp-connection-state">
-						<span className="signal-led" data-level="busy" aria-hidden="true" />
-						Waiting for {host.label}
-					</p>
+					<>
+						<p className="mcp-connection-state">
+							<span
+								className="signal-led"
+								data-level="busy"
+								aria-hidden="true"
+							/>
+							<span>
+								Waiting for {host.label} on{" "}
+								<span className="mc-mono">{status.mcp_url}</span>
+							</span>
+						</p>
+						<p className="mcp-step-text">
+							This screen continues by itself. If your agent says that the test
+							works and this screen still waits, its ragson entry points to
+							another Ragson. Give that entry the address above.
+						</p>
+					</>
 				)}
 				{skipAction}
 			</div>

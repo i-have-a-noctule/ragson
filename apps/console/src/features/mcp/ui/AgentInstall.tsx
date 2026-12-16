@@ -22,6 +22,7 @@ import { INSTALL_WAYS, type InstallWay } from "../model/connect-agent-search";
 import type { McpHost, McpSetupStep } from "../model/mcp-hosts";
 import { CodeSnippet } from "./CodeSnippet";
 import { CopyButton } from "./CopyButton";
+import { ExistingEntryHint } from "./ExistingEntryHint";
 
 const isInstallWay = (value: string): value is InstallWay =>
 	INSTALL_WAYS.some((way) => way === value);
@@ -116,9 +117,12 @@ function CodeSetup({ host: { setup }, mcpUrl }: HostInstallProps) {
 				<p className="mcp-step-text mc-mono">{setup.filePath}</p>
 			)}
 			<pre className="connect-agent-code">{code}</pre>
-			{!isCommand && (
+			{setup.kind === "command" ? (
+				<ExistingEntryHint removeCommand={setup.removeCommand} />
+			) : (
 				<p className="mcp-step-text">
-					If the file already lists servers, add only the ragson entry.
+					If the file already lists servers, add only the ragson entry. Replace
+					a ragson entry that has another address.
 				</p>
 			)}
 			<CopyButton

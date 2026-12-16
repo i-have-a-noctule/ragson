@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import {
 	connectedHostOf,
-	defaultHostIdOf,
+	connectedHostsOf,
 	hostConnectionsOf,
 	hostIdOfClient,
 	mcpSummaryOf,
@@ -62,13 +62,19 @@ test("gives every host one state and keeps an unknown client under Other", () =>
 	).toEqual(["my-agent"]);
 });
 
-test("opens on the first active host, else on Claude Code", () => {
-	expect(
-		defaultHostIdOf(
-			hostConnectionsOf(statusWith(client("codex-mcp-client", "active"))),
+test("lists the connected hosts with the latest call first", () => {
+	const connections = hostConnectionsOf(
+		statusWith(
+			client("claude-code", "seen", "2026-12-08T12:00:00Z"),
+			client("gemini-cli-mcp-client", "active"),
 		),
-	).toBe("codex");
-	expect(defaultHostIdOf(hostConnectionsOf(statusWith()))).toBe("claude-code");
+	);
+
+	expect(connectedHostsOf(connections).map(({ host }) => host.id)).toEqual([
+		"gemini-cli",
+		"claude-code",
+	]);
+	expect(connectedHostsOf(hostConnectionsOf(statusWith()))).toEqual([]);
 });
 
 test("counts the hosts that called recently and the hosts that ever called", () => {

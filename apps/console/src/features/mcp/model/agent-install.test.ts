@@ -26,6 +26,13 @@ test("an agent with a config file gets the file and the entry to add", () => {
 	expect(prompt).toContain(`"url": "${MCP_URL}"`);
 });
 
+test("an agent never keeps a ragson entry that belongs to another Ragson", () => {
+	expect(promptOf("claude-code")).toContain("claude mcp remove ragson");
+	expect(promptOf("cursor")).toContain("replace it");
+	for (const host of MCP_HOSTS)
+		expect(installPromptOf(host, MCP_URL)).toContain(`with the URL ${MCP_URL}`);
+});
+
 test("every prompt asks for a new session and holds the read-only test", () => {
 	for (const host of MCP_HOSTS) {
 		const prompt = installPromptOf(host, MCP_URL);
