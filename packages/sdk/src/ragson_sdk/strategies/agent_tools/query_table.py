@@ -8,15 +8,13 @@ from ragson_sdk.chunks.schemas import AgentToolName, RetrievedChunk
 from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.latency import measure_latency
 from ragson_sdk.core.schemas import FrozenModel
-from ragson_sdk.knowledge.concept_lookup import ConceptLookup
 from ragson_sdk.language_models.schemas import ToolSpec
 from ragson_sdk.strategies.agent_tools.base import AgentTool, AgentToolContext, AgentToolOutput
 from ragson_sdk.strategies.agent_tools.results import cut_text, markdown_rows, synthetic_chunk
-from ragson_sdk.strategies.agent_tools.scope import any_concept_in_scope, outside_scope
 from ragson_sdk.tables.base import TableStore
 from ragson_sdk.tables.errors import TableError
 from ragson_sdk.tables.profile_text import TABLES_FOLDER
-from ragson_sdk.tables.schemas import TableQueryRequest, table_ids_of, table_resource
+from ragson_sdk.tables.schemas import TableQueryRequest, table_resource
 
 QUERY_TABLE_TOOL_NAME: AgentToolName = "query_table"
 QUERY_CHUNK_ID_SEPARATOR = "::query:"
@@ -51,11 +49,8 @@ class QueryTableTool(AgentTool):
         "If the query returns an SQL error, read the error and fix the query once."
     )
 
-    def __init__(
-        self, *, table_store: TableStore, concept_lookup: ConceptLookup, max_rows: int
-    ) -> None:
+    def __init__(self, *, table_store: TableStore, max_rows: int) -> None:
         self._table_store = table_store
-        self._concept_lookup = concept_lookup
         self._max_rows = max_rows
 
     @override
@@ -90,8 +85,6 @@ class QueryTableTool(AgentTool):
         )
         if knowledge_base_id is None:
             return AgentToolOutput(text=f"table not found: {table_id}")
-        if not await self._in_scope(knowledge_base_id, table_id, context):
-            return AgentToolOutput(text=outside_scope(f"the table {table_id}"))
         try:
             with measure_latency("tool_read"):
                 query_result = await run_blocking(
@@ -112,22 +105,6 @@ class QueryTableTool(AgentTool):
             touched_chunks=(
                 _query_chunk(knowledge_base_id, table_id, query_arguments.sql, rows_text),
             ),
-        )
-
-    async def _in_scope(
-        self, knowledge_base_id: str, table_id: str, context: AgentToolContext
-    ) -> bool:
-        """A table is in scope when a concept in scope was written from it."""
-        if context.concept_filter is None:
-            return True
-        concepts = await self._concept_lookup.concepts_of(knowledge_base_id)
-        return any_concept_in_scope(
-            (
-                concept
-                for concept in concepts
-                if table_id in table_ids_of(source.resource for source in concept.sources)
-            ),
-            context.concept_filter,
         )
 
     def _knowledge_base_holding(

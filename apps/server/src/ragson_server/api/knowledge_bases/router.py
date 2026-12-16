@@ -17,7 +17,6 @@ from fastapi.responses import FileResponse
 from ragson_sdk.authoring.schemas import BundleComposerName
 from ragson_sdk.chunking.catalog import chunker_catalog
 from ragson_sdk.chunking.schemas import ChunkContextMode, ChunkerCatalog
-from ragson_sdk.chunks.schemas import KnowledgeBaseVocabulary
 from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.embeddings.base import EmbeddingModel
 from ragson_sdk.embeddings.errors import (
@@ -139,7 +138,6 @@ from ragson_server.application.knowledge_bases.service import (
 from ragson_server.application.knowledge_bases.tables import KnowledgeBaseTables
 from ragson_server.application.providers.resolution import ProviderSelectionResolver
 from ragson_server.application.providers.role_schemas import ProviderSelection
-from ragson_server.application.strategies.factory import StrategyFactory
 from ragson_server.application.testsets.service import TestsetService
 from ragson_server.composition import (
     get_client_leases,
@@ -154,7 +152,6 @@ from ragson_server.composition import (
     get_provider_selection_resolver,
     get_reindex_lock,
     get_settings,
-    get_strategy_factory,
     get_vector_store_targets,
 )
 from ragson_server.config import Settings
@@ -249,17 +246,6 @@ async def get_knowledge_base_status(
 ) -> KnowledgeBaseStatus:
     ensure_known_knowledge_base_or_404(knowledge_base_id, settings)
     return await knowledge_base_status(knowledge_base_id, settings, reading)
-
-
-@router.get("/{knowledge_base_id}/vocabulary", response_model=KnowledgeBaseVocabulary)
-async def get_knowledge_base_vocabulary(
-    knowledge_base_id: str,
-    strategy_factory: StrategyFactory = Depends(get_strategy_factory),
-    settings: Settings = Depends(get_settings),
-) -> KnowledgeBaseVocabulary:
-    """The values a retrieval scope can choose, so a contender filters by real values only."""
-    ensure_known_knowledge_base_or_404(knowledge_base_id, settings)
-    return await strategy_factory.vocabularies.vocabulary([knowledge_base_id])
 
 
 @router.get("/{knowledge_base_id}/files", response_model=list[DraftTreeEntry])

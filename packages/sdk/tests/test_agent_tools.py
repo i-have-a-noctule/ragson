@@ -4,7 +4,7 @@ import os
 import pytest
 from pydantic import ValidationError
 
-from ragson_sdk.chunks.schemas import ConceptFilter, KnowledgeBaseVocabulary
+from ragson_sdk.chunks.schemas import KnowledgeBaseVocabulary
 from ragson_sdk.knowledge.concept_lookup import ConceptLookup
 from ragson_sdk.knowledge.okf_loader import OKFKnowledgeBaseLoader
 from ragson_sdk.language_models.schemas import ToolCall
@@ -64,7 +64,7 @@ def test_navigation_prompt_lists_extra_tool_guidance_in_the_instruction():
 
 
 @pytest.fixture
-def table_tool(tmp_path) -> QueryTableTool:
+def table_toolbox(tmp_path):
     table = typed_table(
         table_id="travel_expenses",
         source_file="travel-expenses.csv",
@@ -81,13 +81,7 @@ def table_tool(tmp_path) -> QueryTableTool:
     store = SqliteTableStore(
         database_path_of=lambda knowledge_base_id: tmp_path / f"{knowledge_base_id}.sqlite3"
     )
-    lookup = ConceptLookup(loader=OKFKnowledgeBaseLoader(), knowledge_bases_directory=tmp_path)
-    return QueryTableTool(table_store=store, concept_lookup=lookup, max_rows=2)
-
-
-@pytest.fixture
-def table_toolbox(table_tool):
-    return AgenticToolbox(tools=(table_tool,), context=CONTEXT)
+    return AgenticToolbox(tools=(QueryTableTool(table_store=store, max_rows=2),), context=CONTEXT)
 
 
 def _query_call(sql, table_id="travel_expenses"):
@@ -288,39 +282,3 @@ def test_the_filter_schema_names_at_most_the_maximum_values_and_so_does_the_erro
         SearchFilterArguments.model_validate({"tags": ["sales"]}, context=vocabulary)
     assert f"{many_tags[MAXIMUM_SCHEMA_VALUES - 1]} and 10 more" in str(refusal.value)
     assert many_tags[MAXIMUM_SCHEMA_VALUES] not in str(refusal.value)
-
-
-async def test_a_read_tool_refuses_a_concept_outside_the_scope_and_the_run_goes_on(tmp_path):
-    _write_concept(tmp_path / "sales", "policies/refund.md", "title: Refunds", "Ten days.")
-    _write_concept(tmp_path / "sales", "handbook/travel.md", "title: Travel", "Book early.")
-    lookup = ConceptLookup(loader=OKFKnowledgeBaseLoader(), knowledge_bases_directory=tmp_path)
-    toolbox = AgenticToolbox(
-        tools=(ReadConceptTool(concept_lookup=lookup),),
-        context=CONTEXT.model_copy(
-            update={"concept_filter": ConceptFilter(root_folders=("policies",))}
-        ),
-    )
-
-    outside = await toolbox.execute(
-        ToolCall(call_id="1", name="read_concept", arguments={"concept_path": "handbook/travel.md"})
-    )
-    inside = await toolbox.execute(
-        ToolCall(call_id="2", name="read_concept", arguments={"concept_path": "policies/refund.md"})
-    )
-
-    assert "outside the scope of this run" in outside.text
-    assert "Ten days." in inside.text
-    assert [chunk.concept_path for chunk in toolbox.touched_chunks] == ["policies/refund.md"]
-
-
-async def test_query_table_refuses_a_table_no_concept_in_scope_was_written_from(table_tool):
-    scoped = AgenticToolbox(
-        tools=(table_tool,),
-        context=CONTEXT.model_copy(
-            update={"concept_filter": ConceptFilter(root_folders=("policies",))}
-        ),
-    )
-
-    output = await scoped.execute(_query_call("SELECT category FROM travel_expenses"))
-
-    assert "outside the scope of this run" in output.text

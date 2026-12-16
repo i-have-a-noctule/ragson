@@ -12,12 +12,6 @@ import {
 	type StrategyParameterCatalog,
 	visibleParameters,
 } from "@/features/strategies";
-import {
-	type ScopeDraft,
-	scopeChangeCount,
-	scopeNamePart,
-	WHOLE_INDEX,
-} from "./contender-scope";
 import { ENTITY_GRAPH_STRATEGY } from "./entity-graph-choice";
 import {
 	changedEnrichmentSettingCount,
@@ -52,8 +46,6 @@ export interface ContenderDraft {
 	vectorStore: ContenderVectorStore | null;
 	/** How the answer model works toward its answer; null runs Direct, the answer prompt as it was. */
 	answerApproach: ContenderAnswerApproach | null;
-	/** The part of the knowledge base it searches; an empty scope searches the whole index. */
-	scope: ScopeDraft;
 }
 
 export interface ContenderAnswerApproach {
@@ -118,7 +110,6 @@ export function newContender(
 		rerankDecisionModel: null,
 		vectorStore: null,
 		answerApproach: null,
-		scope: WHOLE_INDEX,
 	};
 }
 
@@ -279,7 +270,6 @@ export const withDefaults = (contender: ContenderDraft): ContenderDraft => ({
 	rerankDecisionModel: null,
 	vectorStore: null,
 	answerApproach: null,
-	scope: WHOLE_INDEX,
 	...(needsItsOwnIndex(contender) && indexSettingOf(contender)),
 });
 
@@ -346,7 +336,6 @@ export function changedSettingCount(contender: ContenderDraft): number {
 	return (
 		Object.keys(contender.parameters).length +
 		changedEnrichmentSettingCount(contender.enrichment) +
-		scopeChangeCount(contender.scope) +
 		changedOthers
 	);
 }
@@ -381,8 +370,6 @@ export function contenderName(
 	}
 	if (contender.vectorStore) changes.push(contender.vectorStore.name);
 	if (contender.answerApproach) changes.push(contender.answerApproach.name);
-	const scopePart = scopeNamePart(contender.scope);
-	if (scopePart) changes.push(scopePart);
 	const architecture = [
 		catalog?.label ?? contender.strategy,
 		...enabledTechniques(contender.enrichment).map(

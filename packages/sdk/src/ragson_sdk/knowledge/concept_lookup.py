@@ -40,10 +40,6 @@ class ConceptLookup:
                 return LocatedConcept(knowledge_base_id=knowledge_base_id, concept=concept)
         return None
 
-    async def concepts_of(self, knowledge_base_id: str) -> tuple[ConceptDoc, ...]:
-        """Every concept of one knowledge base, as the cache holds it."""
-        return tuple((await self._concepts(knowledge_base_id)).values())
-
     async def assets_named(
         self, knowledge_base_ids: Sequence[str], name: str
     ) -> tuple[LocatedAsset, ...]:

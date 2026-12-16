@@ -59,19 +59,6 @@ class ContenderModels(ToolOutput):
     judge_llm: ProviderSelection | None = None
 
 
-class ContenderScope(ToolOutput):
-    """Any of the values within a field, every field together, as in get_knowledge_base."""
-
-    concept_types: list[str] = Field(default_factory=list[str])
-    tags: list[str] = Field(default_factory=list[str])
-    statuses: list[str] = Field(default_factory=list[str])
-    trust_tiers: list[str] = Field(default_factory=list[str])
-    root_folders: list[str] = Field(default_factory=list[str])
-    exclude_stale: bool = Field(
-        default=False, description="Leave out the documents whose stale_after date has passed."
-    )
-
-
 class ContenderInput(ToolOutput):
     contender_id: str = Field(pattern=CONTENDER_ID_PATTERN, max_length=CONTENDER_ID_MAXIMUM_LENGTH)
     name: str | None = Field(default=None, max_length=NAME_MAXIMUM_LENGTH)
@@ -94,13 +81,6 @@ class ContenderInput(ToolOutput):
         description=(
             "The vector store of the index, from get_knowledge_base. Leave it out for the default "
             "vector store."
-        ),
-    )
-    concept_filter: ContenderScope | None = Field(
-        default=None,
-        description=(
-            "Limit the retrieval of this contender to part of the knowledge base. Leave it out to "
-            "search the whole index."
         ),
     )
 

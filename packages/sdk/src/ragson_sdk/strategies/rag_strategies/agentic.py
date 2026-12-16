@@ -87,8 +87,7 @@ class AgenticRAGStrategy(RAGStrategy):
         "An agent decides what to search, which concepts and documents to read, "
         "which links to follow and which tables to query. Search reads the index of the "
         "contender; the reading tools (read concept, read document, query table, follow links) "
-        "read the knowledge base as it is now, not the index. Every tool keeps the retrieval "
-        "scope of the contender."
+        "read the knowledge base as it is now, not the index."
     )
     pipeline = ((AGENT_TURN,), (AGENT_TOOLS,), (FORCED_ANSWER,))
     supported_enrichments: ClassVar[frozenset[EnrichmentTechnique]] = frozenset(

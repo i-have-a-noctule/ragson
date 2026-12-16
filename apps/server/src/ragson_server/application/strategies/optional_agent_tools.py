@@ -73,11 +73,7 @@ class OptionalAgentTools:
             )
         if queryable_table_ids:
             tools.append(
-                QueryTableTool(
-                    table_store=self._table_store,
-                    concept_lookup=concept_lookup,
-                    max_rows=parameters.max_query_rows,
-                )
+                QueryTableTool(table_store=self._table_store, max_rows=parameters.max_query_rows)
             )
         return tuple(tools)
 

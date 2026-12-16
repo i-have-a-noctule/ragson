@@ -46,15 +46,12 @@ import { indexesWithEntityGraph } from "../model/entity-graph-choice";
 import { RESCORE_PARAMETER } from "../model/rescore-setting";
 import { ArchitectureSelect, IndexControl } from "./ContenderFields";
 import { ContenderModelPicker } from "./ContenderModelPicker";
-import { ContenderScopeFields } from "./ContenderScopeFields";
 import { ParameterSettingControl } from "./ParameterSettingControl";
 import { PipelineStages } from "./PipelineStages";
 import { QueryEnrichmentControl } from "./QueryEnrichmentControl";
 import { useContenderIndexes } from "./useContenderIndexes";
 
 const CONTENDER_NAME_MAXIMUM_LENGTH = 120;
-// The scope limits what retrieval searches, so it folds under the stage that holds the index.
-const SCOPE_STAGE_SETTING: ContenderSetting = "index";
 const NO_NAMES: ReadonlySet<string> = new Set();
 
 export interface ContenderSettingsProps {
@@ -420,13 +417,6 @@ function StageSettings({
 						{stage.advancedParameters.map(parameterControl)}
 					</CollapsibleContent>
 				</Collapsible>
-			)}
-			{stage.settings.includes(SCOPE_STAGE_SETTING) && (
-				<ContenderScopeFields
-					contender={props.contender}
-					knowledgeBaseId={props.knowledgeBaseId}
-					onChange={props.onChange}
-				/>
 			)}
 		</>
 	);

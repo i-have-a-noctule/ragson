@@ -19,7 +19,6 @@ from ragson_sdk.source_documents.errors import SourceDocumentNotFoundError
 from ragson_sdk.source_documents.schemas import SourceDocumentRequest, SourceDocumentResult
 from ragson_sdk.strategies.agent_tools.base import AgentTool, AgentToolContext, AgentToolOutput
 from ragson_sdk.strategies.agent_tools.results import cut_text, synthetic_chunk
-from ragson_sdk.strategies.agent_tools.scope import any_concept_in_scope, outside_scope
 from ragson_sdk.tables.extraction import SHEET_SEPARATOR, asset_table_identifier
 from ragson_sdk.tables.identifiers import IDENTIFIER_SEPARATOR
 
@@ -109,19 +108,7 @@ class ReadDocumentTool(AgentTool):
             return AgentToolOutput(text=several_documents_named(file_name, asset_paths))
         if not matches:
             return AgentToolOutput(text=f"document not found: {file_name}")
-        if not await self._in_scope(matches[0], context):
-            return AgentToolOutput(text=outside_scope(matches[0].asset_path))
         return await self._read(matches[0], context)
-
-    async def _in_scope(self, asset: LocatedAsset, context: AgentToolContext) -> bool:
-        """An original is in scope when a concept in scope was written from it."""
-        if context.concept_filter is None:
-            return True
-        concepts = await self._concept_lookup.concepts_of(asset.knowledge_base_id)
-        return any_concept_in_scope(
-            (concept for concept in concepts if concept.asset_path == asset.asset_path),
-            context.concept_filter,
-        )
 
     async def _read(self, asset: LocatedAsset, context: AgentToolContext) -> AgentToolOutput:
         try:

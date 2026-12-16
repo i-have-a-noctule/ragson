@@ -30,7 +30,6 @@ import {
 	withShownParameter,
 	withStrategy,
 } from "./contender-draft";
-import { WHOLE_INDEX } from "./contender-scope";
 import { readExperimentRequest } from "./experiment-requests";
 import type { ExperimentDraft } from "./experiment-types";
 import { NO_ENRICHMENT, withTechnique } from "./query-enrichment-draft";
@@ -99,7 +98,6 @@ test("new contenders take the next free id and the saved values that differ", ()
 		rerankDecisionModel: null,
 		vectorStore: null,
 		answerApproach: null,
-		scope: WHOLE_INDEX,
 	});
 	const copy = duplicatedContender([first], first);
 	expect(copy.contenderId).toBe("contender-2");
@@ -712,32 +710,6 @@ test("an approach names its contender, follows a rename and leaves when it is de
 		withAnswerApproach(chosen, { ...legalTone, prompt_id: "direct" })
 			.answerApproach,
 	).toBeNull();
-});
-
-test("a scope with no other change names the contender and counts as changed", () => {
-	const scoped = {
-		...newContender([], "simple", undefined),
-		scope: { ...WHOLE_INDEX, excludeStale: true },
-	};
-	expect(contenderName(scoped, undefined)).toBe("simple · Fresh only");
-	expect(changedSettingCount(scoped)).toBe(1);
-});
-
-test("only a contender with a scope sends a concept filter", () => {
-	const whole = newContender([], "simple", simple);
-	const scoped = {
-		...newContender([whole], "simple", simple),
-		scope: { ...WHOLE_INDEX, rootFolders: ["policies"] },
-	};
-	const read = readExperimentRequest(draft({ contenders: [whole, scoped] }), [
-		simple,
-	]);
-	expect(
-		read.ok &&
-			read.request.contenders.map(
-				(contender) => contender.concept_filter?.root_folders,
-			),
-	).toEqual([undefined, ["policies"]]);
 });
 
 test("a stage model is dropped once its stage stops running", () => {

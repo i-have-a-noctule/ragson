@@ -42,11 +42,6 @@ class StrategyFactory:
             tracing=tracing,
         )
 
-    @property
-    def vocabularies(self) -> KnowledgeBaseVocabularies:
-        """Shared with the runs, so the vocabulary of a knowledge base is read once per change."""
-        return self._resources.vocabularies
-
     async def build(self, query: RAGQuery, components: StrategyComponents) -> RAGStrategy:
         builder = STRATEGY_BUILDERS.get(query.strategy)
         if builder is None:

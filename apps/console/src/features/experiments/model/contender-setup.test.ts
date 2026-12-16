@@ -265,25 +265,6 @@ describe("contenderSetupGroups", () => {
 		).toEqual(["120", "90"]);
 	});
 
-	it("shows a scoped contender against a baseline that searches the whole index", () => {
-		const scoped = {
-			...proContender,
-			concept_filter: {
-				root_folders: ["policies"],
-				concept_types: [],
-				tags: [],
-				statuses: [],
-				trust_tiers: [],
-				exclude_stale: true,
-			},
-		};
-		const groups = groupsFor([baseline, scoped]);
-		expect(rowOf(groups, "index", "scope")?.cells).toEqual([
-			{ text: "Whole index", tone: "same" },
-			{ text: "Root folders: policies · Fresh only", tone: "changed" },
-		]);
-	});
-
 	it("shows the routing model only for a contender that routes", () => {
 		const routed = contender({
 			contender_id: "routed",

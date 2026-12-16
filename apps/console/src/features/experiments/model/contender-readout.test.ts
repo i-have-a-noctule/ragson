@@ -128,7 +128,6 @@ describe("contenderReadout", () => {
 			"Index",
 			"Embedding model",
 			"Vector store",
-			"Scope",
 			"Chunking",
 			"Document parser",
 			"Vector size",

@@ -20,7 +20,6 @@ import {
 	strategyLabelOf,
 } from "@/features/strategies";
 import { formatInt } from "@/shared/lib/format";
-import { scopeDraftOf, scopeLabel } from "./contender-scope";
 import type { Contender } from "./experiment-types";
 import {
 	ALWAYS_RESCORED,
@@ -252,14 +251,6 @@ function indexGroup(
 				"Vector store",
 				contenders.map(
 					(contender) => contender.vector_store?.display_name ?? NOT_RECORDED,
-				),
-				baselinePosition,
-			),
-			rowOf(
-				"scope",
-				"Scope",
-				contenders.map((contender) =>
-					scopeLabel(scopeDraftOf(contender.concept_filter)),
 				),
 				baselinePosition,
 			),

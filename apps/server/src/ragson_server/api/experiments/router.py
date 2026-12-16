@@ -10,7 +10,6 @@ from ragson_server.api.dependencies import (
     ensure_knowledge_bases_ready_or_http,
     ensure_query_enrichment_possible_or_http,
     ensure_rescore_selectable_or_http,
-    ensure_scope_filterable_or_http,
     ensure_strategy_available_or_http,
 )
 from ragson_server.api.evaluators.dependencies import get_evaluator_library, get_judge_prompts
@@ -160,13 +159,6 @@ async def submit_experiment(
             [request.knowledge_base_id],
             contender.index_id,
             entity_graphs,
-            contender_name=contender_name(contender),
-        )
-        await ensure_scope_filterable_or_http(
-            contender.concept_filter,
-            contender_execution.components,
-            [request.knowledge_base_id],
-            contender.index_id,
             contender_name=contender_name(contender),
         )
     with experiment_errors_to_http():

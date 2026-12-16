@@ -29,14 +29,3 @@ class RescoreNotSelectableError(StrategyError):
             f"{subject} the rescore off, but {store} always rescores the quantized index "
             f"{index_id}; leave the rescore on"
         )
-
-
-class ScopeNotFilterableError(StrategyError):
-    def __init__(self, *, index_id: str, scoped_field: str, contender_name: str | None) -> None:
-        self.index_id = index_id
-        self.scoped_field = scoped_field
-        subject = f"{contender_name} limits" if contender_name else "the request limits"
-        super().__init__(
-            f"{subject} its scope by {scoped_field}, but the index {index_id} was built before "
-            "it could filter by them; build the index again or clear that part of the scope"
-        )

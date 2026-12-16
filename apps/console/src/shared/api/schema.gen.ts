@@ -1010,26 +1010,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/knowledge-bases/{knowledge_base_id}/vocabulary": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Knowledge Base Vocabulary
-         * @description The values a retrieval scope can choose, so a contender filters by real values only.
-         */
-        get: operations["get_knowledge_base_vocabulary_knowledge_bases__knowledge_base_id__vocabulary_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/mcp/agent-step/skip": {
         parameters: {
             query?: never;
@@ -2415,7 +2395,6 @@ export interface components {
         /** Contender */
         Contender: {
             answer_approach?: components["schemas"]["AnswerApproach"] | null;
-            concept_filter?: components["schemas"]["ConceptFilter"] | null;
             /** Contender Id */
             contender_id: string;
             /** Index Id */
@@ -2482,7 +2461,6 @@ export interface components {
         /** ContenderRequest */
         ContenderRequest: {
             answer_approach?: components["schemas"]["AnswerApproachChoice"] | null;
-            concept_filter?: components["schemas"]["ConceptFilter"] | null;
             /** Contender Id */
             contender_id: string;
             /**
@@ -4791,37 +4769,6 @@ export interface components {
             source_files: components["schemas"]["KnowledgeBaseSourceFile"][];
             /** @default english */
             text_language: components["schemas"]["TextLanguage"];
-        };
-        /**
-         * KnowledgeBaseVocabulary
-         * @description The metadata values a knowledge base holds, so a model can filter by real values only.
-         */
-        KnowledgeBaseVocabulary: {
-            /**
-             * Concept Types
-             * @default []
-             */
-            concept_types: string[];
-            /**
-             * Root Folders
-             * @default []
-             */
-            root_folders: string[];
-            /**
-             * Statuses
-             * @default []
-             */
-            statuses: string[];
-            /**
-             * Tags
-             * @default []
-             */
-            tags: string[];
-            /**
-             * Trust Tiers
-             * @default []
-             */
-            trust_tiers: ("unverified" | "machine-confirmed" | "human-reviewed")[];
         };
         /** KnowledgeGraphParameters */
         KnowledgeGraphParameters: {
@@ -9200,37 +9147,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["KnowledgeBaseStatus"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_knowledge_base_vocabulary_knowledge_bases__knowledge_base_id__vocabulary_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                knowledge_base_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KnowledgeBaseVocabulary"];
                 };
             };
             /** @description Validation Error */

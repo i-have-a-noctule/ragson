@@ -11,7 +11,6 @@ import {
 	requestedEnrichment,
 	toolCallingProblem,
 } from "./contender-draft";
-import { scopeFilterOf } from "./contender-scope";
 import type {
 	ContenderRequest,
 	ExperimentDraft,
@@ -57,9 +56,6 @@ const contenderRequest = (
 			source: contender.answerApproach.source,
 			approach_id: contender.answerApproach.approachId,
 		},
-	}),
-	...(scopeFilterOf(contender.scope) && {
-		concept_filter: scopeFilterOf(contender.scope),
 	}),
 });
 
