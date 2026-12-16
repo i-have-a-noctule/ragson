@@ -212,8 +212,16 @@
 	color: var(--text-subtle);
 }
 
+/* The prompt a create flow copies into the coding agent: text on the chosen card, not a box. */
+.coding-agent-option {
+	display: grid;
+	gap: var(--spacing-12);
+}
+
+.coding-agent-prompt,
 .entity-graph-prompt {
 	margin: 0;
+	white-space: pre-wrap;
 	font-family: var(--font-code);
 	font-size: var(--text-label-sm);
 	line-height: var(--leading-label);
@@ -226,6 +234,7 @@
 	background: var(--surface-raised-hover);
 }
 
+.coding-agent-prompt-actions,
 .entity-graph-prompt-actions {
 	display: flex;
 	flex-wrap: wrap;
