@@ -56,6 +56,12 @@ class ProviderSelectionResolver:
             embedding=embedding,
             rerank=rerank,
             decision=decision,
+            routing_decision=await self._resolved_with_decision_fallback(
+                ProviderRole.ROUTING_DECISION, selections.routing_decision, decision
+            ),
+            rerank_decision=await self._resolved_with_decision_fallback(
+                ProviderRole.RERANK_DECISION, selections.rerank_decision, decision
+            ),
         )
         return ResolvedProviders(key=key, provenance=await self._provenance(key))
 
@@ -204,6 +210,18 @@ class ProviderSelectionResolver:
             return replace(resolved_on_llm_connection, via_fallback=True)
         return replace(llm, via_fallback=True)
 
+    async def _resolved_with_decision_fallback(
+        self,
+        role: ProviderRole,
+        explicit_selection: ProviderSelection | None,
+        decision: ResolvedRoleKey | None,
+    ) -> ResolvedRoleKey | None:
+        """The role's own model, else the decision model, so a stage runs on the judge's model."""
+        resolved = await self._optional(role, explicit_selection)
+        if resolved is not None:
+            return resolved
+        return replace(decision, via_fallback=True) if decision is not None else None
+
     async def _provenance(self, key: ResolvedProvidersKey) -> tuple[ProviderProvenance, ...]:
         role_keys: list[tuple[ProviderRole, ResolvedRoleKey]] = [
             (ProviderRole.LLM, key.llm),
@@ -215,6 +233,10 @@ class ProviderSelectionResolver:
             role_keys.append((ProviderRole.RERANK, key.rerank))
         if key.decision is not None:
             role_keys.append((ProviderRole.DECISION, key.decision))
+        if key.routing_decision is not None:
+            role_keys.append((ProviderRole.ROUTING_DECISION, key.routing_decision))
+        if key.rerank_decision is not None:
+            role_keys.append((ProviderRole.RERANK_DECISION, key.rerank_decision))
         return tuple([await self._role_provenance(role, role_key) for role, role_key in role_keys])
 
     async def _role_provenance(

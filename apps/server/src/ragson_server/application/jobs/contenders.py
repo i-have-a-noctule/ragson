@@ -49,6 +49,8 @@ def merged_selections(
         enrichment_llm=overrides.enrichment_llm or shared.enrichment_llm,
         embedding=overrides.embedding or shared.embedding,
         decision=overrides.decision or shared.decision,
+        routing_decision=overrides.routing_decision or shared.routing_decision,
+        rerank_decision=overrides.rerank_decision or shared.rerank_decision,
         rerank=overrides.rerank or shared.rerank,
     )
 

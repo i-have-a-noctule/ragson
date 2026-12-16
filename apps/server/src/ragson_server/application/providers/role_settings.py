@@ -41,6 +41,16 @@ def role_settings(settings: Settings, role: ProviderRole) -> RoleSettings:
             return RoleSettings(
                 connection_id=settings.decision_connection_id, model=settings.decision_model
             )
+        case ProviderRole.ROUTING_DECISION:
+            return RoleSettings(
+                connection_id=settings.routing_decision_connection_id,
+                model=settings.routing_decision_model,
+            )
+        case ProviderRole.RERANK_DECISION:
+            return RoleSettings(
+                connection_id=settings.rerank_decision_connection_id,
+                model=settings.rerank_decision_model,
+            )
         case ProviderRole.RERANK:
             return RoleSettings(
                 connection_id=settings.rerank_connection_id, model=settings.rerank_model

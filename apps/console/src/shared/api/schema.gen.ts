@@ -5502,7 +5502,7 @@ export interface components {
          * ProviderRole
          * @enum {string}
          */
-        ProviderRole: "llm" | "judge_llm" | "enrichment_llm" | "chunk_context_llm" | "entity_extraction_llm" | "vision_llm" | "embedding" | "decision" | "rerank";
+        ProviderRole: "llm" | "judge_llm" | "enrichment_llm" | "chunk_context_llm" | "entity_extraction_llm" | "vision_llm" | "embedding" | "decision" | "routing_decision" | "rerank_decision" | "rerank";
         /** ProviderSelection */
         ProviderSelection: {
             /** Connection Id */
@@ -5518,6 +5518,8 @@ export interface components {
             judge_llm?: components["schemas"]["ProviderSelection"] | null;
             llm?: components["schemas"]["ProviderSelection"] | null;
             rerank?: components["schemas"]["ProviderSelection"] | null;
+            rerank_decision?: components["schemas"]["ProviderSelection"] | null;
+            routing_decision?: components["schemas"]["ProviderSelection"] | null;
         };
         /**
          * ProviderType

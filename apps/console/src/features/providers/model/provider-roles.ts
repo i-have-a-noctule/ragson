@@ -15,6 +15,8 @@ export const ROLE_CAPABILITY: Record<ProviderRole, ProviderCapability> = {
 	vision_llm: "llm",
 	embedding: "embedding",
 	decision: "decision",
+	routing_decision: "decision",
+	rerank_decision: "decision",
 	rerank: "rerank",
 };
 
@@ -35,6 +37,8 @@ export const ROLE_LABELS: Record<ProviderRole, string> = {
 	vision_llm: "Vision LLM",
 	embedding: "Embedding",
 	decision: "Judge",
+	routing_decision: "Routing model",
+	rerank_decision: "Rerank decision model",
 	rerank: "Rerank",
 };
 
@@ -47,6 +51,8 @@ export const PROVIDER_ROLES: ProviderRole[] = [
 	"vision_llm",
 	"embedding",
 	"decision",
+	"routing_decision",
+	"rerank_decision",
 	"rerank",
 ];
 
@@ -60,7 +66,7 @@ export const CAPABILITY_ROLES: Record<ProviderCapability, ProviderRole[]> = {
 		"vision_llm",
 	],
 	embedding: ["embedding"],
-	decision: ["decision"],
+	decision: ["decision", "routing_decision", "rerank_decision"],
 	rerank: ["rerank"],
 	// An index names its parser, so no role has a default one.
 	document_parser: [],
@@ -98,6 +104,8 @@ const ROLE_FALLBACK_LABELS: Partial<Record<ProviderRole, string>> = {
 	judge_llm: "uses LLM",
 	enrichment_llm: "uses LLM",
 	decision: "off",
+	routing_decision: "uses Judge",
+	rerank_decision: "uses Judge",
 };
 
 export function describeRoleDefault(

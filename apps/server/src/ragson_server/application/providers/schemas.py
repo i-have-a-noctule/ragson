@@ -54,6 +54,9 @@ class ResolvedProvidersKey:
     embedding: ResolvedRoleKey
     rerank: ResolvedRoleKey | None
     decision: ResolvedRoleKey | None
+    # The decision model itself when the contender and the defaults name none.
+    routing_decision: ResolvedRoleKey | None = None
+    rerank_decision: ResolvedRoleKey | None = None
 
 
 @dataclass(frozen=True)

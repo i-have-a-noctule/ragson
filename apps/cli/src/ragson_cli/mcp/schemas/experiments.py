@@ -50,6 +50,12 @@ class ContenderModels(ToolOutput):
         default=None, description="Must be the embedding model the index was built with."
     )
     rerank: ProviderSelection | None = None
+    routing_decision: ProviderSelection | None = Field(
+        default=None, description="The decision model of query routing; the judge's by default."
+    )
+    rerank_decision: ProviderSelection | None = Field(
+        default=None, description="The decision model that reranks; the judge's by default."
+    )
     judge_llm: ProviderSelection | None = None
 
 
