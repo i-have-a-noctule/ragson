@@ -506,7 +506,7 @@ class HybridSearchParameters(StrategyParameters):
 
 MAXIMUM_LIST_DEPTH = 100
 LIST_DEPTH_RANGE = "0, or 20-50"
-# 0 keeps the depth each architecture used before the two lists could differ, as stored experiments did.
+# 0 keeps the depth each architecture used before the two lists could differ.
 SAME_LIST_DEPTH = 0
 
 

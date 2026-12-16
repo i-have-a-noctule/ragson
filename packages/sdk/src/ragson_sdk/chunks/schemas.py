@@ -51,12 +51,15 @@ class ConceptFilter(FrozenModel):
         return self
 
     def matches(self, chunk: "Chunk", *, now: datetime) -> bool:
-        concept = chunk.concept
+        return self.allows(chunk.concept, chunk.concept_path, now=now)
+
+    def allows(self, concept: ConceptAttributes, concept_path: str, *, now: datetime) -> bool:
+        """The one rule of a scope, for a chunk and for a concept an agent tool reads."""
         return (
             _allows(self.concept_types, concept.concept_type)
             and _allows(self.statuses, concept.status)
             and _allows(self.trust_tiers, concept.trust_tier)
-            and _allows(self.root_folders, root_folder_of(chunk.concept_path))
+            and _allows(self.root_folders, root_folder_of(concept_path))
             and (not self.tags or not set(self.tags).isdisjoint(concept.tags))
             and not (self.exclude_stale and is_stale_at(concept, now=now))
         )

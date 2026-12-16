@@ -16,11 +16,16 @@ from ragson_sdk.strategies.agent_tools.concept_arguments import (
     concept_not_found,
 )
 from ragson_sdk.strategies.agent_tools.results import cut_text
+from ragson_sdk.strategies.agent_tools.scope import concept_in_scope, outside_scope
 
 FOLLOW_LINKS_TOOL_NAME: AgentToolName = "follow_links"
 FOLLOW_LINKS_MAX_HOPS = 1
 RESULT_LINE_SEPARATOR = "\n"
 NO_LINKED_CONCEPTS = "no linked concepts"
+
+
+def outside_scope_count(dropped_count: int) -> str:
+    return f"({dropped_count} more linked concept(s) are outside the scope of this run)"
 
 
 class FollowLinksTool(AgentTool):
@@ -50,6 +55,8 @@ class FollowLinksTool(AgentTool):
         located_concept = await self._concept_lookup.find(context.knowledge_base_ids, concept_path)
         if located_concept is None:
             return AgentToolOutput(text=concept_not_found(concept_path))
+        if not concept_in_scope(located_concept.concept, context.concept_filter):
+            return AgentToolOutput(text=outside_scope(concept_path))
         with measure_latency("graph_traversal"):
             neighborhood = await self._graph_store.neighborhood(
                 NeighborhoodRequest(
@@ -58,13 +65,24 @@ class FollowLinksTool(AgentTool):
                     max_hops=FOLLOW_LINKS_MAX_HOPS,
                 )
             )
+        linked_nodes = [node for node in neighborhood.nodes if node.path != concept_path]
+        nodes_in_scope = [node for node in linked_nodes if await self._in_scope(node.path, context)]
         result_lines = [
-            f"{node.path} — {node.title} ({node.hops} hop(s))"
-            for node in neighborhood.nodes
-            if node.path != concept_path
+            f"{node.path} — {node.title} ({node.hops} hop(s))" for node in nodes_in_scope
         ]
+        dropped_count = len(linked_nodes) - len(nodes_in_scope)
+        if dropped_count:
+            result_lines.append(outside_scope_count(dropped_count))
         if not result_lines:
             return AgentToolOutput(text=NO_LINKED_CONCEPTS)
         return AgentToolOutput(
             text=cut_text(RESULT_LINE_SEPARATOR.join(result_lines), context.max_result_characters)
+        )
+
+    async def _in_scope(self, linked_path: str, context: AgentToolContext) -> bool:
+        if context.concept_filter is None:
+            return True
+        located_concept = await self._concept_lookup.find(context.knowledge_base_ids, linked_path)
+        return located_concept is not None and concept_in_scope(
+            located_concept.concept, context.concept_filter
         )

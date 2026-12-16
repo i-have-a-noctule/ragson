@@ -17,6 +17,7 @@ from ragson_sdk.strategies.agent_tools.concept_arguments import (
     concept_not_found,
 )
 from ragson_sdk.strategies.agent_tools.results import cut_text
+from ragson_sdk.strategies.agent_tools.scope import concept_in_scope, outside_scope
 
 READ_CONCEPT_TOOL_NAME: AgentToolName = "read_concept"
 WHOLE_DOCUMENT_CHUNK_ID_SUFFIX = "::doc"
@@ -81,6 +82,8 @@ class ReadConceptTool(AgentTool):
         )
         if located_concept is None:
             return AgentToolOutput(text=concept_not_found(concept_arguments.concept_path))
+        if not concept_in_scope(located_concept.concept, context.concept_filter):
+            return AgentToolOutput(text=outside_scope(concept_arguments.concept_path))
         header = _concept_header(located_concept)
         body_characters = max(context.max_result_characters - len(header) - 1, 0)
         body_read = located_concept.concept.body[:body_characters]
