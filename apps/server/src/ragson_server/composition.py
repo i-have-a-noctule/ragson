@@ -670,8 +670,8 @@ async def _strategy_components_for_key(
             else None
         ),
         decision_reranker=(
-            await provider_factory.decision_reranker(providers_key.decision)
-            if providers_key.decision is not None
+            await provider_factory.decision_reranker(providers_key.rerank_decision)
+            if providers_key.rerank_decision is not None
             else None
         ),
         evidence_judge_reranker=await provider_factory.evidence_judge_reranker(
@@ -687,9 +687,9 @@ async def _strategy_components_for_key(
             infrastructure_key.lexical_store, leases
         ),
         vector_store_connection_id=infrastructure_key.vector_store.connection_id,
-        decision_model=(
-            await provider_factory.decision_model(providers_key.decision)
-            if providers_key.decision is not None
+        routing_model=(
+            await provider_factory.decision_model(providers_key.routing_decision)
+            if providers_key.routing_decision is not None
             else None
         ),
     )

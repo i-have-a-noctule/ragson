@@ -1,3 +1,8 @@
+import pytest
+from pydantic import ValidationError
+
+from ragson_server.application.jobs.contenders import merged_selections
+from ragson_server.application.jobs.schemas import ContenderRequest
 from ragson_server.application.providers.role_schemas import (
     ProviderSelection,
     ProviderSelections,
@@ -38,3 +43,23 @@ async def test_without_a_decision_model_the_stage_roles_have_none(tmp_path):
 
     assert resolved.key.routing_decision is None
     assert resolved.key.rerank_decision is None
+
+
+def test_a_contender_picks_its_stage_models_and_keeps_the_shared_judge():
+    shared = ProviderSelections(decision=DECISION_SELECTION)
+    overrides = ProviderSelections(rerank_decision=ROUTING_SELECTION)
+
+    merged = merged_selections(shared, overrides)
+    accepted = ContenderRequest(
+        contender_id="cheap-rerank", strategy="hybrid_bm25_rerank", providers=overrides
+    )
+
+    assert merged.decision == DECISION_SELECTION
+    assert merged.rerank_decision == ROUTING_SELECTION
+    assert accepted.providers.rerank_decision == ROUTING_SELECTION
+    with pytest.raises(ValidationError, match="correctness judge"):
+        ContenderRequest(
+            contender_id="own-judge",
+            strategy="simple",
+            providers=ProviderSelections(decision=DECISION_SELECTION),
+        )

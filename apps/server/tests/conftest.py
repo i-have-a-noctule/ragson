@@ -339,7 +339,7 @@ class TestHarness:
             graph_store=self.graph_store,
             lexical_store=self.lexical_store,
             vector_store_connection_id=self.vector_store_connection_id,
-            decision_model=FakeDecisionModel(probabilities=FAKE_PASSAGE_PROBABILITIES),
+            routing_model=FakeDecisionModel(probabilities=FAKE_PASSAGE_PROBABILITIES),
         )
 
     @property
