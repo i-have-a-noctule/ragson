@@ -20,7 +20,7 @@ export type OnboardingStepState = "done" | "current" | "upcoming";
 
 export type OnboardingLink =
 	| { to: "/providers" }
-	| { to: "/mcp" }
+	| { to: "/welcome" }
 	| { to: "/knowledge-bases" }
 	| { to: "/knowledge-bases/new" }
 	| {
@@ -60,8 +60,8 @@ const STEP_LABELS: Record<OnboardingStepId, string> = {
 };
 
 const STEP_ORDER: readonly OnboardingStepId[] = [
-	"providers",
 	"agent",
+	"providers",
 	"knowledge-base",
 	"index",
 	"testset",
@@ -75,7 +75,14 @@ const USABLE_ROLE_SOURCES: ReadonlySet<string> = new Set([
 ]);
 
 export const isUserKnowledgeBase = (knowledgeBase: KnowledgeBase) =>
-	knowledgeBase.origin !== "built_in";
+	!knowledgeBase.preloaded &&
+	knowledgeBase.origin !== "built_in" &&
+	knowledgeBase.origin !== "benchmark";
+
+const SHIPPED_TESTSET_SOURCES: ReadonlySet<Testset["source"]> = new Set([
+	"seed",
+	"benchmark",
+]);
 
 function isRoleUsable(
 	data: OnboardingData,
@@ -96,7 +103,8 @@ function isUserTestset(
 	testset: Testset,
 	userKnowledgeBaseIds: ReadonlySet<string>,
 ): boolean {
-	const isWrittenByUser = testset.source !== "seed" && testset.case_count > 0;
+	const isWrittenByUser =
+		!SHIPPED_TESTSET_SOURCES.has(testset.source) && testset.case_count > 0;
 	return (
 		isWrittenByUser &&
 		testset.knowledge_base_ids.some((id) => userKnowledgeBaseIds.has(id))
@@ -137,7 +145,8 @@ function experimentLinkOf(
 
 /**
  * The setup order of a new install, each step done from live data. Built-in knowledge bases and
- * seeded test sets never count, because a fresh install already has them.
+ * seeded test sets never count, because a fresh install already has them. The agent step shows only
+ * until an agent connects; a skipped agent step stays open, but it is never the current one.
  */
 export function onboardingStepsOf(data: OnboardingData): OnboardingStep[] {
 	const userKnowledgeBases = data.knowledgeBases.filter(isUserKnowledgeBase);
@@ -166,7 +175,7 @@ export function onboardingStepsOf(data: OnboardingData): OnboardingStep[] {
 	};
 	const links: Record<OnboardingStepId, OnboardingLink> = {
 		providers: { to: "/providers" },
-		agent: { to: "/mcp" },
+		agent: { to: "/welcome" },
 		"knowledge-base": { to: "/knowledge-bases/new" },
 		index: indexLinkOf(userKnowledgeBases, indexedIds),
 		testset: {
@@ -175,11 +184,16 @@ export function onboardingStepsOf(data: OnboardingData): OnboardingStep[] {
 		},
 		experiment: experimentLinkOf(userTestsets, indexedIds),
 	};
-	const currentId = STEP_ORDER.find((id) => !isDone[id]);
-	return STEP_ORDER.map((id) => ({
-		id,
-		label: STEP_LABELS[id],
-		state: isDone[id] ? "done" : id === currentId ? "current" : "upcoming",
-		link: links[id],
-	}));
+	const isAgentSkipped = data.mcpStatus.agent_step === "skipped";
+	const currentId = STEP_ORDER.find(
+		(id) => !isDone[id] && !(id === "agent" && isAgentSkipped),
+	);
+	return STEP_ORDER.filter((id) => !(id === "agent" && isDone.agent)).map(
+		(id) => ({
+			id,
+			label: STEP_LABELS[id],
+			state: isDone[id] ? "done" : id === currentId ? "current" : "upcoming",
+			link: links[id],
+		}),
+	);
 }

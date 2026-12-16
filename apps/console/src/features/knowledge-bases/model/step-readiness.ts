@@ -29,6 +29,7 @@ export function sourceReadiness({
 	/** Documents in a format no route of the server reads. */
 	unsupportedFileNames?: readonly string[];
 }): Readiness {
+	if (setup.source === "coding_agent") return READY;
 	const isNameMissing = !isAddingToExisting && !setup.name.trim();
 	if (isNameMissing) return notReady(NAME_FIRST_MESSAGE);
 	if (idProblem) return notReady(idProblem);

@@ -1,0 +1,35 @@
+from typing import override
+
+from ragson_sdk.fusion.schemas import RankFusionConfig
+from ragson_sdk.strategies.base import RAGStrategy
+from ragson_sdk.strategies.rag_strategies.entity_graph import EntityGraphRAGStrategy
+from ragson_sdk.strategies.schemas import EntityGraphParameters
+from ragson_server.application.strategies.builders.base import (
+    StrategyBuildContext,
+    StrategyBuilder,
+    strategy_parameters,
+)
+
+
+class EntityGraphStrategyBuilder(StrategyBuilder):
+    strategy = "entity_graph"
+
+    @override
+    async def build(self, context: StrategyBuildContext) -> RAGStrategy:
+        parameters = strategy_parameters(context.query, EntityGraphParameters)
+        return EntityGraphRAGStrategy(
+            retriever=context.parts.enriched(
+                context.parts.entity_graph_retriever(parameters),
+                parameters=parameters,
+                fusion=RankFusionConfig(),
+            ),
+            answer_generator=context.parts.answer_generator(parameters),
+            top_k=parameters.top_k,
+            passage_pool=await context.parts.passage_pool(parameters, context.query),
+            context_selectors=context.parts.context_selectors(parameters),
+            diversifier=context.parts.diversifier(parameters, context.query),
+            search_tool=await context.parts.search_tool(
+                parameters, context.query.knowledge_base_ids
+            ),
+            tracing=context.parts.tracing,
+        )

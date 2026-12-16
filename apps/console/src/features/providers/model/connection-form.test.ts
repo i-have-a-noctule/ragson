@@ -58,7 +58,7 @@ test("starts a new connection on the first type that is not local", () => {
 	expect([...values.capabilities]).toEqual(["llm", "embedding"]);
 });
 
-test("groups provider types and leaves out the built-in local one", () => {
+test("groups provider types, hosted first, and leaves out the built-in local one", () => {
 	const groups = groupedProviderTypes(providerTypes);
 	expect(
 		groups.map((group) => [
@@ -66,10 +66,10 @@ test("groups provider types and leaves out the built-in local one", () => {
 			group.providerTypes.map((providerType) => providerType.provider_type),
 		]),
 	).toEqual([
+		["Hosted", ["openai"]],
+		["Local runtime", ["ollama"]],
 		["Cloud", ["bedrock"]],
 		["Compatible endpoints", []],
-		["Local runtime", ["ollama"]],
-		["Hosted", ["openai"]],
 	]);
 });
 

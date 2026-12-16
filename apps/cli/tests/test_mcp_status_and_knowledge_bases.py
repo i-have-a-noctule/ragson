@@ -18,7 +18,7 @@ async def test_a_fresh_install_asks_the_user_to_create_the_first_admin(fake_api,
         status = (await client.call_tool("get_status", {})).structured_content
 
     assert status["setup_required"] is True
-    assert "ragson setup" in status["next_steps"][0]
+    assert "docker compose logs welcome" in status["next_steps"][0]
 
 
 async def test_an_unreachable_backend_says_how_to_start_it(fake_api, mcp_client):
@@ -31,17 +31,17 @@ async def test_an_unreachable_backend_says_how_to_start_it(fake_api, mcp_client)
         status = (await client.call_tool("get_status", {})).structured_content
 
     assert status["reachable"] is False
-    assert "make up" in status["next_steps"][0]
+    assert "docker compose up" in status["next_steps"][0]
 
 
-async def test_a_wrong_token_is_a_tool_error_that_names_the_env_file(fake_api, mcp_client):
+async def test_a_wrong_token_is_a_tool_error_that_says_how_to_fix_it(fake_api, mcp_client):
     fake_api.answer("GET", "/knowledge-bases", {"detail": "Not authenticated"}, status_code=401)
 
     async with mcp_client as client:
         outcome = await client.call_tool("get_knowledge_base", {}, raise_on_error=False)
 
     assert outcome.is_error
-    assert "ADMIN_API_TOKEN in .env does not match the server" in outcome.content[0].text
+    assert "docker compose up -d --force-recreate" in outcome.content[0].text
 
 
 async def test_a_draft_uploads_inbox_files_and_returns_the_review_url(

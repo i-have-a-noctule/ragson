@@ -19,6 +19,7 @@ import {
 	CheckIcon,
 	ChevronRightIcon,
 	type IconComponent,
+	RefreshIcon,
 	XIcon,
 } from "@/shared/ui/icons";
 import { Loader } from "@/shared/ui/Loader";
@@ -295,6 +296,7 @@ export function DataTable<Row>({
 										<span>{errorMessage}</span>
 										{onRetry && (
 											<Button type="button" variant="quiet" onClick={onRetry}>
+												<RefreshIcon size={14} aria-hidden="true" />
 												Try again
 											</Button>
 										)}

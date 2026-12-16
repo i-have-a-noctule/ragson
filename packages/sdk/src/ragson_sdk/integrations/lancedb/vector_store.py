@@ -11,10 +11,12 @@ from typing import ClassVar, override
 import lancedb
 import pyarrow
 from lancedb import AsyncConnection, AsyncTable
+from lancedb.index import HnswSq, IvfRq
 
 from ragson_sdk.chunks.schemas import Chunk, ConceptFilter
 from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.schemas import JsonObject
+from ragson_sdk.ingestion.index_options import VectorQuantization
 from ragson_sdk.tracing.base import TracingRuntime
 from ragson_sdk.vector_stores.base import VectorStore
 from ragson_sdk.vector_stores.catalog import (
@@ -25,6 +27,7 @@ from ragson_sdk.vector_stores.catalog import (
     stable_point_id,
 )
 from ragson_sdk.vector_stores.errors import CollectionNotFoundError
+from ragson_sdk.vector_stores.quantization import QUANTIZATION_SUPPORT, RESCORE_OVERSAMPLING
 from ragson_sdk.vector_stores.records import (
     CONCEPT_PATH_FIELD,
     CONCEPT_TYPE_FIELD,
@@ -54,6 +57,11 @@ ID_FIELD = "id"
 VECTOR_FIELD = "vector"
 CHUNK_FIELD = "chunk_json"
 DISTANCE_FIELD = "_distance"
+COSINE = "cosine"
+QUANTIZED_INDEXES: dict[VectorQuantization, HnswSq | IvfRq] = {
+    VectorQuantization.INT8: HnswSq(distance_type=COSINE),
+    VectorQuantization.BINARY: IvfRq(distance_type=COSINE, num_bits=1),
+}
 # Every write leaves an old version that slows down the next compaction. A read in progress still
 # needs the version it opened, so a version stays longer than any read takes.
 OLD_VERSION_LIFETIME = timedelta(minutes=10)
@@ -137,13 +145,23 @@ async def _replace_rows(table: AsyncTable, key_field: str, rows: list[JsonObject
     )
 
 
-class LanceDbVectorStore(VectorStore):
-    """One table per collection and no vector index, so every search is exact.
+async def _ensure_quantized_index(table: AsyncTable, quantization: VectorQuantization) -> None:
+    """Runs at the end of an ingestion, because the index learns its ranges from the rows."""
+    if quantization is VectorQuantization.NONE or await table.count_rows() == 0:
+        return
+    has_index = any(VECTOR_FIELD in index.columns for index in await table.list_indices())
+    if not has_index:
+        await table.create_index(VECTOR_FIELD, config=QUANTIZED_INDEXES[quantization])
 
-    Add an index when one collection passes about 100,000 chunks.
+
+class LanceDbVectorStore(VectorStore):
+    """One table per collection. A float32 table has no vector index, so its search is exact.
+
+    Add a float32 index when one collection passes about 100,000 chunks.
     """
 
     name: ClassVar[VectorStoreName] = VectorStoreName.LANCEDB
+    quantization_support = QUANTIZATION_SUPPORT[VectorStoreName.LANCEDB]
     vendor_errors: ClassVar[tuple[type[Exception], ...]] = (OSError, RuntimeError, ValueError)
 
     def __init__(self, *, directory: Path, tracing: TracingRuntime | None = None) -> None:
@@ -192,6 +210,7 @@ class LanceDbVectorStore(VectorStore):
             )
         ends_the_ingestion = request.manifest is not None
         if ends_the_ingestion:
+            await _ensure_quantized_index(table, request.quantization)
             # Every write page leaves its own small file, and a search reads them all.
             await table.optimize(cleanup_older_than=OLD_VERSION_LIFETIME)
         if ends_the_ingestion or not await self._catalog_rows(request.collection):
@@ -203,10 +222,12 @@ class LanceDbVectorStore(VectorStore):
         search = (
             table.vector_search(list(request.vector))
             .column(VECTOR_FIELD)
-            .distance_type("cosine")
+            .distance_type(COSINE)
             .select([CHUNK_FIELD, DISTANCE_FIELD])
             .limit(request.top_k)
         )
+        if request.quantization is not VectorQuantization.NONE and request.rescore:
+            search = search.refine_factor(RESCORE_OVERSAMPLING)
         if request.concept_filter is not None:
             search = search.where(_filter_sql(request.concept_filter))
         return tuple(

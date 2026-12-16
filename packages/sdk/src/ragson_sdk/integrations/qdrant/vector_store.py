@@ -4,6 +4,8 @@ from typing import override
 from qdrant_client import AsyncQdrantClient
 from qdrant_client.http.exceptions import ResponseHandlingException, UnexpectedResponse
 from qdrant_client.models import (
+    BinaryQuantization,
+    BinaryQuantizationConfig,
     Condition,
     Distance,
     FieldCondition,
@@ -12,14 +14,21 @@ from qdrant_client.models import (
     PayloadSchemaType,
     PointIdsList,
     PointStruct,
+    QuantizationConfig,
+    QuantizationSearchParams,
     Range,
     Record,
+    ScalarQuantization,
+    ScalarQuantizationConfig,
+    ScalarType,
+    SearchParams,
     VectorParams,
 )
 
 from ragson_sdk.chunks.schemas import Chunk, ConceptFilter
 from ragson_sdk.core.batching import batched
 from ragson_sdk.core.schemas import JsonObject
+from ragson_sdk.ingestion.index_options import VectorQuantization
 from ragson_sdk.tracing.base import TracingRuntime
 from ragson_sdk.vector_stores.base import VectorStore
 from ragson_sdk.vector_stores.catalog import (
@@ -31,6 +40,7 @@ from ragson_sdk.vector_stores.catalog import (
     stable_point_id,
 )
 from ragson_sdk.vector_stores.errors import CollectionNotFoundError, VectorStoreOperationError
+from ragson_sdk.vector_stores.quantization import QUANTIZATION_SUPPORT, RESCORE_OVERSAMPLING
 from ragson_sdk.vector_stores.records import (
     CONCEPT_PATH_FIELD,
     CONCEPT_TYPE_FIELD,
@@ -73,6 +83,12 @@ PAYLOAD_INDEXES = {
     ROOT_FOLDER_FIELD: PayloadSchemaType.KEYWORD,
     TAGS_FIELD: PayloadSchemaType.KEYWORD,
     STALE_AFTER_TIMESTAMP_FIELD: PayloadSchemaType.FLOAT,
+}
+QUANTIZATION_CONFIGS: dict[VectorQuantization, QuantizationConfig] = {
+    VectorQuantization.INT8: ScalarQuantization(
+        scalar=ScalarQuantizationConfig(type=ScalarType.INT8, always_ram=True)
+    ),
+    VectorQuantization.BINARY: BinaryQuantization(binary=BinaryQuantizationConfig(always_ram=True)),
 }
 
 
@@ -121,6 +137,16 @@ def _concept_filter(concept_filter: ConceptFilter) -> Filter:
     return Filter(must=conditions)
 
 
+def _search_params(request: VectorQueryRequest) -> SearchParams | None:
+    if request.quantization is VectorQuantization.NONE:
+        return None
+    return SearchParams(
+        quantization=QuantizationSearchParams(
+            rescore=request.rescore, oversampling=RESCORE_OVERSAMPLING if request.rescore else None
+        )
+    )
+
+
 def _stored_vector(record: Record) -> StoredVector:
     stored_vector = record.vector
     dense_components = (
@@ -139,6 +165,7 @@ def _stored_vector(record: Record) -> StoredVector:
 
 class QdrantVectorStore(VectorStore):
     name = VectorStoreName.QDRANT
+    quantization_support = QUANTIZATION_SUPPORT[name]
     vendor_errors = (UnexpectedResponse, ResponseHandlingException)
 
     def __init__(
@@ -179,7 +206,9 @@ class QdrantVectorStore(VectorStore):
             stored_manifest = request.manifest.model_dump_json()
         if request.chunks:
             stored_dimensions = len(request.vectors[0])
-            await self._ensure_chunk_collection(request.collection, stored_dimensions)
+            await self._ensure_chunk_collection(
+                request.collection, stored_dimensions, request.quantization
+            )
             await self._upsert_points(request)
         await self._write_catalog_entry(request.collection, stored_manifest, stored_dimensions)
 
@@ -193,6 +222,7 @@ class QdrantVectorStore(VectorStore):
             if request.concept_filter
             else None,
             limit=request.top_k,
+            search_params=_search_params(request),
             with_payload=True,
         )
         return tuple(
@@ -299,10 +329,14 @@ class QdrantVectorStore(VectorStore):
         if not await self._client.collection_exists(collection):
             raise CollectionNotFoundError(collection=collection)
 
-    async def _ensure_chunk_collection(self, collection: str, dimensions: int) -> None:
+    async def _ensure_chunk_collection(
+        self, collection: str, dimensions: int, quantization: VectorQuantization
+    ) -> None:
         if not await self._client.collection_exists(collection):
             await self._client.create_collection(
-                collection, vectors_config=VectorParams(size=dimensions, distance=Distance.COSINE)
+                collection,
+                vectors_config=VectorParams(size=dimensions, distance=Distance.COSINE),
+                quantization_config=QUANTIZATION_CONFIGS.get(quantization),
             )
         indexed_fields = (await self._client.get_collection(collection)).payload_schema
         for field_name, field_schema in PAYLOAD_INDEXES.items():

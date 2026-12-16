@@ -12,7 +12,7 @@ Only the latest release gets security fixes.
 
 ## What Ragson is
 
-Ragson is a local, single-user tool. It runs on your machine with `make up` or `make dev`, and it is not designed to be exposed to the internet. This defines what we treat as a vulnerability.
+Ragson is a local, single-user tool. It runs on your machine in Docker, with `docker compose up`, and it is not designed to be exposed to the internet. This defines what we treat as a vulnerability.
 
 In scope:
 

@@ -8,7 +8,11 @@ import { ROLE_TABS } from "./role-tabs";
 export const PROVIDER_VIEWS = ["overview", "models"] as const;
 export type ProviderView = (typeof PROVIDER_VIEWS)[number];
 
-export const PROVIDER_SECTIONS = ["defaults", "connections"] as const;
+export const PROVIDER_SECTIONS = [
+	"defaults",
+	"connections",
+	"settings",
+] as const;
 export type ProviderSection = (typeof PROVIDER_SECTIONS)[number];
 
 export const isProviderSection = (value: string): value is ProviderSection =>

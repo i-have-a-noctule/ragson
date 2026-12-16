@@ -43,7 +43,7 @@ test("ids collide when their collections share a prefix segment", () => {
 });
 
 test("keeps a free name as typed", () => {
-	expect(knowledgeBaseNamingFor("  Team Handbook ", ["noctule_corp"])).toEqual({
+	expect(knowledgeBaseNamingFor("  Team Handbook ", ["acme_corp"])).toEqual({
 		name: "Team Handbook",
 		knowledgeBaseId: "team_handbook",
 		takenById: null,

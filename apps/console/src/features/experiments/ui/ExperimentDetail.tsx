@@ -68,7 +68,9 @@ import {
 } from "../model/verdict";
 import { CategoriesView } from "./CategoriesView";
 import { CompareWithPicker } from "./CompareWithPicker";
+import { ContenderKey } from "./ContenderKey";
 import { ExperimentDetailsView } from "./ExperimentDetailsView";
+import { ExperimentFailureAlert } from "./FailedRunsAlert";
 import { LatencyView } from "./LatencyView";
 import { MetricExplainerDrawer } from "./MetricExplainerDrawer";
 import { OverviewView } from "./OverviewView";
@@ -79,10 +81,9 @@ import { ResultTabs } from "./ResultTabs";
 import { ScoreboardView } from "./ScoreboardView";
 import { SetupView } from "./SetupView";
 import { TieBreakSwitch } from "./TieBreakSwitch";
+import { useContenderIdentities } from "./useContenderIdentities";
 
-const FAILED_STATUS = "failed";
 const CANCELLED_STATUS = "cancelled";
-const SHOWN_FAILED_RUNS = 5;
 
 const counted = (count: number, singular: string, plural: string) =>
 	`${formatInt(count)} ${count === 1 ? singular : plural}`;
@@ -178,52 +179,6 @@ function RunsProgress({ report }: { report: ExperimentReport }) {
 	);
 }
 
-/** The failed runs named in the alert, so the cause never needs the backend logs. */
-function FailedRunsAlert({
-	experiment,
-	names,
-}: {
-	experiment: Experiment;
-	names: ReadonlyMap<string, string>;
-}) {
-	const failedRuns = failedRunsOf(experiment.cases);
-	const isFailed = experiment.status === FAILED_STATUS;
-	if (!isFailed && failedRuns.length === 0) return null;
-	const shown = failedRuns.slice(0, SHOWN_FAILED_RUNS);
-	const hiddenCount = failedRuns.length - shown.length;
-	return (
-		<Alert>
-			<span>
-				{isFailed
-					? `This experiment failed${experiment.error ? `: ${experiment.error}` : ""}.`
-					: `${counted(failedRuns.length, "run", "runs")} failed and count as wrong answers.`}
-				{failedRuns.length === 0 &&
-					!experiment.error &&
-					" No run recorded an error, so the failure happened before the first case."}
-			</span>
-			{shown.length > 0 && (
-				<ul className="failed-runs">
-					{shown.map((failedRun) => (
-						<li key={failedRun.key}>
-							<strong>{names.get(failedRun.contenderId)}</strong>:{" "}
-							{failedRun.question}
-							<span className="failed-run-error" title={failedRun.error}>
-								{failedRun.error}
-							</span>
-						</li>
-					))}
-				</ul>
-			)}
-			{hiddenCount > 0 && (
-				<span>
-					{counted(hiddenCount, "more failed run", "more failed runs")} on the
-					Questions tab.
-				</span>
-			)}
-		</Alert>
-	);
-}
-
 function RescoreOutcomeAlert({ experiment }: { experiment: Experiment }) {
 	if (!experiment.rescore_error) return null;
 	if (isRescoreCancelled(experiment))
@@ -255,6 +210,11 @@ export function ExperimentDetail({
 	const cancelExperiment = useCancelExperiment(experimentId);
 	const directory = useStrategyDirectory();
 	const experimentQuery = useQuery(experimentQueryOptions(experimentId));
+	const names = contenderNamesOf(
+		experimentQuery.data?.contenders ?? [],
+		directory,
+	);
+	const identities = useContenderIdentities(experimentQuery.data, directory);
 	const tieBreak: TieBreak = search.tie ?? DEFAULT_TIE_BREAK;
 	const reportQuery = useQuery(
 		experimentReportQueryOptions(experimentId, tieBreak),
@@ -324,7 +284,6 @@ export function ExperimentDetail({
 		(experiment.scorecards ?? []).length === 0;
 	const statusPill = EXPERIMENT_STATUS_PILLS[experiment.status];
 	const rule = scoringRuleOf(experiment);
-	const names = contenderNamesOf(contenders, directory);
 	const scoredAnswers = cases
 		.flatMap((caseResult) => caseResult.runs)
 		.filter((run) => run.status === "done").length;
@@ -413,7 +372,7 @@ export function ExperimentDetail({
 					</span>
 				</Alert>
 			)}
-			{!isActive && <FailedRunsAlert experiment={experiment} names={names} />}
+			{!isActive && <ExperimentFailureAlert experiment={experiment} />}
 			<ReportGate query={reportQuery} label="Loading the verdict">
 				{(report) => (
 					<>
@@ -427,9 +386,13 @@ export function ExperimentDetail({
 					</>
 				)}
 			</ReportGate>
+			{contenders.length > 0 && <ContenderKey identities={identities} />}
 			<ResultTabs
 				view={view}
 				onViewChange={(nextView) => updateSearch({ view: nextView })}
+				failureCounts={{
+					details: isActive ? 0 : failedRunsOf(experiment.cases).length,
+				}}
 				aside={
 					contenders.length > 1 &&
 					TIE_BREAK_VIEWS.has(view) && (
@@ -447,6 +410,7 @@ export function ExperimentDetail({
 						tieBreak={tieBreak}
 						rule={rule}
 						names={names}
+						identities={identities}
 						search={search}
 						onSearch={updateSearch}
 						onExplain={openExplainer}
@@ -456,6 +420,7 @@ export function ExperimentDetail({
 					<ScoreboardView
 						experiment={experiment}
 						names={names}
+						identities={identities}
 						onExplain={openExplainer}
 					/>
 				)}
@@ -501,7 +466,11 @@ export function ExperimentDetail({
 					/>
 				)}
 				{view === "details" && (
-					<ExperimentDetailsView experiment={experiment} rule={rule} />
+					<ExperimentDetailsView
+						experiment={experiment}
+						rule={rule}
+						names={names}
+					/>
 				)}
 			</ResultTabs>
 			<RescoreDrawer

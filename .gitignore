@@ -37,7 +37,11 @@ coverage.xml
 # uv.lock is committed for applications
 
 # Local data: your knowledge bases, databases and indexes (the demo ships in examples/)
-/data/
+/data/*
+# Docker creates a missing inbox as root on Linux, and then the user cannot write to it.
+!/data/inbox/
+/data/inbox/*
+!/data/inbox/.gitkeep
 
 # Generated sample-document corpus (local test data, kept out of the repo)
 /file-examples/

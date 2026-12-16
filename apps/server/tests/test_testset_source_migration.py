@@ -149,7 +149,7 @@ async def test_old_sqlite_datasets_become_testsets_that_keep_their_rows(tmp_path
     assert legacy.knowledge_base_ids == ("demo_kb",)
     assert [case.case_id for case in legacy.cases] == ["c1"]
     assert legacy.generation is None
-    assert "'generated'" in await testsets_table_sql(database_path)
+    assert "'benchmark'" in await testsets_table_sql(database_path)
 
     reopened = connected_app_database(database_path)
     stored = await reopened.testsets.get("generated")
@@ -173,3 +173,51 @@ async def test_old_sqlite_datasets_become_testsets_that_keep_their_rows(tmp_path
         database_path
     )
     assert "datasets_by_name" not in await index_names(database_path)
+
+
+GENERATED_SOURCE_SCHEMA = """
+CREATE TABLE testsets (
+    testset_id TEXT NOT NULL PRIMARY KEY,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL,
+    source TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    generation TEXT,
+    CONSTRAINT testsets_source_check CHECK (source IN ('user', 'seed', 'generated'))
+);
+"""
+
+
+def benchmark_testset() -> Testset:
+    recorded_at = datetime(2026, 12, 14, tzinfo=UTC)
+    return Testset(
+        testset_id="benchmark_frames",
+        name="FRAMES",
+        source="benchmark",
+        knowledge_base_ids=("benchmark_frames",),
+        created_at=recorded_at,
+        updated_at=recorded_at,
+    )
+
+
+async def test_a_database_without_the_benchmark_source_accepts_a_benchmark_after_boot(tmp_path):
+    database_path = tmp_path / "rag.sqlite3"
+    with sqlite3.connect(database_path) as connection:
+        connection.executescript(GENERATED_SOURCE_SCHEMA)
+        connection.execute(
+            "INSERT INTO testsets VALUES (?, ?, ?, ?, ?, ?, ?)",
+            ("kept", "Kept set", "", "generated", RECORDED_AT, RECORDED_AT, None),
+        )
+
+    app_database = connected_app_database(database_path)
+    await app_database.testsets.save(benchmark_testset())
+    await app_database.close()
+
+    assert "'benchmark'" in await testsets_table_sql(database_path)
+    reopened = connected_app_database(database_path)
+    sources = {
+        summary.testset_id: summary.source
+        for summary in await reopened.testsets.list_summaries(TestsetSummaryQuery())
+    }
+    assert sources == {"benchmark_frames": "benchmark", "kept": "generated"}

@@ -1,10 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import {
+	ConnectionSetupPage,
 	connectionFormSearchSchema,
-	ProviderConnectionFormPage,
 	providerCatalogQueryOptions,
 	providerConnectionsQueryOptions,
+	roleDefaultsQueryOptions,
 } from "@/features/providers";
 
 export const Route = createFileRoute("/providers/connections/new")({
@@ -12,15 +13,11 @@ export const Route = createFileRoute("/providers/connections/new")({
 	loader: ({ context: { queryClient } }) => {
 		void queryClient.prefetchQuery(providerCatalogQueryOptions());
 		void queryClient.prefetchQuery(providerConnectionsQueryOptions());
+		void queryClient.prefetchQuery(roleDefaultsQueryOptions());
 	},
 	component: NewConnectionRoute,
 });
 
 function NewConnectionRoute() {
-	return (
-		<ProviderConnectionFormPage
-			connectionId={null}
-			search={Route.useSearch()}
-		/>
-	);
+	return <ConnectionSetupPage search={Route.useSearch()} />;
 }

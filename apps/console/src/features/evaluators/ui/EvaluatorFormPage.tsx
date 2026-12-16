@@ -1,13 +1,18 @@
 import { useQuery } from "@tanstack/react-query";
 import { useBlocker, useNavigate } from "@tanstack/react-router";
 import { type SyntheticEvent, useLayoutEffect, useRef, useState } from "react";
+import { CodingAgentOption } from "@/features/mcp";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
 import { BackLink } from "@/shared/ui/BackLink";
 import { Button } from "@/shared/ui/button";
+import { ChoiceCard } from "@/shared/ui/ChoiceCard";
+import { CopyPromptButton } from "@/shared/ui/CopyPromptButton";
 import {
+	AgentIcon,
 	CheckIcon,
 	DocumentIcon,
+	PencilIcon,
 	PlusIcon,
 	ScaleIcon,
 	ScrollTextIcon,
@@ -18,7 +23,6 @@ import { Input } from "@/shared/ui/input";
 import { Loader } from "@/shared/ui/Loader";
 import { Label } from "@/shared/ui/label";
 import { PageHeader } from "@/shared/ui/PageHeader";
-import { Section } from "@/shared/ui/Section";
 import { StepBar } from "@/shared/ui/StepBar";
 import { Textarea } from "@/shared/ui/textarea";
 import { UnsavedWorkAlert } from "@/shared/ui/UnsavedWorkAlert";
@@ -29,11 +33,13 @@ import {
 import { evaluatorQueryOptions, useEvaluators } from "../api/evaluator-queries";
 import {
 	EMPTY_EVALUATOR_FORM,
+	EVALUATOR_AGENT_PROMPT,
 	EVALUATOR_CRITERION_MAXIMUM_LENGTH,
 	EVALUATOR_INSTRUCTION_MAXIMUM_LENGTH,
 	type EvaluatorFormErrors,
 	type EvaluatorFormSearch,
 	type EvaluatorFormValues,
+	type EvaluatorWriteMode,
 	evaluatorFormReturn,
 	formValuesOf,
 	isFormChanged,
@@ -103,6 +109,11 @@ function EvaluatorForm({
 	const create = useCreateEvaluator();
 	const update = useUpdateEvaluator(evaluatorId ?? "");
 	const [values, setValues] = useState(initial);
+	// Only a new evaluator offers the coding agent; an edit always opens on the form.
+	const [writeMode, setWriteMode] = useState<EvaluatorWriteMode>(
+		evaluatorId ? "here" : "coding_agent",
+	);
+	const usesCodingAgent = writeMode === "coding_agent";
 	const [errors, setErrors] = useState<EvaluatorFormErrors>({});
 	const [failureMessage, setFailureMessage] = useState<string | null>(null);
 	const instructionRef = useRef<HTMLTextAreaElement>(null);
@@ -165,6 +176,7 @@ function EvaluatorForm({
 
 	const save = async (event: SyntheticEvent<HTMLFormElement>) => {
 		event.preventDefault();
+		if (usesCodingAgent) return;
 		setFailureMessage(null);
 		const read = readEvaluatorForm(values, variableNames);
 		if (!read.ok) {
@@ -208,8 +220,14 @@ function EvaluatorForm({
 					<StepBar
 						heading={
 							<h2 className="panel-title" id="evaluator-form-title">
-								<ScaleIcon className="title-icon" aria-hidden="true" />
-								Instruction and criteria
+								{usesCodingAgent ? (
+									<AgentIcon className="title-icon" aria-hidden="true" />
+								) : (
+									<ScaleIcon className="title-icon" aria-hidden="true" />
+								)}
+								{usesCodingAgent
+									? "How to write it"
+									: "Instruction and criteria"}
 							</h2>
 						}
 						actions={
@@ -218,10 +236,17 @@ function EvaluatorForm({
 									<XIcon size={14} aria-hidden="true" />
 									Cancel
 								</Button>
-								<Button type="submit" variant="primary" disabled={isSaving}>
-									<CheckIcon size={14} aria-hidden="true" />
-									Save evaluator
-								</Button>
+								{usesCodingAgent ? (
+									<CopyPromptButton
+										prompt={EVALUATOR_AGENT_PROMPT}
+										variant="primary"
+									/>
+								) : (
+									<Button type="submit" variant="primary" disabled={isSaving}>
+										<CheckIcon size={14} aria-hidden="true" />
+										Save evaluator
+									</Button>
+								)}
 							</>
 						}
 					/>
@@ -234,28 +259,53 @@ function EvaluatorForm({
 						</UnsavedWorkAlert>
 					)}
 					{failureMessage && <Alert>{failureMessage}</Alert>}
-					<div className="section-stack">
-						<Section
-							icon={TagIcon}
-							title="Evaluator"
-							titleId="evaluator-fields-title"
-						>
+					{!evaluatorId && (
+						<fieldset className="choice-grid">
+							<legend className="sr-only">How to write it</legend>
+							<CodingAgentOption
+								name="evaluator-write-mode"
+								value="coding_agent"
+								checked={usesCodingAgent}
+								summary="Your agent asks you what to check and when an answer passes or fails, writes the instruction and saves it through MCP."
+								prompt={EVALUATOR_AGENT_PROMPT}
+								hasCopyButton={false}
+								onChoose={() => setWriteMode("coding_agent")}
+							/>
+							<ChoiceCard
+								name="evaluator-write-mode"
+								value="here"
+								checked={!usesCodingAgent}
+								icon={<PencilIcon size={16} aria-hidden="true" />}
+								title="Write it here"
+								summary="Write the instruction and the criteria in this form, and try them on sample answers before you save."
+								facts={["Try it before saving"]}
+								onChoose={() => setWriteMode("here")}
+							/>
+						</fieldset>
+					)}
+					{!usesCodingAgent && (
+						<div className="section-stack">
 							<div className="prompt-fields">
 								<div className="field">
 									<Label htmlFor="evaluator-name" icon={TagIcon}>
-										Name
+										Evaluator name
 									</Label>
 									<Input
 										id="evaluator-name"
 										value={values.name}
 										onChange={change("name")}
 										aria-invalid={errors.name ? true : undefined}
+										aria-describedby="evaluator-name-hint"
 									/>
+									<p className="hint" id="evaluator-name-hint">
+										Shows on Evals, in the evaluator list of New experiment and
+										as a Scoreboard column.
+									</p>
 									{errors.name && <p className="field-error">{errors.name}</p>}
 								</div>
 								<div className="field">
 									<Label htmlFor="evaluator-description" icon={DocumentIcon}>
-										Description
+										Evaluator description
 									</Label>
 									<Input
 										id="evaluator-description"
@@ -338,12 +388,12 @@ function EvaluatorForm({
 									)}
 								</div>
 							</div>
-						</Section>
-						<EvaluatorTrialSection
-							values={values}
-							variableNames={variableNames}
-						/>
-					</div>
+							<EvaluatorTrialSection
+								values={values}
+								variableNames={variableNames}
+							/>
+						</div>
+					)}
 				</form>
 			</div>
 		</div>

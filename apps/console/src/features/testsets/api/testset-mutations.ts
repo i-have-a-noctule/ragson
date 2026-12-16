@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { benchmarkKeys } from "@/features/benchmarks";
 
 import { api, dataOf } from "@/shared/api/client";
 import type {
@@ -73,6 +74,19 @@ export function useStartTestsetGeneration() {
 	});
 }
 
+export function useCancelTestsetGeneration(generationId: string) {
+	const invalidateTestsets = useInvalidateTestsets();
+	return useMutation({
+		mutationFn: async () =>
+			dataOf(
+				await api.POST("/testsets/generations/{generation_id}/cancel", {
+					params: { path: { generation_id: generationId } },
+				}),
+			),
+		onSettled: invalidateTestsets,
+	});
+}
+
 export function useExportTestset() {
 	return useMutation({
 		mutationFn: async (testsetId: string) =>
@@ -107,6 +121,7 @@ export function useDeleteTestset() {
 }
 
 export function useDeleteTestsets() {
+	const queryClient = useQueryClient();
 	const invalidateTestsets = useInvalidateTestsets();
 	return useMutation({
 		mutationFn: async (testsetIds: string[]) =>
@@ -115,7 +130,10 @@ export function useDeleteTestsets() {
 					body: { testset_ids: testsetIds },
 				}),
 			),
-		onSettled: invalidateTestsets,
+		onSettled: async () => {
+			await invalidateTestsets();
+			await queryClient.invalidateQueries({ queryKey: benchmarkKeys.all });
+		},
 	});
 }
 

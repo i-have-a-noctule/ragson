@@ -12,7 +12,7 @@ import {
 	CpuIcon,
 	DatabaseIcon,
 	LayoutGridIcon,
-	RulerIcon,
+	NetworkIcon,
 	ServerIcon,
 	TrashIcon,
 } from "@/shared/ui/icons";
@@ -23,30 +23,14 @@ import {
 	indexRowKey,
 	isCurrentDefault,
 } from "../model/index-catalog";
+import {
+	describeFootprint,
+	VECTOR_FORMAT_LABELS,
+} from "../model/index-options";
 import type { IndexInfo } from "../model/knowledge-base-types";
+import { EntityGraphStatusCell } from "./EntityGraphStatus";
 import { IndexBuildProgress } from "./IndexBuildProgress";
-
-const BAR_DECIMAL_PLACES = 1;
-const PERCENT = 100;
-
-function SizeBar({
-	measurement,
-	maximum,
-}: {
-	measurement: number | null | undefined;
-	maximum: number;
-}) {
-	if (measurement == null || maximum <= 0) return null;
-	return (
-		<span className="bar" aria-hidden="true">
-			<span
-				style={{
-					width: `${((measurement / maximum) * PERCENT).toFixed(BAR_DECIMAL_PLACES)}%`,
-				}}
-			/>
-		</span>
-	);
-}
+import { IndexName } from "./IndexName";
 
 export function IndexStatusPill({ index }: { index: IndexInfo }) {
 	switch (index.status) {
@@ -117,14 +101,6 @@ export function KnowledgeBaseIndexes({
 	onDelete,
 	onMakeDefault,
 }: KnowledgeBaseIndexesProps) {
-	const largestChunkCount = Math.max(
-		0,
-		...indexes.map((index) => index.chunks),
-	);
-	const largestAverage = Math.max(
-		0,
-		...indexes.map((index) => index.average_chunk_characters ?? 0),
-	);
 	const columns: DataTableColumn<IndexInfo>[] = [
 		{
 			id: "index",
@@ -134,7 +110,11 @@ export function KnowledgeBaseIndexes({
 			cell: (index) => (
 				<>
 					<span className="data-table-name">
-						<span className="mc-mono">{index.index_id}</span>
+						<IndexName
+							indexId={index.index_id}
+							chunking={index.chunking}
+							options={index.options}
+						/>
 						{isCurrentDefault(index) && (
 							<span className="index-chip">default</span>
 						)}
@@ -143,6 +123,29 @@ export function KnowledgeBaseIndexes({
 					{index.error && <p className="row-error">{index.error}</p>}
 				</>
 			),
+		},
+		{
+			id: "status",
+			header: "Status",
+			icon: ActivityIcon,
+			sortValue: (index) => index.status,
+			// The progress cell keeps a wide minimum, so only a running build takes it.
+			cell: (index) =>
+				index.status === "building" ? (
+					<span className="data-table-progress">
+						<IndexStatusPill index={index} />
+						<IndexBuildProgress progress={index.progress} />
+					</span>
+				) : (
+					<IndexStatusPill index={index} />
+				),
+		},
+		{
+			id: "entity-graph",
+			header: "Entity graph",
+			icon: NetworkIcon,
+			sortValue: (index) => index.entity_graph?.status ?? null,
+			cell: (index) => <EntityGraphStatusCell index={index} />,
 		},
 		{
 			id: "embedding",
@@ -158,6 +161,12 @@ export function KnowledgeBaseIndexes({
 							"Server default"
 						)}
 					</code>
+					{index.embedding_dimensions && (
+						<span className="data-table-meta mc-mono">
+							{formatInt(index.embedding_dimensions)} ×{" "}
+							{VECTOR_FORMAT_LABELS[index.options.quantization]}
+						</span>
+					)}
 					{index.uses_current_embedding_model && (
 						<span className="index-chip">current model</span>
 					)}
@@ -170,24 +179,20 @@ export function KnowledgeBaseIndexes({
 			icon: ServerIcon,
 			sortValue: (index) => index.vector_store_name,
 			cell: (index) => (
-				<span className="logo-option">
-					<BrandLogo logo={STORAGE_LOGOS[index.vector_store_type]} />
-					{index.vector_store_name}
-				</span>
-			),
-		},
-		{
-			id: "status",
-			header: "Status",
-			icon: ActivityIcon,
-			sortValue: (index) => index.status,
-			cell: (index) => (
-				<span className="data-table-progress">
-					<IndexStatusPill index={index} />
-					{index.status === "building" && (
-						<IndexBuildProgress progress={index.progress} />
+				<>
+					<span className="logo-option">
+						<BrandLogo logo={STORAGE_LOGOS[index.vector_store_type]} />
+						{index.vector_store_name}
+					</span>
+					{index.vector_footprint && (
+						<p
+							className="data-table-meta"
+							title="An estimate of the vectors alone: the memory a search reads, and the disk of the vectors."
+						>
+							{describeFootprint(index.vector_footprint)}
+						</p>
 					)}
-				</span>
+				</>
 			),
 		},
 		{
@@ -197,30 +202,15 @@ export function KnowledgeBaseIndexes({
 			align: "end",
 			sortValue: (index) => index.chunks,
 			cell: (index) => (
-				<span className="data-table-meter">
-					<SizeBar measurement={index.chunks} maximum={largestChunkCount} />
+				<>
 					<span className="data-table-number">{formatInt(index.chunks)}</span>
-				</span>
-			),
-		},
-		{
-			id: "average",
-			header: "Average chunk",
-			icon: RulerIcon,
-			align: "end",
-			sortValue: (index) => index.average_chunk_characters ?? null,
-			cell: (index) => (
-				<span className="data-table-meter">
-					<SizeBar
-						measurement={index.average_chunk_characters}
-						maximum={largestAverage}
-					/>
-					<span className="data-table-number">
-						{index.average_chunk_characters == null
-							? "n/a"
-							: `${formatInt(Math.round(index.average_chunk_characters))} characters`}
-					</span>
-				</span>
+					{index.average_chunk_characters != null && (
+						<p className="data-table-meta">
+							{formatInt(Math.round(index.average_chunk_characters))} characters
+							each
+						</p>
+					)}
+				</>
 			),
 		},
 	];

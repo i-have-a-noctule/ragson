@@ -4,6 +4,7 @@ from pathlib import Path
 from ragson_sdk.conversion.base import DocumentConverter
 from ragson_sdk.conversion.errors import UnsupportedDocumentFormatError
 from ragson_sdk.conversion.formats import TABULAR_FORMATS, detect_document_format
+from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.progress import ProgressListener, ProgressUpdate, ignore_progress
 from ragson_sdk.knowledge.assets import metadata_path_of, parse_path_of, read_parse
 from ragson_sdk.knowledge.okf_loader import claimed_asset_paths
@@ -91,15 +92,25 @@ class KnowledgeBaseTables:
     def remove(self, knowledge_base_id: str) -> None:
         self.database_path(knowledge_base_id).unlink(missing_ok=True)
 
-    def prepare(self, knowledge_base_id: str, progress: ProgressListener = ignore_progress) -> int:
+    async def prepare(
+        self, knowledge_base_id: str, progress: ProgressListener = ignore_progress
+    ) -> int:
         """Parse the originals that have no parse, then rewrite the tables when a parse changed."""
         bundle_root = self._settings.knowledge_bases_directory / knowledge_base_id
-        missing_parses = assets_without_parse(bundle_root)
+        missing_parses = await run_blocking(
+            BlockingPool.FILES_AND_CPU, assets_without_parse, bundle_root
+        )
         if missing_parses:
             progress(
                 ProgressUpdate(step=INDEX_BUILD_STEP_CONVERTING, done=0, total=SINGLE_STEP_TOTAL)
             )
-            ensure_parses(bundle_root, self._converter_of())
+            await ensure_parses(bundle_root, self._converter_of())
+        return await run_blocking(
+            BlockingPool.LONG_JOB, self._rewrite_changed_tables, knowledge_base_id, progress
+        )
+
+    def _rewrite_changed_tables(self, knowledge_base_id: str, progress: ProgressListener) -> int:
+        bundle_root = self._settings.knowledge_bases_directory / knowledge_base_id
         asset_paths = tabular_asset_paths(bundle_root)
         database = self.database_path(knowledge_base_id)
         if not asset_paths:

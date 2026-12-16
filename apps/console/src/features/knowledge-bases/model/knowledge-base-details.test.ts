@@ -21,6 +21,7 @@ const knowledgeBase: KnowledgeBaseInfo = {
 	last_ingestion_error: null,
 	source_files: [],
 	text_language: "english",
+	preloaded: false,
 };
 
 test("falls back to the id when the knowledge base has no name", () => {

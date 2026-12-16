@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { type SyntheticEvent, useState } from "react";
+import { useLocation, useNavigate } from "@tanstack/react-router";
+import { type SyntheticEvent, useLayoutEffect, useState } from "react";
 import { Button } from "@/shared/ui/button";
 import { TerminalIcon, UserPlusIcon, UserRoundIcon } from "@/shared/ui/icons";
 import { Input } from "@/shared/ui/input";
@@ -8,7 +9,7 @@ import { OptionCheckbox } from "@/shared/ui/OptionCheckbox";
 import { useSetUpAdmin } from "../api/auth-mutations";
 import { authQueries } from "../api/auth-queries";
 import { type AuthFailure, setupFailure } from "../model/auth-failures";
-import { SIGNED_IN_HOME } from "../model/auth-redirect";
+import { SETUP_PATH, WELCOME_PATH } from "../model/auth-redirect";
 import {
 	PASSWORD_HINT,
 	passwordProblem,
@@ -16,6 +17,7 @@ import {
 } from "../model/credential-rules";
 import { formText } from "../model/form-values";
 import { rememberDeviceLabel } from "../model/remember-device";
+import { setupTokenFromLink } from "../model/setup-link";
 import { AuthFailureAlert } from "./AuthFailureAlert";
 import { AuthLayout } from "./AuthLayout";
 import { PasswordField } from "./PasswordField";
@@ -35,7 +37,20 @@ export function SetupPage() {
 	const [rememberDevice, setRememberDevice] = useState(true);
 	const rememberDeviceDays = useQuery(authQueries.session()).data
 		?.remember_device_days;
-	const [setupToken, setSetupToken] = useState("");
+	const [pastedToken, setPastedToken] = useState("");
+	const [linkToken, setLinkToken] = useState<string | null>(null);
+	const navigate = useNavigate();
+	const { hash } = useLocation();
+
+	// The token leaves the address bar and the browser history as soon as the screen has it. A
+	// newer link opened in this tab only changes the hash, so it replaces the older token here.
+	useLayoutEffect(() => {
+		const token = setupTokenFromLink(`#${hash}`);
+		if (token === null) return;
+		setLinkToken(token);
+		setFailure(null);
+		void navigate({ to: SETUP_PATH, replace: true });
+	}, [hash, navigate]);
 
 	async function submit(event: SyntheticEvent<HTMLFormElement>) {
 		event.preventDefault();
@@ -52,12 +67,12 @@ export function SetupPage() {
 		setFailure(null);
 		try {
 			await setUpAdmin.mutateAsync({
-				setup_token: setupToken.trim(),
+				setup_token: linkToken ?? pastedToken.trim(),
 				username,
 				password,
 				remember_device: rememberDevice,
 			});
-			window.location.assign(SIGNED_IN_HOME);
+			window.location.assign(WELCOME_PATH);
 		} catch (cause) {
 			setFailure(setupFailure(cause));
 		}
@@ -66,7 +81,11 @@ export function SetupPage() {
 	return (
 		<AuthLayout
 			title="Create the admin account"
-			description="Paste the setup token from the server terminal, then choose a username and a password."
+			description={
+				linkToken === null
+					? "Open the setup link from the terminal, or paste it here. Then choose a username and a password."
+					: "Choose a username and a password."
+			}
 		>
 			{failure && <AuthFailureAlert failure={failure} />}
 			<form
@@ -74,11 +93,13 @@ export function SetupPage() {
 				noValidate
 				onSubmit={(event) => void submit(event)}
 			>
-				<SetupTokenField
-					id={FIELD.setupToken}
-					token={setupToken}
-					onTokenChange={setSetupToken}
-				/>
+				{linkToken === null && (
+					<SetupTokenField
+						id={FIELD.setupToken}
+						token={pastedToken}
+						onTokenChange={setPastedToken}
+					/>
+				)}
 				<div className="field">
 					<Label htmlFor="setup-username" icon={UserRoundIcon}>
 						Username
@@ -121,13 +142,15 @@ export function SetupPage() {
 					{setUpAdmin.isPending ? "Creating" : "Create admin account"}
 				</Button>
 			</form>
-			<p className="auth-footnote">
-				<TerminalIcon size={14} aria-hidden="true" />
-				<span>
-					The server prints the setup token in its terminal when it starts. A
-					restart prints a new token.
-				</span>
-			</p>
+			{linkToken === null && (
+				<p className="auth-footnote">
+					<TerminalIcon size={14} aria-hidden="true" />
+					<span>
+						The terminal prints the setup link when Ragson starts.{" "}
+						<code>docker compose logs welcome</code> shows it again.
+					</span>
+				</p>
+			)}
 		</AuthLayout>
 	);
 }

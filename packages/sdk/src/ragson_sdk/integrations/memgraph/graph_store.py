@@ -4,13 +4,17 @@ from typing import ClassVar, LiteralString, override
 from ragson_sdk.graph_stores.schemas import GraphStoreName
 from ragson_sdk.integrations.neo4j.graph_store import Neo4jGraphStore
 
-MEMGRAPH_CONCEPT_INDEX_QUERY = "CREATE INDEX ON :Concept(knowledge_base_id, path)"
+MEMGRAPH_INDEX_QUERIES: tuple[LiteralString, ...] = (
+    "CREATE INDEX ON :Concept(knowledge_base_id, path)",
+    "CREATE INDEX ON :Entity(graph_id, name)",
+    "CREATE INDEX ON :Passage(graph_id, chunk_id)",
+)
 SHOW_VERSION_QUERY = "SHOW VERSION"
 
 
 class MemgraphGraphStore(Neo4jGraphStore):
     name = GraphStoreName.MEMGRAPH
-    concept_index_query: ClassVar[LiteralString] = MEMGRAPH_CONCEPT_INDEX_QUERY
+    index_queries: ClassVar[tuple[LiteralString, ...]] = MEMGRAPH_INDEX_QUERIES
 
     @override
     async def _server_version(self) -> str | None:

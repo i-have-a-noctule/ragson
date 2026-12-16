@@ -24,8 +24,10 @@
 @import "./sections/inventory.css";
 @import "./sections/testsets-experiments.css";
 @import "./sections/knowledge-base-authoring.css";
+@import "./sections/index-builder.css";
 @import "./sections/knowledge-base-lanes.css";
 @import "./sections/data-table.css";
 @import "./sections/auth.css";
 @import "./sections/mcp.css";
+@import "./sections/connect-agent.css";
 @import "./sections/prompts.css";

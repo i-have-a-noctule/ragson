@@ -1,8 +1,8 @@
 import { useState } from "react";
+import { RescoreReason } from "@/features/knowledge-bases";
 import { AnswerApproachSelect } from "@/features/prompts";
 import type { ProviderSelection, ProvidersState } from "@/features/providers";
 import {
-	ENRICHMENT_COPY,
 	type EnrichmentTechnique,
 	type EnrichmentTechniqueCatalog,
 	type ParameterSpec,
@@ -12,37 +12,47 @@ import {
 	strategyLabelOf,
 	type UnavailableStrategies,
 } from "@/features/strategies";
+import { Button } from "@/shared/ui/button";
 import { CompactField } from "@/shared/ui/CompactSetting";
 import {
 	Collapsible,
 	CollapsibleContent,
 	CollapsibleTrigger,
 } from "@/shared/ui/collapsible";
-import { CpuIcon, SplitIcon, TagIcon } from "@/shared/ui/icons";
+import {
+	ChevronDownIcon,
+	ChevronUpIcon,
+	CpuIcon,
+	TagIcon,
+} from "@/shared/ui/icons";
 import { Input } from "@/shared/ui/input";
 import {
 	type ContenderDraft,
+	type ContenderSetting,
 	contenderName,
 	contenderParameterErrors,
 	parameterValueOf,
 	withAnswerApproach,
 	withShownParameter,
 } from "../model/contender-draft";
+import type { ContenderIndexChoice } from "../model/contender-index";
 import {
-	type AdvancedStageColumn,
-	BASIC_SETTINGS,
-	type BasicSetting,
 	contenderLayout,
-	describeAdvanced,
+	describeStageAdvanced,
+	type StageLayout,
+	type StageModel,
 } from "../model/contender-layout";
-import { enabledTechniques } from "../model/query-enrichment-draft";
+import { indexesWithEntityGraph } from "../model/entity-graph-choice";
+import { RESCORE_PARAMETER } from "../model/rescore-setting";
 import { ArchitectureSelect, IndexControl } from "./ContenderFields";
 import { ContenderModelPicker } from "./ContenderModelPicker";
 import { ParameterSettingControl } from "./ParameterSettingControl";
+import { PipelineStages } from "./PipelineStages";
 import { QueryEnrichmentControl } from "./QueryEnrichmentControl";
+import { useContenderIndexes } from "./useContenderIndexes";
 
 const CONTENDER_NAME_MAXIMUM_LENGTH = 120;
-const NO_PARAMETERS: ReadonlySet<string> = new Set();
+const NO_NAMES: ReadonlySet<string> = new Set();
 
 export interface ContenderSettingsProps {
 	position: number;
@@ -54,6 +64,8 @@ export interface ContenderSettingsProps {
 	sharedEmbedding: ProviderSelection | null;
 	sharedLanguageModel: string | null;
 	sharedEnrichmentModel: string | null;
+	/** The shared model of each stage decision role: its own default, else the Judge's. */
+	sharedDecisionModels: Record<StageModel, string | null>;
 	enrichmentCatalog: readonly EnrichmentTechniqueCatalog[];
 	providers: ProvidersState;
 	onChange: (contender: ContenderDraft) => void;
@@ -65,82 +77,116 @@ export interface ContenderSettingsProps {
 }
 
 /**
- * The settings of an open contender: the ones most comparisons change, then Advanced, which draws
- * the pipeline stage by stage with every other setting under the stage it tunes.
+ * The settings of an open contender: its architecture and name, then its pipeline, always shown,
+ * with each setting under the stage it tunes. Each stage folds its advanced settings on its own.
  */
 export function ContenderSettings(props: ContenderSettingsProps) {
-	const { contender, catalog, onChange } = props;
-	const [isAdvancedOpen, setIsAdvancedOpen] = useState(false);
+	const { contender, catalog, directory, onChange } = props;
+	const [openStages, setOpenStages] = useState(NO_NAMES);
 	// A control stays under the pointer when a step passes through its default value.
-	const [touchedNames, setTouchedNames] = useState(NO_PARAMETERS);
-	const layout = catalog ? contenderLayout(contender, catalog) : null;
-	const errors = contenderParameterErrors(contender, catalog);
-	const activeTechniques = enabledTechniques(contender.enrichment);
-	const toggleAdvanced = (isOpen: boolean) => {
-		setIsAdvancedOpen(isOpen);
-		setTouchedNames(NO_PARAMETERS);
-	};
-	const parameterControl = (spec: ParameterSpec) => (
-		<ParameterSettingControl
-			key={spec.name}
-			id={`${contender.contenderId}-${spec.name}`}
-			spec={spec}
-			value={parameterValueOf(contender, spec)}
-			isChanged={spec.name in contender.parameters}
-			error={errors[spec.name]}
-			onValueChange={(value) => {
-				setTouchedNames((names) => new Set(names).add(spec.name));
-				onChange(withShownParameter(contender, spec, value, catalog));
-			}}
-		/>
+	const [touchedNames, setTouchedNames] = useState(NO_NAMES);
+	const indexes = useContenderIndexes(
+		props.knowledgeBaseId,
+		props.sharedEmbedding,
+		props.providers,
 	);
+	const currentIndex = indexes.currentOf(contender);
+	const rescore = currentIndex?.rescore ?? null;
+	const layout = catalog
+		? contenderLayout(contender, catalog, { showsRescore: rescore !== null })
+		: null;
+	const errors = contenderParameterErrors(contender, catalog);
+	const foldingStages = (layout?.stages ?? []).filter(
+		(stage) => stage.advancedTotal > 0,
+	);
+	const isEveryStageOpen =
+		foldingStages.length > 0 &&
+		foldingStages.every((stage) => openStages.has(stage.key));
+	const openOnly = (keys: Iterable<string>) => {
+		setOpenStages(new Set(keys));
+		setTouchedNames(NO_NAMES);
+	};
+	const toggleStage = (key: string, isOpen: boolean) =>
+		openOnly(
+			isOpen
+				? [...openStages, key]
+				: [...openStages].filter((openKey) => openKey !== key),
+		);
+	const parameterControl = (spec: ParameterSpec) => {
+		if (spec.name === RESCORE_PARAMETER && currentIndex?.rescore === "always")
+			return (
+				<RescoreReason
+					key={spec.name}
+					id={`${contender.contenderId}-${spec.name}`}
+					storeName={currentIndex.vectorStoreName}
+				/>
+			);
+		return (
+			<ParameterSettingControl
+				key={spec.name}
+				id={`${contender.contenderId}-${spec.name}`}
+				spec={spec}
+				value={parameterValueOf(contender, spec)}
+				isChanged={spec.name in contender.parameters}
+				error={errors[spec.name]}
+				onValueChange={(value) => {
+					setTouchedNames((names) => new Set(names).add(spec.name));
+					onChange(withShownParameter(contender, spec, value, catalog));
+				}}
+			/>
+		);
+	};
+	const architecture = strategyLabelOf(directory, contender.strategy);
 	return (
 		<div className="contender-body" id={`${contender.contenderId}-settings`}>
-			<ContenderIdentity {...props} />
+			<ContenderIdentity
+				{...props}
+				currentIndex={currentIndex}
+				otherGraphIndexes={indexesWithEntityGraph(
+					indexes.choices,
+					currentIndex,
+				)}
+			/>
 			{layout && (
-				<>
-					<div className="contender-basics">
-						{BASIC_SETTINGS.map((setting) => (
-							<BasicSettingControl key={setting} {...props} setting={setting} />
-						))}
-						{layout.basicParameters.map(parameterControl)}
-						{!isAdvancedOpen &&
-							layout.advancedParameters
-								.filter(
-									(spec) =>
-										spec.name in contender.parameters ||
-										touchedNames.has(spec.name),
-								)
-								.map(parameterControl)}
-					</div>
-					{!isAdvancedOpen && activeTechniques.length > 0 && (
-						<p className="enrichment-note">
-							<SplitIcon size={12} aria-hidden="true" />
-							{`Query enrichment: ${activeTechniques
-								.map((technique) => ENRICHMENT_COPY[technique].label)
-								.join(", ")}`}
-						</p>
+				<PipelineStages
+					legend={`${architecture} pipeline`}
+					title={`Pipeline · ${architecture} · ${layout.stages.length} stages`}
+					action={
+						layout.advancedCount > 0 && (
+							<Button
+								type="button"
+								variant="text"
+								onClick={() =>
+									openOnly(
+										isEveryStageOpen
+											? []
+											: foldingStages.map((stage) => stage.key),
+									)
+								}
+							>
+								{isEveryStageOpen ? (
+									<ChevronUpIcon size={14} aria-hidden="true" />
+								) : (
+									<ChevronDownIcon size={14} aria-hidden="true" />
+								)}
+								{isEveryStageOpen
+									? "Hide all advanced"
+									: `Open all advanced (${layout.advancedCount})`}
+							</Button>
+						)
+					}
+					columns={layout.stages}
+					renderColumn={(stage) => (
+						<StageSettings
+							{...props}
+							stage={stage}
+							isOpen={openStages.has(stage.key)}
+							onOpenChange={(isOpen) => toggleStage(stage.key, isOpen)}
+							touchedNames={touchedNames}
+							parameterControl={parameterControl}
+						/>
 					)}
-					<Collapsible open={isAdvancedOpen} onOpenChange={toggleAdvanced}>
-						<CollapsibleTrigger>{describeAdvanced(layout)}</CollapsibleTrigger>
-						<CollapsibleContent>
-							<fieldset className="contender-pipeline scroll-visible">
-								<legend className="sr-only">
-									{strategyLabelOf(props.directory, contender.strategy)}{" "}
-									pipeline and advanced settings
-								</legend>
-								{layout.advancedColumns.map((column) => (
-									<StageSettings
-										key={column.stages.map((stage) => stage.id).join("+")}
-										{...props}
-										column={column}
-										parameterControl={parameterControl}
-									/>
-								))}
-							</fieldset>
-						</CollapsibleContent>
-					</Collapsible>
-				</>
+				/>
 			)}
 		</div>
 	);
@@ -151,9 +197,15 @@ function ContenderIdentity({
 	catalog,
 	directory,
 	unavailableStrategies,
+	knowledgeBaseId,
+	currentIndex,
+	otherGraphIndexes,
 	onChange,
 	onStrategyChange,
-}: ContenderSettingsProps) {
+}: ContenderSettingsProps & {
+	currentIndex: ContenderIndexChoice | null;
+	otherGraphIndexes: readonly ContenderIndexChoice[];
+}) {
 	const nameId = `${contender.contenderId}-name`;
 	return (
 		<div className="contender-identity">
@@ -162,6 +214,9 @@ function ContenderIdentity({
 				strategy={contender.strategy}
 				directory={directory}
 				unavailableStrategies={unavailableStrategies}
+				currentIndex={currentIndex}
+				otherGraphIndexes={otherGraphIndexes}
+				knowledgeBaseId={knowledgeBaseId}
 				onStrategyChange={onStrategyChange}
 			/>
 			<CompactField
@@ -186,9 +241,14 @@ function ContenderIdentity({
 	);
 }
 
-function BasicSettingControl({
+function StageSettingControl({
 	setting,
+	position,
 	contender,
+	catalog,
+	enrichmentCatalog,
+	sharedEnrichmentModel,
+	onExplainEnrichment,
 	knowledgeBaseId,
 	sharedEmbedding,
 	sharedLanguageModel,
@@ -196,8 +256,22 @@ function BasicSettingControl({
 	onChange,
 	onManageApproaches,
 	toolCallingProblem,
-}: ContenderSettingsProps & { setting: BasicSetting }) {
+}: ContenderSettingsProps & { setting: ContenderSetting }) {
 	const id = `${contender.contenderId}-${setting}`;
+	if (setting === "queryEnrichment")
+		return (
+			<QueryEnrichmentControl
+				position={position + 1}
+				contender={contender}
+				techniques={enrichmentCatalog.filter((entry) =>
+					(catalog?.enrichment_techniques ?? []).includes(entry.technique),
+				)}
+				providers={providers}
+				sharedEnrichmentModel={sharedEnrichmentModel}
+				onChange={onChange}
+				onExplain={onExplainEnrichment}
+			/>
+		);
 	if (setting === "index")
 		return (
 			<IndexControl
@@ -243,57 +317,107 @@ function BasicSettingControl({
 	);
 }
 
-function StageSettings({
-	column,
-	parameterControl,
-	position,
+const STAGE_MODEL_COPY: Record<
+	StageModel,
+	{ label: string; guidance: string }
+> = {
+	routingModel: {
+		label: "Routing model",
+		guidance:
+			"The decision model that picks the root folders of the question. Shared uses the Routing model default, else the Judge.",
+	},
+	rerankDecisionModel: {
+		label: "Rerank model",
+		guidance:
+			"The decision model that scores each passage. Shared uses the Rerank decision model default, else the Judge.",
+	},
+};
+
+function StageModelControl({
+	model,
 	contender,
-	catalog,
-	enrichmentCatalog,
 	providers,
-	sharedEnrichmentModel,
+	sharedDecisionModels,
 	onChange,
-	onExplainEnrichment,
+}: ContenderSettingsProps & { model: StageModel }) {
+	const id = `${contender.contenderId}-${model}`;
+	const copy = STAGE_MODEL_COPY[model];
+	return (
+		<CompactField
+			id={id}
+			label={copy.label}
+			icon={CpuIcon}
+			guidance={copy.guidance}
+			isChanged={contender[model] !== null}
+		>
+			<ContenderModelPicker
+				id={id}
+				capability="decision"
+				providers={providers}
+				selection={contender[model]}
+				sharedModel={sharedDecisionModels[model]}
+				onSelectionChange={(selection) =>
+					onChange({ ...contender, [model]: selection })
+				}
+			/>
+		</CompactField>
+	);
+}
+
+function StageSettings({
+	stage,
+	isOpen,
+	onOpenChange,
+	touchedNames,
+	parameterControl,
+	...props
 }: ContenderSettingsProps & {
-	column: AdvancedStageColumn;
+	stage: StageLayout;
+	isOpen: boolean;
+	onOpenChange: (isOpen: boolean) => void;
+	touchedNames: ReadonlySet<string>;
 	parameterControl: (spec: ParameterSpec) => React.ReactNode;
 }) {
-	const supportedTechniques = enrichmentCatalog.filter((entry) =>
-		(catalog?.enrichment_techniques ?? []).includes(entry.technique),
+	// A closed stage keeps a changed advanced setting in view, so no change is ever hidden.
+	const shownWhileClosed = stage.advancedParameters.filter(
+		(spec) =>
+			spec.name in props.contender.parameters || touchedNames.has(spec.name),
 	);
-	const isEmpty = column.settings.length + column.parameters.length === 0;
+	const changedModelsWhileClosed = stage.advancedModels.filter(
+		(model) => props.contender[model] !== null,
+	);
+	const hasNoSettings =
+		stage.settings.length + stage.keyParameters.length + stage.advancedTotal ===
+		0;
 	return (
-		<div className="contender-stage">
-			<span className="contender-stage-nodes">
-				{column.stages.map((stage) => (
-					<span
-						key={stage.id}
-						className="pipeline-flow-node"
-						data-kind={stage.kind}
-					>
-						{stage.label}
-					</span>
-				))}
-			</span>
+		<>
 			<div className="contender-stage-settings">
-				{column.settings.includes("queryEnrichment") && (
-					<QueryEnrichmentControl
-						position={position + 1}
-						contender={contender}
-						techniques={supportedTechniques}
-						providers={providers}
-						sharedEnrichmentModel={sharedEnrichmentModel}
-						onChange={onChange}
-						onExplain={onExplainEnrichment}
-					/>
-				)}
-				{column.parameters.map(parameterControl)}
-				{isEmpty && (
-					<span className="contender-stage-empty">
-						{column.isSetAbove ? "Set above" : "No settings"}
-					</span>
+				{stage.settings.map((setting) => (
+					<StageSettingControl key={setting} {...props} setting={setting} />
+				))}
+				{stage.keyParameters.map(parameterControl)}
+				{!isOpen && shownWhileClosed.map(parameterControl)}
+				{!isOpen &&
+					changedModelsWhileClosed.map((model) => (
+						<StageModelControl key={model} {...props} model={model} />
+					))}
+				{hasNoSettings && (
+					<span className="contender-stage-empty">No settings</span>
 				)}
 			</div>
-		</div>
+			{stage.advancedTotal > 0 && (
+				<Collapsible open={isOpen} onOpenChange={onOpenChange}>
+					<CollapsibleTrigger>
+						{describeStageAdvanced(stage)}
+					</CollapsibleTrigger>
+					<CollapsibleContent className="contender-stage-settings">
+						{stage.advancedModels.map((model) => (
+							<StageModelControl key={model} {...props} model={model} />
+						))}
+						{stage.advancedParameters.map(parameterControl)}
+					</CollapsibleContent>
+				</Collapsible>
+			)}
+		</>
 	);
 }

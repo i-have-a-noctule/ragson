@@ -153,6 +153,12 @@
 	min-width: 0;
 }
 
+.mc-panel-actions {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-8);
+}
+
 .mc-panel-title {
 	display: flex;
 	align-items: center;
@@ -661,6 +667,14 @@ legend.field-label + * {
 	transition: border-color 150ms ease;
 }
 
+/* Radix wraps the value in its own span; a long index name is cut inside the trigger. */
+.select-trigger-value > span:has(.index-name),
+.select-trigger-value .index-name {
+	display: flex;
+	min-width: 0;
+	max-width: 100%;
+}
+
 .select-trigger:hover:not(:disabled) {
 	border-color: var(--border-strong);
 }
@@ -888,40 +902,39 @@ legend.field-label + * {
 }
 
 /*
- * Setting card (shared/ui/SettingCard): a Carbon well per tunable value. A stepper with the exact
- * value between its buttons, a thin rail with the recommended band in Circuit Teal (a diagram mark,
- * never text), the default as a Smoke tick and the slider thumb as the value. A changed setting gets
- * the selected ring and a Signal Violet tag; its Restore sits in the footer.
+ * Setting row (shared/ui/SettingRow): one tunable value, unframed. The label and hint on the left,
+ * the control on the right with its bounds and Restore under it. Only the control carries a frame
+ * (role 2); a changed value turns that frame violet, like CompactSetting. Rows stack in
+ * `.setting-rows` with one hairline between two rows, and the value drops under the label when
+ * the column is narrow.
  */
-.setting-card {
+.setting-rows {
 	display: grid;
-	gap: var(--spacing-12);
-	min-width: 0;
-	padding: var(--spacing-16);
-	border-radius: var(--radius-inputs);
-	background: var(--surface-nested);
-	box-shadow: var(--elevation-hairline);
-	transition: box-shadow 150ms ease;
+	grid-template-columns: minmax(0, 1fr);
 }
 
-.setting-card[data-changed="true"] {
-	box-shadow: var(--elevation-selected);
-}
-
-.setting-card-head {
+.setting-row {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: flex-start;
 	justify-content: space-between;
-	gap: var(--spacing-8);
+	gap: var(--spacing-8) var(--spacing-24);
+	min-width: 0;
+	padding: var(--spacing-12) 0;
 }
 
-.setting-card-title {
+.setting-row + .setting-row {
+	border-top: 1px solid var(--border-hairline);
+}
+
+.setting-row-text {
 	display: grid;
+	flex: 1 1 180px;
 	gap: 2px;
 	min-width: 0;
 }
 
-.setting-card-title .field-label {
+.setting-row-text .setting-row-title {
 	margin: 0;
 	font-size: var(--text-label);
 	line-height: var(--leading-label);
@@ -929,7 +942,7 @@ legend.field-label + * {
 	color: var(--text-strong);
 }
 
-.setting-card-name {
+.setting-row-name {
 	font-family: var(--font-code);
 	font-size: var(--text-caption);
 	line-height: var(--leading-caption);
@@ -937,189 +950,212 @@ legend.field-label + * {
 	overflow-wrap: anywhere;
 }
 
-.setting-card .setting-card-tag {
-	flex: none;
-	background: var(--tint-brand);
-	color: var(--accent-brand);
-}
-
-.setting-card-hint {
+.setting-row-hint {
+	margin: 2px 0 0;
 	font-size: var(--text-label-sm);
 	line-height: 1.45;
 	color: var(--text-muted);
 }
 
-.setting-card-stepper {
+.setting-row-value {
 	display: grid;
-	grid-template-columns: 40px minmax(0, 1fr) 40px;
-	align-items: center;
-	gap: var(--spacing-8);
+	flex: none;
+	justify-items: end;
+	gap: var(--spacing-4);
+	max-width: 100%;
 }
 
-.setting-card .setting-card-step {
-	width: 40px;
+.setting-row-control {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-4);
+}
+
+.setting-row .setting-row-step {
+	width: 32px;
+	min-height: 32px;
+	height: 32px;
 	padding: 0;
 }
 
-.setting-card-step svg {
-	width: 16px;
-	height: 16px;
+.setting-row-step svg {
+	width: 14px;
+	height: 14px;
 }
 
-.setting-card .setting-card-input {
-	width: 100%;
-	min-height: 40px;
-	padding: 0 var(--spacing-4);
-	border: 1px solid transparent;
-	border-radius: var(--radius-inputs);
-	background: transparent;
+.setting-row .setting-row-input {
+	width: 72px;
+	min-height: 32px;
+	height: 32px;
+	padding: 0 var(--spacing-8);
 	font-family: var(--font-code);
-	font-size: var(--text-body-md);
-	color: var(--text-strong);
-	text-align: center;
+	font-size: var(--text-label);
 	font-variant-numeric: tabular-nums;
+	text-align: right;
 	appearance: textfield;
-	transition:
-		border-color 150ms ease,
-		background-color 150ms ease;
 }
 
-.setting-card .setting-card-input::-webkit-inner-spin-button,
-.setting-card .setting-card-input::-webkit-outer-spin-button {
+.setting-row .setting-row-input::-webkit-inner-spin-button,
+.setting-row .setting-row-input::-webkit-outer-spin-button {
 	margin: 0;
 	appearance: none;
 }
 
-.setting-card .setting-card-input:hover {
-	border-color: var(--border-hairline);
+.setting-row-slide {
+	display: grid;
+	gap: 2px;
+	width: 120px;
 }
 
-.setting-card .setting-card-input:focus-visible {
-	border-color: var(--accent-brand);
-	outline: none;
-	background: var(--surface-card);
-}
-
-.setting-card .setting-card-input[aria-invalid="true"] {
-	border-color: var(--border-emphasis);
-	background: var(--tint-error);
-}
-
-.setting-card .setting-card-switch {
+.setting-row .setting-row-slider {
 	width: 100%;
-	min-height: 40px;
-	padding: 0 var(--spacing-16);
-}
-
-.setting-card .setting-card-select.select-trigger {
-	width: 100%;
-	min-height: 40px;
-}
-
-.setting-card[data-changed="true"] .setting-card-select.select-trigger {
-	box-shadow: var(--elevation-selected);
-}
-
-.setting-card .setting-card-switch[aria-checked="true"] {
-	background: var(--tint-brand);
-	box-shadow: inset 0 0 0 0.5px var(--accent-brand);
-}
-
-/* Marks paint over the track and under the thumb, inset by half the thumb width so they line up. */
-.setting-rail {
-	--rail-thumb-half: 2px;
-	position: relative;
 	height: 20px;
 }
 
-.setting-rail-marks {
-	position: absolute;
-	z-index: 1;
-	inset: 0 var(--rail-thumb-half);
-	pointer-events: none;
+.setting-row .setting-row-select.select-trigger {
+	width: 180px;
+	max-width: 100%;
+	min-height: 32px;
+	height: 32px;
 }
 
-.setting-rail-band {
+.setting-row .setting-row-switch {
+	gap: var(--spacing-8);
+	min-height: 32px;
+	height: 32px;
+	padding: 0 var(--spacing-8);
+	font-family: var(--font-code);
+	font-size: var(--text-label-sm);
+}
+
+/* The on and off state as a switch track, so the toggle never reads as a text field. */
+.setting-row-switch-track {
+	position: relative;
+	flex: none;
+	width: 32px;
+	height: 18px;
+	border-radius: var(--radius-round);
+	background: var(--surface-raised-hover);
+	transition: background-color 150ms ease;
+}
+
+.setting-row-switch-track::after {
+	content: "";
 	position: absolute;
-	top: 50%;
-	left: var(--band-start);
+	top: 3px;
+	left: 3px;
+	width: 12px;
+	height: 12px;
+	border-radius: var(--radius-round);
+	background: var(--text-muted);
+	transition: transform 150ms ease;
+}
+
+.setting-row-switch[aria-checked="true"] .setting-row-switch-track {
+	background: var(--accent-brand);
+}
+
+.setting-row-switch[aria-checked="true"] .setting-row-switch-track::after {
+	background: var(--surface-canvas);
+	transform: translateX(14px);
+}
+
+.setting-row[data-changed] .setting-row-input,
+.setting-row[data-changed] .setting-row-select.select-trigger {
+	box-shadow: var(--elevation-selected);
+	color: var(--accent-brand);
+}
+
+.setting-row[data-changed] .setting-row-switch {
+	color: var(--accent-brand);
+}
+
+.setting-row .setting-row-input[aria-invalid="true"] {
+	box-shadow: inset 0 0 0 1px var(--status-error);
+	background: var(--tint-error);
+	color: var(--text-strong);
+}
+
+/* The recommended band in Circuit Teal (a diagram mark, never text), the default as a Smoke tick. */
+.setting-row-meter {
+	position: relative;
+	width: 100%;
+	height: 4px;
+	margin: 2px 0;
+	border-radius: var(--radius-round);
+	background: var(--surface-raised);
+}
+
+.setting-row-meter-band {
+	position: absolute;
+	inset: 0 auto 0 var(--band-start);
 	width: calc(var(--band-end) - var(--band-start));
 	min-width: 3px;
-	height: 4px;
-	margin-top: -2px;
 	border-radius: var(--radius-round);
 	background: color-mix(in srgb, var(--accent-diagram) 45%, transparent);
 }
 
-.setting-rail-default {
+.setting-row-meter-default {
 	position: absolute;
-	top: 50%;
+	top: -3px;
 	left: var(--mark-at);
 	width: 2px;
 	height: 10px;
-	margin: -5px 0 0 -1px;
+	margin-left: -1px;
 	border-radius: 1px;
 	background: var(--text-subtle);
 }
 
-.setting-rail .slider {
-	position: relative;
-	height: 20px;
-}
-
-.setting-rail .slider-track {
-	height: 4px;
-	background: var(--surface-raised);
-}
-
-.setting-rail .slider-range {
-	background: transparent;
-}
-
-/* A 4px bar reads as the value mark; the pseudo-element keeps a 24px grab target around it. */
-.setting-rail .slider-thumb {
-	position: relative;
-	z-index: 2;
-	width: 4px;
-	height: 14px;
-	border-radius: 2px;
-}
-
-.setting-rail .slider-thumb::before {
-	content: "";
+.setting-row-meter-value {
 	position: absolute;
-	inset: -5px -10px;
+	top: -2px;
+	left: var(--mark-at);
+	width: 8px;
+	height: 8px;
+	margin-left: -4px;
+	border-radius: var(--radius-round);
+	background: var(--text-strong);
 }
 
-.setting-rail .slider-thumb:hover {
-	box-shadow: 0 0 0 3px var(--tint-brand);
-}
-
-.setting-card-foot {
+.setting-row-meta {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	justify-content: space-between;
-	gap: var(--spacing-8);
-	min-height: 28px;
-	font-size: var(--text-label-sm);
-	line-height: var(--leading-label-sm);
-	color: var(--text-muted);
+	justify-content: flex-end;
+	gap: var(--spacing-4) var(--spacing-12);
+	font-family: var(--font-code);
+	font-size: var(--text-caption);
+	line-height: var(--leading-caption);
+	color: var(--text-subtle);
 	font-variant-numeric: tabular-nums;
 }
 
-.setting-card .setting-card-restore {
-	min-height: 28px;
-	padding: 0 var(--spacing-12);
+.setting-row .setting-row-restore {
+	min-height: 20px;
+	padding: 0;
+	font-family: var(--font-ui);
 	font-size: var(--text-label-sm);
 }
 
-.setting-card-details .disclosure-trigger {
-	min-height: 28px;
+.setting-row-error {
+	max-width: 32ch;
+	margin: 0;
+	font-size: var(--text-label-sm);
+	line-height: var(--leading-label);
+	color: var(--status-error);
+	text-align: right;
+}
+
+.setting-row-details {
+	margin-top: var(--spacing-4);
+}
+
+.setting-row-details .disclosure-trigger {
+	min-height: 24px;
 	font-size: var(--text-label-sm);
 }
 
-.setting-card-details[data-state="open"] .disclosure-trigger {
+.setting-row-details[data-state="open"] .disclosure-trigger {
 	margin-bottom: var(--spacing-4);
 }
 

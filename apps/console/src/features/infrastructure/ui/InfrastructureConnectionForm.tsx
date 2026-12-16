@@ -224,17 +224,22 @@ export function InfrastructureConnectionForm({
 			)}
 			<div className="field">
 				<Label htmlFor="infrastructure-connection-name" icon={TagIcon}>
-					Name
+					Connection name
 				</Label>
 				<Input
 					id="infrastructure-connection-name"
 					value={values.displayName}
 					maxLength={DISPLAY_NAME_MAX_LENGTH}
 					required
+					aria-describedby="infrastructure-connection-name-hint"
 					onChange={(event) =>
 						setValues({ ...values, displayName: event.target.value })
 					}
 				/>
+				<p className="hint" id="infrastructure-connection-name-hint">
+					Shows on Storage and in every store picker, for example Qdrant
+					(local).
+				</p>
 			</div>
 			{!secretsStorageAvailable && needsSecrets && (
 				<Alert announces={false}>

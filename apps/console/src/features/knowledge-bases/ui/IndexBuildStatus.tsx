@@ -10,6 +10,7 @@ import { indexesQueryOptions } from "../api/knowledge-base-queries";
 import type { TabularStrategy } from "../model/knowledge-base-draft-types";
 import { TABULAR_STRATEGY_COPY } from "../model/tabular-strategy";
 import { IndexBuildProgress } from "./IndexBuildProgress";
+import { IndexName } from "./IndexName";
 
 interface IndexBuildStatusProps {
 	knowledgeBaseId: string;
@@ -60,8 +61,8 @@ export function IndexBuildStatus({
 		<div className="draft-stages" aria-live="polite">
 			<div className="draft-stage">
 				<span>
-					Index <code className="index-chip">{indexId}</code> of{" "}
-					{knowledgeBaseId} is ready for questions.
+					Index <IndexName indexId={indexId} /> of {knowledgeBaseId} is ready
+					for questions.
 				</span>
 				<StatusPill status="done" label="Ready" />
 			</div>

@@ -29,6 +29,7 @@ from ragson_sdk.embeddings.schemas import (
     EmbeddingVector,
     PassagesEmbeddingRequest,
 )
+from ragson_sdk.embeddings.shortening import shortened
 from ragson_sdk.graph_stores.base import GraphStore
 from ragson_sdk.graph_stores.schemas import (
     GraphConceptHashesRequest,
@@ -48,7 +49,9 @@ from ragson_sdk.ingestion.errors import (
     raise_if_stop_requested,
 )
 from ragson_sdk.ingestion.fingerprint import source_fingerprint
+from ragson_sdk.ingestion.index_options import IndexOptions
 from ragson_sdk.ingestion.late_chunking import documents_of, with_document_hashes
+from ragson_sdk.ingestion.parse_variants import KnowledgeBaseParseOnly, ParseVariants
 from ragson_sdk.ingestion.provider_batch_embedding import ProviderBatchEmbedding
 from ragson_sdk.ingestion.schemas import (
     INGESTION_STEP_CHUNKING,
@@ -101,6 +104,14 @@ def _stored_dimensions(existing: VectorCollection | None) -> int | None:
     if existing is None or existing.manifest is None:
         return None
     return existing.manifest.embedding_dimensions
+
+
+def _resolved_options(request: IngestionRequest, existing: VectorCollection | None) -> IndexOptions:
+    if request.options is not None:
+        return request.options
+    if existing is not None and existing.manifest is not None:
+        return existing.manifest.options
+    return IndexOptions()
 
 
 def _stored_context_models(existing: VectorCollection | None) -> tuple[str, ...]:
@@ -212,6 +223,7 @@ class _IndexWrite:
     requires_rebuild: bool
     chunker: ChunkerName
     chunking: ChunkingConfig
+    options: IndexOptions
     fingerprint: SourceFingerprint
     language: TextLanguage
     started_at: datetime
@@ -229,6 +241,7 @@ class _ChunkWriter:
         progress: ProgressListener,
         chunk_count: int,
         expected_dimensions: int | None,
+        options: IndexOptions,
     ) -> None:
         self._vector_store = vector_store
         self._lexical_store = lexical_store
@@ -238,9 +251,13 @@ class _ChunkWriter:
         self._progress = progress
         self._chunk_count = chunk_count
         self.expected_dimensions = expected_dimensions
+        self._options = options
         self.written_ids: set[str] = set()
 
     async def write(self, chunks: tuple[Chunk, ...], vectors: tuple[EmbeddingVector, ...]) -> None:
+        chosen_dimensions = self._options.embedding_dimensions
+        if chosen_dimensions is not None:
+            vectors = tuple(shortened(vector, chosen_dimensions) for vector in vectors)
         dimensions = uniform_dimensions(vectors)
         if self.expected_dimensions is not None and dimensions != self.expected_dimensions:
             raise EmbeddingDimensionsChangedError(
@@ -250,7 +267,12 @@ class _ChunkWriter:
             )
         self.expected_dimensions = dimensions
         await self._vector_store.upsert(
-            VectorUpsertRequest(collection=self.collection, chunks=chunks, vectors=vectors)
+            VectorUpsertRequest(
+                collection=self.collection,
+                chunks=chunks,
+                vectors=vectors,
+                quantization=self._options.quantization,
+            )
         )
         await self._lexical_store.upsert(
             LexicalUpsertRequest(
@@ -281,6 +303,7 @@ class IngestionPipeline:
         embedding_batch_client: EmbeddingBatchClient | None = None,
         checkpoints: EmbeddingBatchCheckpoints | None = None,
         chunk_context_writer: ChunkContextWriter | None = None,
+        parse_variants: ParseVariants | None = None,
         vector_store_connection_id: str,
         tracing: TracingRuntime | None = None,
     ) -> None:
@@ -308,6 +331,9 @@ class IngestionPipeline:
             else None
         )
         self._chunk_context_writer = chunk_context_writer
+        self._parse_variants = (
+            parse_variants if parse_variants is not None else KnowledgeBaseParseOnly()
+        )
         self._vector_store_connection_id = vector_store_connection_id
         self._prepared_chunking: PreparedChunking | None = None
 
@@ -319,8 +345,9 @@ class IngestionPipeline:
     def vector_store_connection_id(self) -> str:
         return self._vector_store_connection_id
 
-    def ensure_can_embed(self, chunking: ChunkingConfig) -> None:
-        """Runs before anything is deleted, so a refused model leaves the old index in place."""
+    def ensure_can_build(self, chunking: ChunkingConfig, options: IndexOptions) -> None:
+        """Runs before anything is deleted, so a refused build leaves the old index in place."""
+        self._vector_store.ensure_supports(options.quantization)
         is_late = chunking.chunk_context is ChunkContextMode.LATE
         if is_late and not self._embedding_model.supports_late_chunking:
             raise LateChunkingUnsupportedError(model_name=self.embedding_model_name)
@@ -362,11 +389,14 @@ class IngestionPipeline:
         collection = self._collection_namer.collection_for(
             request.knowledge_base_id, request.index_id
         )
-        resolved_chunking = self._resolved_chunking(
-            request, await self._vector_store.describe_collection(collection)
-        )
+        existing = await self._vector_store.describe_collection(collection)
+        resolved_chunking = self._resolved_chunking(request, existing)
+        resolved_options = _resolved_options(request, existing)
         bundle = await run_blocking(
-            BlockingPool.FILES_AND_CPU, self._loaded_bundle, request.knowledge_base_id
+            BlockingPool.FILES_AND_CPU,
+            self._loaded_bundle,
+            request.knowledge_base_id,
+            resolved_options,
         )
         preparation_key = await run_blocking(
             BlockingPool.FILES_AND_CPU,
@@ -374,6 +404,7 @@ class IngestionPipeline:
             collection,
             bundle,
             resolved_chunking,
+            resolved_options,
         )
         chunker = build_chunker_router(
             resolved_chunking, embedding_model=self._embedding_model, tracing=self._tracing
@@ -396,20 +427,26 @@ class IngestionPipeline:
             collection, chunks, progress, stop_requested=stop_requested
         )
 
-    def _loaded_bundle(self, knowledge_base_id: str) -> KnowledgeBundle:
+    def _loaded_bundle(self, knowledge_base_id: str, options: IndexOptions) -> KnowledgeBundle:
         return self._loader.load(
             KnowledgeBaseSource(
                 knowledge_base_id=knowledge_base_id,
                 root=self._config.knowledge_bases_directory / knowledge_base_id,
+                parse_root=self._parse_variants.parse_root(knowledge_base_id, options),
             )
         )
 
     def _preparation_key(
-        self, collection: str, bundle: KnowledgeBundle, chunking: ChunkingConfig
+        self,
+        collection: str,
+        bundle: KnowledgeBundle,
+        chunking: ChunkingConfig,
+        options: IndexOptions,
     ) -> str:
         fingerprint = source_fingerprint(
             bundle,
             chunking=chunking,
+            options=options,
             embedding_model=self.embedding_model_name,
             embedding_provider_type=self._config.embedding_provider_type,
             now=datetime.now(UTC),
@@ -437,7 +474,8 @@ class IngestionPipeline:
             existing, await self._lexical_store.describe_collection(lexical_collection), language
         )
         resolved_chunking = self._resolved_chunking(request, existing)
-        self.ensure_can_embed(resolved_chunking)
+        resolved_options = _resolved_options(request, existing)
+        self.ensure_can_build(resolved_chunking, resolved_options)
         logger.info(
             "ingestion_started",
             knowledge_base_id=request.knowledge_base_id,
@@ -446,7 +484,10 @@ class IngestionPipeline:
             rebuild=requires_rebuild,
         )
         bundle = await run_blocking(
-            BlockingPool.FILES_AND_CPU, self._loaded_bundle, request.knowledge_base_id
+            BlockingPool.FILES_AND_CPU,
+            self._loaded_bundle,
+            request.knowledge_base_id,
+            resolved_options,
         )
         if not requires_rebuild:
             self._guard_embedding_model_change(collection, existing)
@@ -455,6 +496,7 @@ class IngestionPipeline:
             source_fingerprint,
             bundle,
             chunking=resolved_chunking,
+            options=resolved_options,
             embedding_model=self.embedding_model_name,
             embedding_provider_type=self._config.embedding_provider_type,
             now=ingestion_started,
@@ -500,6 +542,7 @@ class IngestionPipeline:
                     requires_rebuild=requires_rebuild,
                     chunker=chunker.name,
                     chunking=resolved_chunking,
+                    options=resolved_options,
                     fingerprint=fingerprint,
                     language=language,
                     started_at=ingestion_started,
@@ -536,6 +579,7 @@ class IngestionPipeline:
             stored_dimensions,
             write.language,
             progress,
+            options=write.options,
             use_provider_batch=request.use_provider_batch,
             embeds_by_document=embeds_by_document,
             stop_requested=stop_requested,
@@ -564,6 +608,7 @@ class IngestionPipeline:
             embedding_model=self.embedding_model_name,
             chunker=write.chunker,
             chunking=write.chunking,
+            options=write.options,
             ingested_at=datetime.now(UTC),
             duration_ms=_duration_milliseconds_since(write.started_at),
             rebuilt=write.requires_rebuild,
@@ -620,6 +665,7 @@ class IngestionPipeline:
             embedding_model=last_report.embedding_model,
             chunker=last_report.chunker,
             chunking=last_report.chunking,
+            options=last_report.options,
             ingested_at=datetime.now(UTC),
             duration_ms=_duration_milliseconds_since(ingestion_started),
             skipped_unchanged=True,
@@ -640,6 +686,27 @@ class IngestionPipeline:
         if existing is not None and existing.manifest is not None:
             return existing.manifest.chunking
         return self._config.default_chunking
+
+    async def ensure_parses(
+        self,
+        request: IngestionRequest,
+        *,
+        progress: ProgressListener = ignore_progress,
+        stop_requested: asyncio.Event | None = None,
+    ) -> None:
+        """Writes the parses that the index of the request reads and that do not exist yet."""
+        await self._parse_variants.ensure(
+            request.knowledge_base_id,
+            await self.resolved_options(request),
+            progress=progress,
+            stop_requested=stop_requested,
+        )
+
+    async def resolved_options(self, request: IngestionRequest) -> IndexOptions:
+        collection = self._collection_namer.collection_for(
+            request.knowledge_base_id, request.index_id
+        )
+        return _resolved_options(request, await self._vector_store.describe_collection(collection))
 
     async def _chunk_diff(
         self,
@@ -788,6 +855,7 @@ class IngestionPipeline:
         language: TextLanguage,
         progress: ProgressListener,
         *,
+        options: IndexOptions,
         use_provider_batch: bool,
         embeds_by_document: bool,
         stop_requested: asyncio.Event | None,
@@ -801,6 +869,7 @@ class IngestionPipeline:
             progress=progress,
             chunk_count=len(chunks),
             expected_dimensions=stored_dimensions,
+            options=options,
         )
         progress(ProgressUpdate(step=INGESTION_STEP_EMBEDDING, done=0, total=len(chunks)))
         if embeds_by_document:
@@ -969,6 +1038,7 @@ class IngestionPipeline:
                         "source_fingerprint_expires_at": None,
                     }
                 ),
+                quantization=manifest.options.quantization,
             )
         )
 
@@ -1012,6 +1082,7 @@ class IngestionPipeline:
                     embedding_dimensions=embedding_dimensions,
                     index_id=report.index_id,
                     chunking=report.chunking,
+                    options=report.options,
                     chunk_context_models=context_models,
                     last_ingested_at=report.ingested_at,
                     last_report=report,
@@ -1019,5 +1090,6 @@ class IngestionPipeline:
                     source_fingerprint=fingerprint.digest,
                     source_fingerprint_expires_at=fingerprint.expires_at,
                 ),
+                quantization=report.options.quantization,
             )
         )

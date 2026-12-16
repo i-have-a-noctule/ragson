@@ -4,7 +4,7 @@ import { contendersSummary } from "./contender-summary";
 
 const label = (strategy: string) => `Label of ${strategy}`;
 
-test("lists the contender names in order", () => {
+test("gives each contender its marker and lists the full names in order", () => {
 	expect(
 		contendersSummary(
 			{
@@ -13,7 +13,10 @@ test("lists the contender names in order", () => {
 			},
 			label,
 		),
-	).toBe("Hybrid BM25 · top_k 4, Hybrid BM25 · top_k 8");
+	).toEqual({
+		markers: ["●", "▲"],
+		text: "● Hybrid BM25 · top_k 4, ▲ Hybrid BM25 · top_k 8",
+	});
 });
 
 test("falls back to the architecture labels for an older experiment", () => {
@@ -21,6 +24,6 @@ test("falls back to the architecture labels for an older experiment", () => {
 		contendersSummary(
 			{ contender_names: [], strategies: ["simple", "hybrid_bm25"] },
 			label,
-		),
-	).toBe("Label of simple, Label of hybrid_bm25");
+		).text,
+	).toBe("● Label of simple, ▲ Label of hybrid_bm25");
 });

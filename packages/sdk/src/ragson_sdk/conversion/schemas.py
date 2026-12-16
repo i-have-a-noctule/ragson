@@ -5,7 +5,7 @@ from typing import Literal
 
 from pydantic import Field
 
-from ragson_sdk.core.schemas import FrozenModel
+from ragson_sdk.core.schemas import FrozenModel, ModelUsage
 
 MAXIMUM_HEADING_LEVEL = 6
 
@@ -41,6 +41,11 @@ class DocumentConverterName(StrEnum):
     MARKDOWNIFY = "markdownify"
     PASSTHROUGH = "passthrough"
     IMAGE_NOTICE = "image_notice"
+    DOCLING = "docling"
+    VISION = "vision"
+    MISTRAL_OCR = "mistral_ocr"
+    LLAMAPARSE = "llamaparse"
+    AZURE_DOCUMENT_INTELLIGENCE = "azure_document_intelligence"
 
 
 class SourceDocument(FrozenModel):
@@ -77,15 +82,22 @@ class ConversionStatus(StrEnum):
 class ConversionLimitation(StrEnum):
     IMAGE_TEXT_EXTRACTION_UNSUPPORTED = "image_text_extraction_unsupported"
     SCANNED_PDF_NEEDS_OCR = "scanned_pdf_needs_ocr"
+    NO_TEXT_FOUND = "no_text_found"
+    IMAGE_TYPE_UNSUPPORTED = "image_type_unsupported"
 
 
 LIMITATION_MESSAGES: Mapping[ConversionLimitation, str] = {
     ConversionLimitation.IMAGE_TEXT_EXTRACTION_UNSUPPORTED: (
-        "Images are not processed yet: text extraction from images (OCR) is not supported."
+        "The text layer parser does not read images. Choose a parser with OCR, such as Docling "
+        "or a vision model."
     ),
     ConversionLimitation.SCANNED_PDF_NEEDS_OCR: (
-        "This PDF has no text layer (scanned). Scanned PDFs are not processed yet: "
-        "OCR is not supported."
+        "This PDF has no text layer (scanned). Choose a parser with OCR, such as Docling or a "
+        "vision model."
+    ),
+    ConversionLimitation.NO_TEXT_FOUND: "The parser found no text in this file.",
+    ConversionLimitation.IMAGE_TYPE_UNSUPPORTED: (
+        "A vision model reads PNG, JPEG and WebP images. Convert this image first."
     ),
 }
 
@@ -103,3 +115,5 @@ class ConversionResult(FrozenModel):
     markdown: str = ""
     limitation: ConversionLimitation | None = None
     error: str | None = None
+    pages: int | None = None
+    usage: ModelUsage = ModelUsage()

@@ -5,6 +5,7 @@ from datetime import datetime
 from typing import ClassVar, final
 
 from ragson_sdk.core.managed_client import ManagedClient
+from ragson_sdk.entity_graphs.schemas import ChunkExtraction
 from ragson_sdk.evaluation.schemas import JudgeCriterion
 from ragson_sdk.ingestion.schemas import EmbeddingBatchCheckpoint
 from ragson_server.infrastructure.app_database.errors import (
@@ -18,11 +19,14 @@ from ragson_server.infrastructure.app_database.schemas import (
     AppSettingName,
     AppSettingRecord,
     DefaultIndexRecord,
+    EntityGraphRecord,
     ExperimentSummary,
     McpClientRecord,
     PendingIndexBuild,
+    PendingTestsetGeneration,
     SavedChunkContext,
     SavedEvaluatorRecord,
+    SavedExtraction,
     SavedJudgePromptRecord,
     SavedPromptRecord,
     StoredExperiment,
@@ -265,6 +269,60 @@ class IndexBuildResumeStore(AppDatabaseRepository, ABC):
     async def _clear_checkpoint(self, collection: str) -> None: ...
 
 
+class TestsetGenerationResumeStore(AppDatabaseRepository, ABC):
+    """Keeps each unfinished testset generation and its checkpoint, the JSON its owner wrote."""
+
+    __test__ = False
+
+    @final
+    async def save_pending(self, generation: PendingTestsetGeneration) -> None:
+        with self._operation_errors_wrapped("save_pending_testset_generation"):
+            await self._save_pending(generation)
+
+    @final
+    async def delete_pending(self, generation_id: str) -> None:
+        with self._operation_errors_wrapped("delete_pending_testset_generation"):
+            await self._delete_pending(generation_id)
+
+    @final
+    async def list_pending(self) -> tuple[PendingTestsetGeneration, ...]:
+        with self._operation_errors_wrapped("list_pending_testset_generations"):
+            return tuple(await self._list_pending())
+
+    @final
+    async def load_checkpoint(self, generation_id: str) -> str | None:
+        with self._operation_errors_wrapped("load_testset_generation_checkpoint"):
+            return await self._load_checkpoint(generation_id)
+
+    @final
+    async def save_checkpoint(self, generation_id: str, payload: str) -> None:
+        with self._operation_errors_wrapped("save_testset_generation_checkpoint"):
+            await self._save_checkpoint(generation_id, payload)
+
+    @final
+    async def clear_checkpoint(self, generation_id: str) -> None:
+        with self._operation_errors_wrapped("clear_testset_generation_checkpoint"):
+            await self._clear_checkpoint(generation_id)
+
+    @abstractmethod
+    async def _save_pending(self, generation: PendingTestsetGeneration) -> None: ...
+
+    @abstractmethod
+    async def _delete_pending(self, generation_id: str) -> None: ...
+
+    @abstractmethod
+    async def _list_pending(self) -> Sequence[PendingTestsetGeneration]: ...
+
+    @abstractmethod
+    async def _load_checkpoint(self, generation_id: str) -> str | None: ...
+
+    @abstractmethod
+    async def _save_checkpoint(self, generation_id: str, payload: str) -> None: ...
+
+    @abstractmethod
+    async def _clear_checkpoint(self, generation_id: str) -> None: ...
+
+
 class McpClientStore(AppDatabaseRepository, ABC):
     @final
     async def record(self, clients: Sequence[McpClientRecord]) -> None:
@@ -468,6 +526,74 @@ class ChunkContextStore(AppDatabaseRepository, ABC):
     def _iter_all(self) -> AsyncGenerator[SavedChunkContext]: ...
 
 
+class EntityGraphRecords(AppDatabaseRepository, ABC):
+    """The extraction of each chunk, shared by every index, and one record for each graph."""
+
+    @final
+    async def load_extractions(self, chunk_keys: Sequence[str]) -> dict[str, ChunkExtraction]:
+        with self._operation_errors_wrapped("load_entity_extractions"):
+            return await self._load_extractions(chunk_keys)
+
+    @final
+    async def load_extractors(self, chunk_keys: Sequence[str]) -> dict[str, str]:
+        """Who extracted each chunk; a chunk with no extraction has no entry."""
+        with self._operation_errors_wrapped("load_entity_extractors"):
+            return await self._load_extractors(chunk_keys)
+
+    @final
+    async def save_extraction(self, saved: SavedExtraction) -> None:
+        with self._operation_errors_wrapped("save_entity_extraction"):
+            await self._save_extraction(saved)
+
+    @final
+    def iter_extractions(self) -> AsyncGenerator[SavedExtraction]:
+        return self._each("iter_entity_extractions", self._iter_extractions())
+
+    @final
+    async def save_graph(self, record: EntityGraphRecord) -> None:
+        with self._operation_errors_wrapped("save_entity_graph"):
+            await self._save_graph(record)
+
+    @final
+    async def find_graph(self, graph_id: str) -> EntityGraphRecord | None:
+        with self._operation_errors_wrapped("find_entity_graph"):
+            return await self._find_graph(graph_id)
+
+    @final
+    async def list_graphs(self) -> tuple[EntityGraphRecord, ...]:
+        with self._operation_errors_wrapped("list_entity_graphs"):
+            return tuple(await self._list_graphs())
+
+    @final
+    async def delete_graph(self, graph_id: str) -> None:
+        with self._operation_errors_wrapped("delete_entity_graph"):
+            await self._delete_graph(graph_id)
+
+    @abstractmethod
+    async def _load_extractions(self, chunk_keys: Sequence[str]) -> dict[str, ChunkExtraction]: ...
+
+    @abstractmethod
+    async def _load_extractors(self, chunk_keys: Sequence[str]) -> dict[str, str]: ...
+
+    @abstractmethod
+    async def _save_extraction(self, saved: SavedExtraction) -> None: ...
+
+    @abstractmethod
+    def _iter_extractions(self) -> AsyncGenerator[SavedExtraction]: ...
+
+    @abstractmethod
+    async def _save_graph(self, record: EntityGraphRecord) -> None: ...
+
+    @abstractmethod
+    async def _find_graph(self, graph_id: str) -> EntityGraphRecord | None: ...
+
+    @abstractmethod
+    async def _list_graphs(self) -> Sequence[EntityGraphRecord]: ...
+
+    @abstractmethod
+    async def _delete_graph(self, graph_id: str) -> None: ...
+
+
 class AppDatabase(ManagedClient):
     family: ClassVar[str] = "app_database"
     name: ClassVar[AppDatabaseName]
@@ -483,6 +609,10 @@ class AppDatabase(ManagedClient):
     @property
     @abstractmethod
     def index_builds(self) -> IndexBuildResumeStore: ...
+
+    @property
+    @abstractmethod
+    def testset_generations(self) -> TestsetGenerationResumeStore: ...
 
     @property
     @abstractmethod
@@ -511,6 +641,10 @@ class AppDatabase(ManagedClient):
     @property
     @abstractmethod
     def chunk_contexts(self) -> ChunkContextStore: ...
+
+    @property
+    @abstractmethod
+    def entity_graphs(self) -> EntityGraphRecords: ...
 
 
 # Opens the database that is active now and keeps its client open until the block ends.

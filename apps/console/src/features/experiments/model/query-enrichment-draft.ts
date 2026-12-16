@@ -75,6 +75,52 @@ export const changedEnrichmentSettingCount = (
 		0,
 	);
 
+type EnrichmentCatalog = readonly {
+	technique: EnrichmentTechnique;
+	parameters: readonly ParameterSpec[];
+}[];
+
+/** The value of a setting; undefined while its technique is off or the catalog does not list it. */
+function activeSettingOf(
+	enrichment: EnrichmentDraft,
+	catalog: EnrichmentCatalog,
+	technique: EnrichmentTechnique,
+	name: string,
+): ParameterValue | undefined {
+	if (enrichment[technique] === undefined) return undefined;
+	const spec = catalog
+		.find((entry) => entry.technique === technique)
+		?.parameters.find((parameter) => parameter.name === name);
+	return spec && enrichmentSettingOf(enrichment, technique, spec);
+}
+
+/** The most search queries of one question. Mirrors the enrichers of ragson_sdk.query_enrichment. */
+export function searchQueryLimit(
+	enrichment: EnrichmentDraft,
+	catalog: EnrichmentCatalog,
+): number {
+	const keepsOriginal = activeSettingOf(
+		enrichment,
+		catalog,
+		"rewriting",
+		"keep_original_query",
+	);
+	const subQuestions = activeSettingOf(
+		enrichment,
+		catalog,
+		"decomposition",
+		"maximum_sub_questions",
+	);
+	const addsHypotheticalAnswers = activeSettingOf(
+		enrichment,
+		catalog,
+		"hypothetical_answer",
+		"keep_original_query",
+	);
+	const queryCount = (keepsOriginal ? 1 : 0) + Number(subQuestions ?? 1);
+	return addsHypotheticalAnswers ? queryCount * 2 : queryCount;
+}
+
 /** Whether the explainer may turn a technique on: supported, available and not on yet. */
 export const canTurnOnTechnique = (
 	enrichment: EnrichmentDraft,

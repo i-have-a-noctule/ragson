@@ -1,3 +1,7 @@
+from collections.abc import Callable
+from datetime import datetime
+from enum import StrEnum
+
 from pydantic import Field
 
 from ragson_sdk.core.schemas import FrozenModel, ModelUsage
@@ -89,6 +93,7 @@ class CaseWritingPromptRequest(FrozenModel):
 
 
 class GenerationInput(FrozenModel):
+    generation_id: str
     bundle: KnowledgeBundle
     depth_profile: DepthProfile
     random_seed: int
@@ -99,3 +104,49 @@ class GenerationOutput(FrozenModel):
     cases: tuple[GeneratedCase, ...]
     cases_dropped: int = Field(ge=0)
     usage: ModelUsage
+
+
+class TestsetGenerationCheckpoint(FrozenModel):
+    """What a generation has paid for so far, saved after each batch so a restart pays it once."""
+
+    __test__ = False
+
+    generation_id: str
+    plan: TestPlan | None = None
+    kept: tuple[GeneratedCase, ...] = ()
+    dropped: int = Field(default=0, ge=0)
+    usage: ModelUsage = ModelUsage()
+    done_seed_keys: tuple[str, ...] = ()
+    testset_id: str | None = None
+
+
+class GenerationEventKind(StrEnum):
+    """A wire contract with apps/console (features/testsets/model/generation-events.ts)."""
+
+    PLANNER_TOOL_CALL = "planner_tool_call"
+    PLAN_READY = "plan_ready"
+    BATCH_WRITTEN = "batch_written"
+    RATE_LIMIT_WAIT = "rate_limit_wait"
+    RESUMED = "resumed"
+    SAVED = "saved"
+
+
+class GenerationEvent(FrozenModel):
+    """One step of a generation for its live activity: names, counts and paths, never model text."""
+
+    kind: GenerationEventKind
+    at: datetime
+    tool_name: str | None = None
+    concept_path: str | None = None
+    query_type: QueryType | None = None
+    case_count: int | None = Field(default=None, ge=0)
+    query_type_count: int | None = Field(default=None, ge=0)
+    kept: int | None = Field(default=None, ge=0)
+    dropped: int | None = Field(default=None, ge=0)
+    wait_seconds: float | None = Field(default=None, ge=0)
+    attempt: int | None = Field(default=None, ge=1)
+    attempt_count: int | None = Field(default=None, ge=1)
+
+
+GenerationEventListener = Callable[[GenerationEvent], None]
+PlannerToolListener = Callable[[str, str | None], None]

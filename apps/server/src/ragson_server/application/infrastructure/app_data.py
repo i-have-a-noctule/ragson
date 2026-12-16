@@ -44,6 +44,12 @@ async def copy_app_data(source: AppDatabase, target: AppDatabase) -> AppDataCopy
         chunk_contexts_copied=await _copy_stream(
             source.chunk_contexts.iter_all(), target.chunk_contexts.save
         ),
+        entity_extractions_copied=await _copy_stream(
+            source.entity_graphs.iter_extractions(), target.entity_graphs.save_extraction
+        ),
+        entity_graphs_copied=await _copy_all(
+            await source.entity_graphs.list_graphs(), target.entity_graphs.save_graph
+        ),
         judge_prompts_copied=await _copy_all(
             await source.judge_prompts.list_all(), target.judge_prompts.save
         ),

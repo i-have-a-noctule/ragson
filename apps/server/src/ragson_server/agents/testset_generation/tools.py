@@ -4,7 +4,10 @@ from pydantic_ai import ModelRetry, RunContext
 
 from ragson_sdk.knowledge.schemas import KnowledgeBundle
 from ragson_server.agents.testset_generation.concept_trust import folder_of
-from ragson_server.agents.testset_generation.schemas import ConceptSummary
+from ragson_server.agents.testset_generation.schemas import (
+    ConceptSummary,
+    PlannerToolListener,
+)
 
 MAXIMUM_LISTED_CONCEPTS = 60
 
@@ -13,6 +16,7 @@ MAXIMUM_LISTED_CONCEPTS = 60
 class PlanningDeps:
     bundle: KnowledgeBundle
     concept_characters: int
+    on_tool_call: PlannerToolListener
 
 
 def list_concepts(
@@ -26,6 +30,7 @@ def list_concepts(
         folder: the first path segment of the concepts to list, for example "policies".
         concept_type: only concepts of this type, for example "guide".
     """
+    context.deps.on_tool_call("list_concepts", folder)
     matching = [
         concept
         for concept in context.deps.bundle.concepts
@@ -51,6 +56,7 @@ def read_concept(context: RunContext[PlanningDeps], path: str) -> str:
     Args:
         path: the concept path, as list_concepts returns it.
     """
+    context.deps.on_tool_call("read_concept", path)
     concept = next(
         (concept for concept in context.deps.bundle.concepts if concept.path == path), None
     )
@@ -65,6 +71,7 @@ def linked_concepts(context: RunContext[PlanningDeps], path: str) -> list[str]:
     Args:
         path: the concept path, as list_concepts returns it.
     """
+    context.deps.on_tool_call("linked_concepts", path)
     return [link.target for link in context.deps.bundle.links if link.source == path]
 
 

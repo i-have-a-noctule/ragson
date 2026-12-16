@@ -107,6 +107,21 @@ pre,
 	border-radius: 4px;
 }
 
+/* A control that has its own hairline keeps one edge under focus: the hairline steps back for the ring. */
+.btn-secondary:focus-visible,
+.builder-tab[aria-pressed="true"]:focus-visible {
+	box-shadow: none;
+}
+
+/*
+ * A native select keeps :focus-visible after a click with the mouse, where a button loses it. So a
+ * select takes the focus of a picker in the console: a 1px violet inset, never the outer ring.
+ */
+select.setting-select:focus-visible {
+	outline: none;
+	box-shadow: var(--elevation-selected);
+}
+
 .icon {
 	width: 16px;
 	height: 16px;
@@ -796,9 +811,13 @@ pre,
 	margin-left: auto;
 }
 
+/*
+ * 164px lets the six stages of the longest architecture fit the canvas from about 1180 px wide, so
+ * the row has no hidden slide of a few pixels on a desktop. Below that width the row scrolls alone.
+ */
 .builder-flow {
 	display: grid;
-	grid-template-columns: repeat(var(--stages, 5), minmax(168px, 1fr));
+	grid-template-columns: repeat(var(--stages, 5), minmax(164px, 1fr));
 	gap: 0;
 	padding: 20px 14px 18px;
 	overflow-x: auto;
@@ -903,6 +922,11 @@ pre,
 .setting-select:hover {
 	background: var(--surface-raised);
 	color: var(--text-strong);
+}
+
+/* The architecture picker has the Graphite fill already, so it answers the pointer like a secondary button. */
+.builder-arch .setting-select:hover {
+	background-color: var(--surface-raised-hover);
 }
 
 .setting-toggle {

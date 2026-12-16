@@ -1,5 +1,6 @@
 import {
 	BoxIcon,
+	FlagIcon,
 	type IconComponent,
 	PenLineIcon,
 	SparklesIcon,
@@ -10,6 +11,7 @@ import type { TestsetSource } from "../model/testset-types";
 const SOURCE_ICONS: Record<TestsetSource, IconComponent> = {
 	generated: SparklesIcon,
 	user: PenLineIcon,
+	benchmark: FlagIcon,
 	seed: BoxIcon,
 };
 

@@ -8,6 +8,11 @@ import { Button } from "@/shared/ui/button";
 import { LayersIcon } from "@/shared/ui/icons";
 import { Loader } from "@/shared/ui/Loader";
 import { PageHeader } from "@/shared/ui/PageHeader";
+import { StepList } from "@/shared/ui/StepList";
+import {
+	useIndexOptionCatalog,
+	useUploadPageCounts,
+} from "../api/index-option-queries";
 import {
 	useStartDraft,
 	useStartImport,
@@ -25,18 +30,24 @@ import {
 	type SetupStep,
 	stepSummaries,
 } from "../model/creation-steps";
+import {
+	describeParserWork,
+	parserReadiness,
+	readsNoFile,
+} from "../model/document-parser";
 import { groupByRoute } from "../model/file-routes";
+import type { DocumentParserInfo, IndexOptions } from "../model/index-options";
 import { displayNameOf } from "../model/knowledge-base-details";
 import {
 	knowledgeBaseIdFromName,
 	knowledgeBaseNamingFor,
 } from "../model/knowledge-base-slug";
-import type { ChunkingConfig } from "../model/knowledge-base-types";
-import { organiseReadiness, sourceReadiness } from "../model/step-readiness";
-import { ChunkingStep } from "./ChunkingStep";
-import { CreationStepper } from "./CreationStepper";
+import {
+	firstUnready,
+	organiseReadiness,
+	sourceReadiness,
+} from "../model/step-readiness";
 import { DraftReview } from "./DraftReview";
-import { IndexStep } from "./IndexStep";
 import { OrganiseStep } from "./OrganiseStep";
 import { SourceStep } from "./SourceStep";
 
@@ -45,15 +56,20 @@ const ADDING_SKIP_REASON = "Uses the organiser it was built with";
 
 interface KnowledgeBaseCreatePageProps {
 	knowledgeBaseId?: string;
-	step?: "chunking";
 }
 
 export function KnowledgeBaseCreatePage({
 	knowledgeBaseId,
-	step,
 }: KnowledgeBaseCreatePageProps) {
 	const navigate = useNavigate();
-	const isPublished = step === "chunking";
+	// The server forgets a published draft, so the page stops reading it and keeps the cached one.
+	// It holds the id, so another address (New knowledge base from the rail) starts a new wizard.
+	const [publishedKnowledgeBaseId, setPublishedKnowledgeBaseId] = useState<
+		string | null
+	>(null);
+	const isPublished =
+		publishedKnowledgeBaseId !== null &&
+		publishedKnowledgeBaseId === knowledgeBaseId;
 	const knowledgeBases = useKnowledgeBases();
 	const fileHandling = useFileHandling();
 	const defaultLanguageModel = useRoleDefault("llm");
@@ -62,9 +78,11 @@ export function KnowledgeBaseCreatePage({
 	});
 	const startDraft = useStartDraft();
 	const startImport = useStartImport();
-	const [setup, setSetup] = useState<CreationSetup>(EMPTY_SETUP);
+	// Adding documents to a knowledge base has no source choice: it uploads documents.
+	const [setup, setSetup] = useState<CreationSetup>(
+		knowledgeBaseId ? { ...EMPTY_SETUP, source: "documents" } : EMPTY_SETUP,
+	);
 	const [setupStep, setSetupStep] = useState<SetupStep>("source");
-	const [chunking, setChunking] = useState<ChunkingConfig | null>(null);
 	const [failureMessage, setFailureMessage] = useState<string | null>(null);
 
 	const knowledgeBaseList = knowledgeBases.data ?? [];
@@ -81,9 +99,7 @@ export function KnowledgeBaseCreatePage({
 		? draft.data.mode === "import_bundle"
 		: setup.source === "okf_bundle" || knowledgeBase?.origin === "imported";
 	const current = currentCreationStep({
-		isPublished,
-		hasChunking: chunking !== null,
-		hasDraft,
+		hasDraft: hasDraft || isPublished,
 		setupStep,
 	});
 	const steps = creationSteps({
@@ -95,9 +111,8 @@ export function KnowledgeBaseCreatePage({
 				: null,
 		summaries: stepSummaries({
 			setup,
-			draft: draft.data,
+			draft: isPublished ? undefined : draft.data,
 			publishedKnowledgeBase: isPublished ? knowledgeBase : null,
-			chunking,
 		}),
 	});
 
@@ -124,7 +139,7 @@ export function KnowledgeBaseCreatePage({
 	const routeGroups = routes
 		? groupByRoute(documentNames, (fileName) => fileName, routes)
 		: [];
-	const sourceStepReadiness = sourceReadiness({
+	const fileReadiness = sourceReadiness({
 		setup,
 		isAddingToExisting: addingTo !== null,
 		idProblem,
@@ -135,10 +150,37 @@ export function KnowledgeBaseCreatePage({
 		setup.languageModel === undefined
 			? defaultLanguageModel
 			: setup.languageModel;
-	const organiseStepReadiness = organiseReadiness(
-		setup.composer,
-		languageModel,
+	const optionCatalog = useIndexOptionCatalog();
+	const pageCounts = useUploadPageCounts(setup.documents, optionCatalog.data);
+	const readerOf = (
+		choice: Pick<IndexOptions, "parser">,
+	): DocumentParserInfo | undefined =>
+		optionCatalog.data?.parsers.find(({ parser }) => parser === choice.parser);
+	const readinessOf = (choice: Pick<IndexOptions, "parser">) =>
+		parserReadiness(
+			choice,
+			readerOf(choice),
+			choice.parser ? pageCounts[choice.parser] : undefined,
+		);
+	const organiseStepReadiness = firstUnready(
+		organiseReadiness(setup.composer, languageModel),
+		readinessOf(setup.parser),
 	);
+
+	const addedParser = addingTo
+		? readerOf({ parser: addingTo.parser })
+		: undefined;
+	// The parser of the knowledge base is fixed, so files that need no parser must not wait for it.
+	const isParserUsed =
+		setup.documents.length > 0 &&
+		addedParser !== undefined &&
+		!readsNoFile(pageCounts[addedParser.parser]);
+	const sourceStepReadiness = isParserUsed
+		? firstUnready(fileReadiness, readinessOf(addedParser))
+		: fileReadiness;
+	const addedParserWork = isParserUsed
+		? `Read by ${addedParser.label}, the parser of this knowledge base: ${describeParserWork(addedParser, pageCounts[addedParser.parser])}.`
+		: null;
 
 	const showDraft = (draftKnowledgeBaseId: string) =>
 		navigate({
@@ -155,6 +197,8 @@ export function KnowledgeBaseCreatePage({
 				files: setup.documents,
 				composer,
 				languageModel: composer === "agentic" ? languageModel : null,
+				// The server reads added documents with the parser of the knowledge base.
+				parser: addingTo ? {} : setup.parser,
 			});
 			await showDraft(started.knowledge_base_id);
 		} catch (error) {
@@ -197,11 +241,9 @@ export function KnowledgeBaseCreatePage({
 			await navigate({ to: "/knowledge-bases/new", search: {}, replace: true });
 	};
 
-	const title = isPublished
-		? `Index ${knowledgeBaseId}`
-		: isAddingDocuments
-			? `Add documents to ${knowledgeBaseId}`
-			: "New knowledge base";
+	const title = isAddingDocuments
+		? `Add documents to ${knowledgeBaseId}`
+		: "New knowledge base";
 
 	return (
 		<div className="workspace-section">
@@ -218,7 +260,7 @@ export function KnowledgeBaseCreatePage({
 				icon={LayersIcon}
 				title={title}
 				titleId="knowledge-base-create-title"
-				description="5 steps. After you publish, you can leave and continue later from Knowledge bases."
+				description="3 steps. After you publish, build an index here or later from Knowledge bases."
 			/>
 
 			{hasLostDraft && !uploadedKnowledgeBase && (
@@ -229,7 +271,7 @@ export function KnowledgeBaseCreatePage({
 			)}
 
 			<div className="creation-wizard">
-				<CreationStepper steps={steps} />
+				<StepList label="Steps to create a knowledge base" steps={steps} />
 				<div className="creation-panel">
 					{current === "source" &&
 						(knowledgeBases.isPending ? (
@@ -242,6 +284,7 @@ export function KnowledgeBaseCreatePage({
 								idProblem={idProblem}
 								renaming={renaming}
 								readiness={sourceStepReadiness}
+								parserWork={addedParserWork}
 								routes={routes}
 								isBusy={isUploading}
 								failureMessage={failureMessage}
@@ -252,6 +295,10 @@ export function KnowledgeBaseCreatePage({
 					{current === "organise" && (
 						<OrganiseStep
 							composer={setup.composer}
+							parsers={optionCatalog.data?.parsers ?? []}
+							parser={setup.parser}
+							pageCounts={pageCounts}
+							onParserChange={(parser) => setSetup({ ...setup, parser })}
 							languageModel={languageModel}
 							routeGroups={
 								routeGroups.length > 0
@@ -290,29 +337,9 @@ export function KnowledgeBaseCreatePage({
 					{current === "review" && draft.data && knowledgeBaseId && (
 						<DraftReview
 							draft={draft.data}
-							onPublished={async () => {
-								await navigate({
-									to: "/knowledge-bases/new",
-									search: { knowledgeBaseId, step: "chunking" },
-									replace: true,
-								});
-							}}
+							isPublished={isPublished}
+							onPublished={() => setPublishedKnowledgeBaseId(knowledgeBaseId)}
 							onDiscarded={startOver}
-						/>
-					)}
-					{current === "chunking" && knowledgeBaseId && (
-						<ChunkingStep
-							knowledgeBaseId={knowledgeBaseId}
-							documentCount={knowledgeBase?.documents}
-							onConfirm={setChunking}
-						/>
-					)}
-					{current === "index" && knowledgeBaseId && chunking && (
-						<IndexStep
-							knowledgeBaseId={knowledgeBaseId}
-							documentCount={knowledgeBase?.documents}
-							chunking={chunking}
-							onBack={() => setChunking(null)}
 						/>
 					)}
 				</div>

@@ -423,10 +423,10 @@ async def test_seed_imports_missing_testsets_and_copy_is_idempotent(tmp_path):
     shipped_directory = build_harness(tmp_path / "kbs").settings.evaluation_testsets_directory
     await source.experiments.save(stored_experiment("compared"))
 
-    assert await seed_testsets(source.testsets, shipped_directory) == len(
+    assert await seed_testsets(source.testsets, source.app_settings, shipped_directory) == len(
         read_testset_files(shipped_directory)
     )
-    assert await seed_testsets(source.testsets, shipped_directory) == 0
+    assert await seed_testsets(source.testsets, source.app_settings, shipped_directory) == 0
     first_copy = await copy_app_data(source, target)
 
     assert first_copy == await copy_app_data(source, target)
@@ -541,8 +541,8 @@ def make_infrastructure_client(
     app.dependency_overrides[get_settings] = lambda: harness.settings
     app.dependency_overrides[get_tracing] = NoopTracingRuntime
     app.dependency_overrides[get_vector_store] = lambda: harness.vector_store
-    app.dependency_overrides[get_graph_store] = lambda: None
     install_app_overrides(app, harness)
+    app.dependency_overrides[get_graph_store] = lambda: None
     app.dependency_overrides[get_infrastructure_resolver] = lambda: InfrastructureResolver(
         connections=harness.infrastructure_connections
     )
@@ -711,7 +711,8 @@ def test_switching_the_vector_store_keeps_every_index_where_it_is():
 
 
 async def test_seed_keeps_user_edits_and_skips_invalid_files(tmp_path):
-    testsets = connected_app_database(tmp_path / "rag.sqlite3").testsets
+    app_database = connected_app_database(tmp_path / "rag.sqlite3")
+    testsets = app_database.testsets
     shipped_directory = build_harness(tmp_path / "kbs").settings.evaluation_testsets_directory
     (shipped,) = read_testset_files(shipped_directory)
     testsets_directory = tmp_path / "testsets"
@@ -723,16 +724,32 @@ async def test_seed_keeps_user_edits_and_skips_invalid_files(tmp_path):
         without_id.model_dump_json(), encoding="utf-8"
     )
 
-    assert await seed_testsets(testsets, testsets_directory) == 1
+    assert await seed_testsets(testsets, app_database.app_settings, testsets_directory) == 1
     assert shipped.testset_id is not None
     seeded = await testsets.get(shipped.testset_id)
     assert seeded.source == "seed"
     assert len(seeded.cases) == len(shipped.cases)
     await testsets.save(seeded.model_copy(update={"name": "Renamed by the user", "cases": ()}))
 
-    assert await seed_testsets(testsets, testsets_directory) == 0
+    assert await seed_testsets(testsets, app_database.app_settings, testsets_directory) == 0
     assert (await testsets.get(shipped.testset_id)).name == "Renamed by the user"
     assert (await testsets.get(shipped.testset_id)).cases == ()
+
+
+async def test_a_deleted_seed_testset_stays_deleted(tmp_path):
+    app_database = connected_app_database(tmp_path / "rag.sqlite3")
+    shipped_directory = build_harness(tmp_path / "kbs").settings.evaluation_testsets_directory
+    (shipped,) = read_testset_files(shipped_directory)
+    assert shipped.testset_id is not None
+
+    await seed_testsets(app_database.testsets, app_database.app_settings, shipped_directory)
+    await app_database.testsets.delete(shipped.testset_id)
+    reseeded = await seed_testsets(
+        app_database.testsets, app_database.app_settings, shipped_directory
+    )
+
+    assert reseeded == 0
+    assert await app_database.testsets.contains(shipped.testset_id) is False
 
 
 def test_versions_compare_numerically_whatever_the_vendor_format():
@@ -885,7 +902,8 @@ async def test_saved_mongodb_connections_are_removed_and_the_database_falls_back
 
 
 async def test_boot_removes_the_retired_seed_testset_once_its_knowledge_base_is_gone(tmp_path):
-    testsets = connected_app_database(tmp_path / "rag.sqlite3").testsets
+    app_database = connected_app_database(tmp_path / "rag.sqlite3")
+    testsets = app_database.testsets
     shipped_directory = build_harness(tmp_path / "kbs").settings.evaluation_testsets_directory
     (shipped,) = read_testset_files(shipped_directory)
     retired = testset_from_file(

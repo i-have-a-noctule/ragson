@@ -25,8 +25,8 @@ class RoutingDocumentConverter(DocumentConverter):
         self._converters_by_format = dict(converters_by_format)
 
     @override
-    def _convert(self, request: ConversionRequest) -> ConversionResult:
+    async def _convert(self, request: ConversionRequest) -> ConversionResult:
         converter = self._converters_by_format.get(request.document.format)
         if converter is None:
             raise UnsupportedDocumentFormatError(file_name=request.document.file_name)
-        return converter.convert(request)
+        return await converter.convert(request)

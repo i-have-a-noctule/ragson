@@ -85,11 +85,24 @@ function crossFieldMessage(
 		(candidate) => candidate.name === spec.at_least_parameter,
 	);
 	if (!ownReading?.ok || !floorReading?.ok || !floorSpec) return null;
-	const isBelowFloor = Number(ownReading.value) < Number(floorReading.value);
-	return isBelowFloor
-		? `Must be at least ${floorSpec.title.toLowerCase()} (${floorReading.value}).`
-		: null;
+	const value = Number(ownReading.value);
+	const floor = Number(floorReading.value);
+	const isBelowFloor = value < floor && !isOffValue(spec, value);
+	return isBelowFloor ? atLeastMessage(spec, floorSpec.title, floor) : null;
 }
+
+/** A minimum of 0 makes 0 the off value (as passage diversity and the list depths), which no floor applies to. */
+export const isOffValue = (spec: ParameterSpec, value: number): boolean =>
+	value === 0 && spec.minimum === 0;
+
+export const atLeastMessage = (
+	spec: ParameterSpec,
+	floorTitle: string,
+	floor: number,
+): string =>
+	spec.minimum === 0
+		? `Must be 0 or at least ${floorTitle.toLowerCase()} (${floor}).`
+		: `Must be at least ${floorTitle.toLowerCase()} (${floor}).`;
 
 export function draftsFor(
 	catalog: StrategyParameterCatalog,

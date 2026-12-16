@@ -9,6 +9,7 @@ import {
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import { ChoiceCard } from "@/shared/ui/ChoiceCard";
 import {
 	ArrowRightIcon,
 	CpuIcon,
@@ -19,12 +20,15 @@ import {
 import { Loader } from "@/shared/ui/Loader";
 import { StepBar } from "@/shared/ui/StepBar";
 import { useDraftOrganisers } from "../api/knowledge-base-draft-queries";
+import type { CreationSetup } from "../model/creation-steps";
+import type { PageCounts } from "../model/document-parser";
 import {
 	type FileRouteGroup,
 	type FileRouteGroupName,
 	formatLabels,
 	routeCopy,
 } from "../model/file-routes";
+import type { DocumentParserInfo } from "../model/index-options";
 import type { DraftOrganiserInfo } from "../model/knowledge-base-draft-types";
 import {
 	inOrganiserOrder,
@@ -34,8 +38,8 @@ import {
 	shortModelName,
 } from "../model/organisers";
 import type { Readiness } from "../model/step-readiness";
-import { ChoiceCard } from "./ChoiceCard";
 import { CreationStepHeading } from "./CreationStepHeading";
+import { DocumentParserField } from "./DocumentParserField";
 import { FileRouteIcon } from "./FileRouteIcon";
 import { ReadinessHint } from "./ReadinessHint";
 
@@ -98,6 +102,10 @@ function OrganiserNote({
 interface OrganiseStepProps {
 	composer: OfferedComposer | null;
 	languageModel: ProviderSelection | null;
+	parsers: readonly DocumentParserInfo[];
+	parser: CreationSetup["parser"];
+	pageCounts: PageCounts;
+	onParserChange: (parser: CreationSetup["parser"]) => void;
 	/** The uploaded file names, by route. */
 	routeGroups: readonly FileRouteGroup<string>[];
 	readiness: Readiness;
@@ -112,6 +120,10 @@ interface OrganiseStepProps {
 export function OrganiseStep({
 	composer,
 	languageModel,
+	parsers,
+	parser,
+	pageCounts,
+	onParserChange,
 	routeGroups,
 	readiness,
 	isStarting,
@@ -218,6 +230,20 @@ export function OrganiseStep({
 				tags and Related links. You review the result before anything is
 				published.
 			</p>
+			<DocumentParserField
+				parsers={parsers}
+				value={parser}
+				pageCounts={pageCounts}
+				inherited={{
+					label: "Text layer",
+					description:
+						"Reads the text that a file already holds. It skips scans and images.",
+					parser: "text_layer",
+				}}
+				hiddenParser="text_layer"
+				disabled={isStarting}
+				onChange={onParserChange}
+			/>
 			<RouteFieldset
 				group={undefined}
 				hint="Converted to Markdown and split into sections. Pick who organises the sections into concepts."
@@ -291,10 +317,10 @@ export function OrganiseStep({
 				)}
 				{downloadFailure && <Alert announces={false}>{downloadFailure}</Alert>}
 			</RouteFieldset>
-			{imagesGroup && (
+			{imagesGroup && !parser.parser && (
 				<RouteFieldset
 					group={imagesGroup}
-					hint={`${routeCopy("images").summary} There is nothing to choose for them.`}
+					hint="Kept as uploaded, with no text. Choose a parser that reads images to use what they say."
 					isDisabled={isStarting}
 				/>
 			)}

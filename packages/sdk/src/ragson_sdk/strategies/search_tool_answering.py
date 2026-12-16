@@ -107,7 +107,11 @@ async def answer_with_search_tool(
         ANSWER_STEP_NAME,
         {"passages": len(searches.found_passages), "searches": searches.searches_made},
     )
-    run.audit_stage(answer_stage(ANSWER_STEP_NAME, outcome.answer, latency_ms=None))
+    run.audit_stage(
+        answer_stage(
+            ANSWER_STEP_NAME, outcome.answer, latency_ms=None, evidence=searches.found_passages
+        )
+    )
     return StrategyOutcome(
         answer=outcome.answer,
         chunks=ranked_by_relevance(searches.found_passages),

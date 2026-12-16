@@ -37,6 +37,7 @@ export type RAGResult = Schemas["RAGResult"];
 export type RunAudit = Schemas["RunAudit"];
 export type AuditStage = Schemas["AuditStage"];
 export type AuditStageKind = AuditStage["kind"];
+export type AuditPassage = Schemas["AuditPassage"];
 export type AuditDropReason = Schemas["AuditDrop"]["reason"];
 export type SentPrompt = Schemas["SentPrompt"];
 export type JobStatus = Schemas["JobStatus"];

@@ -21,8 +21,52 @@ import "../styles/landing.css";
 const REPOSITORY = "https://github.com/i-have-a-noctule/ragson";
 const LICENSE_URL = `${REPOSITORY}/blob/main/LICENSE`;
 const README_URL = `${REPOSITORY}#readme`;
-const SITE_DESCRIPTION = "Compare RAG pipelines on your documents and get one verdict: the best contender, the latency of each stage, the cost and why a case failed.";
+/* The hero title and lede are also the title and the description of every search result and link preview. */
+const HERO_TITLE = "Test RAG pipelines for your documents in minutes, not days.";
+const HERO_LEDE = "Spend your tokens on testing, not on reinventing the wheel.";
+const SITE_TITLE = `Ragson: ${HERO_TITLE}`;
+const SITE_DESCRIPTION = `${HERO_TITLE} ${HERO_LEDE}`;
+const SOCIAL_IMAGE = "/brand/og-image.png";
+const SOCIAL_IMAGE_ALT = `The Ragson logo above two bowler hats on marble pedestals: ${HERO_TITLE} ${HERO_LEDE}`;
 const absolute = (path: string) => (Astro.site ? new URL(path, Astro.site).href : path);
+
+/* Search engines read the page as one free, open-source developer application from one project. */
+const STRUCTURED_DATA = {
+	"@context": "https://schema.org",
+	"@graph": [
+		{
+			"@type": "WebSite",
+			"@id": absolute("/#website"),
+			url: absolute("/"),
+			name: "Ragson",
+			description: SITE_DESCRIPTION,
+			inLanguage: "en",
+		},
+		{
+			"@type": "SoftwareApplication",
+			"@id": absolute("/#software"),
+			name: "Ragson",
+			url: absolute("/"),
+			description: SITE_DESCRIPTION,
+			image: absolute(SOCIAL_IMAGE),
+			applicationCategory: "DeveloperApplication",
+			applicationSubCategory: "RAG evaluation",
+			operatingSystem: "macOS, Linux, Windows (Docker)",
+			license: "https://www.gnu.org/licenses/agpl-3.0.html",
+			isAccessibleForFree: true,
+			offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+			sameAs: [REPOSITORY],
+			featureList: [
+				"Compare RAG architectures on one test set",
+				"Query enrichment, rerank and chunking comparisons",
+				"LLM judge with correctness, completeness and faithfulness",
+				"Latency and cost of each pipeline stage",
+				"Audit of each answer, stage by stage",
+				"MCP server for coding agents",
+			],
+		},
+	],
+};
 
 /* Each stage has one rendered object (Cenini, ragson preset), shown on the rail and on the spine. */
 const stageImage = (id: string) => `/img/stages/stage-${id}.webp`;
@@ -260,16 +304,34 @@ const SAMPLE_METRICS: readonly { name: string; value: string }[] = [
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
-		<title>Ragson: compare RAG pipelines on one test set</title>
+		<title>{SITE_TITLE}</title>
 		<meta name="description" content={SITE_DESCRIPTION} />
+		<meta name="robots" content="index, follow, max-image-preview:large" />
+		<meta name="theme-color" content="#000000" />
+		<meta name="color-scheme" content="dark" />
+		<link rel="canonical" href={absolute("/")} />
+		<link rel="icon" href="/favicon.ico" sizes="32x32" />
 		<link rel="icon" href="/brand/favicon.svg" type="image/svg+xml" />
-		{Astro.site && <link rel="canonical" href={absolute("/")} />}
+		<link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />
+		<link rel="manifest" href="/site.webmanifest" />
+		<link rel="sitemap" href="/sitemap-index.xml" />
 		<meta property="og:type" content="website" />
-		<meta property="og:title" content="Ragson: compare RAG pipelines on one test set" />
-		<meta property="og:description" content={SITE_DESCRIPTION} />
-		<meta property="og:image" content={absolute("/brand/og-image.png")} />
-		{Astro.site && <meta property="og:url" content={absolute("/")} />}
+		<meta property="og:site_name" content="Ragson" />
+		<meta property="og:locale" content="en_US" />
+		<meta property="og:url" content={absolute("/")} />
+		<meta property="og:title" content={HERO_TITLE} />
+		<meta property="og:description" content={HERO_LEDE} />
+		<meta property="og:image" content={absolute(SOCIAL_IMAGE)} />
+		<meta property="og:image:type" content="image/png" />
+		<meta property="og:image:width" content="1200" />
+		<meta property="og:image:height" content="630" />
+		<meta property="og:image:alt" content={SOCIAL_IMAGE_ALT} />
 		<meta name="twitter:card" content="summary_large_image" />
+		<meta name="twitter:title" content={HERO_TITLE} />
+		<meta name="twitter:description" content={HERO_LEDE} />
+		<meta name="twitter:image" content={absolute(SOCIAL_IMAGE)} />
+		<meta name="twitter:image:alt" content={SOCIAL_IMAGE_ALT} />
+		<script type="application/ld+json" set:html={JSON.stringify(STRUCTURED_DATA)} />
 		<link rel="preconnect" href="https://fonts.googleapis.com" />
 		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 		<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap" />
@@ -327,7 +389,7 @@ const SAMPLE_METRICS: readonly { name: string; value: string }[] = [
 					<h1 class="display" id="hero-title">
 						Test RAG pipelines for your documents <span class="nowrap"><span class="minutes">in minutes</span>,</span> <span class="days">not days</span>.
 					</h1>
-					<p class="lede">Run every contender on the same test set. See which one answers best, the latency of each stage, the cost, and why a case failed.</p>
+					<p class="lede">{HERO_LEDE}</p>
 					<div class="cta-row">
 						<a class="btn btn-primary" href="#install"><Icon name="play" />Get started</a>
 						<a class="btn btn-quiet" href={REPOSITORY}><Logo logo="github" />Star on GitHub<Icon name="external-link" /></a>
@@ -523,7 +585,7 @@ const SAMPLE_METRICS: readonly { name: string; value: string }[] = [
 									</div>
 									<pre data-host-setup set:html={setupHtml(MCP_HOSTS[0])} />
 								</div>
-								<p class="footnote"><Icon name="terminal" /><span><span class="mono">make up</span> serves MCP on port <span class="mono">{MCP_PORT}</span>. Change it in the command if you moved the server.</span></p>
+								<p class="footnote"><Icon name="terminal" /><span><span class="mono">docker compose up</span> serves MCP on port <span class="mono">{MCP_PORT}</span>. Change it in the command if you moved the server.</span></p>
 							</div>
 							<div class="canvas agent-chat" data-reveal>
 								<div class="canvas-head">
@@ -727,8 +789,8 @@ const SAMPLE_METRICS: readonly { name: string; value: string }[] = [
 						<div class="stage-head">04 <b>Retrieve</b> with a prebuilt architecture</div>
 						<div class="stage-body single">
 							<div class="stack-16" data-reveal>
-								<h2 class="h2">Six architectures, ready to compare.</h2>
-								<p class="body">Simple, Hybrid BM25, Hybrid BM25 + rerank, Evidence judge, Knowledge graph and Agentic. Every stage is a setting of a contender. The builder below holds the four contenders of the sample: change the architecture, turn on an enrichment technique, step <span class="mono">top_k</span>, add a contender or sweep one value.</p>
+								<h2 class="h2">Seven architectures, ready to compare.</h2>
+								<p class="body">Simple, Hybrid BM25, Hybrid BM25 + rerank, Evidence judge, Knowledge graph, Entity graph and Agentic. Every stage is a setting of a contender. The builder below holds the four contenders of the sample: change the architecture, turn on an enrichment technique, step <span class="mono">top_k</span>, add a contender or sweep one value.</p>
 							</div>
 							<div data-builder data-cases={SAMPLE_CASES} data-reveal></div>
 						</div>
@@ -866,9 +928,9 @@ const SAMPLE_METRICS: readonly { name: string; value: string }[] = [
 						<div class="stage-head">09 <b>Verdict</b> on your own documents</div>
 						<div class="stage-body">
 							<div class="stack-16" data-reveal>
-								<h2 class="h2">Get your own verdict. Three commands away.</h2>
-								<p class="body">You need Docker and a key for one model provider, or a local model in Ollama. <span class="mono">make up</span> starts the console on <span class="mono">localhost:8080</span> and the MCP server on <span class="mono">localhost:{MCP_PORT}</span>, then your first experiment gives you the verdict of <a class="inline-link" href="#results">the sample above<Icon name="arrow-right" /></a>.</p>
-								<p class="footnote"><Icon name="terminal" /><span>To develop Ragson: Python 3.12+, uv, Node 22.12+ and pnpm 10, then <span class="mono">make install</span> and <span class="mono">make dev</span>. The <a href={README_URL}>README<Icon name="external-link" /></a> has every command.</span></p>
+								<h2 class="h2">Get your own verdict. Four commands away.</h2>
+								<p class="body">You need Docker and a key for one model provider, or a local model in Ollama. <span class="mono">docker compose up</span> starts the console on <span class="mono">localhost:8080</span> and the MCP server on <span class="mono">localhost:{MCP_PORT}</span>, then your first experiment gives you the verdict of <a class="inline-link" href="#results">the sample above<Icon name="arrow-right" /></a>.</p>
+								<p class="footnote"><Icon name="terminal" /><span>Ragson runs in Docker on your machine. The <a href={README_URL}>README<Icon name="external-link" /></a> has every command.</span></p>
 							</div>
 							<div class="stack-16" data-reveal>
 								<div class="canvas terminal" id="install" data-terminal>

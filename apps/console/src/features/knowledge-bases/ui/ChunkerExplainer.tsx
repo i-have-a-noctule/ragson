@@ -488,7 +488,7 @@ export function ChunkerExplainer({
 		<SideDrawer
 			isOpen={chunker !== null}
 			title={explainer ? chunkerInfo(explainer.chunker).label : null}
-			description="How this chunker splits a sample document, step by step."
+			description="How this strategy cuts a sample document, step by step."
 			onClose={onClose}
 		>
 			{explainer && (

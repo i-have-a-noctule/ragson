@@ -1,0 +1,67 @@
+# Records each merged promotion with one append-only tag: qa-promoted/<run number> or
+# main-promoted/<run number>, on the merge commit. The newest tag of a branch names what the
+# branch holds after its last promotion, and two tags give the diff of a batch:
+#   git diff qa-promoted/12 qa-promoted/13
+# A push counts as a promotion when its commit is the merge of a pull request from the branch
+# below, the rule the promotion guard enforces. The release pull request of a branch does not
+# count. The tag is pushed with GITHUB_TOKEN, which triggers no workflow.
+name: Promotion record
+
+on:
+  push:
+    branches: [qa, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: promotion-record-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  record:
+    name: Record the promoted commit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Find the promotion pull request of this commit
+        id: promotion
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.ref_name }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          source=develop
+          if [ "$BASE" = "main" ]; then
+            source=qa
+          fi
+          number=$(gh api "repos/$GITHUB_REPOSITORY/commits/$COMMIT/pulls" \
+            --jq ".[] | select(.head.ref == \"$source\") | .number" | head -n 1)
+          {
+            echo "source=$source"
+            echo "number=$number"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v7
+        if: steps.promotion.outputs.number != ''
+        with:
+          fetch-depth: 0
+
+      - name: Write the tag
+        if: steps.promotion.outputs.number != ''
+        env:
+          BASE: ${{ github.ref_name }}
+          COMMIT: ${{ github.sha }}
+          NUMBER: ${{ steps.promotion.outputs.number }}
+          SOURCE: ${{ steps.promotion.outputs.source }}
+          TAG: ${{ github.ref_name }}-promoted/${{ github.run_number }}
+        run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
+            echo "$TAG already exists; keeping it."
+            exit 0
+          fi
+          git tag -a "$TAG" -m "Promotion of $SOURCE into $BASE, pull request #$NUMBER" "$COMMIT"
+          git push origin "refs/tags/$TAG"
+          echo "$TAG -> $COMMIT"

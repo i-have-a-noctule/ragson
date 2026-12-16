@@ -478,12 +478,6 @@
 	color: var(--accent-brand);
 }
 
-.stage-section-settings {
-	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
-	gap: var(--spacing-12);
-}
-
 .stage-section-empty {
 	margin: 0;
 	font-size: var(--text-label-sm);

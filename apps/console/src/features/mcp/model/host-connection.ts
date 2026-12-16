@@ -1,5 +1,4 @@
 import {
-	DEFAULT_HOST_ID,
 	MCP_HOSTS,
 	type McpHost,
 	type McpHostId,
@@ -72,11 +71,19 @@ function stateOf(clients: McpClientStatus[]): HostConnectionState {
 	return clients.length > 0 ? "seen" : "never";
 }
 
-export function defaultHostIdOf(connections: HostConnection[]): McpHostId {
-	const activeConnection = connections.find(
-		(connection) => connection.state === "active",
-	);
-	return activeConnection?.host.id ?? DEFAULT_HOST_ID;
+export const isConnected = ({ state }: HostConnection) => state !== "never";
+
+/** The connected hosts, the latest call first. */
+export function connectedHostsOf(
+	connections: HostConnection[],
+): HostConnection[] {
+	return connections
+		.filter(isConnected)
+		.sort(
+			(first, second) =>
+				Date.parse(second.lastCallAt ?? "") -
+				Date.parse(first.lastCallAt ?? ""),
+		);
 }
 
 export function mcpSummaryOf(status: McpStatus): McpSummary {
@@ -84,6 +91,23 @@ export function mcpSummaryOf(status: McpStatus): McpSummary {
 	return {
 		serverState: status.server_state,
 		activeHosts: connections.filter(({ state }) => state === "active").length,
-		knownHosts: connections.filter(({ state }) => state !== "never").length,
+		knownHosts: connections.filter(isConnected).length,
 	};
+}
+
+/**
+ * The agent that ended the wait of the onboarding: the chosen one, else any agent that called,
+ * because a host can report a client name that the console does not know.
+ */
+export function connectedHostOf(
+	connections: HostConnection[],
+	chosenHostId: McpHostId | undefined,
+): HostConnection | undefined {
+	const called = connections.filter(
+		(connection) => connection.lastCallAt !== null,
+	);
+	return (
+		called.find((connection) => connection.host.id === chosenHostId) ??
+		called[0]
+	);
 }

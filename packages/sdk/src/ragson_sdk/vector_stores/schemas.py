@@ -8,6 +8,7 @@ from ragson_sdk.chunking.schemas import ChunkingConfig
 from ragson_sdk.chunks.schemas import Chunk, ConceptFilter
 from ragson_sdk.core.schemas import DEFAULT_INDEX_ID, FrozenModel
 from ragson_sdk.embeddings.schemas import EmbeddingVector
+from ragson_sdk.ingestion.index_options import IndexOptions, VectorQuantization
 from ragson_sdk.ingestion.schemas import IngestionReport
 
 DistanceMetric = Literal["cosine"]
@@ -39,6 +40,7 @@ class CollectionManifest(FrozenModel):
     index_id: str = DEFAULT_INDEX_ID
     distance_metric: DistanceMetric = "cosine"
     chunking: ChunkingConfig
+    options: IndexOptions = IndexOptions()
     # The model that wrote the contexts of a contextual index.
     # Oldest first. A context that one of them wrote is never paid for again.
     chunk_context_models: tuple[str, ...] = ()
@@ -74,6 +76,8 @@ class VectorUpsertRequest(FrozenModel):
     chunks: tuple[Chunk, ...]
     vectors: tuple[EmbeddingVector, ...]
     manifest: CollectionManifest | None = None
+    # Named on every write, because the first one creates the collection before its manifest.
+    quantization: VectorQuantization = VectorQuantization.NONE
 
     @model_validator(mode="after")
     def one_vector_per_chunk(self) -> Self:
@@ -93,6 +97,8 @@ class VectorQueryRequest(FrozenModel):
     vector: EmbeddingVector = Field(min_length=1)
     top_k: int = Field(gt=0)
     concept_filter: ConceptFilter | None = None
+    quantization: VectorQuantization = VectorQuantization.NONE
+    rescore: bool = True
 
 
 class VectorMatch(FrozenModel):

@@ -38,7 +38,7 @@ def setup(ctx: typer.Context) -> None:
     settings = settings_of(ctx)
     setup_token = read_setup_token(settings.data_directory)
     if setup_token is None:
-        setup_token = typer.prompt("Setup token (from the server log, hidden)", hide_input=True)
+        setup_token = typer.prompt("Setup token (end of the setup link, hidden)", hide_input=True)
     else:
         typer.echo(f"Setup token read from {settings.data_directory / SETUP_TOKEN_FILE}")
     username = typer.prompt("Username")
@@ -68,7 +68,7 @@ def mcp() -> None:
 def mcp_command(ctx: typer.Context) -> None:
     """Print the command that registers the Ragson MCP server in Claude Code."""
     settings = settings_of(ctx)
-    typer.echo(f"claude mcp add --transport http {MCP_SERVER_NAME} {settings.mcp_url}")
+    typer.echo(f"claude mcp add --scope user --transport http {MCP_SERVER_NAME} {settings.mcp_url}")
 
 
 def main() -> None:

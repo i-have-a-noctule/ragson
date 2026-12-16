@@ -16,5 +16,6 @@ def get_mcp_status_service(
     return McpStatusService(
         status_client=McpStatusClient(base_url=settings.mcp_status_url, http_client=http_client),
         client_store=app_database.mcp_clients,
+        setting_store=app_database.app_settings,
         fallback_mcp_url=settings.mcp_public_url,
     )

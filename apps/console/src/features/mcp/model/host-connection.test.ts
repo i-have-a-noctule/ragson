@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import {
-	defaultHostIdOf,
+	connectedHostOf,
+	connectedHostsOf,
 	hostConnectionsOf,
 	hostIdOfClient,
 	mcpSummaryOf,
@@ -26,14 +27,15 @@ const statusWith = (...clients: McpClientStatus[]): McpStatus => ({
 	started_at: "2026-12-10T09:00:00Z",
 	tools: [],
 	clients,
+	agent_step: "pending",
 	active_window_minutes: 15,
 	checked_at: "2026-12-10T12:01:00Z",
 });
 
 test("matches a client name to its host without regard to case", () => {
 	expect(hostIdOfClient("claude-code")).toBe("claude-code");
-	expect(hostIdOfClient("Visual Studio Code")).toBe("vscode");
-	expect(hostIdOfClient("Zed")).toBe("zed");
+	expect(hostIdOfClient("Codex-MCP-Client")).toBe("codex");
+	expect(hostIdOfClient("github-copilot-cli")).toBe("copilot");
 	expect(hostIdOfClient("claude-ai (via mcp-remote 0.1.37)")).toBe(
 		"claude-desktop",
 	);
@@ -54,23 +56,54 @@ test("gives every host one state and keeps an unknown client under Other", () =>
 	expect(stateOf("claude-code")?.state).toBe("active");
 	expect(stateOf("cursor")?.state).toBe("seen");
 	expect(stateOf("cursor")?.lastCallAt).toBe("2026-12-08T12:00:00Z");
-	expect(stateOf("zed")?.state).toBe("never");
+	expect(stateOf("codex")?.state).toBe("never");
 	expect(
 		stateOf("other")?.clients.map(({ client_name }) => client_name),
 	).toEqual(["my-agent"]);
 });
 
-test("opens on the first active host, else on Claude Code", () => {
-	expect(
-		defaultHostIdOf(hostConnectionsOf(statusWith(client("zed", "active")))),
-	).toBe("zed");
-	expect(defaultHostIdOf(hostConnectionsOf(statusWith()))).toBe("claude-code");
+test("lists the connected hosts with the latest call first", () => {
+	const connections = hostConnectionsOf(
+		statusWith(
+			client("claude-code", "seen", "2026-12-08T12:00:00Z"),
+			client("gemini-cli-mcp-client", "active"),
+		),
+	);
+
+	expect(connectedHostsOf(connections).map(({ host }) => host.id)).toEqual([
+		"gemini-cli",
+		"claude-code",
+	]);
+	expect(connectedHostsOf(hostConnectionsOf(statusWith()))).toEqual([]);
 });
 
 test("counts the hosts that called recently and the hosts that ever called", () => {
 	expect(
 		mcpSummaryOf(
-			statusWith(client("claude-code", "active"), client("zed", "seen")),
+			statusWith(
+				client("claude-code", "active"),
+				client("codex-mcp-client", "seen"),
+			),
 		),
 	).toEqual({ serverState: "running", activeHosts: 1, knownHosts: 2 });
+});
+
+test("the first call of any agent ends the wait, the chosen agent first", () => {
+	const unknownAgent = client("my-agent", "active");
+
+	expect(
+		connectedHostOf(hostConnectionsOf(statusWith()), "codex"),
+	).toBeUndefined();
+	expect(
+		connectedHostOf(hostConnectionsOf(statusWith(unknownAgent)), "copilot")
+			?.host.id,
+	).toBe("other");
+	expect(
+		connectedHostOf(
+			hostConnectionsOf(
+				statusWith(unknownAgent, client("codex-mcp-client", "seen")),
+			),
+			"codex",
+		)?.host.id,
+	).toBe("codex");
 });

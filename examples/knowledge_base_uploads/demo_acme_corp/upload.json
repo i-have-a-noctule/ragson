@@ -1,0 +1,13 @@
+{
+  "knowledge_base_id": "demo_acme_corp",
+  "title": "Demo KB - Acme Corp",
+  "description": "The handbook of Acme Corp, a fictional company, with a test set of 40 questions. Every fact is invented, so no model knows it from pretraining.",
+  "source": "okf_bundle",
+  "composer": null,
+  "text_language": "english",
+  "created_at": "2026-10-15T09:00:00Z",
+  "updated_at": "2026-10-15T09:00:00Z",
+  "documents": [],
+  "log": [],
+  "preloaded": true
+}

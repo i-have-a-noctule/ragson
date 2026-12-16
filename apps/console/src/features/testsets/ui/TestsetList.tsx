@@ -1,13 +1,21 @@
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
+import {
+	type Benchmark,
+	BenchmarkDocumentationLink,
+	benchmarkOfRecord,
+	isInstalling,
+} from "@/features/benchmarks";
 import {
 	displayNameOf,
 	type KnowledgeBaseInfo,
 } from "@/features/knowledge-bases";
 import { messageOf } from "@/shared/api/api-error";
 import { batchFailureMessage } from "@/shared/lib/batch-delete";
+import type { SortValue } from "@/shared/lib/data-table";
 import { formatDate, formatDateTime, formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
+import { BenchmarkTag } from "@/shared/ui/BenchmarkTag";
 import { Button } from "@/shared/ui/button";
 import { ConfirmButton } from "@/shared/ui/ConfirmButton";
 import {
@@ -15,12 +23,13 @@ import {
 	type DataTableColumn,
 	DataTableRowLink,
 } from "@/shared/ui/DataTable";
-import { DemoTag } from "@/shared/ui/DemoTag";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import {
 	ActivityIcon,
+	ArrowRightIcon,
 	ClockIcon,
 	DatabaseIcon,
+	DownloadIcon,
 	FilterIcon,
 	HashIcon,
 	LayersIcon,
@@ -56,9 +65,11 @@ import {
 	testsetAttentionOf,
 	testsetStatusOf,
 } from "../model/testset-readiness";
+import { type TestsetRow, testsetRows } from "../model/testset-rows";
 import type { TestsetSummary } from "../model/testset-types";
 import { TestsetAttentionMark } from "./TestsetAttentionMark";
 import { TestsetSourceTag } from "./TestsetSourceTag";
+import { TestsetStatusPill } from "./TestsetStatusPill";
 
 const TESTSET_DELETE_CONFIRMATION = "Delete for good";
 const ALL_KNOWLEDGE_BASES = "all-knowledge-bases";
@@ -87,8 +98,96 @@ function knowledgeBaseOf(
 	return { knowledgeBase, label };
 }
 
+function OfferNameCell({ benchmark }: { benchmark: Benchmark }) {
+	return (
+		<>
+			<span className="data-table-name" title={benchmark.title}>
+				<DataTableRowLink
+					to="/knowledge-bases/benchmarks/$benchmarkId"
+					params={{ benchmarkId: benchmark.benchmark_id }}
+				>
+					{benchmark.title}
+				</DataTableRowLink>
+				<BenchmarkTag />
+				<BenchmarkDocumentationLink benchmark={benchmark} />
+			</span>
+			<p className="data-table-meta testset-row-meta">
+				<TestsetSourceTag source="benchmark" />
+				<span>Installs with its knowledge base</span>
+			</p>
+		</>
+	);
+}
+
+function OfferStatePill({ benchmark }: { benchmark: Benchmark }) {
+	if (isInstalling(benchmark))
+		return <StatusPill status="running" label="Installing" />;
+	if (benchmark.install?.status === "failed")
+		return <StatusPill status="failed" label="Install failed" />;
+	return <StatusPill status="pending" label="Not installed" />;
+}
+
+interface OfferCell {
+	sortValue: (benchmark: Benchmark) => SortValue;
+	cell: (benchmark: Benchmark) => ReactNode;
+}
+
+const NO_OFFER_CELL: OfferCell = { sortValue: () => null, cell: () => null };
+
+function withOfferCell(
+	column: DataTableColumn<TestsetSummary>,
+	offer: OfferCell = NO_OFFER_CELL,
+): DataTableColumn<TestsetRow> {
+	return {
+		...column,
+		sortValue: (row) =>
+			row.kind === "testset"
+				? (column.sortValue?.(row.testset) ?? null)
+				: offer.sortValue(row.benchmark),
+		cell: (row) =>
+			row.kind === "testset"
+				? column.cell(row.testset)
+				: offer.cell(row.benchmark),
+	};
+}
+
 function columnsFor(
 	knowledgeBases: KnowledgeBaseInfo[],
+	benchmarks: readonly Benchmark[],
+): DataTableColumn<TestsetRow>[] {
+	const testsetColumns = testsetColumnsFor(knowledgeBases, benchmarks);
+	const offerCells: Record<string, OfferCell> = {
+		name: {
+			sortValue: (benchmark) => benchmark.title,
+			cell: (benchmark) => <OfferNameCell benchmark={benchmark} />,
+		},
+		status: {
+			sortValue: () => TESTSET_STATUSES.length,
+			cell: (benchmark) => <OfferStatePill benchmark={benchmark} />,
+		},
+		"knowledge-base": {
+			sortValue: (benchmark) => benchmark.title,
+			cell: (benchmark) => (
+				<span className="data-table-muted">{benchmark.title}</span>
+			),
+		},
+		cases: {
+			sortValue: (benchmark) => benchmark.case_count,
+			cell: (benchmark) => (
+				<span className="data-table-number">
+					{formatInt(benchmark.case_count)}
+				</span>
+			),
+		},
+	};
+	return testsetColumns.map((column) =>
+		withOfferCell(column, offerCells[column.id]),
+	);
+}
+
+function testsetColumnsFor(
+	knowledgeBases: KnowledgeBaseInfo[],
+	benchmarks: readonly Benchmark[],
 ): DataTableColumn<TestsetSummary>[] {
 	return [
 		{
@@ -99,6 +198,10 @@ function columnsFor(
 			sortValue: (testset) => testset.name,
 			cell: (testset) => {
 				const attention = testsetAttentionOf(testset, knowledgeBases);
+				const benchmark =
+					testset.source === "benchmark"
+						? benchmarkOfRecord(benchmarks, testset.testset_id)
+						: undefined;
 				return (
 					<>
 						<span className="data-table-name" title={testset.name}>
@@ -108,7 +211,10 @@ function columnsFor(
 							>
 								{testset.name}
 							</DataTableRowLink>
-							<DemoTag recordId={testset.testset_id} />
+							{testset.source === "benchmark" && <BenchmarkTag />}
+							{benchmark && (
+								<BenchmarkDocumentationLink benchmark={benchmark} />
+							)}
 							{attention && <TestsetAttentionMark attention={attention} />}
 						</span>
 						<p className="data-table-meta testset-row-meta">
@@ -127,16 +233,9 @@ function columnsFor(
 			icon: ActivityIcon,
 			sortValue: (testset) =>
 				TESTSET_STATUSES.indexOf(testsetStatusOf(testset, knowledgeBases)),
-			cell: (testset) =>
-				testsetStatusOf(testset, knowledgeBases) === "ready" ? (
-					<StatusPill
-						status="done"
-						label={TESTSET_STATUS_TITLES.ready}
-						showsMarker={false}
-					/>
-				) : (
-					<StatusPill status="failed" label={TESTSET_STATUS_TITLES.attention} />
-				),
+			cell: (testset) => (
+				<TestsetStatusPill status={testsetStatusOf(testset, knowledgeBases)} />
+			),
 		},
 		{
 			id: "knowledge-base",
@@ -190,15 +289,19 @@ function columnsFor(
 interface TestsetListProps {
 	tableStatus: "pending" | "success";
 	testsets: TestsetSummary[];
+	benchmarks: Benchmark[];
+	offers: Benchmark[];
 	knowledgeBases: KnowledgeBaseInfo[];
 	search: TestsetsSearch;
 	onSearchChange: (search: TestsetsSearch) => void;
 }
 
-/** Every testset in the official data table, filtered by the knowledge base it asks about and by who wrote it. */
+/** Every test set in one data table, and the test set of every official benchmark this server can install, filtered by status, knowledge base and source. */
 export function TestsetList({
 	tableStatus,
 	testsets,
+	benchmarks,
+	offers,
 	knowledgeBases,
 	search,
 	onSearchChange,
@@ -225,11 +328,9 @@ export function TestsetList({
 		knowledgeBaseId !== undefined ||
 		source !== undefined ||
 		status !== undefined;
-	const shown = filteredTestsets(
-		testsets,
-		{ source, knowledgeBaseId, status },
-		knowledgeBases,
-	);
+	const filters = { source, knowledgeBaseId, status };
+	const shownTestsets = filteredTestsets(testsets, filters, knowledgeBases);
+	const shown = testsetRows(shownTestsets, offers, filters);
 
 	const remove = async (testsetIds: string[]) => {
 		setFailureMessage(null);
@@ -255,10 +356,12 @@ export function TestsetList({
 			{failureMessage && <Alert>{failureMessage}</Alert>}
 			<DataTable
 				label="Test sets"
-				columns={columnsFor(knowledgeBases)}
+				columns={columnsFor(knowledgeBases, benchmarks)}
 				rows={shown}
-				rowKey={(testset) => testset.testset_id}
-				rowLabel={(testset) => testset.name}
+				rowKey={(row) => row.id}
+				rowLabel={(row) =>
+					row.kind === "testset" ? row.testset.name : row.benchmark.title
+				}
 				status={tableStatus}
 				initialSort={{ columnId: "updated", direction: "descending" }}
 				toolbar={
@@ -345,7 +448,11 @@ export function TestsetList({
 								{TESTSET_SOURCES.map((option) => (
 									<SelectItem key={option} value={option}>
 										{TESTSET_SOURCE_TITLES[option]} (
-										{formatInt(countOfSource(testsets, option))})
+										{formatInt(
+											countOfSource(testsets, option) +
+												(option === "benchmark" ? offers.length : 0),
+										)}
+										)
 									</SelectItem>
 								))}
 							</SelectContent>
@@ -364,8 +471,8 @@ export function TestsetList({
 				}
 				summary={
 					isFiltered
-						? `${formatInt(shown.length)} of ${countLabel(testsets.length)}`
-						: countLabel(testsets.length)
+						? `${formatInt(shown.length)} of ${countLabel(testsets.length + offers.length)}`
+						: `${countLabel(testsets.length)}${offers.length > 0 ? ` · ${formatInt(offers.length)} to install` : ""}`
 				}
 				empty={
 					isFiltered ? (
@@ -393,7 +500,25 @@ export function TestsetList({
 						</EmptyState>
 					)
 				}
-				rowActions={(testset) => {
+				rowActions={(row) => {
+					if (row.kind === "benchmark_offer")
+						return (
+							<span className="data-table-row-actions">
+								{!isInstalling(row.benchmark) && (
+									<Button asChild variant="text">
+										<Link
+											to="/knowledge-bases/benchmarks/$benchmarkId"
+											params={{ benchmarkId: row.benchmark.benchmark_id }}
+										>
+											<DownloadIcon size={14} aria-hidden="true" />
+											Install
+											<ArrowRightIcon size={14} aria-hidden="true" />
+										</Link>
+									</Button>
+								)}
+							</span>
+						);
+					const { testset } = row;
 					const { knowledgeBase } = knowledgeBaseOf(testset, knowledgeBases);
 					const canRun = testsetAttentionOf(testset, knowledgeBases) === null;
 					return (
@@ -424,6 +549,9 @@ export function TestsetList({
 					);
 				}}
 				selection={{
+					isSelectable: (row) => row.kind === "testset",
+					unselectableReason:
+						"A benchmark that is not installed has no test set to delete.",
 					actions: (selected, clear) => (
 						<ConfirmButton
 							variant="quiet"
@@ -432,7 +560,7 @@ export function TestsetList({
 							label={`Delete ${formatInt(selected.length)}`}
 							confirmLabel={`Delete ${formatInt(selected.length)} for good`}
 							onConfirm={async () => {
-								await remove(selected.map((testset) => testset.testset_id));
+								await remove(selected.map((row) => row.id));
 								clear();
 							}}
 						/>

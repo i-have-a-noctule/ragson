@@ -64,6 +64,7 @@ from ragson_server.application.providers.schemas import ResolvedRoleKey
 from ragson_server.composition import (
     get_bundle_validators,
     get_document_converter,
+    get_pdf_pages,
     get_vector_store_targets,
 )
 from ragson_server.infrastructure.local_models.errors import LocalModelNotDownloadedError
@@ -351,6 +352,8 @@ async def test_deleting_an_uploaded_knowledge_base_removes_every_trace(tmp_path)
         _create_published_knowledge_base(client)
         ingest = client.post(f"/knowledge-bases/{UPLOADED_ID}/ingest")
         assert ingest.status_code == 200
+        cached_parses = harness.settings.document_parses_directory / UPLOADED_ID
+        (cached_parses / "docling").mkdir(parents=True)
         testset = client.post(
             "/testsets",
             json={
@@ -364,6 +367,7 @@ async def test_deleting_an_uploaded_knowledge_base_removes_every_trace(tmp_path)
         assert client.delete("/knowledge-bases/unknown_kb").status_code == 404
         assert client.delete(f"/knowledge-bases/{UPLOADED_ID}").status_code == 204
 
+        assert not cached_parses.exists()
         listing = [item["id"] for item in client.get("/knowledge-bases").json()]
         assert listing == [DEMO_KNOWLEDGE_BASE_ID]
         remaining = client.get(f"/testsets/{testset['testset_id']}").json()
@@ -771,6 +775,8 @@ def _draft_service(tmp_path: Path) -> tuple[KnowledgeBaseDraftService, Knowledge
         settings=harness.settings,
         registry=registry,
         converter=get_document_converter(),
+        parses=harness.document_parses,
+        pdf_pages=get_pdf_pages(),
         validators=(OKFSchemaBundleValidator(),),
         organisers=FakeOrganisers(),  # pyright: ignore[reportArgumentType]
         tracing=harness.tracing,

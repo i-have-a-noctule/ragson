@@ -38,10 +38,10 @@ async def test_an_original_opens_through_a_metadata_file_of_any_name(tmp_path: P
     assert original_file(tmp_path, "data.csv") == (tmp_path / "data.csv").resolve()
 
 
-def test_an_original_without_text_is_converted_once(tmp_path: Path) -> None:
+async def test_an_original_without_text_is_converted_once(tmp_path: Path) -> None:
     write_asset(tmp_path, "scan.png", parse=None, original=b"\x89PNG not text")
 
-    ensure_parses(tmp_path, _converter())
+    await ensure_parses(tmp_path, _converter())
 
     assert not (tmp_path / parse_path_of("scan.png")).exists()
     assert assets_without_parse(tmp_path) == []

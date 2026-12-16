@@ -23,7 +23,7 @@ interface LanguageModelPickerProps {
 	selection: ProviderSelection | null;
 	onSelectionChange: (selection: ProviderSelection | null) => void;
 	/** The kind of model to pick; an embedding picker lists the embedding connections. */
-	capability?: Extract<ProviderCapability, "llm" | "embedding">;
+	capability?: Extract<ProviderCapability, "llm" | "embedding" | "decision">;
 	label?: string;
 	/** What the first option is called: the model used when nothing is picked here. */
 	defaultLabel?: string;

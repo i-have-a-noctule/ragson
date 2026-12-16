@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
 	authRedirectFor,
 	isStandaloneAuthPath,
+	rendersWithoutShell,
 	SIGNED_IN_HOME,
 	safeRedirectPath,
 	signInUrlFor,
@@ -50,6 +51,16 @@ describe("authRedirectFor", () => {
 		expect(authRedirectFor(signedIn, at("/setup"))).toEqual({
 			to: SIGNED_IN_HOME,
 		});
+	});
+
+	it("asks for a session on the welcome screen, which has no shell", () => {
+		expect(authRedirectFor(signedIn, at("/welcome"))).toBeNull();
+		expect(authRedirectFor(signedOut, at("/welcome"))).toEqual({
+			to: "/sign-in",
+			search: { redirect: "/welcome" },
+		});
+		expect(rendersWithoutShell("/welcome")).toBe(true);
+		expect(rendersWithoutShell("/mcp")).toBe(false);
 	});
 
 	it("sends a signed-out visit to sign-in and remembers where it was going", () => {

@@ -264,10 +264,10 @@ def _draft_next_step(services: AgentServices, draft: DraftView) -> str:
     if draft.status == "ready":
         return "Give the user review_url. When they agree, call upload_documents with publish."
     if draft.status == "published":
-        chunking_url = services.urls.knowledge_base_chunking(draft.knowledge_base_id)
+        index_url = services.urls.new_index(draft.knowledge_base_id)
         return (
             "Published. Call get_status with catalog index_options, then build_index. The user "
-            f"can also choose the chunking at {chunking_url}"
+            f"can also build the index at {index_url}"
         )
     if draft.status == "failed":
         return (

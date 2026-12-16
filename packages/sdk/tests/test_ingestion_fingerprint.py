@@ -9,6 +9,11 @@ from ragson_sdk.chunking.schemas import (
     WholeDocumentChunking,
 )
 from ragson_sdk.ingestion.fingerprint import source_fingerprint
+from ragson_sdk.ingestion.index_options import (
+    DocumentParserName,
+    IndexOptions,
+    VectorQuantization,
+)
 from ragson_sdk.ingestion.schemas import SourceFingerprint
 from ragson_sdk.knowledge.schemas import ConceptDoc, KnowledgeBundle
 from ragson_sdk.tables.schemas import TabularStrategy
@@ -38,11 +43,13 @@ def fingerprint_of(
     knowledge_bundle: KnowledgeBundle,
     *,
     chunking: ChunkingConfig = WholeDocumentChunking(),
+    options: IndexOptions = IndexOptions(),
     embedding_model: str = EMBEDDING_MODEL,
 ) -> SourceFingerprint:
     return source_fingerprint(
         knowledge_bundle,
         chunking=chunking,
+        options=options,
         embedding_model=embedding_model,
         embedding_provider_type=EMBEDDING_PROVIDER_TYPE,
         now=NOW,
@@ -53,6 +60,23 @@ def test_same_inputs_in_any_concept_order_give_the_same_fingerprint():
     first, second = concept("a.md", "hash-a"), concept("b.md", "hash-b")
 
     assert fingerprint_of(bundle(first, second)) == fingerprint_of(bundle(second, first))
+
+
+def test_each_changed_index_option_changes_the_fingerprint():
+    original = bundle(concept("a.md", "hash-a"))
+    digests = {
+        fingerprint_of(original, options=options).digest
+        for options in (
+            IndexOptions(),
+            IndexOptions(parser=DocumentParserName.DOCLING),
+            IndexOptions(parser=DocumentParserName.DOCLING, parser_model="easyocr"),
+            IndexOptions(embedding_dimensions=512),
+            IndexOptions(quantization=VectorQuantization.INT8),
+        )
+    }
+
+    assert IndexOptions().changed() == {}
+    assert len(digests) == 5
 
 
 def test_a_changed_file_chunking_or_model_changes_the_fingerprint():

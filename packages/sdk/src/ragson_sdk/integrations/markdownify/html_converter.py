@@ -4,13 +4,14 @@ from bs4 import BeautifulSoup
 from markdownify import MarkdownConverter
 
 from ragson_sdk.conversion.base import DocumentConverter
-from ragson_sdk.conversion.markdown_blocks import blocks_from_markdown, first_heading_title
+from ragson_sdk.conversion.results import converted_from_markdown
 from ragson_sdk.conversion.schemas import (
     ConversionRequest,
     ConversionResult,
-    ConversionStatus,
     DocumentConverterName,
+    SourceDocument,
 )
+from ragson_sdk.core.blocking import BlockingPool, run_blocking
 
 HTML_PARSER = "html.parser"
 ATX_HEADINGS = "ATX"
@@ -26,18 +27,12 @@ class MarkdownifyHtmlConverter(DocumentConverter):
     name = DocumentConverterName.MARKDOWNIFY
 
     @override
-    def _convert(self, request: ConversionRequest) -> ConversionResult:
-        document = request.document
+    async def _convert(self, request: ConversionRequest) -> ConversionResult:
+        return await run_blocking(BlockingPool.LONG_JOB, self._read, request.document)
+
+    def _read(self, document: SourceDocument) -> ConversionResult:
         soup = BeautifulSoup(document.path.read_bytes(), HTML_PARSER)
         content = soup.body or soup
         converter = MarkdownConverter(heading_style=ATX_HEADINGS, bullets=BULLET_MARKERS)
         markdown = f"{converter.convert_soup(content).strip()}\n"
-        blocks = blocks_from_markdown(markdown)
-        return ConversionResult(
-            document=document,
-            status=ConversionStatus.CONVERTED,
-            converter=self.name,
-            title=_page_title(soup) or first_heading_title(blocks),
-            blocks=blocks,
-            markdown=markdown,
-        )
+        return converted_from_markdown(document, self.name, markdown, title=_page_title(soup))

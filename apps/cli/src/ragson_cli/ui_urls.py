@@ -54,13 +54,26 @@ class UiUrls:
     def knowledge_base_draft(self, knowledge_base_id: str) -> str:
         return self._url("/knowledge-bases/new", {"knowledgeBaseId": knowledge_base_id})
 
-    def knowledge_base_chunking(self, knowledge_base_id: str) -> str:
-        return self._url(
-            "/knowledge-bases/new", {"knowledgeBaseId": knowledge_base_id, "step": "chunking"}
-        )
-
     def new_index(self, knowledge_base_id: str) -> str:
         return self._url("/knowledge-bases/new-index", {"knowledgeBaseId": knowledge_base_id})
+
+    def entity_graph(
+        self,
+        knowledge_base_id: str,
+        *,
+        index_id: str,
+        embedding_model: str,
+        vector_store_connection_id: str,
+    ) -> str:
+        return self._url(
+            "/knowledge-bases/entity-graph",
+            {
+                "knowledgeBaseId": knowledge_base_id,
+                "indexId": index_id,
+                "embeddingModel": embedding_model,
+                "vectorStoreConnectionId": vector_store_connection_id,
+            },
+        )
 
     def testset(self, testset_id: str, *, tab: TestsetTab = "cases") -> str:
         return self._url(f"/testsets/{_segment(testset_id)}", {"tab": tab})

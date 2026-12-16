@@ -7,7 +7,7 @@ import { Button } from "@/shared/ui/button";
 import { CheckIcon, RefreshIcon } from "@/shared/ui/icons";
 import { Loader } from "@/shared/ui/Loader";
 import { Section } from "@/shared/ui/Section";
-import { NumberSetting } from "@/shared/ui/SettingCard";
+import { NumberSetting } from "@/shared/ui/SettingRow";
 import { useUpdateModelCallSettings } from "../api/provider-mutations";
 import { modelCallSettingsQueryOptions } from "../api/provider-queries";
 import type { ModelCallSettings } from "../model/provider-types";

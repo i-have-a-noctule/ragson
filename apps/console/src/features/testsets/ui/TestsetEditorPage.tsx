@@ -11,9 +11,9 @@ import { isRetryable, messageOf } from "@/shared/api/api-error";
 import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import { BackLink } from "@/shared/ui/BackLink";
+import { BenchmarkTag } from "@/shared/ui/BenchmarkTag";
 import { Button } from "@/shared/ui/button";
 import { ConfirmButton } from "@/shared/ui/ConfirmButton";
-import { DemoTag } from "@/shared/ui/DemoTag";
 import {
 	AlignLeftIcon,
 	CheckIcon,
@@ -146,19 +146,23 @@ function DetailsBlock({
 			</div>
 			<div className="field">
 				<Label htmlFor="testset-name" icon={TagIcon}>
-					Name
+					Test set name
 				</Label>
 				<Input
 					id="testset-name"
 					value={name}
 					maxLength={TESTSET_NAME_MAXIMUM_LENGTH}
 					required
+					aria-describedby="testset-name-hint"
 					onChange={(event) => setName(event.target.value)}
 				/>
+				<p className="hint" id="testset-name-hint">
+					Shows on Test sets and in the test set picker of New experiment.
+				</p>
 			</div>
 			<div className="field">
 				<Label htmlFor="testset-description" icon={AlignLeftIcon}>
-					Description
+					Test set description
 				</Label>
 				<Textarea
 					id="testset-description"
@@ -357,7 +361,8 @@ export function TestsetEditorPage({
 						icon={DatabaseIcon}
 						title={
 							<>
-								{testset.name} <DemoTag recordId={testset.testset_id} />
+								{testset.name}{" "}
+								{testset.source === "benchmark" && <BenchmarkTag />}
 							</>
 						}
 						titleId="testset-editor-title"

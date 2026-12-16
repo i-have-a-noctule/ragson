@@ -105,7 +105,9 @@ test("names how each route was handled", () => {
 	expect(handledAs("tables", null)).toBe(
 		"Kept as uploaded, read by each index",
 	);
-	expect(handledAs("images", "agentic")).toBe("Kept as uploaded, not read");
+	expect(handledAs("images", "agentic")).toBe(
+		"Kept as uploaded, read only by a parser with OCR",
+	);
 });
 
 test("a spreadsheet among the files gives the index a table strategy to choose", () => {

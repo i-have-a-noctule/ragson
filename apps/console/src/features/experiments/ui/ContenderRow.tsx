@@ -3,8 +3,8 @@ import { IconButton } from "@/shared/ui/IconButton";
 import {
 	ChevronDownIcon,
 	ChevronUpIcon,
-	CopyIcon,
 	FlagIcon,
+	GitBranchIcon,
 	RotateCcwIcon,
 	XIcon,
 } from "@/shared/ui/icons";
@@ -14,6 +14,7 @@ import {
 	contenderTitle,
 	withDefaults,
 } from "../model/contender-draft";
+import { markerAt } from "../model/contender-labels";
 import {
 	ContenderSettings,
 	type ContenderSettingsProps,
@@ -62,7 +63,10 @@ export function ContenderRow({
 					) : (
 						<ChevronDownIcon size={16} aria-hidden="true" />
 					)}
-					<span className="contender-name">{title}</span>
+					<span className="contender-name">
+						<span aria-hidden="true">{markerAt(position)} </span>
+						{title}
+					</span>
 				</button>
 				{isBaseline && (
 					<span className="tag">
@@ -87,7 +91,11 @@ export function ContenderRow({
 						disabled={changedCount === 0}
 						onClick={() => onChange(withDefaults(contender))}
 					/>
-					<IconButton icon={CopyIcon} label="Duplicate" onClick={onDuplicate} />
+					<IconButton
+						icon={GitBranchIcon}
+						label="Branch contender"
+						onClick={onDuplicate}
+					/>
 					<IconButton
 						icon={XIcon}
 						label="Remove contender"

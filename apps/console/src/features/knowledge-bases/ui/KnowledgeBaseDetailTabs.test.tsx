@@ -36,6 +36,7 @@ const knowledgeBase: KnowledgeBaseInfo = {
 	last_ingestion_error: null,
 	source_files: [],
 	text_language: "english",
+	preloaded: false,
 };
 
 const indexes: IndexInfo[] = [
@@ -46,6 +47,7 @@ const indexes: IndexInfo[] = [
 		uses_current_embedding_model: true,
 		vector_store_connection_id: "builtin:chroma",
 		vector_store_name: "Chroma",
+		options: { quantization: "none" },
 		vector_store_type: "chroma",
 		in_default_vector_store: true,
 		status: "ready",
@@ -60,6 +62,7 @@ const indexes: IndexInfo[] = [
 		uses_current_embedding_model: true,
 		vector_store_connection_id: "builtin:chroma",
 		vector_store_name: "Chroma",
+		options: { quantization: "none" },
 		vector_store_type: "chroma",
 		in_default_vector_store: true,
 		status: "failed",
@@ -74,6 +77,7 @@ const indexes: IndexInfo[] = [
 		uses_current_embedding_model: true,
 		vector_store_connection_id: "builtin:chroma",
 		vector_store_name: "Chroma",
+		options: { quantization: "none" },
 		vector_store_type: "chroma",
 		in_default_vector_store: true,
 		status: "ready",
@@ -106,14 +110,14 @@ function renderIndexesTab(
 	return props;
 }
 
-const rowOf = (indexId: string) => {
+const rowOf = (indexLabel: string) => {
 	const table = screen.getByRole("table", {
 		name: "Indexes of support-tickets",
 	});
 	const row = within(table)
 		.getAllByRole("row")
-		.find((each) => within(each).queryByText(indexId));
-	if (!row) throw new Error(`the row of ${indexId} is missing`);
+		.find((each) => within(each).queryByText(indexLabel));
+	if (!row) throw new Error(`the row of ${indexLabel} is missing`);
 	return row;
 };
 
@@ -138,7 +142,7 @@ test("offers the first index build when the knowledge base has none", () => {
 test("deletes an index after a second click and reports it", async () => {
 	const props = renderIndexesTab();
 
-	const row = rowOf("semantic-p95");
+	const row = rowOf("Semantic p95");
 	await userEvent.click(
 		within(row).getByRole("button", { name: "Delete semantic-p95" }),
 	);
@@ -149,7 +153,7 @@ test("deletes an index after a second click and reports it", async () => {
 
 	expect(props.onDeleteIndexes).toHaveBeenCalledWith([indexes[1]]);
 	expect(
-		await screen.findByText("Deleted index semantic-p95."),
+		await screen.findByText("Deleted index Semantic p95."),
 	).toBeInTheDocument();
 });
 
@@ -160,7 +164,7 @@ test("shows the backend message when deleting an index fails", async () => {
 		}),
 	});
 
-	const row = rowOf("semantic-p95");
+	const row = rowOf("Semantic p95");
 	await userEvent.click(
 		within(row).getByRole("button", { name: "Delete semantic-p95" }),
 	);
@@ -177,12 +181,12 @@ test("makes a ready index the default and leaves failed ones alone", async () =>
 	const props = renderIndexesTab();
 
 	expect(
-		within(rowOf("semantic-p95")).queryByRole("button", {
+		within(rowOf("Semantic p95")).queryByRole("button", {
 			name: "Make default",
 		}),
 	).not.toBeInTheDocument();
 	await userEvent.click(
-		within(rowOf("recursive-800-100")).getByRole("button", {
+		within(rowOf("Recursive split 800")).getByRole("button", {
 			name: "Make default",
 		}),
 	);
@@ -190,7 +194,7 @@ test("makes a ready index the default and leaves failed ones alone", async () =>
 	expect(props.onMakeDefaultIndex).toHaveBeenCalledWith(indexes[2]);
 	expect(
 		await screen.findByText(
-			"recursive-800-100 is now the default index. The previous default is kept as its own index.",
+			"Recursive split 800 +1 is now the default index. The previous default is kept as its own index.",
 		),
 	).toBeInTheDocument();
 });
@@ -206,10 +210,12 @@ test("saves edited details once a field changes", async () => {
 	const save = screen.getByRole("button", { name: "Save details" });
 	expect(save).toBeDisabled();
 
-	const name = screen.getByRole("textbox", { name: "Name" });
+	const name = screen.getByRole("textbox", { name: "Knowledge base name" });
 	await userEvent.clear(name);
 	await userEvent.type(name, "  Help desk  ");
-	await userEvent.clear(screen.getByRole("textbox", { name: "Description" }));
+	await userEvent.clear(
+		screen.getByRole("textbox", { name: "Knowledge base description" }),
+	);
 	await userEvent.click(
 		screen.getByRole("combobox", { name: "Text language" }),
 	);
@@ -238,7 +244,9 @@ test("refuses to save a blank name", async () => {
 		/>,
 	);
 
-	await userEvent.clear(screen.getByRole("textbox", { name: "Name" }));
+	await userEvent.clear(
+		screen.getByRole("textbox", { name: "Knowledge base name" }),
+	);
 
 	expect(screen.getByRole("button", { name: "Save details" })).toBeDisabled();
 	expect(
@@ -256,7 +264,7 @@ test("offers no editing and no delete for a built-in knowledge base", () => {
 	);
 
 	expect(
-		screen.queryByRole("textbox", { name: "Name" }),
+		screen.queryByRole("textbox", { name: "Knowledge base name" }),
 	).not.toBeInTheDocument();
 	expect(
 		screen.queryByRole("button", { name: "Delete knowledge base" }),

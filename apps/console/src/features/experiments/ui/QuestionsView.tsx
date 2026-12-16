@@ -4,8 +4,8 @@ import { categoryLabel } from "@/features/testsets";
 import { formatPercent } from "@/shared/lib/format";
 import { Button } from "@/shared/ui/button";
 import { EmptyState } from "@/shared/ui/EmptyState";
-import { IconButton } from "@/shared/ui/IconButton";
 import {
+	ArrowRightIcon,
 	Columns2Icon,
 	DocumentIcon,
 	ListChecksIcon,
@@ -92,7 +92,7 @@ interface QuestionsViewProps {
 	onSearch: (next: Partial<ExperimentDetailSearch>) => void;
 }
 
-/** Every question with the score of each contender; Compare opens its answers side by side. */
+/** Every question with the score of each contender; Compare opens its answers one under the other. */
 export function QuestionsView({
 	experiment,
 	rule,
@@ -189,7 +189,7 @@ export function QuestionsView({
 					) : (
 						<Table
 							className="question-grid"
-							containerClassName="table-scroll-capped"
+							containerClassName="table-scroll-capped question-grid-scroll"
 						>
 							<caption className="sr-only">
 								Questions with the score of each contender
@@ -204,11 +204,12 @@ export function QuestionsView({
 											key={contender.contender_id}
 											scope="col"
 											className="question-grid-score"
+											title={nameOf(contender.contender_id)}
 										>
 											{nameOf(contender.contender_id)}
 										</TableHead>
 									))}
-									<TableHead scope="col">
+									<TableHead scope="col" className="question-grid-action">
 										<span className="sr-only">Actions</span>
 									</TableHead>
 								</TableRow>
@@ -254,19 +255,26 @@ export function QuestionsView({
 													);
 												})}
 												<TableCell className="question-grid-action">
-													<Button
-														type="button"
-														variant="text"
-														onClick={() => onSearch({ question: row.caseId })}
-													>
-														<Columns2Icon size={14} aria-hidden="true" />
-														Compare
-													</Button>
-													<IconButton
-														icon={ListTreeIcon}
-														label="Audit the baseline answer"
-														onClick={() => openAudit(row.caseId)}
-													/>
+													<div className="question-grid-actions">
+														<Button
+															type="button"
+															variant="text"
+															onClick={() => onSearch({ question: row.caseId })}
+														>
+															<Columns2Icon size={14} aria-hidden="true" />
+															Compare
+														</Button>
+														<Button
+															type="button"
+															variant="text"
+															title="Audit the baseline answer stage by stage"
+															onClick={() => openAudit(row.caseId)}
+														>
+															<ListTreeIcon size={14} aria-hidden="true" />
+															Audit
+															<ArrowRightIcon size={14} aria-hidden="true" />
+														</Button>
+													</div>
 												</TableCell>
 											</TableRow>
 										</Fragment>
@@ -279,7 +287,7 @@ export function QuestionsView({
 						{rule === "judge"
 							? "Each cell is Correct, the judge score of that answer. Violet: right, grey: wrong, coral: the run failed, hatched: not judged."
 							: "Violet: every check passed, grey: a check failed, coral: the run failed."}{" "}
-						Compare opens the expected answer beside every answer, and Audit
+						Compare opens the expected answer above every answer, and Audit
 						shows each stage of the baseline answer.
 					</p>
 				</Panel>
@@ -289,6 +297,7 @@ export function QuestionsView({
 				auditSearch={auditSearch}
 				caseResult={comparedCase}
 				contenders={contenders}
+				baselineContenderId={baselineId}
 				names={names}
 				rule={rule}
 				evaluators={evaluatorsOf(experiment)}

@@ -6,7 +6,7 @@ import {
 } from "@/features/strategies";
 import { CompactField } from "@/shared/ui/CompactSetting";
 import { IconButton } from "@/shared/ui/IconButton";
-import { CpuIcon, InfoIcon, SplitIcon } from "@/shared/ui/icons";
+import { CpuIcon, InfoIcon } from "@/shared/ui/icons";
 import {
 	answersWithSearchTool,
 	type ContenderDraft,
@@ -139,12 +139,6 @@ export function QueryEnrichmentControl({
 						}
 					/>
 				</CompactField>
-			)}
-			{enrichment.routing !== undefined && (
-				<p className="enrichment-note">
-					<SplitIcon size={12} aria-hidden="true" />
-					Routes with the experiment's decision model
-				</p>
 			)}
 		</>
 	);

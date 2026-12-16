@@ -2,6 +2,7 @@ import re
 from collections.abc import Sequence
 from typing import Literal
 
+from ragson_sdk.answering.citations import strip_citations
 from ragson_sdk.answering.contract import REFUSAL_SENTENCE, SPANISH_REFUSAL_SENTENCE
 from ragson_sdk.evaluation.schemas import FlaggedSpan
 from ragson_sdk.lexical.stopwords import ENGLISH_STOPWORDS, SPANISH_STOPWORDS
@@ -9,7 +10,6 @@ from ragson_sdk.lexical.tokenization import TOKEN_PATTERN
 
 Language = Literal["en", "es"]
 
-CITATION_PATTERN = re.compile(r"\[([^\[\]]*?[^\[\]\s]\.[A-Za-z][A-Za-z0-9]{0,7})\]")
 LIST_MARKER_PATTERN = re.compile(r"^\s*\d+[.)]\s+", re.MULTILINE)
 SENTENCE_BOUNDARY_PATTERN = re.compile(r"(?<=[.!?])\s+|\n+")
 CODE_SPAN_PATTERN = re.compile(r"`([^`]+)`")
@@ -28,14 +28,6 @@ NORMALIZED_REFUSAL_SENTENCES = frozenset(
     sentence.casefold().rstrip(REFUSAL_PERIOD)
     for sentence in (REFUSAL_SENTENCE, SPANISH_REFUSAL_SENTENCE)
 )
-
-
-def strip_citations(text: str) -> str:
-    return CITATION_PATTERN.sub(" ", text)
-
-
-def extract_cited_paths(text: str) -> list[str]:
-    return list(dict.fromkeys(path.strip() for path in CITATION_PATTERN.findall(text)))
 
 
 def word_tokens(text: str) -> list[str]:

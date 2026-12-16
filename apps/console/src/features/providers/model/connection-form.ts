@@ -12,10 +12,13 @@ import type {
 
 const LOCAL_PROVIDER_TYPE: ProviderType = "local";
 
+// Hosted providers come first: they are the accounts most people already have.
 const PROVIDER_GROUPS: {
 	label: string;
 	providerTypes: ProviderType[] | null;
 }[] = [
+	{ label: "Hosted", providerTypes: null },
+	{ label: "Local runtime", providerTypes: ["ollama"] },
 	{
 		label: "Cloud",
 		providerTypes: ["azure_openai", "azure_ai", "bedrock", "vertex_ai"],
@@ -24,8 +27,6 @@ const PROVIDER_GROUPS: {
 		label: "Compatible endpoints",
 		providerTypes: ["openai_compatible", "anthropic_compatible"],
 	},
-	{ label: "Local runtime", providerTypes: ["ollama"] },
-	{ label: "Hosted", providerTypes: null },
 ];
 const GROUPED_PROVIDER_TYPES = new Set(
 	PROVIDER_GROUPS.flatMap((group) => group.providerTypes ?? []),
@@ -82,16 +83,6 @@ export function initialValues(
 		clearedSecrets: new Set(),
 	};
 }
-
-export const valuesForProviderType = (
-	providerTypes: ProviderTypeView[],
-	nextProviderType: string,
-) =>
-	valuesForType(
-		providerTypes.find(
-			(candidate) => candidate.provider_type === nextProviderType,
-		),
-	);
 
 export function groupedProviderTypes(providerTypes: ProviderTypeView[]) {
 	return PROVIDER_GROUPS.map((group) => ({

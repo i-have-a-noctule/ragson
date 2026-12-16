@@ -23,10 +23,10 @@ from ragson_cli.mcp.errors import (
     UnknownKnowledgeBaseError,
 )
 
-START_RAGSON_HINT = "Start Ragson with `make up` (or `make dev`), then call get_status."
+START_RAGSON_HINT = "Start Ragson with `docker compose up -d`, then call get_status."
 TOKEN_MISMATCH_HINT = (
-    "ADMIN_API_TOKEN in .env does not match the server. Restart the server and the MCP "
-    "server after scripts/ensure-env.sh wrote the token."
+    "The admin token of the MCP server does not match ADMIN_API_TOKEN of the server. Ask the user "
+    "to run `docker compose up -d --force-recreate` in the Ragson folder."
 )
 
 

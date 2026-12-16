@@ -1,9 +1,12 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { type ChangeEvent, type SyntheticEvent, useState } from "react";
+import { displayNameOf, useKnowledgeBases } from "@/features/knowledge-bases";
+import { CodingAgentPrompt } from "@/features/mcp";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
 import { BackLink } from "@/shared/ui/BackLink";
 import { Button } from "@/shared/ui/button";
+import { CopyPromptButton } from "@/shared/ui/CopyPromptButton";
 import {
 	AlignLeftIcon,
 	ArrowRightIcon,
@@ -44,6 +47,7 @@ import {
 	newTestsetProblem,
 	TESTSET_DESCRIPTION_MAXIMUM_LENGTH,
 	TESTSET_NAME_MAXIMUM_LENGTH,
+	testsetAgentPrompt,
 } from "../model/new-testset";
 import {
 	checkTestsetFile,
@@ -62,9 +66,13 @@ const METHOD_CHOICES: Record<
 	NewTestsetMethod,
 	{ title: string; meta: string }
 > = {
+	coding_agent: {
+		title: "Use your coding agent",
+		meta: "Copy a prompt into Claude Code or another agent. It asks you the open choices, then writes the cases through MCP.",
+	},
 	generate: {
-		title: "Generate with an agent",
-		meta: "Reads the knowledge base, plans a mix of question types and keeps only the cases it can quote.",
+		title: "Generate with Ragson's agent",
+		meta: "Uses your default language model: reads the knowledge base, plans a mix of question types and keeps only the cases it can quote. Paid calls, shown on the next step.",
 	},
 	import: {
 		title: "Import a file",
@@ -96,6 +104,15 @@ function NewTestsetForm({ search }: { search: NewTestsetSearch }) {
 	const [caseProblems, setCaseProblems] = useState<CaseDraftProblem[]>([]);
 	const [failureMessage, setFailureMessage] = useState<string | null>(null);
 	const isWorking = createTestset.isPending || importTestsetFile.isPending;
+	const knowledgeBases = useKnowledgeBases();
+	const chosenKnowledgeBase = knowledgeBases.data?.find(
+		({ id }) => id === knowledgeBaseId,
+	);
+	const agentPrompt = testsetAgentPrompt(
+		chosenKnowledgeBase
+			? displayNameOf(chosenKnowledgeBase)
+			: (knowledgeBaseId ?? null),
+	);
 
 	const chooseFile = async (event: ChangeEvent<HTMLInputElement>) => {
 		const chosenFile = event.currentTarget.files?.[0] ?? null;
@@ -196,34 +213,38 @@ function NewTestsetForm({ search }: { search: NewTestsetSearch }) {
 						<Button asChild variant="quiet">
 							<Link to="/testsets">Cancel</Link>
 						</Button>
-						<Button
-							type="submit"
-							variant="primary"
-							disabled={
-								isWorking ||
-								(method === "import" && (fileCheck?.errors.length ?? 0) > 0)
-							}
-							aria-busy={isWorking || undefined}
-						>
-							{method === "generate" && (
-								<>
-									Continue
-									<ArrowRightIcon size={14} aria-hidden="true" />
-								</>
-							)}
-							{method === "import" && (
-								<>
-									<UploadIcon size={14} aria-hidden="true" />
-									{isWorking ? "Importing file" : "Import file"}
-								</>
-							)}
-							{method === "empty" && (
-								<>
-									<PlusIcon size={14} aria-hidden="true" />
-									{isWorking ? "Creating test set" : "Create test set"}
-								</>
-							)}
-						</Button>
+						{method === "coding_agent" ? (
+							<CopyPromptButton prompt={agentPrompt} variant="primary" />
+						) : (
+							<Button
+								type="submit"
+								variant="primary"
+								disabled={
+									isWorking ||
+									(method === "import" && (fileCheck?.errors.length ?? 0) > 0)
+								}
+								aria-busy={isWorking || undefined}
+							>
+								{method === "generate" && (
+									<>
+										Continue
+										<ArrowRightIcon size={14} aria-hidden="true" />
+									</>
+								)}
+								{method === "import" && (
+									<>
+										<UploadIcon size={14} aria-hidden="true" />
+										{isWorking ? "Importing file" : "Import file"}
+									</>
+								)}
+								{method === "empty" && (
+									<>
+										<PlusIcon size={14} aria-hidden="true" />
+										{isWorking ? "Creating test set" : "Create test set"}
+									</>
+								)}
+							</Button>
+						)}
 					</>
 				}
 			/>
@@ -275,6 +296,9 @@ function NewTestsetForm({ search }: { search: NewTestsetSearch }) {
 					))}
 				</div>
 			</fieldset>
+			{method === "coding_agent" && (
+				<CodingAgentPrompt prompt={agentPrompt} hasCopyButton={false} />
+			)}
 			{method === "generate" && (
 				<p className="hint">
 					Next you pick the language model and the depth: Quick, Balanced or
@@ -297,7 +321,7 @@ function NewTestsetForm({ search }: { search: NewTestsetSearch }) {
 					</div>
 					<div className="field">
 						<Label htmlFor="new-testset-file" icon={FileUpIcon}>
-							File
+							Test set file
 						</Label>
 						<Input
 							id="new-testset-file"
@@ -321,7 +345,7 @@ function NewTestsetForm({ search }: { search: NewTestsetSearch }) {
 					</div>
 					<div className="field">
 						<Label htmlFor="new-testset-import-name" icon={TagIcon}>
-							Name
+							Test set name
 						</Label>
 						<Input
 							id="new-testset-import-name"
@@ -329,8 +353,12 @@ function NewTestsetForm({ search }: { search: NewTestsetSearch }) {
 							maxLength={TESTSET_NAME_MAXIMUM_LENGTH}
 							placeholder="Defaults to the file name"
 							disabled={isWorking}
+							aria-describedby="new-testset-import-name-hint"
 							onChange={(event) => setName(event.target.value)}
 						/>
+						<p className="hint" id="new-testset-import-name-hint">
+							Shows on Test sets and in the test set picker of New experiment.
+						</p>
 					</div>
 					<CaseFieldsGuide />
 				</>
@@ -339,7 +367,7 @@ function NewTestsetForm({ search }: { search: NewTestsetSearch }) {
 				<>
 					<div className="field">
 						<Label htmlFor="new-testset-name" icon={TagIcon}>
-							Name
+							Test set name
 						</Label>
 						<Input
 							id="new-testset-name"
@@ -347,12 +375,16 @@ function NewTestsetForm({ search }: { search: NewTestsetSearch }) {
 							maxLength={TESTSET_NAME_MAXIMUM_LENGTH}
 							required
 							disabled={isWorking}
+							aria-describedby="new-testset-name-hint"
 							onChange={(event) => setName(event.target.value)}
 						/>
+						<p className="hint" id="new-testset-name-hint">
+							Shows on Test sets and in the test set picker of New experiment.
+						</p>
 					</div>
 					<div className="field">
 						<Label htmlFor="new-testset-description" icon={AlignLeftIcon}>
-							Description
+							Test set description
 						</Label>
 						<Textarea
 							id="new-testset-description"

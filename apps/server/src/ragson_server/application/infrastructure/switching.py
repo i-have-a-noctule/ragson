@@ -99,6 +99,7 @@ async def reindex_knowledge_bases(
         except (*BOOTSTRAP_SKIPPING_ERRORS, InfrastructureUnavailableError) as error:
             logger.warning("knowledge_base_reindex_skipped", reason=str(error))
             return
+        targets = vector_store_targets(leases)
         summary = await bootstrap_knowledge_bases(
             settings,
             clients.pipeline,
@@ -107,7 +108,8 @@ async def reindex_knowledge_bases(
             clients.lexical_store,
             tables=tables,
             default_indexes=default_indexes,
-            vector_store_targets=await vector_store_targets(leases).every_target(),
+            vector_store_targets=await targets.every_target(),
+            unreachable_vector_store_connection_ids=await targets.unreachable_connection_ids(),
         )
         await run_blocking(BlockingPool.FILES_AND_CPU, tracing.flush)
         logger.info(
@@ -168,7 +170,9 @@ async def activate_database(
     try:
         async with ClientLeases() as leases:
             app_database = await factory.app_database(current_key, leases)
-            seeded_testsets = await seed_testsets(app_database.testsets, testsets_directory)
+            seeded_testsets = await seed_testsets(
+                app_database.testsets, app_database.app_settings, testsets_directory
+            )
     except DATABASE_COPY_FAILURES:
         logger.exception("testsets_seed_failed", target=current_key.connection_id)
         return

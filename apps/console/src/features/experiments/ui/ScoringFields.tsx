@@ -5,7 +5,7 @@ import {
 import { ROLE_LABELS } from "@/features/providers";
 import { Alert } from "@/shared/ui/Alert";
 import { ScaleIcon } from "@/shared/ui/icons";
-import { BooleanSetting } from "@/shared/ui/SettingCard";
+import { BooleanSetting } from "@/shared/ui/SettingRow";
 import type { ScoringSwitches } from "../model/experiment-types";
 import { decidingChecks, SCORING_SWITCHES } from "../model/scoring-switches";
 
@@ -33,7 +33,7 @@ export function ScoringFields({
 	);
 	return (
 		<div className="scoring-fields">
-			<div className="scoring-switches">
+			<div className="setting-rows">
 				{offeredSwitches.map(({ key, title, hint, cost }) => (
 					<BooleanSetting
 						key={key}
@@ -60,7 +60,7 @@ export function ScoringFields({
 			<fieldset className="field">
 				<legend className="field-label">
 					<ScaleIcon className="field-label-icon" aria-hidden="true" />
-					Evaluators
+					Other evaluators
 				</legend>
 				<p className="hint">
 					Each evaluator scores every answer with one decision call. Its scores

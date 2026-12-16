@@ -12,6 +12,7 @@ import { Button } from "@/shared/ui/button";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import { ArrowRightIcon, DatabaseIcon, HammerIcon } from "@/shared/ui/icons";
 import { Section } from "@/shared/ui/Section";
+import { indexLabelText } from "../model/index-label";
 import type {
 	IndexInfo,
 	KnowledgeBaseInfo,
@@ -81,7 +82,6 @@ export function KnowledgeBaseIndexesTab({
 	onMakeDefaultIndex,
 }: KnowledgeBaseIndexesTabProps) {
 	const [notice, setNotice] = useState<Notice>(null);
-	const isBuiltIn = knowledgeBase.origin === "built_in";
 
 	const deleteIndexes = async (deleted: IndexInfo[]) => {
 		try {
@@ -89,7 +89,7 @@ export function KnowledgeBaseIndexesTab({
 			setNotice({
 				message:
 					deleted.length === 1
-						? `Deleted index ${deleted[0].index_id}.`
+						? `Deleted index ${indexLabelText(deleted[0].index_id, deleted[0].chunking, deleted[0].options)}.`
 						: `Deleted ${formatInt(deleted.length)} indexes.`,
 				isError: false,
 			});
@@ -105,7 +105,7 @@ export function KnowledgeBaseIndexesTab({
 		try {
 			await onMakeDefaultIndex(index);
 			setNotice({
-				message: `${index.index_id} is now the default index. The previous default is kept as its own index.`,
+				message: `${indexLabelText(index.index_id, index.chunking, index.options)} is now the default index. The previous default is kept as its own index.`,
 				isError: false,
 			});
 		} catch (error) {
@@ -125,17 +125,14 @@ export function KnowledgeBaseIndexesTab({
 					icon={DatabaseIcon}
 					title="No index yet"
 					action={
-						!isBuiltIn && (
-							<BuildIndexLink
-								knowledgeBaseId={knowledgeBase.id}
-								label="Build first index"
-							/>
-						)
+						<BuildIndexLink
+							knowledgeBaseId={knowledgeBase.id}
+							label="Build first index"
+						/>
 					}
 				>
-					{isBuiltIn
-						? "The backend builds the default index on startup."
-						: "An index splits the documents into chunks and embeds them, so experiments can search them."}
+					An index splits the documents into chunks and embeds them, so
+					experiments can search them.
 				</EmptyState>
 			</>
 		);

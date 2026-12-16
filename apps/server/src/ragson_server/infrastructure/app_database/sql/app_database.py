@@ -14,6 +14,7 @@ from ragson_server.infrastructure.app_database.schemas import AppDatabaseName
 from ragson_server.infrastructure.app_database.sql.app_settings import SqlAppSettingStore
 from ragson_server.infrastructure.app_database.sql.chunk_contexts import SqlChunkContextStore
 from ragson_server.infrastructure.app_database.sql.default_indexes import SqlDefaultIndexStore
+from ragson_server.infrastructure.app_database.sql.entity_graphs import SqlEntityGraphRecords
 from ragson_server.infrastructure.app_database.sql.evaluators import SqlEvaluatorStore
 from ragson_server.infrastructure.app_database.sql.experiments import SqlExperimentStore
 from ragson_server.infrastructure.app_database.sql.index_builds import SqlIndexBuildResumeStore
@@ -22,6 +23,9 @@ from ragson_server.infrastructure.app_database.sql.mcp_clients import SqlMcpClie
 from ragson_server.infrastructure.app_database.sql.migrations import migrate_sql_app_database
 from ragson_server.infrastructure.app_database.sql.prompts import SqlPromptStore
 from ragson_server.infrastructure.app_database.sql.tables import METADATA
+from ragson_server.infrastructure.app_database.sql.testset_generations import (
+    SqlTestsetGenerationResumeStore,
+)
 from ragson_server.infrastructure.app_database.sql.testset_rename import (
     rename_previous_testset_storage,
 )
@@ -61,6 +65,7 @@ class SqlAppDatabase(AppDatabase):
         self._testsets = SqlTestsetStore(engine=engine)
         self._experiments = SqlExperimentStore(engine=engine)
         self._index_builds = SqlIndexBuildResumeStore(engine=engine)
+        self._testset_generations = SqlTestsetGenerationResumeStore(engine=engine)
         self._mcp_clients = SqlMcpClientStore(engine=engine)
         self._app_settings = SqlAppSettingStore(engine=engine)
         self._default_indexes = SqlDefaultIndexStore(engine=engine)
@@ -68,6 +73,7 @@ class SqlAppDatabase(AppDatabase):
         self._evaluators = SqlEvaluatorStore(engine=engine)
         self._judge_prompts = SqlJudgePromptStore(engine=engine)
         self._chunk_contexts = SqlChunkContextStore(engine=engine)
+        self._entity_graphs = SqlEntityGraphRecords(engine=engine)
 
     @override
     async def _connect(self) -> None:
@@ -120,6 +126,11 @@ class SqlAppDatabase(AppDatabase):
 
     @property
     @override
+    def testset_generations(self) -> SqlTestsetGenerationResumeStore:
+        return self._testset_generations
+
+    @property
+    @override
     def mcp_clients(self) -> SqlMcpClientStore:
         return self._mcp_clients
 
@@ -152,6 +163,11 @@ class SqlAppDatabase(AppDatabase):
     @override
     def chunk_contexts(self) -> SqlChunkContextStore:
         return self._chunk_contexts
+
+    @property
+    @override
+    def entity_graphs(self) -> SqlEntityGraphRecords:
+        return self._entity_graphs
 
     @override
     async def _ping(self) -> bool:

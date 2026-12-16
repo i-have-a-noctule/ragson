@@ -5,8 +5,9 @@ from ragson_server.application.providers.errors import (
     MissingEmbeddingConnectionError,
     MissingProviderRoleError,
     ModelCannotCallToolsError,
+    ModelCannotReadImagesError,
 )
-from ragson_server.application.providers.model_listing import tool_calling_support
+from ragson_server.application.providers.model_listing import tool_calling_support, vision_support
 from ragson_server.application.providers.role_schemas import (
     ProviderRole,
     ProviderSelection,
@@ -55,6 +56,12 @@ class ProviderSelectionResolver:
             embedding=embedding,
             rerank=rerank,
             decision=decision,
+            routing_decision=await self._resolved_with_decision_fallback(
+                ProviderRole.ROUTING_DECISION, selections.routing_decision, decision
+            ),
+            rerank_decision=await self._resolved_with_decision_fallback(
+                ProviderRole.RERANK_DECISION, selections.rerank_decision, decision
+            ),
         )
         return ResolvedProviders(key=key, provenance=await self._provenance(key))
 
@@ -79,32 +86,53 @@ class ProviderSelectionResolver:
     async def resolve_decision(self, selection: ProviderSelection | None) -> ResolvedRoleKey | None:
         return await self._optional(ProviderRole.DECISION, selection)
 
-    async def has_default_decision_model(self) -> bool:
-        try:
-            return await self.resolve_decision(None) is not None
-        except BROKEN_DEFAULT_ERRORS as error:
-            logger.warning("default_decision_model_unusable", reason=str(error))
-            return False
+    async def has_default_decision_model(
+        self, stage_role: ProviderRole = ProviderRole.DECISION
+    ) -> bool:
+        """A usable default of the stage role, or of the decision role it falls back to."""
+        roles = dict.fromkeys((stage_role, ProviderRole.DECISION))
+        for role in roles:
+            try:
+                if await self._optional(role, None) is not None:
+                    return True
+            except BROKEN_DEFAULT_ERRORS as error:
+                logger.warning("default_decision_model_unusable", role=role, reason=str(error))
+        return False
 
     async def has_default_reranker(self) -> bool:
         """A default rerank model, or a default decision model that reranks instead."""
         has_default_rerank_model = await self._resolved_rerank(None) is not None
-        return has_default_rerank_model or await self.has_default_decision_model()
+        return has_default_rerank_model or await self.has_default_decision_model(
+            ProviderRole.RERANK_DECISION
+        )
 
     async def resolve_language_model(self, selection: ProviderSelection | None) -> ResolvedRoleKey:
         return await self._required(ProviderRole.LLM, selection)
 
     async def resolve_chunk_context_llm(self) -> ResolvedRoleKey:
         """The default that writes the chunk contexts; only a build uses it, never a request."""
-        own_default = await self._optional(ProviderRole.CHUNK_CONTEXT_LLM, None)
-        if own_default is not None:
-            return own_default
-        return await self._resolved_with_llm_fallback(
-            ProviderRole.CHUNK_CONTEXT_LLM,
-            None,
-            await self._required(ProviderRole.LLM, None),
-            self._settings.chunk_context_model,
+        return await self._default_or_llm(
+            ProviderRole.CHUNK_CONTEXT_LLM, self._settings.chunk_context_model
         )
+
+    async def resolve_entity_extraction_llm(self) -> ResolvedRoleKey:
+        """The default that finds the facts of an entity graph; only a build uses it."""
+        return await self._default_or_llm(
+            ProviderRole.ENTITY_EXTRACTION_LLM, self._settings.entity_extraction_model
+        )
+
+    async def resolve_vision_llm(self, model: str | None = None) -> ResolvedRoleKey:
+        """The default that reads pages, or another model of its connection."""
+        key = await self._default_or_llm(ProviderRole.VISION_LLM, self._settings.vision_model)
+        if model is not None and model != key.model:
+            key = await self._required(
+                ProviderRole.VISION_LLM,
+                ProviderSelection(connection_id=key.connection_id, model=model),
+            )
+        provider_type = (await self._connections.get_connection(key.connection_id)).provider_type
+        if vision_support(provider_type, key.model) is False:
+            raise ModelCannotReadImagesError(model=key.model)
+        return key
 
     async def resolve_tool_calling_language_model(
         self, selection: ProviderSelection | None
@@ -115,6 +143,14 @@ class ProviderSelectionResolver:
         if cannot_call_tools:
             raise ModelCannotCallToolsError(model=key.model)
         return key
+
+    async def _default_or_llm(self, role: ProviderRole, environment_model: str) -> ResolvedRoleKey:
+        own_default = await self._optional(role, None)
+        if own_default is not None:
+            return own_default
+        return await self._resolved_with_llm_fallback(
+            role, None, await self._required(ProviderRole.LLM, None), environment_model
+        )
 
     async def _required(
         self, role: ProviderRole, explicit_selection: ProviderSelection | None
@@ -182,6 +218,25 @@ class ProviderSelectionResolver:
             return replace(resolved_on_llm_connection, via_fallback=True)
         return replace(llm, via_fallback=True)
 
+    async def _resolved_with_decision_fallback(
+        self,
+        role: ProviderRole,
+        explicit_selection: ProviderSelection | None,
+        decision: ResolvedRoleKey | None,
+    ) -> ResolvedRoleKey | None:
+        """The role's own model, else the decision model, so a stage runs on the judge's model."""
+        try:
+            resolved = await self._optional(role, explicit_selection)
+        except BROKEN_DEFAULT_ERRORS as error:
+            # A broken stage default must not stop every run; a picked model still fails loudly.
+            if explicit_selection is not None:
+                raise
+            logger.warning("default_stage_decision_model_unusable", role=role, reason=str(error))
+            resolved = None
+        if resolved is not None:
+            return resolved
+        return replace(decision, via_fallback=True) if decision is not None else None
+
     async def _provenance(self, key: ResolvedProvidersKey) -> tuple[ProviderProvenance, ...]:
         role_keys: list[tuple[ProviderRole, ResolvedRoleKey]] = [
             (ProviderRole.LLM, key.llm),
@@ -193,6 +248,10 @@ class ProviderSelectionResolver:
             role_keys.append((ProviderRole.RERANK, key.rerank))
         if key.decision is not None:
             role_keys.append((ProviderRole.DECISION, key.decision))
+        if key.routing_decision is not None:
+            role_keys.append((ProviderRole.ROUTING_DECISION, key.routing_decision))
+        if key.rerank_decision is not None:
+            role_keys.append((ProviderRole.RERANK_DECISION, key.rerank_decision))
         return tuple([await self._role_provenance(role, role_key) for role, role_key in role_keys])
 
     async def _role_provenance(

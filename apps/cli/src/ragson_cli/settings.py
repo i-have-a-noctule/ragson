@@ -15,7 +15,11 @@ LOCAL_BIND_HOSTS = frozenset({"0.0.0.0", "127.0.0.1"})
 
 class AgentSettings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_prefix="RAGSON_", env_file=".env", extra="ignore", frozen=True
+        env_prefix="RAGSON_",
+        env_file=".env",
+        env_ignore_empty=True,
+        extra="ignore",
+        frozen=True,
     )
 
     admin_api_token: SecretStr | None = Field(default=None, validation_alias="ADMIN_API_TOKEN")

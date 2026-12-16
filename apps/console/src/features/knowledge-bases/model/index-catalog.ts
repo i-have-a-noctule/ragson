@@ -78,10 +78,6 @@ export const indexReferenceOf = (index: IndexInfo): IndexReference => ({
 /** The one default index of the knowledge base, in whichever store and with whichever model. */
 export const isCurrentDefault = (index: IndexInfo) => index.is_default;
 
-/** The default index when it lives in the active vector store, the only store a build can replace it in. */
-export const defaultIndexOfActiveStore = (indexes: readonly IndexInfo[]) =>
-	indexes.find((index) => index.is_default && index.in_default_vector_store);
-
 export const canMakeDefault = (index: IndexInfo) =>
 	!index.is_default && index.status === "ready";
 

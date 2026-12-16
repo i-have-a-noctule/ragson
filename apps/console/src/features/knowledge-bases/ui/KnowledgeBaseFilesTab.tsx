@@ -27,6 +27,7 @@ import {
 } from "../model/draft-tree";
 import { describeIngestionReport } from "../model/ingestion-summary";
 import type { KnowledgeBaseInfo } from "../model/knowledge-base-types";
+import { BenchmarkAttribution } from "./BenchmarkAttribution";
 import { BundleBrowser } from "./BundleBrowser";
 import { KnowledgeBaseFileRoutes } from "./KnowledgeBaseFileRoutes";
 
@@ -37,6 +38,8 @@ const SOURCE_NOTES: Record<KnowledgeBaseInfo["origin"], string> = {
 		"These documents came in as an OKF bundle. Import a newer bundle as a new knowledge base to replace them.",
 	built_in:
 		"These documents ship with the server and are ingested again on startup.",
+	benchmark:
+		"These documents are an official public benchmark, installed as published. Its index is yours to build.",
 };
 
 function AddDocumentsLink({ knowledgeBaseId }: { knowledgeBaseId: string }) {
@@ -155,6 +158,7 @@ export function KnowledgeBaseFilesTab({
 				}
 			>
 				<p className="hint">{SOURCE_NOTES[knowledgeBase.origin]}</p>
+				<BenchmarkAttribution knowledgeBaseId={knowledgeBase.id} />
 				<BundleFiles knowledgeBaseId={knowledgeBase.id} />
 				<KnowledgeBaseFileRoutes knowledgeBase={knowledgeBase} />
 			</Section>

@@ -1,0 +1,772 @@
+/* The index builder: its step tabs, its option cards and its explorer. The option cards also serve
+   the Organise and Chunking steps of the knowledge base wizard. */
+
+/* Step tabs: they take the place of the heading in the step bar, so the bar is their baseline. */
+.step-bar:has(.index-step-tabs) {
+	align-items: stretch;
+	padding: 0;
+}
+
+.step-bar:has(.index-step-tabs) .step-bar-actions {
+	padding-block: var(--spacing-12);
+}
+
+.index-step-tabs {
+	display: flex;
+	height: 100%;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.index-step-tabs li {
+	display: flex;
+	align-items: center;
+	min-width: 0;
+}
+
+.index-step-tabs li + li::before {
+	content: "";
+	flex: none;
+	width: 32px;
+	height: 1px;
+	margin: 0 var(--spacing-20);
+	background: var(--border-strong);
+}
+
+.index-step-tab {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-12);
+	min-width: 0;
+	height: 100%;
+	padding: var(--spacing-16) 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+.index-step-tab::after {
+	content: "";
+	position: absolute;
+	inset: auto 0 0;
+	height: 2px;
+	background: var(--accent-brand);
+	transform: scaleX(0);
+	transform-origin: left;
+	transition: transform 200ms ease;
+}
+
+.index-step-tab[aria-current="step"]::after {
+	transform: none;
+}
+
+.index-step-tab:focus-visible {
+	outline: var(--focus-ring);
+	outline-offset: -2px;
+}
+
+.index-step-tab:disabled {
+	cursor: not-allowed;
+}
+
+.index-step-tab-number {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 28px;
+	height: 28px;
+	border-radius: var(--radius-round);
+	background: var(--surface-raised);
+	font-family: var(--font-code);
+	font-size: var(--text-label-sm);
+	font-weight: var(--font-weight-medium);
+	color: var(--text-muted);
+}
+
+.index-step-tab[aria-current="step"] .index-step-tab-number {
+	background: var(--accent-brand);
+	color: var(--text-inverse);
+}
+
+.index-step-tab[data-done] .index-step-tab-number {
+	background: var(--tint-brand);
+	color: var(--accent-brand);
+}
+
+.index-step-tab-text {
+	display: grid;
+	gap: 2px;
+	min-width: 0;
+}
+
+.index-step-tab-name {
+	font-size: var(--text-body-sm);
+	line-height: var(--leading-body-sm);
+	font-weight: var(--font-weight-medium);
+	color: var(--text-muted);
+	transition: color 150ms ease;
+}
+
+.index-step-tab[aria-current="step"] .index-step-tab-name,
+.index-step-tab:hover:not(:disabled) .index-step-tab-name {
+	color: var(--text-strong);
+}
+
+.index-step-tab-summary {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-12);
+	overflow: hidden;
+	font-size: var(--text-label-sm);
+	line-height: var(--leading-label);
+	color: var(--text-subtle);
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+.index-step-tab-summary .brand-logo {
+	width: 14px;
+	height: 14px;
+}
+
+/* The builder holds many groups on one screen, so each one takes the 14px heading of a section. */
+.index-builder {
+	gap: var(--spacing-40);
+}
+
+.index-builder > .step-bar {
+	margin-bottom: calc(var(--spacing-8) * -1);
+}
+
+.form-step-title > svg {
+	align-self: center;
+	width: 16px;
+	height: 16px;
+	flex: none;
+	color: var(--text-subtle);
+}
+
+.index-builder .form-step-title {
+	margin-bottom: 0;
+	font-size: var(--text-body-sm);
+	line-height: var(--leading-body-sm);
+	letter-spacing: var(--tracking-body-sm);
+}
+
+.index-step-title {
+	scroll-margin-top: calc(var(--workspace-bar-height) + 120px);
+}
+
+/* One option as a card: a control (DESIGN.md, earned containers), with the 1px violet inset when chosen. */
+.pick-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 248px), 1fr));
+	gap: var(--spacing-8);
+	min-width: 0;
+}
+
+@media (min-width: 1100px) {
+	.pick-grid-thirds {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+}
+
+.pick-card {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	overflow: hidden;
+	border-radius: var(--radius-cards);
+	background: var(--surface-nested);
+	box-shadow: var(--elevation-hairline);
+	transition:
+		background-color 150ms ease,
+		box-shadow 150ms ease;
+}
+
+.pick-card:hover:not(:has(input:disabled)) {
+	background: color-mix(
+		in srgb,
+		var(--surface-raised) 55%,
+		var(--surface-nested)
+	);
+}
+
+.pick-card:has(input:checked) {
+	background: color-mix(in srgb, var(--accent-brand) 6%, var(--surface-nested));
+	box-shadow: var(--elevation-selected);
+}
+
+.pick-card:has(input:focus-visible) {
+	outline: var(--focus-ring);
+	outline-offset: 2px;
+}
+
+.pick-card:has(input:disabled) {
+	background: none;
+}
+
+.pick-card-choice {
+	display: grid;
+	flex: 1;
+	align-content: start;
+	gap: 2px var(--spacing-16);
+	padding: 14px var(--spacing-16);
+	cursor: pointer;
+}
+
+.pick-card[data-marked] .pick-card-choice {
+	grid-template-columns: auto minmax(0, 1fr);
+}
+
+.pick-card[data-marked] .pick-card-choice > * {
+	grid-column: 2;
+}
+
+.pick-card-choice > input {
+	position: absolute;
+	inset: 0;
+	margin: 0;
+	opacity: 0;
+	cursor: inherit;
+}
+
+.pick-card:has(input:disabled) .pick-card-choice {
+	cursor: not-allowed;
+}
+
+.pick-card[data-marked] .pick-card-mark {
+	grid-row: 1 / span 4;
+	grid-column: 1;
+	display: grid;
+	place-items: start center;
+	min-width: 24px;
+	padding-top: 1px;
+	color: var(--text-subtle);
+}
+
+.pick-card-mark .brand-logo {
+	width: 24px;
+	height: 24px;
+}
+
+.pick-card-mark .brand-logo[data-tone="mono"] {
+	color: var(--text-strong);
+}
+
+.pick-card:has(input:checked) .pick-card-mark {
+	color: var(--accent-brand);
+}
+
+.pick-card-title {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-4) var(--spacing-8);
+	min-width: 0;
+	overflow-wrap: anywhere;
+	font-size: var(--text-body-sm);
+	line-height: var(--leading-body-sm);
+	font-weight: var(--font-weight-medium);
+	color: var(--text-strong);
+}
+
+.pick-card-title .tag {
+	font-size: var(--text-caption);
+	line-height: 18px;
+}
+
+.pick-card-technology {
+	overflow-wrap: anywhere;
+	font-family: var(--font-code);
+	font-size: var(--text-label-sm);
+	line-height: var(--leading-body-sm);
+	color: var(--text-muted);
+}
+
+.pick-card-summary {
+	font-size: var(--text-label);
+	line-height: 1.45;
+	color: var(--text-muted);
+}
+
+.pick-card-technology + .pick-card-summary {
+	margin-top: var(--spacing-4);
+}
+
+.pick-card:has(input:disabled) .pick-card-title,
+.pick-card:has(input:disabled) .pick-card-summary {
+	color: var(--text-subtle);
+}
+
+.pick-card-facts {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 2px var(--spacing-12);
+	margin-top: var(--spacing-8);
+	font-size: var(--text-label-sm);
+	line-height: var(--leading-label);
+	color: var(--text-body);
+}
+
+/* Over the radio that covers the card, so an action keeps its own click. */
+.pick-card-foot {
+	position: relative;
+	display: grid;
+	justify-items: start;
+	gap: var(--spacing-8);
+	padding: 0 var(--spacing-16) 14px;
+	pointer-events: none;
+}
+
+.pick-card-foot :is(a, button) {
+	pointer-events: auto;
+}
+
+.pick-card[data-marked] .pick-card-foot {
+	padding-left: calc(var(--spacing-16) * 2 + 24px);
+}
+
+.pick-card[data-marked]:has(.chunker-glyph) .pick-card-foot {
+	padding-left: calc(var(--spacing-16) * 2 + 40px);
+}
+
+.chunker-glyph {
+	width: 40px;
+	height: 40px;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.5;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+/* What the embedding model reads, and the vector it makes. */
+.context-lead {
+	max-width: 72ch;
+}
+
+.pick-card-art {
+	margin-inline: 1px;
+	padding: var(--spacing-16) var(--spacing-12);
+	border-bottom: 1px solid var(--border-hairline);
+	color: var(--text-subtle);
+	pointer-events: none;
+}
+
+.pick-card:has(input:checked) .pick-card-art {
+	color: var(--accent-brand);
+}
+
+.pick-card:has(input:disabled) .pick-card-art {
+	opacity: 0.45;
+}
+
+.context-art {
+	display: block;
+	width: 100%;
+	height: 72px;
+}
+
+.context-art-chunk {
+	fill: var(--surface-raised-hover);
+	opacity: 0.6;
+}
+
+.context-art-added {
+	fill: var(--accent-brand);
+	opacity: 0.26;
+}
+
+.context-art-document {
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.5;
+	stroke-dasharray: 3 3;
+}
+
+.context-art-text {
+	fill: var(--text-subtle);
+}
+
+.context-art-mark {
+	fill: var(--accent-brand);
+}
+
+.context-art-arrow {
+	fill: none;
+	stroke: var(--text-disabled);
+	stroke-width: 1.5;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.context-art-vector {
+	fill: currentColor;
+}
+
+/* Document parser: the model of the chosen parser. */
+.parser-model {
+	max-width: 20rem;
+}
+
+/* Step 1: the strategy and its settings, beside what they make. */
+.index-chunking-layout {
+	display: grid;
+	gap: var(--spacing-32);
+}
+
+@media (min-width: 1100px) {
+	.index-chunking-layout {
+		grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+		column-gap: var(--spacing-48);
+		align-items: start;
+	}
+
+	.index-chunking-layout > * {
+		grid-column: 1;
+	}
+
+	.index-chunking-layout > .index-chunking-totals {
+		position: sticky;
+		top: calc(var(--workspace-bar-height) + 96px);
+		grid-column: 2;
+		grid-row: 1 / span 3;
+	}
+}
+
+.chunk-totals {
+	display: grid;
+	gap: var(--spacing-24);
+}
+
+.chunk-totals .stat-tile {
+	padding-inline: var(--spacing-20);
+}
+
+.chunk-totals .stat-tile:first-child {
+	padding-left: 0;
+}
+
+.chunk-columns {
+	display: flex;
+	gap: var(--spacing-8);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.chunk-columns li {
+	display: grid;
+	flex: 1;
+	align-content: start;
+	min-width: 0;
+	text-align: center;
+}
+
+.chunk-column {
+	display: flex;
+	flex-direction: column;
+	justify-content: flex-end;
+	gap: var(--spacing-4);
+	height: 136px;
+	border-bottom: 1px solid var(--border-strong);
+}
+
+.chunk-column-count {
+	font-family: var(--font-code);
+	font-size: var(--text-label-sm);
+	font-variant-numeric: tabular-nums;
+	color: var(--text-body);
+}
+
+.chunk-column-bar {
+	border-radius: 3px 3px 0 0;
+	background: color-mix(in srgb, var(--accent-brand) 45%, transparent);
+	transition: height 200ms ease;
+}
+
+.chunk-column-label {
+	padding-top: var(--spacing-8);
+	font-size: var(--text-caption);
+	line-height: var(--leading-caption);
+	color: var(--text-subtle);
+}
+
+/* Chunk explorer: the tree with its search, and the open document as a map above its chunks. */
+.chunk-explorer.bundle-explorer {
+	height: clamp(520px, 68vh, 680px);
+}
+
+@media (min-width: 1024px) {
+	.chunk-explorer.bundle-explorer {
+		grid-template-columns: minmax(260px, 320px) minmax(0, 1fr);
+	}
+}
+
+.chunk-tree-head {
+	display: grid;
+	gap: var(--spacing-8);
+	padding: var(--spacing-12) var(--spacing-12) 0;
+}
+
+.chunk-tree-columns {
+	display: flex;
+	justify-content: space-between;
+	margin: 0;
+	padding: var(--spacing-4) var(--spacing-8) 0 var(--spacing-4);
+	font-size: var(--text-label-sm);
+	color: var(--text-subtle);
+}
+
+.chunk-tree-folder {
+	display: flex;
+	flex: 1;
+	align-items: baseline;
+	gap: var(--spacing-8);
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.chunk-tree-folder small {
+	font-size: var(--text-caption);
+	color: var(--text-subtle);
+}
+
+.chunk-tree-empty {
+	padding: var(--spacing-8);
+}
+
+.chunk-explorer .bundle-viewer {
+	grid-template-rows: auto auto minmax(0, 1fr) auto;
+	background: var(--surface-card);
+}
+
+.chunk-explorer .chunk-explorer-head {
+	align-items: flex-start;
+	padding: var(--spacing-12) var(--spacing-12) var(--spacing-12)
+		var(--spacing-24);
+	border-bottom: 0;
+	letter-spacing: 0;
+	text-transform: none;
+}
+
+.chunk-explorer-document {
+	display: grid;
+	gap: var(--spacing-4);
+	min-width: 0;
+}
+
+.chunk-explorer-facts {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 2px var(--spacing-16);
+	margin: 0;
+	font-size: var(--text-label-sm);
+	line-height: var(--leading-label);
+	color: var(--text-muted);
+}
+
+.chunk-explorer-facts b {
+	font-family: var(--font-code);
+	font-weight: var(--font-weight-medium);
+	color: var(--text-strong);
+}
+
+.chunk-explorer-overlap {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-4);
+}
+
+.chunk-explorer-overlap::before {
+	content: "";
+	width: 14px;
+	height: 10px;
+	border-radius: 2px;
+	background: color-mix(in srgb, var(--accent-brand) 32%, transparent);
+}
+
+.chunk-map {
+	display: flex;
+	gap: 2px;
+	padding: 0 var(--spacing-24) var(--spacing-12);
+}
+
+.chunk-map-segment {
+	flex-basis: 0;
+	min-width: 4px;
+	height: 24px;
+	padding: 0;
+	overflow: hidden;
+	border: 0;
+	border-radius: 4px;
+	background: var(--surface-raised);
+	font-family: var(--font-code);
+	font-size: var(--text-caption);
+	color: var(--text-subtle);
+	cursor: pointer;
+	transition:
+		background-color 150ms ease,
+		color 150ms ease;
+}
+
+.chunk-map-segment:hover {
+	background: var(--surface-raised-hover);
+	color: var(--text-strong);
+}
+
+.chunk-map-segment[aria-current] {
+	background: var(--accent-brand);
+	color: var(--text-inverse);
+}
+
+.chunk-map-segment:focus-visible {
+	outline: var(--focus-ring);
+	outline-offset: 1px;
+}
+
+.chunk-explorer .bundle-viewer-body {
+	padding-top: 0;
+	border-top: 1px solid var(--border-hairline);
+}
+
+/* The chunks are rows on the canvas, split by a hairline (DESIGN.md: no box inside a data canvas). */
+.chunk-explorer .preview-chunks {
+	gap: 0;
+}
+
+.chunk-explorer .preview-chunk {
+	padding: var(--spacing-20) 0;
+	border-radius: 0;
+	background: none;
+}
+
+.chunk-explorer .preview-chunk + .preview-chunk {
+	border-top: 1px solid var(--border-hairline);
+}
+
+.chunk-explorer .chunk-text {
+	max-width: 76ch;
+	max-height: none;
+	font-family: var(--font-ui);
+	font-size: var(--text-body-sm);
+	line-height: 1.65;
+}
+
+.chunk-explorer .chunk-text .overlap {
+	padding: 0;
+	border-radius: 2px;
+	background: var(--tint-brand);
+	color: var(--text-strong);
+}
+
+/* The map above already shows the size of each chunk. */
+.chunk-explorer .preview-chunk-head .bar {
+	display: none;
+}
+
+/* Step 2 */
+.vector-store-list {
+	max-height: 320px;
+	overflow-y: auto;
+	margin: -2px;
+	padding: 2px;
+}
+
+.vector-store-add {
+	align-items: center;
+	margin: 0;
+}
+
+.smaller-index {
+	display: grid;
+	gap: var(--spacing-20);
+}
+
+.smaller-index > .field {
+	max-width: 20rem;
+}
+
+.vector-format {
+	display: grid;
+	gap: var(--spacing-8);
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.smaller-index-saving {
+	display: grid;
+	gap: var(--spacing-8);
+	font-size: var(--text-label);
+	color: var(--text-muted);
+}
+
+.smaller-index-saving p {
+	margin: 0;
+}
+
+.smaller-index-saving strong {
+	font-family: var(--font-code);
+	font-weight: var(--font-weight-medium);
+	color: var(--text-strong);
+}
+
+.smaller-index-track {
+	height: 4px;
+	overflow: hidden;
+	border-radius: var(--radius-round);
+	background: var(--surface-raised);
+}
+
+.smaller-index-track > span {
+	display: block;
+	height: 100%;
+	border-radius: var(--radius-round);
+	background: var(--accent-brand);
+	transition: width 200ms ease;
+}
+
+@media (max-width: 899px) {
+	.index-step-tabs li + li::before {
+		width: 12px;
+		margin: 0 var(--spacing-12);
+	}
+
+	.index-step-tab-summary {
+		display: none;
+	}
+}
+
+@media (max-width: 599px) {
+	.index-step-tab-name {
+		font-size: var(--text-label);
+	}
+
+	.index-step-tabs li + li::before {
+		display: none;
+	}
+
+	.index-step-tabs li + li {
+		margin-left: var(--spacing-20);
+	}
+
+	.chunk-map,
+	.chunk-explorer .chunk-explorer-head {
+		padding-inline: var(--spacing-16);
+	}
+}
+
+/* An index id grows with each option, so it wraps inside its column. */
+.index-build-plan .index-chip {
+	white-space: normal;
+	overflow-wrap: anywhere;
+}

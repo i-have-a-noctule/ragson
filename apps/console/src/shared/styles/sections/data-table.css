@@ -356,6 +356,11 @@
 	text-overflow: ellipsis;
 }
 
+/* A quiet line written as a span is inline, where the ellipsis never applies. */
+.data-table td[data-fill] span.data-table-meta {
+	display: block;
+}
+
 /* The row actions stay at the right edge when the table scrolls sideways, so they never hide off screen. */
 .data-table-scroll {
 	container-type: scroll-state;

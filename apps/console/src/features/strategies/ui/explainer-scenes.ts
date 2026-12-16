@@ -1,6 +1,7 @@
 import type { ExplainerSceneEntry } from "@/shared/ui/explainer/explainer-drawing";
 import type { StrategyName } from "../model/strategy-types";
 import { agenticScene } from "./explainer-scene-agentic";
+import { entityGraphScene } from "./explainer-scene-entity-graph";
 import { evidenceJudgeScene } from "./explainer-scene-evidence-judge";
 import { hybridScene } from "./explainer-scene-hybrid";
 import { knowledgeGraphScene } from "./explainer-scene-knowledge-graph";
@@ -17,5 +18,6 @@ export const EXPLAINER_SCENES: Partial<
 	hybrid_bm25_rerank: { scene: rerankScene, approach: "Signal flow" },
 	evidence_judge: { scene: evidenceJudgeScene, approach: "Inspection gate" },
 	knowledge_graph: { scene: knowledgeGraphScene, approach: "Concept network" },
+	entity_graph: { scene: entityGraphScene, approach: "Walk through facts" },
 	agentic: { scene: agenticScene, approach: "Think, act, observe" },
 };

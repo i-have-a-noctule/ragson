@@ -8,7 +8,7 @@ from ragson_sdk.chunks.schemas import RetrievedChunk
 from ragson_sdk.fusion.fusers.reciprocal_rank import ReciprocalRankFusion
 from ragson_sdk.fusion.schemas import RankFusionConfig
 from ragson_sdk.retrieval.base import Retriever
-from ragson_sdk.retrieval.errors import RetrieverWeightCountError
+from ragson_sdk.retrieval.errors import RetrieverDepthCountError, RetrieverWeightCountError
 from ragson_sdk.retrieval.retrievers.hybrid import HybridRetriever
 from ragson_sdk.retrieval.schemas import (
     FusionDetails,
@@ -111,3 +111,39 @@ async def test_the_retrievers_search_at_the_same_time():
 
     assert time.perf_counter() - started < 0.18
     assert [ranked.label for ranked in result.details.ranked_lists] == ["vector", "bm25"]
+
+
+class DepthRecordingRetriever(Retriever):
+    def __init__(self, name: RetrieverName) -> None:
+        super().__init__()
+        self.name = name
+        self.asked_depths: list[int] = []
+
+    @override
+    async def _retrieve(self, request: RetrievalRequest) -> Ranking:
+        self.asked_depths.append(request.top_k)
+        return Ranking(candidates=(make_chunk(f"{self.name}_hit"),))
+
+
+async def test_each_retriever_reads_its_own_list_depth():
+    vector = DepthRecordingRetriever(RetrieverName.VECTOR)
+    lexical = DepthRecordingRetriever(RetrieverName.BM25)
+    retriever = HybridRetriever(
+        retrievers=(vector, lexical),
+        rank_fusion=ReciprocalRankFusion(config=RankFusionConfig()),
+        config=HybridRetrievalConfig(candidate_counts_per_retriever=(30, 10)),
+    )
+
+    await retriever.retrieve(REQUEST)
+
+    assert vector.asked_depths == [30]
+    assert lexical.asked_depths == [10]
+
+
+def test_a_depth_is_needed_for_each_retriever():
+    with pytest.raises(RetrieverDepthCountError):
+        HybridRetriever(
+            retrievers=(FixedVectorRetriever(), FixedBM25Retriever()),
+            rank_fusion=ReciprocalRankFusion(config=RankFusionConfig()),
+            config=HybridRetrievalConfig(candidate_counts_per_retriever=(30,)),
+        )

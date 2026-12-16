@@ -16,7 +16,11 @@ from ragson_server.application.auth.errors import (
 )
 from ragson_server.application.auth.schemas import AdminCredentials, PasswordChange
 from ragson_server.application.auth.service import AdminAuthService
-from ragson_server.application.auth.setup_token import SetupTokenHolder
+from ragson_server.application.auth.setup_token import (
+    SetupTokenHolder,
+    setup_banner,
+    setup_link,
+)
 from ragson_server.infrastructure.auth.errors import AdminAccountStoreError
 from ragson_server.infrastructure.auth.password_hasher import BcryptPasswordHasher
 from ragson_server.infrastructure.auth.session_tokens import SessionTokenCodec
@@ -68,6 +72,13 @@ async def set_up_admin(service: AdminAuthService, *, remember_device: bool = Tru
         credentials=credentials(remember_device=remember_device),
     )
     return issued.token
+
+
+def test_the_banner_shows_a_link_that_carries_the_token_in_the_fragment():
+    link = setup_link("7c1e0b9a", console_origin="http://localhost:8080")
+
+    assert link == "http://localhost:8080/setup#token=7c1e0b9a"
+    assert link in setup_banner(link)
 
 
 async def test_the_setup_token_matches_only_while_issued():

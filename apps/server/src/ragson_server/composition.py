@@ -21,10 +21,12 @@ from ragson_sdk.conversion.base import DocumentConverter
 from ragson_sdk.conversion.converters.image_notice import ImageNoticeConverter
 from ragson_sdk.conversion.converters.passthrough import PassthroughConverter
 from ragson_sdk.conversion.converters.routing import RoutingDocumentConverter
+from ragson_sdk.conversion.page_counting import PdfPages
 from ragson_sdk.conversion.schemas import DocumentFormat
 from ragson_sdk.core.blocking import BlockingPool, run_blocking, shutdown_blocking_pools
 from ragson_sdk.core.call_attempts import CallAttempts
 from ragson_sdk.core.errors import RagSdkError
+from ragson_sdk.embeddings.base import EmbeddingModel
 from ragson_sdk.evaluation.base import AnswerJudge, CustomEvaluator, HallucinationDetector
 from ragson_sdk.evaluation.evaluators.answer_evaluator import AnswerEvaluator
 from ragson_sdk.evaluation.evaluators.decision_answer_judge import DecisionAnswerJudge
@@ -43,15 +45,24 @@ from ragson_sdk.lexical_stores.base import LexicalStore
 from ragson_sdk.tracing.base import TracingRuntime
 from ragson_sdk.tracing.noop import NoopTracingRuntime
 from ragson_sdk.vector_stores.base import VectorStore
+from ragson_sdk.vector_stores.schemas import CollectionManifest
 from ragson_server.application.auth.service import AdminAuthService
 from ragson_server.application.auth.setup_token import (
     SETUP_PATH,
     SETUP_TOKEN_FILE_NAME,
     SetupTokenHolder,
     setup_banner,
+    setup_link,
 )
+from ragson_server.application.benchmarks.registry import BenchmarkInstallRegistry
+from ragson_server.application.benchmarks.schemas import BenchmarkDownloader
 from ragson_server.application.connections.client_leases import ClientLeases
 from ragson_server.application.connections.schemas import SecretRotationReport
+from ragson_server.application.document_parses.resolution import DocumentParserResolver
+from ragson_server.application.document_parses.service import DocumentParses
+from ragson_server.application.entity_graphs.registry import EntityGraphRegistry
+from ragson_server.application.entity_graphs.schemas import EntityGraphModels
+from ragson_server.application.entity_graphs.service import EntityGraphs
 from ragson_server.application.evaluation.factory import AnswerEvaluatorFactory
 from ragson_server.application.execution.tuning import ExecutionTuning
 from ragson_server.application.execution.warm_up import start_heavy_import_warm_up
@@ -126,8 +137,14 @@ from ragson_server.application.strategies.builders.registry import ensure_regist
 from ragson_server.application.strategies.factory import StrategyFactory
 from ragson_server.application.strategies.optional_agent_tools import build_optional_agent_tools
 from ragson_server.application.strategies.schemas import StrategyComponents
+from ragson_server.application.testset_generation.resume import resume_testset_generations
 from ragson_server.application.testset_generation.schemas import TestsetGeneration
-from ragson_server.application.testsets.service import retire_seed_testsets, seed_testsets
+from ragson_server.application.testset_generation.service import TestsetGenerationService
+from ragson_server.application.testsets.service import (
+    TestsetService,
+    retire_seed_testsets,
+    seed_testsets,
+)
 from ragson_server.config import Settings, read_provider_environment
 from ragson_server.infrastructure.app_database.base import (
     AppDatabase,
@@ -144,6 +161,7 @@ from ragson_server.infrastructure.auth.session_tokens import (
     SessionTokenCodec,
 )
 from ragson_server.infrastructure.auth.sqlite.admin_account_store import SQLiteAdminAccountStore
+from ragson_server.infrastructure.benchmarks.downloads import download_benchmark_files
 from ragson_server.infrastructure.catalogs.schemas import (
     InfrastructureKind,
     InfrastructureType,
@@ -466,6 +484,50 @@ def get_default_indexes(
     return DefaultIndexes(open_app_database=app_database_opener)
 
 
+async def get_graph_store_connection_id() -> str | None:
+    graph_store_key = await get_infrastructure_resolver().resolve(InfrastructureKind.GRAPH_STORE)
+    return graph_store_key.connection_id if graph_store_key is not None else None
+
+
+async def _embedding_model_of_index(manifest: CollectionManifest) -> EmbeddingModel:
+    resolver = get_provider_selection_resolver()
+    selection = await resolver.embedding_selection_for(
+        manifest.embedding_model, manifest.embedding_provider_type
+    )
+    return await get_provider_factory().embedding_model(await resolver.resolve_embedding(selection))
+
+
+async def _entity_extraction_language_model() -> LanguageModel:
+    model_key = await get_provider_selection_resolver().resolve_entity_extraction_llm()
+    return await get_provider_factory().language_model(model_key)
+
+
+def get_entity_graph_models() -> EntityGraphModels:
+    return EntityGraphModels(
+        embedding_model_of=_embedding_model_of_index,
+        extraction_language_model=_entity_extraction_language_model,
+    )
+
+
+def get_entity_graph_registry(request: Request) -> EntityGraphRegistry:
+    return request.app.state.entity_graphs
+
+
+def get_entity_graphs(
+    app_database_opener: AppDatabaseOpener = Depends(get_app_database_opener),
+    registry: EntityGraphRegistry = Depends(get_entity_graph_registry),
+    graph_store: GraphStore | None = Depends(get_graph_store),
+    graph_store_connection_id: str | None = Depends(get_graph_store_connection_id),
+) -> EntityGraphs:
+    return EntityGraphs(
+        open_app_database=app_database_opener,
+        registry=registry,
+        graph_store=graph_store,
+        graph_store_connection_id=graph_store_connection_id,
+        tracing=get_tracing(),
+    )
+
+
 def get_experiment_store(app_database: AppDatabase = Depends(get_app_database)) -> ExperimentStore:
     return app_database.experiments
 
@@ -533,6 +595,35 @@ def get_document_converter() -> DocumentConverter:
 
 
 @lru_cache
+def get_document_parser_resolver() -> DocumentParserResolver:
+    return DocumentParserResolver(
+        connections=get_provider_connection_service(),
+        factory=get_provider_factory(),
+        roles=get_provider_selection_resolver(),
+        pdf_pages=get_pdf_pages(),
+        text_layer=get_document_converter,
+        tracing=get_tracing(),
+    )
+
+
+@lru_cache
+def get_pdf_pages() -> PdfPages:
+    # Deferred so the PDFium library loads only when pages are counted or drawn.
+    from ragson_sdk.integrations.pypdfium2.pdf_pages import PdfiumPages  # noqa: PLC0415
+
+    return PdfiumPages()
+
+
+@lru_cache
+def get_document_parses() -> DocumentParses:
+    return DocumentParses(
+        settings=get_settings(),
+        parser_of=get_document_parser_resolver().converter_for,
+        pdf_pages=get_pdf_pages(),
+    )
+
+
+@lru_cache
 def get_bundle_validators() -> tuple[BundleValidator, ...]:
     # Deferred so okf-schema loads only when a draft is validated.
     from ragson_sdk.integrations.okf_schema.bundle_validator import (  # noqa: PLC0415
@@ -579,8 +670,8 @@ async def _strategy_components_for_key(
             else None
         ),
         decision_reranker=(
-            await provider_factory.decision_reranker(providers_key.decision)
-            if providers_key.decision is not None
+            await provider_factory.decision_reranker(providers_key.rerank_decision)
+            if providers_key.rerank_decision is not None
             else None
         ),
         evidence_judge_reranker=await provider_factory.evidence_judge_reranker(
@@ -596,9 +687,9 @@ async def _strategy_components_for_key(
             infrastructure_key.lexical_store, leases
         ),
         vector_store_connection_id=infrastructure_key.vector_store.connection_id,
-        decision_model=(
-            await provider_factory.decision_model(providers_key.decision)
-            if providers_key.decision is not None
+        routing_model=(
+            await provider_factory.decision_model(providers_key.routing_decision)
+            if providers_key.routing_decision is not None
             else None
         ),
     )
@@ -726,6 +817,7 @@ async def get_ingestion_pipeline(
             cache=AppDatabaseChunkContextCache(open_app_database=open_app_database),
             tracing=get_tracing(),
         ),
+        parse_variants=get_document_parses(),
         vector_store_connection_id=infrastructure_key.vector_store.connection_id,
         tracing=get_tracing(),
     )
@@ -772,6 +864,14 @@ def get_vercel_ai_gateway_catalog_cache(request: Request) -> VercelAIGatewayCata
 
 def get_local_model_downloads(request: Request) -> LocalModelDownloadRegistry:
     return request.app.state.local_model_downloads
+
+
+def get_benchmark_installs(request: Request) -> BenchmarkInstallRegistry:
+    return request.app.state.benchmark_installs
+
+
+def get_benchmark_downloader() -> BenchmarkDownloader:
+    return download_benchmark_files
 
 
 def get_database_copy_tracker(request: Request) -> DatabaseCopyTracker:
@@ -907,15 +1007,12 @@ async def _prepare_infrastructure(app: FastAPI, settings: Settings) -> None:
     if await connections.active_connection_id(InfrastructureKind.GRAPH_STORE) is None:
         logger.info("graph_store_disabled")
     async with ClientLeases() as leases:
-        testsets = (await leased_client(app, get_app_database, leases)).testsets
-        await retire_seed_testsets(testsets, settings.knowledge_bases_directory)
-        seeded_testsets = await seed_testsets(testsets, settings.evaluation_testsets_directory)
+        app_database = await leased_client(app, get_app_database, leases)
+        await retire_seed_testsets(app_database.testsets, settings.knowledge_bases_directory)
+        seeded_testsets = await seed_testsets(
+            app_database.testsets, app_database.app_settings, settings.evaluation_testsets_directory
+        )
     logger.info("testsets_seeded", count=seeded_testsets)
-
-
-def _setup_url(settings: Settings) -> str:
-    console_origin = settings.trusted_origins[0] if settings.trusted_origins else ""
-    return f"{console_origin}{SETUP_PATH}"
 
 
 async def _announce_admin_setup(app: FastAPI, settings: Settings) -> None:
@@ -923,7 +1020,8 @@ async def _announce_admin_setup(app: FastAPI, settings: Settings) -> None:
     if not (await auth.state(None)).setup_required:
         return
     setup_token = await app.state.admin_setup.issue()
-    sys.stderr.write(setup_banner(setup_token, setup_url=_setup_url(settings)))
+    console_origin = settings.trusted_origins[0] if settings.trusted_origins else ""
+    sys.stderr.write(setup_banner(setup_link(setup_token, console_origin=console_origin)))
     sys.stderr.flush()
     logger.warning("admin_setup_required", setup_path=SETUP_PATH)
 
@@ -965,6 +1063,7 @@ async def _bootstrap(app: FastAPI, settings: Settings, stop_requested: asyncio.E
             ),
             tracing=app.state.tracing,
         )
+        targets = _vector_store_targets(app, leases)
         summary = await bootstrap_knowledge_bases(
             settings=settings,
             pipeline=pipeline,
@@ -978,7 +1077,17 @@ async def _bootstrap(app: FastAPI, settings: Settings, stop_requested: asyncio.E
             default_indexes=DefaultIndexes(
                 open_app_database=overridden_provider(app, get_app_database_opener)()
             ),
-            vector_store_targets=await _vector_store_targets(app, leases).every_target(),
+            vector_store_targets=await targets.every_target(),
+            entity_graphs=EntityGraphs(
+                open_app_database=overridden_provider(app, get_app_database_opener)(),
+                registry=app.state.entity_graphs,
+                graph_store=graph_store,
+                graph_store_connection_id=await overridden_provider(
+                    app, get_graph_store_connection_id
+                )(),
+                tracing=app.state.tracing,
+            ),
+            unreachable_vector_store_connection_ids=await targets.unreachable_connection_ids(),
             rebuild_knowledge_base_ids=migrated_knowledge_base_ids,
             stop_requested=stop_requested,
         )
@@ -1048,6 +1157,32 @@ async def _resume_index_builds(
         logger.exception("index_build_resume_failed")
 
 
+async def _resume_testset_generations(app: FastAPI, settings: Settings) -> None:
+    open_app_database = overridden_provider(app, get_app_database_opener)()
+    try:
+        async with ClientLeases() as leases:
+            app_database = await leased_client(app, get_app_database, leases)
+            service = TestsetGenerationService(
+                registry=app.state.testset_generations,
+                resolver=overridden_provider(app, get_provider_selection_resolver)(),
+                factory=overridden_provider(app, get_provider_factory)(),
+                testsets=TestsetService(
+                    store=app_database.testsets,
+                    knowledge_bases_directory=settings.knowledge_bases_directory,
+                ),
+                leases=leases,
+                loader=overridden_provider(app, get_knowledge_base_loader)(),
+                settings=settings,
+                tracing=app.state.tracing,
+                open_app_database=open_app_database,
+                connection_gates=app.state.connection_gates,
+            )
+            await resume_testset_generations(service, open_app_database)
+    # The resume is a startup convenience: a broken store or provider must not stop the server.
+    except BACKGROUND_INDEXING_ERRORS:
+        logger.exception("testset_generation_resume_failed")
+
+
 # Runs before bootstrap, which would otherwise re-embed every index whose lexical copy it misses.
 async def _migrate_lexical_collections(app: FastAPI) -> None:
     try:
@@ -1069,6 +1204,8 @@ async def _run_startup_ingestion(
         await _run_bootstrap(app, settings, stop_requested)
     if not stop_requested.is_set():
         await _resume_index_builds(app, settings, stop_requested)
+    if not stop_requested.is_set():
+        await _resume_testset_generations(app, settings)
 
 
 async def _stop_bootstrap(
@@ -1102,7 +1239,9 @@ def _set_up_state(app: FastAPI, settings: Settings) -> None:
     app.state.experiments = JobRegistry()
     app.state.testset_generations = JobRegistry()
     app.state.index_builds = IndexBuildRegistry()
+    app.state.entity_graphs = EntityGraphRegistry()
     app.state.local_model_downloads = LocalModelDownloadRegistry()
+    app.state.benchmark_installs = BenchmarkInstallRegistry()
     app.state.reindex_lock = asyncio.Lock()
     app.state.connection_gates = ConnectionGates(
         runs_per_connection=settings.provider_max_concurrent_runs_per_connection
@@ -1175,8 +1314,9 @@ async def _stop_jobs_and_close_clients(
     startup_connection_tests: asyncio.Task[None] | None,
     stop_connection_tests: asyncio.Event,
 ) -> None:
-    await app.state.index_builds.wait_for_running(INDEX_BUILD_GRACEFUL_STOP_TIMEOUT_SECONDS)
-    await app.state.index_builds.cancel_running()
+    for builds in (app.state.index_builds, app.state.entity_graphs):
+        await builds.wait_for_running(INDEX_BUILD_GRACEFUL_STOP_TIMEOUT_SECONDS)
+        await builds.cancel_running()
     if startup_connection_tests is not None:
         stop_connection_tests.set()
         startup_connection_tests.cancel()
@@ -1186,4 +1326,5 @@ async def _stop_jobs_and_close_clients(
     await app.state.experiments.cancel_running()
     await app.state.testset_generations.cancel_running()
     await app.state.knowledge_base_drafts.cancel_running()
+    await app.state.benchmark_installs.cancel_running()
     await _close_clients(app)

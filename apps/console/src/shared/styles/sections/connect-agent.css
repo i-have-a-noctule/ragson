@@ -1,0 +1,210 @@
+/*
+ * The welcome screen (/welcome): the gate layout of auth.css with the agent on the plinth. The photo
+ * is placed by hand instead of object-fit, so the mark stays on the stone at every size.
+ */
+.auth-column[data-wide] {
+	max-width: 480px;
+}
+
+/*
+ * On a desktop the welcome screen fits one viewport: the page never scrolls, and only its body
+ * (the agent list, the install steps or the first prompts) scrolls in place when it is too tall.
+ * Below 1088px the photo becomes a band above the form, so the page scrolls as one column.
+ */
+@media (min-width: 1088px) {
+	.auth-page:has(.connect-agent-photo) {
+		height: 100dvh;
+		min-height: 0;
+		overflow: hidden;
+	}
+
+	.auth-page:has(.connect-agent-photo) .auth-main {
+		max-height: 100%;
+		min-height: 0;
+		padding-block: var(--spacing-32);
+	}
+
+	.auth-column[data-wide] {
+		display: flex;
+		flex-direction: column;
+		max-height: 100%;
+		min-height: 0;
+	}
+
+	.auth-column[data-wide] > * {
+		flex: none;
+	}
+
+	.auth-column[data-wide] > .connect-agent-body {
+		flex: 0 1 auto;
+		min-height: 0;
+		overflow-y: auto;
+		padding-right: var(--spacing-8);
+	}
+}
+
+.auth-visual:has(.connect-agent-photo) {
+	position: sticky;
+	top: 0;
+	align-self: flex-start;
+	height: 100vh;
+	container-type: size;
+}
+
+.connect-agent-photo {
+	/* The photo is 1365 by 2048: it covers the half, centred on the hat. */
+	--photo-width: max(100cqw, 66.65cqh);
+	--photo-height: calc(var(--photo-width) * 1.5004);
+	position: absolute;
+	top: calc((100cqh - var(--photo-height)) * 0.62);
+	left: 50%;
+	width: var(--photo-width);
+	height: var(--photo-height);
+	transform: translateX(-50%);
+}
+
+.connect-agent-photo img {
+	filter: brightness(0.62) saturate(0.7);
+	transition: filter 900ms ease;
+}
+
+.connect-agent-photo[data-lit="true"] img {
+	filter: brightness(1.45) saturate(1.1);
+}
+
+.connect-agent-photo .mcp-host-mark {
+	position: absolute;
+	top: 71.6%;
+	left: 45%;
+	width: 9%;
+	height: auto;
+	aspect-ratio: 1;
+	color: var(--text-disabled);
+	opacity: 0.6;
+	transform: translate(-50%, -50%);
+	transition:
+		color 900ms ease,
+		opacity 900ms ease;
+}
+
+.connect-agent-photo[data-lit="true"] .mcp-host-mark {
+	color: var(--accent-brand);
+	opacity: 1;
+}
+
+@media (max-width: 1087px) {
+	.auth-visual:has(.connect-agent-photo) {
+		position: relative;
+		flex: 0 0 100%;
+		height: 300px;
+	}
+
+	.connect-agent-photo {
+		--photo-width: min(100cqw, 460px);
+		top: calc(150px - var(--photo-width) * 0.9);
+	}
+}
+
+.connect-agent-title {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+
+.connect-agent-title .mcp-host-mark {
+	flex: none;
+	width: 22px;
+	height: 22px;
+}
+
+.connect-agent-back {
+	align-self: flex-start;
+	justify-self: start;
+	min-height: 24px;
+	height: 24px;
+	margin-left: calc(-1 * var(--spacing-8));
+	padding: 0 var(--spacing-8);
+	font-size: var(--text-label);
+	color: var(--text-muted);
+}
+
+.connect-agent-hosts .mcp-host-option {
+	grid-template-columns: 16px minmax(0, 1fr) auto;
+	min-height: 40px;
+}
+
+.connect-agent-actions {
+	display: grid;
+	gap: var(--spacing-4);
+}
+
+.mcp-tabs .view-tab:disabled {
+	color: var(--text-disabled);
+	cursor: not-allowed;
+}
+
+.connect-agent-steps h2 {
+	font-size: var(--text-body-sm);
+	line-height: 22px;
+	font-weight: var(--font-weight-medium);
+	color: var(--text-strong);
+}
+
+.connect-agent-steps .mcp-step-text,
+.connect-agent-code {
+	overflow-wrap: anywhere;
+}
+
+.connect-agent-fallback {
+	width: 100%;
+}
+
+/* A code block is a data canvas. Its copy action is the primary button under it. */
+.connect-agent-code {
+	width: 100%;
+	margin: 0;
+	padding: var(--spacing-12) var(--spacing-16);
+	border-radius: var(--radius-buttons);
+	background: var(--surface-card);
+	box-shadow: var(--elevation-hairline);
+	font-size: var(--text-label);
+	line-height: 1.6;
+	color: var(--text-body);
+	white-space: pre-wrap;
+}
+
+.connect-agent-prompt {
+	max-height: 264px;
+	overflow-y: auto;
+}
+
+.connect-agent-wait {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--spacing-8) var(--spacing-16);
+	padding-top: var(--spacing-16);
+	border-top: 1px solid var(--border-hairline);
+}
+
+.connect-agent-wait .btn-quiet {
+	margin-right: calc(-1 * var(--spacing-16));
+	margin-left: auto;
+}
+
+.connect-agent-prompts {
+	display: grid;
+	gap: var(--spacing-16);
+}
+
+.connect-agent-prompts li {
+	display: grid;
+	grid-template-columns: 16px minmax(0, 1fr);
+	gap: var(--spacing-12);
+}
+
+.connect-agent-prompts li > svg {
+	margin-top: 2px;
+	color: var(--text-subtle);
+}

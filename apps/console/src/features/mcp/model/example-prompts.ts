@@ -5,6 +5,7 @@ import {
 	GaugeIcon,
 	type IconComponent,
 	LayersIcon,
+	NetworkIcon,
 	ScaleIcon,
 } from "@/shared/ui/icons";
 
@@ -22,11 +23,14 @@ export interface ExamplePromptGroup {
 
 export const TEST_PROMPT = "Give me the main capabilities of the Ragson MCP";
 
-// The skill folders of ragson_cli; Claude Code shows each one as /ragson:<skill>.
-export const RAGSON_SKILLS: readonly string[] = [
-	"compare-configurations",
+// The action files of the one ragson skill of ragson_cli (skills/ragson/actions/<action>.md).
+export const RAGSON_SKILL_ACTIONS: readonly string[] = [
 	"build-knowledge-base",
+	"build-index",
+	"build-entity-graph",
 	"make-testset",
+	"write-evaluator",
+	"compare-configurations",
 	"read-experiment-result",
 ];
 
@@ -50,6 +54,22 @@ export const EXAMPLE_PROMPT_GROUPS: readonly ExamplePromptGroup[] = [
 			{
 				text: "Create a knowledge base from the files in my inbox and build its default index.",
 				tools: ["get_status", "upload_documents", "build_index"],
+			},
+		],
+	},
+	{
+		id: "entity-graph",
+		title: "Build an entity graph",
+		icon: NetworkIcon,
+		prompts: [
+			{
+				text: "Build the entity graph of the default index of my knowledge base, and use subagents.",
+				tools: [
+					"get_knowledge_base",
+					"get_entity_graph_batch",
+					"save_entity_graph_batch",
+					"build_entity_graph",
+				],
 			},
 		],
 	},
@@ -102,3 +122,28 @@ export const EXAMPLE_PROMPT_GROUPS: readonly ExamplePromptGroup[] = [
 		],
 	},
 ];
+
+export interface FirstPrompt {
+	text: string;
+	icon: IconComponent;
+	need: string | null;
+}
+
+const FIRST_PROMPT_GROUPS: readonly { groupId: string; need: string | null }[] =
+	[
+		{ groupId: "get-started", need: null },
+		{
+			groupId: "knowledge-base",
+			need: "Put your files in data/inbox and add a model provider first.",
+		},
+		{ groupId: "compare", need: "Needs a model provider and a test set." },
+	];
+
+/** The prompts of the onboarding, with what a new install must have before each one works. */
+export const FIRST_PROMPTS: readonly FirstPrompt[] =
+	FIRST_PROMPT_GROUPS.flatMap(({ groupId, need }) =>
+		EXAMPLE_PROMPT_GROUPS.filter((group) => group.id === groupId).flatMap(
+			({ icon, prompts }) =>
+				prompts.slice(0, 1).map(({ text }) => ({ text, icon, need })),
+		),
+	);

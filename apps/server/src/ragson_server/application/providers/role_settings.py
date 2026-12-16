@@ -24,6 +24,15 @@ def role_settings(settings: Settings, role: ProviderRole) -> RoleSettings:
                 connection_id=settings.chunk_context_connection_id,
                 model=settings.chunk_context_model,
             )
+        case ProviderRole.ENTITY_EXTRACTION_LLM:
+            return RoleSettings(
+                connection_id=settings.entity_extraction_connection_id,
+                model=settings.entity_extraction_model,
+            )
+        case ProviderRole.VISION_LLM:
+            return RoleSettings(
+                connection_id=settings.vision_connection_id, model=settings.vision_model
+            )
         case ProviderRole.EMBEDDING:
             return RoleSettings(
                 connection_id=settings.embedding_connection_id, model=settings.embedding_model
@@ -31,6 +40,16 @@ def role_settings(settings: Settings, role: ProviderRole) -> RoleSettings:
         case ProviderRole.DECISION:
             return RoleSettings(
                 connection_id=settings.decision_connection_id, model=settings.decision_model
+            )
+        case ProviderRole.ROUTING_DECISION:
+            return RoleSettings(
+                connection_id=settings.routing_decision_connection_id,
+                model=settings.routing_decision_model,
+            )
+        case ProviderRole.RERANK_DECISION:
+            return RoleSettings(
+                connection_id=settings.rerank_decision_connection_id,
+                model=settings.rerank_decision_model,
             )
         case ProviderRole.RERANK:
             return RoleSettings(

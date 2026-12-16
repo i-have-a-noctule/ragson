@@ -24,7 +24,18 @@ const archive = new File(["zip"], "bundle.zip", { type: "application/zip" });
 
 const setupWith = (overrides: Partial<CreationSetup>): CreationSetup => ({
 	...EMPTY_SETUP,
+	source: "documents",
 	...overrides,
+});
+
+test("the coding agent choice needs no name and no file", () => {
+	expect(
+		sourceReadiness({
+			setup: EMPTY_SETUP,
+			isAddingToExisting: false,
+			idProblem: null,
+		}),
+	).toEqual(READY);
 });
 
 test("a new knowledge base needs a name before anything else", () => {

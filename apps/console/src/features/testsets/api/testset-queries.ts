@@ -10,6 +10,7 @@ export const testsetKeys = {
 		[...testsetKeys.all, "detail", testsetId] as const,
 	generation: (generationId: string) =>
 		[...testsetKeys.all, "generation", generationId] as const,
+	generations: () => [...testsetKeys.all, "generations"] as const,
 };
 
 export const testsetsQueryOptions = (knowledgeBaseId: string | null = null) =>

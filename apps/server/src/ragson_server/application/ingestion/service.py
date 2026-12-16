@@ -9,6 +9,7 @@ from ragson_sdk.chunks.schemas import Chunk
 from ragson_sdk.embeddings.base import EmbeddingModel
 from ragson_sdk.ingestion.chunk_contexts import context_call_count
 from ragson_sdk.knowledge.schemas import ConceptDoc, KnowledgeBundle
+from ragson_server.application.ingestion.errors import UnknownPreviewDocumentError
 from ragson_server.application.ingestion.schemas import (
     ChunkingPreview,
     ChunkingPreviewRequest,
@@ -16,6 +17,7 @@ from ragson_server.application.ingestion.schemas import (
     ChunkSizeBucket,
     ChunkSizeSummary,
     DocumentChunkingPreview,
+    DocumentOutline,
 )
 
 CHUNK_SIZE_BUCKET_UPPER_BOUNDS = (200, 500, 1000, 2000, 4000)
@@ -89,14 +91,28 @@ async def _chunk_concepts(
 
 
 async def preview_chunking(
-    bundle: KnowledgeBundle, request: ChunkingPreviewRequest, embedding_model: EmbeddingModel
+    bundle: KnowledgeBundle,
+    request: ChunkingPreviewRequest,
+    embedding_model: EmbeddingModel,
+    *,
+    asset_paths_without_variant: frozenset[str] = frozenset(),
 ) -> ChunkingPreview:
     chunker = build_chunker_router(request.chunking, embedding_model=embedding_model)
     ordered_concepts = sorted(bundle.concepts, key=attrgetter("path"))
-    page_count = max(math.ceil(len(ordered_concepts) / request.documents_per_page), 1)
-    page = min(request.page, page_count)
-    first_document = (page - 1) * request.documents_per_page
-    page_concepts = ordered_concepts[first_document : first_document + request.documents_per_page]
+    if request.concept_path is None:
+        documents_per_page = request.documents_per_page
+        page_count = max(math.ceil(len(ordered_concepts) / documents_per_page), 1)
+        page = min(request.page, page_count)
+        first_document = (page - 1) * documents_per_page
+        page_concepts = ordered_concepts[first_document : first_document + documents_per_page]
+    else:
+        paths = [concept.path for concept in ordered_concepts]
+        if request.concept_path not in paths:
+            raise UnknownPreviewDocumentError(request.concept_path)
+        documents_per_page = 1
+        page_count = len(ordered_concepts)
+        page = paths.index(request.concept_path) + 1
+        page_concepts = [ordered_concepts[page - 1]]
 
     embeds_every_sentence = request.chunking.chunker is ChunkerName.SEMANTIC
     results_by_concept_path = await _chunk_concepts(
@@ -113,11 +129,25 @@ async def preview_chunking(
         chunking=request.chunking,
         page=page,
         page_count=page_count,
-        documents_per_page=request.documents_per_page,
+        documents_per_page=documents_per_page,
         total_documents=len(ordered_concepts),
         documents=[
             _document_preview(concept, results_by_concept_path[concept.path].chunks)
             for concept in page_concepts
+        ],
+        outline=[
+            DocumentOutline(
+                concept_path=concept.path,
+                title=concept.title,
+                characters=len(concept.body),
+                chunks=(
+                    len(results_by_concept_path[concept.path].chunks)
+                    if concept.path in results_by_concept_path
+                    else None
+                ),
+                reads_knowledge_base_parse=concept.asset_path in asset_paths_without_variant,
+            )
+            for concept in ordered_concepts
         ],
         knowledge_base_summary=knowledge_base_summary,
     )

@@ -1,9 +1,15 @@
 import { formatInt } from "@/shared/lib/format";
+import {
+	DEFAULT_INDEX_OPTIONS,
+	type IndexOptions,
+	optionsSuffix,
+} from "./index-options";
 import type {
 	ChunkContextMode,
 	ChunkerName,
 	ChunkingConfig,
 	IndexInfo,
+	KnowledgeBaseInfo,
 } from "./knowledge-base-types";
 
 export const DEFAULT_INDEX_ID = "default";
@@ -118,6 +124,14 @@ export const describeChunking = (config: ChunkingConfig): string =>
 		config.include_breadcrumb ? BREADCRUMB_DESCRIPTION : "",
 	].join("");
 
+/** The settings of a chunking without the name of its chunker, for example "1,000 characters, 200 overlap". */
+export function describeChunkingSettings(config: ChunkingConfig): string {
+	const text = describeChunking(config);
+	const label = chunkerInfo(config.chunker).label;
+	if (text === label) return "";
+	return text.startsWith(`${label}, `) ? text.slice(label.length + 2) : text;
+}
+
 // Mirrors index_id_for and BREADCRUMB_INDEX_SUFFIX in
 // apps/server/src/ragson_server/application/indexes/service.py.
 const BREADCRUMB_INDEX_SUFFIX = "-breadcrumb";
@@ -144,7 +158,10 @@ function chunkerIndexIdFor(config: ChunkingConfig): string {
 	}
 }
 
-export function indexIdFor(config: ChunkingConfig): string {
+export function indexIdFor(
+	config: ChunkingConfig,
+	options: IndexOptions = DEFAULT_INDEX_OPTIONS,
+): string {
 	const rowsSuffix =
 		config.tabular_strategy === "rows_as_text" ? ROWS_AS_TEXT_INDEX_SUFFIX : "";
 	const breadcrumbSuffix = config.include_breadcrumb
@@ -152,7 +169,7 @@ export function indexIdFor(config: ChunkingConfig): string {
 		: "";
 	const contextSuffix =
 		config.chunk_context === "none" ? "" : `-${config.chunk_context}`;
-	return `${chunkerIndexIdFor(config)}${rowsSuffix}${contextSuffix}${breadcrumbSuffix}`;
+	return `${chunkerIndexIdFor(config)}${rowsSuffix}${contextSuffix}${breadcrumbSuffix}${optionsSuffix(options)}`;
 }
 
 export function describeIndex(index: IndexInfo): string {
@@ -164,3 +181,20 @@ export function describeIndex(index: IndexInfo): string {
 
 export const chunkerLabelOf = (index: IndexInfo): string =>
 	index.chunker ? chunkerInfo(index.chunker).label : "Not recorded";
+
+/** The chunker an index of this knowledge base starts on, and the note that says why. */
+export interface ChunkerRecommendation {
+	chunker: ChunkerName;
+	label: string;
+}
+
+// Every concept of an OKF bundle is already a titled Markdown document, so its headings are the natural cuts.
+const OKF_BUNDLE_RECOMMENDATION: ChunkerRecommendation = {
+	chunker: "markdown_headings",
+	label: "Recommended for OKF bundles",
+};
+
+export const chunkerRecommendationOf = (
+	origin: KnowledgeBaseInfo["origin"],
+): ChunkerRecommendation | null =>
+	origin === "imported" ? OKF_BUNDLE_RECOMMENDATION : null;

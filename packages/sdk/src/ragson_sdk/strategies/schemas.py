@@ -32,6 +32,7 @@ from ragson_sdk.core.schemas import (
     FrozenModel,
     JsonObject,
     LatencyComponent,
+    ModelUsage,
     TokenUsage,
 )
 from ragson_sdk.fusion.schemas import (
@@ -53,9 +54,13 @@ from ragson_sdk.query_enrichment.schemas import (
     QueryEnrichmentConfig,
 )
 from ragson_sdk.retrieval.schemas import (
+    DEFAULT_DAMPING,
     DEFAULT_GRAPH_MAX_HOPS,
     DEFAULT_GRAPH_NEIGHBOR_SCORE_DECAY,
     DEFAULT_GRAPH_SEED_CHUNK_COUNT,
+    DEFAULT_LINKED_FACT_COUNT,
+    DEFAULT_PASSAGE_SEED_WEIGHT,
+    EntityGraphRetrievalConfig,
     GraphRetrievalConfig,
 )
 from ragson_sdk.selection.schemas import MinimumScoreConfig, SelectionResult
@@ -68,6 +73,7 @@ StrategyName = Literal[
     "hybrid_bm25_rerank",
     "evidence_judge",
     "knowledge_graph",
+    "entity_graph",
     "agentic",
 ]
 
@@ -110,6 +116,10 @@ RECIPROCAL_RANK_FUSION_PAPER_SOURCE = ParameterSource(
 ELASTICSEARCH_RANK_FUSION_SOURCE = ParameterSource(
     label="Elasticsearch reciprocal rank fusion reference",
     url="https://www.elastic.co/docs/reference/elasticsearch/rest-apis/reciprocal-rank-fusion",
+)
+QUANTIZATION_RESCORE_SOURCE = ParameterSource(
+    label="Qdrant: rescoring and oversampling of quantized vectors",
+    url="https://qdrant.tech/documentation/guides/quantization/",
 )
 SQLITE_FTS5_BM25_SOURCE = ParameterSource(
     label="SQLite FTS5, the bm25() function",
@@ -241,6 +251,18 @@ class StrategyParameters(FrozenModel):
         ),
         json_schema_extra=parameter_guidance(
             recommended_range="0-0.5", sources=(TEMPERATURE_SOURCE,)
+        ),
+    )
+    rescore_quantized: bool = Field(
+        default=True,
+        title="Rescore quantized vectors",
+        description=(
+            "Reads more candidates with the int8 or binary vectors, then orders them with the "
+            "full vectors. It changes nothing on a float32 index. Off is faster and shows what "
+            "the smaller vectors lose."
+        ),
+        json_schema_extra=parameter_guidance(
+            recommended_range="on", sources=(QUANTIZATION_RESCORE_SOURCE,)
         ),
     )
 
@@ -482,8 +504,68 @@ class HybridSearchParameters(StrategyParameters):
         return self
 
 
+MAXIMUM_LIST_DEPTH = 100
+LIST_DEPTH_RANGE = "0, or 20-50"
+# 0 keeps the depth each architecture used before the two lists could differ.
+SAME_LIST_DEPTH = 0
+
+
+def _list_depth_field(
+    *, title: str, list_name: str, minimum_title: str, at_least_parameter: str
+) -> int:
+    return Field(
+        default=SAME_LIST_DEPTH,
+        ge=SAME_LIST_DEPTH,
+        le=MAXIMUM_LIST_DEPTH,
+        title=title,
+        description=(
+            f"How deep the {list_name} list goes before fusion, apart from the other list. "
+            f"0 uses the same depth as the other list; any other value must be at least the "
+            f"{minimum_title}."
+        ),
+        # The console reads a minimum of 0 as an off value that the floor does not apply to.
+        json_schema_extra=parameter_guidance(
+            at_least_parameter=at_least_parameter,
+            recommended_range=LIST_DEPTH_RANGE,
+            sources=(ELASTICSEARCH_RANK_FUSION_SOURCE,),
+        ),
+    )
+
+
+def _list_depths_cover(
+    vector_depth: int, lexical_depth: int, *, minimum: int, minimum_name: str
+) -> None:
+    for name, depth in (
+        ("vector_candidate_count", vector_depth),
+        ("lexical_candidate_count", lexical_depth),
+    ):
+        if depth != SAME_LIST_DEPTH and depth < minimum:
+            raise ValueError(f"{name} must be 0 or at least {minimum_name}")
+
+
 class HybridRetrievalParameters(RankedRetrievalParameters, HybridSearchParameters):
-    pass
+    vector_candidate_count: int = _list_depth_field(
+        title="Vector candidates",
+        list_name="vector",
+        minimum_title="passages per answer",
+        at_least_parameter="top_k",
+    )
+    lexical_candidate_count: int = _list_depth_field(
+        title="BM25 candidates",
+        list_name="BM25",
+        minimum_title="passages per answer",
+        at_least_parameter="top_k",
+    )
+
+    @model_validator(mode="after")
+    def list_depths_cover_answer(self) -> Self:
+        _list_depths_cover(
+            self.vector_candidate_count,
+            self.lexical_candidate_count,
+            minimum=self.top_k,
+            minimum_name="top_k",
+        )
+        return self
 
 
 class SimpleParameters(RankedRetrievalParameters):
@@ -665,6 +747,61 @@ class KnowledgeGraphParameters(RankedRetrievalParameters):
         )
 
 
+class EntityGraphParameters(RankedRetrievalParameters):
+    linked_fact_count: int = Field(
+        default=DEFAULT_LINKED_FACT_COUNT,
+        ge=1,
+        le=20,
+        title="Linked facts",
+        description=(
+            "How many facts nearest to the question can start the walk through the graph. More "
+            "facts reach more documents and bring more noise."
+        ),
+        json_schema_extra=parameter_guidance(recommended_range="5", sources=(HIPPORAG_SOURCE,)),
+    )
+    fact_filter: bool = Field(
+        default=True,
+        title="Fact filter",
+        description=(
+            "A model reads the linked facts and drops the ones that do not help, before the walk. "
+            "It costs one call for each search. When no fact stays, the passages come from the "
+            "vector search."
+        ),
+        json_schema_extra=parameter_guidance(recommended_range="on", sources=(HIPPORAG_SOURCE,)),
+    )
+    damping: float = Field(
+        default=DEFAULT_DAMPING,
+        ge=0.05,
+        le=0.95,
+        title="Damping",
+        description=(
+            "The chance that the walk follows one more edge. A low value stays near the facts of "
+            "the question, and a high value reaches documents that are further away."
+        ),
+        json_schema_extra=parameter_guidance(recommended_range="0.5", sources=(HIPPORAG_SOURCE,)),
+    )
+    passage_seed_weight: float = Field(
+        default=DEFAULT_PASSAGE_SEED_WEIGHT,
+        ge=0,
+        le=1,
+        title="Passage weight",
+        description=(
+            "How much the passages of the vector search start the walk beside the facts. At 0 "
+            "only the facts start it."
+        ),
+        json_schema_extra=parameter_guidance(recommended_range="0.05", sources=(HIPPORAG_SOURCE,)),
+    )
+
+    @property
+    def graph_config(self) -> EntityGraphRetrievalConfig:
+        return EntityGraphRetrievalConfig(
+            linked_fact_count=self.linked_fact_count,
+            damping=self.damping,
+            passage_seed_weight=self.passage_seed_weight,
+            rescores_quantized=self.rescore_quantized,
+        )
+
+
 class AgenticParameters(AnsweringParameters, HybridSearchParameters):
     agent_turn_temperature: float = Field(
         default=DEFAULT_AGENT_TURN_TEMPERATURE,
@@ -718,6 +855,18 @@ class AgenticParameters(AnsweringParameters, HybridSearchParameters):
             sources=(ELASTICSEARCH_RANK_FUSION_SOURCE,),
         ),
     )
+    vector_candidate_count: int = _list_depth_field(
+        title="Vector candidates",
+        list_name="vector",
+        minimum_title="results per search",
+        at_least_parameter="search_result_count",
+    )
+    lexical_candidate_count: int = _list_depth_field(
+        title="BM25 candidates",
+        list_name="BM25",
+        minimum_title="results per search",
+        at_least_parameter="search_result_count",
+    )
     max_tool_result_characters: int = Field(
         default=DEFAULT_AGENT_MAX_TOOL_RESULT_CHARACTERS,
         ge=500,
@@ -768,6 +917,12 @@ class AgenticParameters(AnsweringParameters, HybridSearchParameters):
     def candidates_cover_results(self) -> Self:
         if self.retriever_candidate_count < self.search_result_count:
             raise ValueError("retriever_candidate_count must be at least search_result_count")
+        _list_depths_cover(
+            self.vector_candidate_count,
+            self.lexical_candidate_count,
+            minimum=self.search_result_count,
+            minimum_name="search_result_count",
+        )
         return self
 
 
@@ -777,6 +932,7 @@ STRATEGY_PARAMETER_MODELS: Mapping[StrategyName, type[StrategyParameters]] = {
     "hybrid_bm25_rerank": HybridBM25RerankParameters,
     "evidence_judge": EvidenceJudgeParameters,
     "knowledge_graph": KnowledgeGraphParameters,
+    "entity_graph": EntityGraphParameters,
     "agentic": AgenticParameters,
 }
 
@@ -930,9 +1086,23 @@ AUDIT_TEXT_CHARACTERS = 400
 MAXIMUM_AUDIT_PASSAGES = 64
 
 AuditStageKind = Literal[
-    "query", "retrieve", "fuse", "graph", "rerank", "select", "tool_call", "prompt", "answer"
+    "query",
+    "facts",
+    "retrieve",
+    "fuse",
+    "graph",
+    "rerank",
+    "select",
+    "tool_call",
+    "prompt",
+    "answer",
 ]
 AuditDropReason = Literal["cut_by_top_k", "below_minimum_score", "judged_irrelevant", "same_parent"]
+
+
+class AuditInputRank(FrozenModel):
+    step: str
+    rank: int = Field(ge=1)
 
 
 class AuditPassage(FrozenModel):
@@ -940,6 +1110,8 @@ class AuditPassage(FrozenModel):
     concept_path: str
     rank: int = Field(ge=1)
     previous_rank: int | None = None
+    # The rank the passage had in each list that a fusion merged.
+    input_ranks: tuple[AuditInputRank, ...] = ()
     score: float | None = None
     kept: bool
     text: str
@@ -953,17 +1125,32 @@ class AuditDrop(FrozenModel):
     detail: str | None = None
 
 
+class AuditFact(FrozenModel):
+    """A fact of the entity graph that a step read, and whether it passed the fact on."""
+
+    text: str
+    score: float | None = None
+    kept: bool
+
+
 class AuditStage(FrozenModel):
     kind: AuditStageKind
     step: str
     latency_ms: float | None = None
+    # Stages of one parallel group ran at the same time; the stage after them merges them.
+    parallel_group: int | None = None
+    model: str | None = None
+    usage: ModelUsage | None = None
+    input_queries: tuple[str, ...] = ()
     search_queries: tuple[str, ...] = ()
     root_folders: tuple[str, ...] = ()
+    facts: tuple[AuditFact, ...] = ()
     passages: tuple[AuditPassage, ...] = ()
     dropped: tuple[AuditDrop, ...] = ()
     prompt: SentPrompt | None = None
     tool_arguments: JsonObject | None = None
     answer: str | None = None
+    cited_chunk_ids: tuple[str, ...] = ()
     note: str | None = None
 
 

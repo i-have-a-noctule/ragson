@@ -6,7 +6,6 @@ from pydantic import Field, JsonValue
 from ragson_cli.errors import BackendUnreachableError, MissingInboxError
 from ragson_cli.mcp.annotations import READ_ONLY
 from ragson_cli.mcp.catalog_reader import read_catalog
-from ragson_cli.mcp.commands import RUN_FROM_REPOSITORY_ROOT, SETUP_COMMAND
 from ragson_cli.mcp.schemas.catalog import CatalogSection
 from ragson_cli.mcp.schemas.status import HealthView, RagsonStatus, SessionView
 from ragson_cli.mcp.services import AgentServices, services_of
@@ -58,8 +57,8 @@ async def _current_status(
             inbox_files=inbox_files or [],
             web_url=services.settings.web_url,
             next_steps=[
-                f"Ask the user to run `{SETUP_COMMAND}` in a terminal to create the first admin. "
-                f"{RUN_FROM_REPOSITORY_ROOT}"
+                "Ask the user to open the setup link and create the first admin. "
+                "`docker compose logs welcome` shows the link, in the Ragson folder."
             ],
         )
     with api_errors_to_tool_errors():

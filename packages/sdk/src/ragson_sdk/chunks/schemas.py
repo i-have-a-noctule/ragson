@@ -125,6 +125,8 @@ class ChunkSignals(FrozenModel):
     found_by: AgentToolName | None = None
     # The chunk the search matched, set only when the text of the passage is its parent.
     matched_text: str | None = None
+    # The facts of the question that the passage holds, set by the entity graph search.
+    facts: tuple[str, ...] = ()
 
 
 class RetrievedChunk(Chunk):
