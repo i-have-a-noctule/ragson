@@ -1,5 +1,12 @@
 import type { DraftTreeNode } from "./draft-tree";
-import type { DocumentOutline } from "./knowledge-base-types";
+import type { ChunkerName, DocumentOutline } from "./knowledge-base-types";
+
+export const SEMANTIC_PREVIEW_NOTICE =
+	"Semantic chunking embeds every sentence to find where the topic changes, so the chunks of the whole knowledge base are counted during the build. Open a document to see its real chunks.";
+
+/** Semantic chunking counts its chunks only for the open document, never for the whole tree. */
+export const countsAreDeferred = (chunker: ChunkerName): boolean =>
+	chunker === "semantic";
 
 /** One document of the chunk explorer, laid out in its tree by its path. */
 export interface ExplorerDocument {

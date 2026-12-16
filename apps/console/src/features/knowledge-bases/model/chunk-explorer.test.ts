@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import {
 	chunkAtLine,
 	chunksUnder,
+	countsAreDeferred,
 	documentsMatching,
 	explorerDocumentsOf,
 	foldersOf,
@@ -86,4 +87,9 @@ test("the current chunk is the last one that starts above the reading line", () 
 	expect(chunkAtLine([0, 400, 900], 48)).toBe(0);
 	expect(chunkAtLine([0, 400, 900], 400)).toBe(1);
 	expect(chunkAtLine([0, 400, 900], 2000)).toBe(2);
+});
+
+test("only semantic chunking leaves the totals to the build", () => {
+	expect(countsAreDeferred("semantic")).toBe(true);
+	expect(countsAreDeferred("recursive")).toBe(false);
 });
