@@ -43,3 +43,13 @@ class RetrieverWeightCountError(RetrievalError, ValueError):
             f"a hybrid retriever with {retriever_count} retrievers got {weight_count} weights; "
             "give one weight per retriever"
         )
+
+
+class RetrieverDepthCountError(RetrievalError, ValueError):
+    def __init__(self, *, retriever_count: int, depth_count: int) -> None:
+        self.retriever_count = retriever_count
+        self.depth_count = depth_count
+        super().__init__(
+            f"a hybrid retriever with {retriever_count} retrievers got {depth_count} depths; "
+            "give one depth per retriever"
+        )

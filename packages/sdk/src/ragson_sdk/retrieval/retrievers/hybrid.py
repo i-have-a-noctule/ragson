@@ -9,7 +9,7 @@ from ragson_sdk.core.schemas import ModelUsage, summed_usage
 from ragson_sdk.fusion.base import RankFusion
 from ragson_sdk.fusion.schemas import FusionRequest
 from ragson_sdk.retrieval.base import Retriever
-from ragson_sdk.retrieval.errors import RetrieverWeightCountError
+from ragson_sdk.retrieval.errors import RetrieverDepthCountError, RetrieverWeightCountError
 from ragson_sdk.retrieval.schemas import (
     FusionDetails,
     HybridRetrievalConfig,
@@ -61,17 +61,24 @@ class HybridRetriever(Retriever):
             raise RetrieverWeightCountError(
                 retriever_count=len(retrievers), weight_count=len(retriever_weights)
             )
+        retriever_depths = config.candidate_counts_per_retriever
+        if retriever_depths is not None and len(retriever_depths) != len(retrievers):
+            raise RetrieverDepthCountError(
+                retriever_count=len(retrievers), depth_count=len(retriever_depths)
+            )
         self._retrievers = tuple(retrievers)
         self._rank_fusion = rank_fusion
         self._config = config
 
     @override
     async def _retrieve(self, request: RetrievalRequest) -> Ranking:
-        component_request = request.model_copy(
-            update={"top_k": self._config.candidate_count_per_retriever or request.top_k}
-        )
         results = await fan_out(
-            [partial(retriever.retrieve, component_request) for retriever in self._retrievers]
+            [
+                partial(retriever.retrieve, request.model_copy(update={"top_k": depth}))
+                for retriever, depth in zip(
+                    self._retrievers, self._depths(request.top_k), strict=True
+                )
+            ]
         )
         fusion_started = perf_counter()
         fusion = self._rank_fusion.fuse(
@@ -96,3 +103,9 @@ class HybridRetriever(Retriever):
             ),
             usage=total_usage(results),
         )
+
+    def _depths(self, requested_top_k: int) -> tuple[int, ...]:
+        if self._config.candidate_counts_per_retriever is not None:
+            return self._config.candidate_counts_per_retriever
+        shared_depth = self._config.candidate_count_per_retriever or requested_top_k
+        return tuple(shared_depth for _ in self._retrievers)

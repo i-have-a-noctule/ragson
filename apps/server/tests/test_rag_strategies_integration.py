@@ -161,6 +161,24 @@ async def test_hybrid_bm25_rerank_strategy_reranks_candidates_with_the_rerank_mo
     assert result.token_usage.model_calls == 1
 
 
+async def test_hybrid_bm25_rerank_reads_each_list_to_its_own_depth(ingested_harness):
+    result = await run_strategy(
+        ingested_harness,
+        "hybrid_bm25_rerank",
+        parameters={
+            "hybrid_bm25_rerank": {
+                "top_k": 3,
+                "rerank_candidate_count": 20,
+                "vector_candidate_count": 50,
+            }
+        },
+    )
+
+    steps = trace_steps_by_name(result)
+    assert steps["retrieve.vector"].detail["top_k"] == 50
+    assert steps["retrieve.bm25"].detail["top_k"] == 20
+
+
 async def test_hybrid_bm25_rerank_strategy_can_rerank_with_the_decision_model(ingested_harness):
     result = await run_strategy(
         ingested_harness,

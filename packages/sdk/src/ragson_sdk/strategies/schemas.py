@@ -504,8 +504,57 @@ class HybridSearchParameters(StrategyParameters):
         return self
 
 
+MAXIMUM_LIST_DEPTH = 100
+LIST_DEPTH_RANGE = "0, or 20-50"
+# 0 keeps the depth each architecture used before the two lists could differ, as stored experiments did.
+SAME_LIST_DEPTH = 0
+
+
+def _list_depth_field(*, title: str, list_name: str, minimum_title: str) -> int:
+    return Field(
+        default=SAME_LIST_DEPTH,
+        ge=SAME_LIST_DEPTH,
+        le=MAXIMUM_LIST_DEPTH,
+        title=title,
+        description=(
+            f"How deep the {list_name} list goes before fusion, apart from the other list. "
+            f"0 uses the same depth as the other list; any other value must be at least the "
+            f"{minimum_title}."
+        ),
+        json_schema_extra=parameter_guidance(
+            recommended_range=LIST_DEPTH_RANGE, sources=(ELASTICSEARCH_RANK_FUSION_SOURCE,)
+        ),
+    )
+
+
+def _list_depths_cover(
+    vector_depth: int, lexical_depth: int, *, minimum: int, minimum_name: str
+) -> None:
+    for name, depth in (
+        ("vector_candidate_count", vector_depth),
+        ("lexical_candidate_count", lexical_depth),
+    ):
+        if depth != SAME_LIST_DEPTH and depth < minimum:
+            raise ValueError(f"{name} must be 0 or at least {minimum_name}")
+
+
 class HybridRetrievalParameters(RankedRetrievalParameters, HybridSearchParameters):
-    pass
+    vector_candidate_count: int = _list_depth_field(
+        title="Vector candidates", list_name="vector", minimum_title="passages per answer"
+    )
+    lexical_candidate_count: int = _list_depth_field(
+        title="BM25 candidates", list_name="BM25", minimum_title="passages per answer"
+    )
+
+    @model_validator(mode="after")
+    def list_depths_cover_answer(self) -> Self:
+        _list_depths_cover(
+            self.vector_candidate_count,
+            self.lexical_candidate_count,
+            minimum=self.top_k,
+            minimum_name="top_k",
+        )
+        return self
 
 
 class SimpleParameters(RankedRetrievalParameters):
@@ -795,6 +844,12 @@ class AgenticParameters(AnsweringParameters, HybridSearchParameters):
             sources=(ELASTICSEARCH_RANK_FUSION_SOURCE,),
         ),
     )
+    vector_candidate_count: int = _list_depth_field(
+        title="Vector candidates", list_name="vector", minimum_title="results per search"
+    )
+    lexical_candidate_count: int = _list_depth_field(
+        title="BM25 candidates", list_name="BM25", minimum_title="results per search"
+    )
     max_tool_result_characters: int = Field(
         default=DEFAULT_AGENT_MAX_TOOL_RESULT_CHARACTERS,
         ge=500,
@@ -845,6 +900,12 @@ class AgenticParameters(AnsweringParameters, HybridSearchParameters):
     def candidates_cover_results(self) -> Self:
         if self.retriever_candidate_count < self.search_result_count:
             raise ValueError("retriever_candidate_count must be at least search_result_count")
+        _list_depths_cover(
+            self.vector_candidate_count,
+            self.lexical_candidate_count,
+            minimum=self.search_result_count,
+            minimum_name="search_result_count",
+        )
         return self
 
 
