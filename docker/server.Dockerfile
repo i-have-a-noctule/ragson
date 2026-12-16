@@ -14,11 +14,14 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 
 FROM python:3.12-slim
 COPY --from=build /opt/venv /opt/venv
-ENV PATH="/opt/venv/bin:$PATH" HF_HOME=/app/data/huggingface
+ENV PATH="/opt/venv/bin:$PATH"
 # The settings read ./data and ./examples/testsets from the working folder.
 WORKDIR /app
+COPY examples examples
+COPY scripts/ensure-examples.sh scripts/ensure-examples.sh
+COPY --chmod=755 docker/entrypoint.sh /usr/local/bin/ragson-entrypoint
+COPY --chmod=755 docker/welcome.sh /usr/local/bin/ragson-welcome
 EXPOSE 8000
-HEALTHCHECK --interval=10s --timeout=5s --start-period=120s --retries=12 \
-  CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"
 # One worker: the setup token and every job registry live in the memory of the process.
-CMD ["uvicorn", "ragson_server.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
+ENTRYPOINT ["ragson-entrypoint"]
+CMD ["sh", "-c", "bash scripts/ensure-examples.sh && exec uvicorn ragson_server.main:app --host 0.0.0.0 --port 8000 --workers 1"]

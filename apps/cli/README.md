@@ -1,10 +1,10 @@
 # cli
 
-The `ragson` command: the terminal and MCP interface of Ragson. It talks to the Ragson server only through its HTTP API, so the server must be running (`make up` or `make dev`).
+The `ragson` command: the terminal and MCP interface of Ragson. It talks to the Ragson server only through its HTTP API, so Ragson must be running (`docker compose up`).
 
 | Command | What it does |
 | --- | --- |
-| `ragson setup` | Creates the first admin. It reads the setup token from `data/auth/setup-token` |
+| `ragson setup` | Creates the first admin. It reads the setup token of `make dev` from `data/auth/setup-token`, or asks for it |
 | `ragson mcp` | Starts the MCP server on port 8765, so a coding agent can create knowledge bases, run experiments and read the verdict |
 | `ragson mcp-command` | Prints the command that adds the MCP server to Claude Code |
 | `ragson providers ...` | Adds model provider connections. It asks for secrets with a hidden prompt |

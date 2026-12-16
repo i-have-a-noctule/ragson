@@ -146,8 +146,8 @@ export function SetupPage() {
 				<p className="auth-footnote">
 					<TerminalIcon size={14} aria-hidden="true" />
 					<span>
-						The terminal prints the setup link when Ragson starts. After{" "}
-						<code>make up</code>, <code>make logs</code> shows it again.
+						The terminal prints the setup link when Ragson starts.{" "}
+						<code>docker compose logs welcome</code> shows it again.
 					</span>
 				</p>
 			)}

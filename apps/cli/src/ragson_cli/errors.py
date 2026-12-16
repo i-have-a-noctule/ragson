@@ -26,7 +26,7 @@ class UnexpectedResponseError(RagsonAgentError):
 
 class MissingAdminTokenError(RagsonAgentError):
     def __init__(self) -> None:
-        super().__init__("ADMIN_API_TOKEN is not set: run scripts/ensure-env.sh or make install")
+        super().__init__("ADMIN_API_TOKEN is not set: run scripts/ensure-env.sh")
 
 
 class InboxPathError(RagsonAgentError):

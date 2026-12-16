@@ -1,3 +1,7 @@
+# `docker compose up` starts the whole app with the settings of .env, a copy of .env.example.
+# Only `welcome` writes to the terminal (`attach: false` hides the others), so the setup link is
+# easy to find. `docker compose logs <service>` shows the rest. `make infra-up` starts only the stores, for work on the code.
+#
 # Kept from before the monorepo move so the existing containers and volumes are reused.
 name: rag-backend
 
@@ -9,6 +13,7 @@ services:
   memgraph:
     image: memgraph/memgraph:3.2.0
     container_name: rag-memgraph
+    attach: false
     command: ["--memory-limit=512", "--log-level=WARNING"]
     ports:
       - "127.0.0.1:7687:7687"
@@ -24,6 +29,7 @@ services:
   chroma:
     image: chromadb/chroma:1.0.15
     container_name: rag-chroma
+    attach: false
     profiles: ["chroma"]
     environment:
       IS_PERSISTENT: "TRUE"
@@ -38,10 +44,11 @@ services:
       timeout: 5s
       retries: 10
 
-  # The default vector store of `make dev` and `make up`.
+  # The default vector store.
   qdrant:
     image: qdrant/qdrant:v1.19.0
     container_name: rag-qdrant
+    attach: false
     ports:
       - "127.0.0.1:6333:6333"
     volumes:
@@ -55,6 +62,7 @@ services:
   weaviate:
     image: cr.weaviate.io/semitechnologies/weaviate:1.33.0
     container_name: rag-weaviate
+    attach: false
     profiles: ["weaviate"]
     environment:
       DEFAULT_VECTORIZER_MODULE: none
@@ -62,7 +70,7 @@ services:
       PERSISTENCE_DATA_PATH: /var/lib/weaviate
       CLUSTER_HOSTNAME: node1
     ports:
-      # Host port 8081: the web UI of `make up` owns 8080.
+      # Host port 8081: the web UI owns 8080.
       - "127.0.0.1:8081:8080"
       - "127.0.0.1:50051:50051"
     volumes:
@@ -77,6 +85,7 @@ services:
   elasticsearch:
     image: docker.elastic.co/elasticsearch/elasticsearch:9.6.0
     container_name: rag-elasticsearch
+    attach: false
     profiles: ["elasticsearch"]
     environment:
       discovery.type: single-node
@@ -96,6 +105,7 @@ services:
   opensearch:
     image: opensearchproject/opensearch:3.10.1
     container_name: rag-opensearch
+    attach: false
     profiles: ["opensearch"]
     environment:
       discovery.type: single-node
@@ -117,6 +127,7 @@ services:
   milvus:
     image: milvusdb/milvus:v3.0.7
     container_name: rag-milvus
+    attach: false
     profiles: ["milvus"]
     command: ["milvus", "run", "standalone"]
     user: "0:0"
@@ -141,6 +152,7 @@ services:
   falkordb:
     image: falkordb/falkordb-server:6.2.1-valkey
     container_name: rag-falkordb
+    attach: false
     profiles: ["falkordb"]
     ports:
       # Host port 6380: a local Redis often owns 6379.
@@ -153,10 +165,11 @@ services:
       timeout: 5s
       retries: 10
 
-  # Reads scans, images and tables. It starts only when DOCLING_SERVE_URL in .env is this machine.
+  # Reads scans, images and tables.
   docling:
     image: ghcr.io/docling-project/docling-serve-cpu:v1.43.0
     container_name: rag-docling
+    attach: false
     profiles: ["docling"]
     environment:
       DOCLING_SERVE_API_KEY: ${DOCLING_SERVE_API_KEY:-}
@@ -173,6 +186,7 @@ services:
   postgres-app:
     image: pgvector/pgvector:pg17
     container_name: rag-postgres-app
+    attach: false
     environment:
       POSTGRES_USER: rag
       POSTGRES_PASSWORD: ragpassword123
@@ -188,41 +202,46 @@ services:
       retries: 10
 
   # ---------------------------------------------------------------------------
-  # Ragson itself (`make up`): API, web UI and MCP server
+  # Ragson itself: API, web UI and MCP server
   # ---------------------------------------------------------------------------
   server:
     build:
       context: .
       dockerfile: docker/server.Dockerfile
     container_name: ragson-server
+    attach: false
+    image: rag-backend-server
     # The shutdown stops the jobs and saves them before it closes the clients.
     stop_grace_period: 45s
-    profiles: ["app"]
-    env_file: .env
+    env_file:
+      - path: .env
+        required: false
     environment:
       ENVIRONMENT: production
-      QDRANT_URL: http://qdrant:6333
-      # `make up` replaces a local address with the address of the container. An empty value
-      # leaves the connection out, so a new install shows no store that is not running.
-      CHROMA_HOST: ${CHROMA_HOST:-}
-      CHROMA_PORT: ${CHROMA_PORT:-}
-      MEMGRAPH_URI: bolt://memgraph:7687
-      POSTGRES_DATABASE_URL: postgresql://rag:ragpassword123@postgres-app:5432/rag
-      DATABASE_CONNECTION_ID: env:postgres
-      WEAVIATE_URL: ${WEAVIATE_URL:-}
-      ELASTICSEARCH_URL: ${ELASTICSEARCH_URL:-}
-      OPENSEARCH_URL: ${OPENSEARCH_URL:-}
-      MILVUS_URL: ${MILVUS_URL:-}
-      FALKORDB_URI: ${FALKORDB_URI:-}
-      DOCLING_SERVE_URL: ${DOCLING_SERVE_URL:-}
+      # The stores of this file are the defaults: a value in .env replaces them, an empty one does not.
+      VECTOR_STORE_CONNECTION_ID: ${VECTOR_STORE_CONNECTION_ID:-env:qdrant}
+      QDRANT_URL: ${QDRANT_URL:-http://qdrant:6333}
+      GRAPH_STORE_CONNECTION_ID: ${GRAPH_STORE_CONNECTION_ID:-env:memgraph}
+      MEMGRAPH_URI: ${MEMGRAPH_URI:-bolt://memgraph:7687}
+      DATABASE_CONNECTION_ID: ${DATABASE_CONNECTION_ID:-env:postgres}
+      POSTGRES_DATABASE_URL: ${POSTGRES_DATABASE_URL:-postgresql://rag:ragpassword123@postgres-app:5432/rag}
+      HF_HOME: ${HF_HOME:-/app/data/huggingface}
       # The first origin is the one the setup banner prints.
       TRUSTED_ORIGINS: '["http://localhost:8080","http://127.0.0.1:8080"]'
       MCP_STATUS_URL: http://mcp:8765
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
-      - ./data:/app/data
-      - ./examples/testsets:/app/examples/testsets:ro
+      # A volume, not a folder of the host: SQLite needs file locks that a Windows folder does
+      # not give to a Linux container.
+      - ragson_data:/app/data
+      - ragson_token:/run/ragson
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 120s
     depends_on:
       qdrant:
         condition: service_healthy
@@ -259,7 +278,7 @@ services:
       context: .
       dockerfile: docker/web.Dockerfile
     container_name: ragson-web
-    profiles: ["app"]
+    attach: false
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:
@@ -271,8 +290,10 @@ services:
       context: .
       dockerfile: docker/cli.Dockerfile
     container_name: ragson-mcp
-    profiles: ["app"]
-    env_file: .env
+    attach: false
+    env_file:
+      - path: .env
+        required: false
     environment:
       RAGSON_API_URL: http://server:8000
       RAGSON_WEB_URL: http://localhost:8080
@@ -282,12 +303,33 @@ services:
       # The MCP server has no authentication of its own and holds the admin token.
       - "127.0.0.1:8765:8765"
     volumes:
-      - ./data/inbox:/inbox:ro
+      - ./data/inbox:/inbox:ro,z
+      - ragson_token:/run/ragson:ro
     depends_on:
       server:
         condition: service_healthy
 
+  # Prints the addresses and the setup link when everything answers.
+  welcome:
+    image: rag-backend-server
+    pull_policy: never
+    container_name: ragson-welcome
+    entrypoint: ["ragson-welcome"]
+    init: true
+    volumes:
+      - ragson_data:/app/data:ro
+    depends_on:
+      server:
+        condition: service_healthy
+        restart: true
+      web:
+        condition: service_started
+      mcp:
+        condition: service_healthy
+
 volumes:
+  ragson_data:
+  ragson_token:
   memgraph_data:
   chroma_data:
   qdrant_data:
