@@ -66,7 +66,7 @@ async def test_an_explicit_rerank_choice_on_a_connection_without_rerank_is_refus
 class NoRerankOrDecisionDefaultConnections(StaleRerankDefaultConnections):
     @override
     async def default_selection(self, role: ProviderRole) -> RoleDefault:
-        if role in {ProviderRole.RERANK, ProviderRole.DECISION}:
+        if role in {ProviderRole.RERANK, ProviderRole.DECISION, ProviderRole.RERANK_DECISION}:
             return RoleDefault(selection=None, source="none")
         return await super().default_selection(role)
 

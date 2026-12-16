@@ -64,7 +64,11 @@ from ragson_server.application.knowledge_bases.service import text_language_of
 from ragson_server.application.knowledge_bases.tables import KnowledgeBaseTables
 from ragson_server.application.providers.call_settings import ModelCallSettingsService
 from ragson_server.application.providers.generation_settings import GenerationSettingsService
-from ragson_server.application.providers.role_schemas import ProviderSelection, ProviderSelections
+from ragson_server.application.providers.role_schemas import (
+    ProviderRole,
+    ProviderSelection,
+    ProviderSelections,
+)
 from ragson_server.application.providers.schemas import (
     ResolvedProviders,
     ResolvedProvidersKey,
@@ -578,7 +582,9 @@ class FakeProviderSelectionResolver:
     async def embedding_selection_for(self, model: str, _provider_type: str) -> ProviderSelection:
         return ProviderSelection(connection_id=FAKE_CONNECTION_ID, model=model)
 
-    async def has_default_decision_model(self) -> bool:
+    async def has_default_decision_model(
+        self, stage_role: ProviderRole = ProviderRole.DECISION
+    ) -> bool:
         return True
 
     async def has_default_reranker(self) -> bool:
