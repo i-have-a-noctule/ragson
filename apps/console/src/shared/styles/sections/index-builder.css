@@ -411,79 +411,9 @@
 	fill: currentColor;
 }
 
-/* Document parser: the model of the chosen parser, then who reads each kind of file. */
+/* Document parser: the model of the chosen parser. */
 .parser-model {
 	max-width: 20rem;
-}
-
-.file-readers {
-	display: grid;
-	gap: var(--spacing-8);
-	margin-top: var(--spacing-8);
-}
-
-.file-readers-title {
-	margin: 0;
-	font-size: var(--text-label);
-	font-weight: var(--font-weight-medium);
-	color: var(--text-body);
-}
-
-.file-readers-list {
-	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
-	margin: 0;
-	padding: 0;
-	border-block: 1px solid var(--border-hairline);
-	list-style: none;
-}
-
-.file-readers-list li {
-	display: grid;
-	align-content: start;
-	gap: var(--spacing-4);
-	min-width: 0;
-	padding: var(--spacing-12) var(--spacing-16) var(--spacing-12) 0;
-}
-
-.file-readers-files,
-.file-readers-reader {
-	display: flex;
-	align-items: center;
-	gap: var(--spacing-8);
-	font-size: var(--text-label);
-	line-height: var(--leading-body-sm);
-	color: var(--text-muted);
-}
-
-.file-readers-list svg {
-	flex: none;
-	color: var(--text-subtle);
-}
-
-.file-readers-files svg {
-	width: 16px;
-}
-
-.file-readers-reader svg:first-child {
-	width: 16px;
-}
-
-.file-readers-reader {
-	font-weight: var(--font-weight-medium);
-	color: var(--text-strong);
-}
-
-.file-readers-reader .brand-logo {
-	width: 16px;
-	height: 16px;
-}
-
-.file-readers-detail {
-	padding-left: 24px;
-	font-size: var(--text-label-sm);
-	line-height: var(--leading-label);
-	color: var(--text-subtle);
 }
 
 /* Step 1: the strategy and its settings, beside what they make. */

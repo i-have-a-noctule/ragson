@@ -62,7 +62,7 @@ import {
 	readChunkingDraft,
 } from "../model/chunking-draft";
 import { describeParserWork, parserReadiness } from "../model/document-parser";
-import { fileReadersOf, pathsWithoutTextOf } from "../model/file-readers";
+import { pathsWithoutTextOf } from "../model/document-parsers";
 import {
 	cuttingSummary,
 	describeEmbeddingWork,
@@ -100,7 +100,6 @@ import {
 import { ChunkTotals } from "./ChunkTotals";
 import { DocumentParserField } from "./DocumentParserField";
 import { EmbeddingPicker } from "./EmbeddingPicker";
-import { FileReaders } from "./FileReaders";
 import { IndexStepTabs } from "./IndexStepTabs";
 import { PickCard } from "./PickCard";
 import { ReadinessHint } from "./ReadinessHint";
@@ -207,11 +206,6 @@ export function IndexBuildForm({
 	);
 
 	const files = useKnowledgeBaseFiles(knowledgeBase.id);
-	const readingParser =
-		parser ??
-		optionCatalog.data?.parsers.find(
-			(candidate) => candidate.parser === knowledgeBase.parser,
-		);
 	const [includeBreadcrumb, setIncludeBreadcrumb] = useState(false);
 	const [chosenTabularStrategy, setChosenTabularStrategy] =
 		useState<TabularStrategy | null>(null);
@@ -450,11 +444,7 @@ export function IndexBuildForm({
 						inherited={inheritedParserCopy(knowledgeBase)}
 						hiddenParser={knowledgeBase.parser ? undefined : "text_layer"}
 						onChange={setOptions}
-					>
-						<FileReaders
-							readers={fileReadersOf(files.data ?? [], readingParser)}
-						/>
-					</DocumentParserField>
+					/>
 					<div className="index-chunking-layout">
 						<ChunkingStrategyFields
 							chunker={chunker}
