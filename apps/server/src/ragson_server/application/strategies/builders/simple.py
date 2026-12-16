@@ -19,7 +19,7 @@ class SimpleStrategyBuilder(StrategyBuilder):
         parameters = strategy_parameters(context.query, SimpleParameters)
         return SimpleRAGStrategy(
             retriever=context.parts.enriched(
-                context.parts.vector_retriever(),
+                context.parts.vector_retriever(parameters),
                 parameters=parameters,
                 fusion=RankFusionConfig(),
             ),

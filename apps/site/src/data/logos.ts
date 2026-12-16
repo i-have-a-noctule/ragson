@@ -64,10 +64,12 @@ export const LOGOS = {
 	memgraph: color("Memgraph", "memgraph"),
 	falkordb: color("FalkorDB", "falkordb"),
 	ladybug: color("LadybugDB", "ladybug"),
-	claudeCode: color("Claude Code", "claude"),
+	claudeCode: color("Claude Code", "claude-code"),
+	claudeDesktop: color("Claude Desktop", "claude"),
 	cursor: mono("Cursor", "cursor"),
 	codex: mono("Codex CLI", "openai"),
 	geminiCli: color("Gemini CLI", "gemini"),
+	copilot: mono("GitHub Copilot CLI", "github-copilot"),
 	github: mono("GitHub", "github"),
 	// The mark of the Model Context Protocol, from cdn.simpleicons.org/modelcontextprotocol.
 	mcp: mono("MCP", "mcp"),
@@ -113,7 +115,7 @@ export const PROVIDERS: readonly { label: string; logo?: LogoKey; icon?: IconNam
 	{ label: "Ollama", logo: "ollama" },
 	{ label: "OpenAI-compatible", icon: "cloud", endpoint: true },
 	{ label: "Anthropic-compatible", icon: "cloud", endpoint: true },
-	{ label: "Local (sentence-transformers)", logo: "huggingFace", endpoint: true },
+	{ label: "Local", logo: "huggingFace", endpoint: true },
 ];
 
 export const STORES: readonly { key: LogoKey; label: string; role: string }[] = [

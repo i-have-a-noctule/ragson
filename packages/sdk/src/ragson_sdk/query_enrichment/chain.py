@@ -44,6 +44,7 @@ class QueryEnrichmentChain:
                     technique=enricher.name,
                     search_queries=plan.search_queries,
                     root_folders=plan.root_folders,
+                    model=enricher.model_name,
                     usage=result.usage,
                     latency_ms=elapsed_milliseconds_since(started),
                 )

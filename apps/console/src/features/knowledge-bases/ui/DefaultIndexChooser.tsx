@@ -10,6 +10,8 @@ import { defaultIndexChoices, indexRowKey } from "../model/index-catalog";
 import { displayNameOf } from "../model/knowledge-base-details";
 import type { StagedKnowledgeBase } from "../model/knowledge-base-stages";
 import type { IndexInfo } from "../model/knowledge-base-types";
+import { IndexFacts } from "./IndexFacts";
+import { IndexName } from "./IndexName";
 import { IndexStatusPill, MakeDefaultButton } from "./KnowledgeBaseIndexes";
 
 interface DefaultIndexChooserProps {
@@ -77,14 +79,23 @@ export function DefaultIndexChooser({
 						</span>
 						<div className="store-row-text">
 							<span className="store-row-name">
-								<span className="mc-name mc-mono">{index.index_id}</span>
+								<IndexName
+									indexId={index.index_id}
+									chunking={index.chunking}
+									options={index.options}
+									className="mc-name"
+								/>
 								<span className="mc-sub">{formatInt(index.chunks)} chunks</span>
 							</span>
-							<code className="store-row-address">
-								{describeIndex(index)} ·{" "}
-								{index.embedding_model ?? "Server default"} ·{" "}
-								{index.vector_store_name}
-							</code>
+							<IndexFacts
+								embeddingModel={index.embedding_model}
+								embeddingProviderType={index.embedding_provider_type}
+								vectorStoreName={index.vector_store_name}
+								vectorStoreType={index.vector_store_type}
+								embeddingDimensions={index.embedding_dimensions}
+								quantization={index.options.quantization}
+								extra={describeIndex(index)}
+							/>
 						</div>
 						<IndexStatusPill index={index} />
 						<div className="store-row-actions">

@@ -3,7 +3,6 @@ import { expect, test } from "vitest";
 import {
 	canMakeDefault,
 	defaultIndexChoices,
-	defaultIndexOfActiveStore,
 	indexDescriptionsFor,
 	indexRowKey,
 	isAnyIndexBuilding,
@@ -24,6 +23,7 @@ const index = (
 	uses_current_embedding_model: false,
 	vector_store_connection_id: "builtin:chroma",
 	vector_store_name: "Chroma",
+	options: { quantization: "none" },
 	vector_store_type: "chroma",
 	in_default_vector_store: true,
 	status,
@@ -119,21 +119,4 @@ test("ready indexes without a ready default lack a default index", () => {
 		false,
 	);
 	expect(lacksDefaultIndex([])).toBe(false);
-});
-
-test("the index builder replaces the default of the active store, not of another store", () => {
-	const otherStoreDefault = {
-		...index("docs", "default"),
-		vector_store_connection_id: "env:qdrant",
-		in_default_vector_store: false,
-	};
-	const activeStoreVariant = index("docs", "whole-doc");
-
-	expect(
-		defaultIndexOfActiveStore([otherStoreDefault, activeStoreVariant]),
-	).toBeUndefined();
-	expect(
-		defaultIndexOfActiveStore([otherStoreDefault, index("docs", "default")])
-			?.vector_store_connection_id,
-	).toBe("builtin:chroma");
 });

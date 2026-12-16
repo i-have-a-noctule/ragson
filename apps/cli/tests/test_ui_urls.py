@@ -10,8 +10,8 @@ def test_screens_get_their_route_and_search_params():
     assert urls.experiment("e1", view="overview", duel=("a", "b")) == (
         "http://localhost:8080/experiments/e1?view=overview&duel=a~b"
     )
-    assert urls.knowledge_base_chunking("docs") == (
-        "http://localhost:8080/knowledge-bases/new?knowledgeBaseId=docs&step=chunking"
+    assert urls.new_index("docs") == (
+        "http://localhost:8080/knowledge-bases/new-index?knowledgeBaseId=docs"
     )
     assert urls.experiments() == "http://localhost:8080/experiments"
 

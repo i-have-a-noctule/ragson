@@ -40,6 +40,21 @@ class EmbeddingModelLoadError(EmbeddingError):
         super().__init__(f"failed to load embedding model {model_name}: {cause}")
 
 
+class EmbeddingDimensionsUnsupportedError(EmbeddingError):
+    def __init__(
+        self, *, model_name: str, dimensions: int, supported_sizes: tuple[int, ...]
+    ) -> None:
+        self.model_name = model_name
+        self.dimensions = dimensions
+        self.supported_sizes = supported_sizes
+        choices = (
+            f"use {', '.join(map(str, supported_sizes))} or its full size"
+            if supported_sizes
+            else "its vendor documents no shorter size, so use its full size"
+        )
+        super().__init__(f"{model_name} can not store vectors of {dimensions} numbers; {choices}")
+
+
 class LateChunkingUnsupportedError(EmbeddingError):
     def __init__(self, *, model_name: str) -> None:
         self.model_name = model_name

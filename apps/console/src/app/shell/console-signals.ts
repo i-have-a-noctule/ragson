@@ -17,7 +17,41 @@ export interface SectionSignal {
 }
 
 type RunState = components["schemas"]["ExperimentSummary"]["status"];
+type ExperimentSummary = components["schemas"]["ExperimentSummary"];
+type TestsetGeneration = components["schemas"]["TestsetGeneration"];
 type ConnectionState = components["schemas"]["ConnectionState"];
+
+/** A job the rail lists under Running now, with what it links to. */
+export interface RunningJob {
+	kind: "experiment" | "generation";
+	id: string;
+	name: string;
+}
+
+const RUNNING_STATUSES: ReadonlySet<string> = new Set(["pending", "running"]);
+
+/** Running experiments first, then the test sets being written, each by its name. */
+export function runningJobsOf(
+	experiments: readonly ExperimentSummary[],
+	generations: readonly TestsetGeneration[],
+): RunningJob[] {
+	return [
+		...experiments
+			.filter((experiment) => experiment.status === "running")
+			.map((experiment) => ({
+				kind: "experiment" as const,
+				id: experiment.experiment_id,
+				name: experiment.name,
+			})),
+		...generations
+			.filter((generation) => RUNNING_STATUSES.has(generation.status))
+			.map((generation) => ({
+				kind: "generation" as const,
+				id: generation.generation_id,
+				name: `Test set · ${generation.knowledge_base_name}`,
+			})),
+	];
+}
 
 const counted = (count: number, singular: string, plural = `${singular}s`) =>
 	`${count} ${count === 1 ? singular : plural}`;
@@ -58,10 +92,14 @@ export function experimentsSignal(
 	};
 }
 
+type KnowledgeBaseOrigin = components["schemas"]["KnowledgeBaseInfo"]["origin"];
+
+/** A benchmark waits for the user to build its index, so it is never "not indexed" work. */
 export function knowledgeBasesSignal(
 	knowledgeBases: readonly {
 		ingested: boolean;
 		last_ingestion_error: string | null;
+		origin: KnowledgeBaseOrigin;
 	}[],
 ): SectionSignal {
 	const count = String(knowledgeBases.length);
@@ -75,7 +113,10 @@ export function knowledgeBasesSignal(
 			count,
 			attention: true,
 		};
-	const pending = countOf(knowledgeBases, (base) => !base.ingested);
+	const pending = countOf(
+		knowledgeBases,
+		(base) => !base.ingested && base.origin !== "benchmark",
+	);
 	if (pending > 0)
 		return {
 			line: `${pending} not indexed`,
@@ -86,7 +127,7 @@ export function knowledgeBasesSignal(
 	if (knowledgeBases.length === 0)
 		return { line: "None yet", level: "idle", count, attention: false };
 	return {
-		line: `${knowledgeBases.length} ready`,
+		line: `${countOf(knowledgeBases, (base) => base.ingested)} ready`,
 		level: "ok",
 		count,
 		attention: false,
@@ -182,7 +223,7 @@ export interface McpHealth {
 }
 
 export function mcpSignal(summary: McpSummary): SectionSignal {
-	const count = String(summary.activeHosts);
+	const count = String(summary.knownHosts);
 	if (summary.serverState === "unreachable")
 		return {
 			line: "Server unreachable",
@@ -197,7 +238,14 @@ export function mcpSignal(summary: McpSummary): SectionSignal {
 			count,
 			attention: true,
 		};
-	return { line: "No agent active", level: "idle", count, attention: false };
+	if (summary.knownHosts > 0)
+		return {
+			line: `${summary.knownHosts} seen, none active`,
+			level: "idle",
+			count,
+			attention: false,
+		};
+	return { line: "No agent connected", level: "idle", count, attention: false };
 }
 
 export function mcpHealth(

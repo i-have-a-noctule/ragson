@@ -25,6 +25,12 @@
 	color: var(--text-strong);
 }
 
+.tag-benchmark {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-4);
+}
+
 .tag-demo {
 	display: inline-flex;
 	align-items: center;

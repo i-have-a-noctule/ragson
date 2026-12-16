@@ -1,4 +1,5 @@
 import type { ProviderSelection } from "@/features/providers";
+import type { ParserChoice } from "./index-options";
 import type { BundleComposerName } from "./knowledge-base-draft-types";
 
 const MEBIBYTE = 1024 * 1024;
@@ -54,6 +55,18 @@ export const ACCEPT_ATTRIBUTE = ACCEPTED_EXTENSIONS.map(
 
 const acceptedExtensions: ReadonlySet<string> = new Set(ACCEPTED_EXTENSIONS);
 
+/**
+ * The path of the uploaded file behind a document. Each upload gets a metadata file with `.md` after
+ * its full name ("prices.csv.md"); a document of an imported bundle has no upload and keeps its path.
+ */
+export function uploadedPathOf(conceptPath: string): string {
+	const withoutSuffix = conceptPath.replace(/\.md$/, "");
+	const extension = withoutSuffix.split("/").at(-1)?.split(".").slice(1).at(-1);
+	return extension && acceptedExtensions.has(extension.toLowerCase())
+		? withoutSuffix
+		: conceptPath;
+}
+
 export type UploadSelectionCheck =
 	| { ok: true }
 	| { ok: false; message: string };
@@ -105,6 +118,7 @@ export function uploadFormData(
 	files: readonly File[],
 	composer: BundleComposerName | null = null,
 	languageModel: ProviderSelection | null = null,
+	parser: ParserChoice = {},
 ): FormData {
 	const form = new FormData();
 	if (title) form.append("title", title);
@@ -114,6 +128,8 @@ export function uploadFormData(
 		form.append("llm_connection_id", languageModel.connection_id);
 		form.append("llm_model", languageModel.model);
 	}
+	if (parser.parser) form.append("parser", parser.parser);
+	if (parser.parser_model) form.append("parser_model", parser.parser_model);
 	for (const file of files) form.append("files", file);
 	return form;
 }

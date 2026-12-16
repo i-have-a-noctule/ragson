@@ -26,6 +26,8 @@ const ROLES_FALLING_BACK_TO_LLM: ProviderRole[] = [
 	"judge_llm",
 	"enrichment_llm",
 	"chunk_context_llm",
+	"entity_extraction_llm",
+	"vision_llm",
 ];
 const SOURCE_ORDER: Record<CatalogModelSource, number> = {
 	role_default: 0,
@@ -210,7 +212,11 @@ const FALLBACK_DESCRIPTIONS: Partial<Record<ProviderRole, string>> = {
 	judge_llm: "Uses the LLM connection",
 	enrichment_llm: "Uses the LLM connection",
 	chunk_context_llm: "Uses the LLM connection",
+	entity_extraction_llm: "Uses the LLM connection",
+	vision_llm: "Uses the LLM connection",
 	decision: "Correctness judge turned off",
+	routing_decision: "Uses the Judge model",
+	rerank_decision: "Uses the Judge model",
 };
 
 export function describeCurrentDefault(

@@ -4,6 +4,7 @@ from typing import override
 from pydantic import JsonValue
 
 from ragson_sdk.core.schemas import JsonObject
+from ragson_sdk.ingestion.index_options import VectorQuantization
 from ragson_sdk.integrations.elasticsearch.gateway import (
     ELASTICSEARCH_ERRORS,
     ElasticsearchGateway,
@@ -16,11 +17,21 @@ from ragson_sdk.integrations.search_engine.vector_store import (
     search_width,
 )
 from ragson_sdk.tracing.base import TracingRuntime
+from ragson_sdk.vector_stores.quantization import QUANTIZATION_SUPPORT, RESCORE_OVERSAMPLING
 from ragson_sdk.vector_stores.schemas import VectorQueryRequest, VectorStoreName
+
+# The float32 type is named too, because Elasticsearch quantizes a dense vector by default.
+INDEX_TYPES = {
+    VectorQuantization.NONE: "hnsw",
+    VectorQuantization.INT8: "int8_hnsw",
+    VectorQuantization.BINARY: "bbq_hnsw",
+}
+NO_RESCORE_OVERSAMPLING = 0
 
 
 class ElasticsearchVectorStore(SearchEngineVectorStore):
     name = VectorStoreName.ELASTICSEARCH
+    quantization_support = QUANTIZATION_SUPPORT[name]
     vendor_errors = ELASTICSEARCH_ERRORS
 
     def __init__(
@@ -44,14 +55,14 @@ class ElasticsearchVectorStore(SearchEngineVectorStore):
         return {}
 
     @override
-    def _vector_mapping(self, dimensions: int) -> JsonObject:
+    def _vector_mapping(self, dimensions: int, quantization: VectorQuantization) -> JsonObject:
         return {
             "type": "dense_vector",
             "dims": dimensions,
             "index": True,
             "similarity": "cosine",
             "index_options": {
-                "type": "hnsw",
+                "type": INDEX_TYPES[quantization],
                 "m": HNSW_LINKS,
                 "ef_construction": HNSW_CONSTRUCTION_WIDTH,
             },
@@ -59,15 +70,18 @@ class ElasticsearchVectorStore(SearchEngineVectorStore):
 
     @override
     def _nearest_body(self, request: VectorQueryRequest, filters: list[JsonValue]) -> JsonObject:
-        return {
-            "knn": {
-                "field": VECTOR_FIELD,
-                "query_vector": list(request.vector),
-                "k": request.top_k,
-                "num_candidates": search_width(request.top_k),
-                "filter": filters,
-            }
+        nearest: JsonObject = {
+            "field": VECTOR_FIELD,
+            "query_vector": list(request.vector),
+            "k": request.top_k,
+            "num_candidates": search_width(request.top_k),
+            "filter": filters,
         }
+        if request.quantization is not VectorQuantization.NONE:
+            nearest["rescore_vector"] = {
+                "oversample": RESCORE_OVERSAMPLING if request.rescore else NO_RESCORE_OVERSAMPLING
+            }
+        return {"knn": nearest}
 
     @override
     def _stored_vector_source(self) -> JsonValue:

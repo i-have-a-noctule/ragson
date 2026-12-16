@@ -8,6 +8,7 @@ from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.errors import RagSdkError
 from ragson_sdk.core.progress import ProgressListener, ignore_progress
 from ragson_sdk.core.schemas import DEFAULT_INDEX_ID
+from ragson_sdk.ingestion.index_options import IndexOptions
 from ragson_sdk.ingestion.pipeline import IngestionPipeline
 from ragson_sdk.ingestion.schemas import IngestionReport, IngestionRequest
 from ragson_sdk.knowledge.base import KnowledgeBaseLoader
@@ -62,13 +63,18 @@ def ensure_knowledge_base_exists(knowledge_base_id: str, settings: Settings) -> 
 
 
 def load_knowledge_base_bundle(
-    knowledge_base_id: str, loader: KnowledgeBaseLoader, settings: Settings
+    knowledge_base_id: str,
+    loader: KnowledgeBaseLoader,
+    settings: Settings,
+    *,
+    parse_root: Path | None = None,
 ) -> KnowledgeBundle:
     ensure_knowledge_base_exists(knowledge_base_id, settings)
     return loader.load(
         KnowledgeBaseSource(
             knowledge_base_id=knowledge_base_id,
             root=settings.knowledge_bases_directory / knowledge_base_id,
+            parse_root=parse_root,
         )
     )
 
@@ -137,6 +143,7 @@ async def run_ingestion(
     rebuild: bool,
     tables: KnowledgeBaseTables,
     index_id: str = DEFAULT_INDEX_ID,
+    options: IndexOptions | None = None,
     progress: ProgressListener = ignore_progress,
     use_provider_batch: bool = False,
     stop_requested: asyncio.Event | None = None,
@@ -147,22 +154,27 @@ async def run_ingestion(
         knowledge_base_id=knowledge_base_id,
         index_id=index_id,
         chunking=chunking,
+        options=options,
         rebuild=rebuild,
         use_provider_batch=use_provider_batch,
     )
-    async with lock:
-        try:
-            await run_blocking(BlockingPool.LONG_JOB, tables.prepare, knowledge_base_id, progress)
+    try:
+        # A parse can take an hour, so it holds no lock.
+        await pipeline.ensure_parses(request, progress=progress, stop_requested=stop_requested)
+        async with lock:
+            await tables.prepare(knowledge_base_id, progress)
+            # A publish between the two can bring new files; without one this call is free.
+            await pipeline.ensure_parses(request, progress=progress, stop_requested=stop_requested)
             report = await pipeline.ingest(
                 request, progress=progress, stop_requested=stop_requested
             )
-        except RagSdkError as error:
-            if is_default_index:
-                _last_ingestion_errors_by_knowledge_base[knowledge_base_id] = str(error)
-            raise
+    except RagSdkError as error:
         if is_default_index:
-            _last_ingestion_errors_by_knowledge_base.pop(knowledge_base_id, None)
-        return report
+            _last_ingestion_errors_by_knowledge_base[knowledge_base_id] = str(error)
+        raise
+    if is_default_index:
+        _last_ingestion_errors_by_knowledge_base.pop(knowledge_base_id, None)
+    return report
 
 
 def _knowledge_base_info(
@@ -196,7 +208,10 @@ def _knowledge_base_info(
         if uploaded
         else (),
         composer=uploaded.composer if uploaded else None,
+        parser=uploaded.parser if uploaded else None,
+        parser_model=uploaded.parser_model if uploaded else None,
         text_language=upload_manifest.text_language if upload_manifest else TextLanguage.ENGLISH,
+        preloaded=upload_manifest.preloaded if upload_manifest else False,
     )
 
 

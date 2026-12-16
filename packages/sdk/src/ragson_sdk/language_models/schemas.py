@@ -7,6 +7,7 @@ from ragson_sdk.core.schemas import FrozenModel, JsonObject, ModelUsage
 
 ChatRole = Literal["system", "user", "assistant", "tool"]
 ToolChoice = Literal["auto", "required", "none"]
+ImageMediaType = Literal["image/png", "image/jpeg", "image/webp"]
 
 
 class LanguageModelName(StrEnum):
@@ -25,9 +26,15 @@ class ToolSpec(FrozenModel):
     parameters_schema: JsonObject
 
 
+class ImagePart(FrozenModel):
+    media_type: ImageMediaType
+    data: bytes = Field(repr=False)
+
+
 class ChatMessage(FrozenModel):
     role: ChatRole
     content: str | None = None
+    images: tuple[ImagePart, ...] = ()
     tool_call_id: str | None = None
     tool_calls: tuple[ToolCall, ...] = ()
 

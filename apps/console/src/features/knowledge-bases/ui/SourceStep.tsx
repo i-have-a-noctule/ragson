@@ -1,6 +1,9 @@
 import { type SyntheticEvent, useId, useRef, useState } from "react";
+import { CodingAgentOption } from "@/features/mcp";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import { ChoiceCard } from "@/shared/ui/ChoiceCard";
+import { CopyPromptButton } from "@/shared/ui/CopyPromptButton";
 import {
 	ArrowRightIcon,
 	DocumentIcon,
@@ -11,12 +14,14 @@ import {
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { StepBar } from "@/shared/ui/StepBar";
-import type { CreationSetup } from "../model/creation-steps";
+import {
+	type CreationSetup,
+	knowledgeBaseAgentPrompt,
+} from "../model/creation-steps";
 import type { FileRoute } from "../model/knowledge-base-draft-types";
 import type { KnowledgeBaseInfo } from "../model/knowledge-base-types";
 import { NAME_FIRST_MESSAGE, type Readiness } from "../model/step-readiness";
 import { BundleDropZone } from "./BundleDropZone";
-import { ChoiceCard } from "./ChoiceCard";
 import { CreationStepHeading } from "./CreationStepHeading";
 import { DocumentDropZone } from "./DocumentDropZone";
 import { FileHandlingDrawer } from "./FileHandlingDrawer";
@@ -42,6 +47,8 @@ interface SourceStepProps {
 	idProblem: string | null;
 	renaming: KnowledgeBaseRenaming | null;
 	readiness: Readiness;
+	/** The size of the work of the parser that reads added documents. */
+	parserWork: string | null;
 	/** The server's file routes, undefined until they load. */
 	routes: readonly FileRoute[] | undefined;
 	/** How the tables of this upload will be handled, once the routes are known. */
@@ -68,6 +75,7 @@ export function SourceStep({
 	idProblem,
 	renaming,
 	readiness,
+	parserWork,
 	routes,
 	isBusy,
 	failureMessage,
@@ -83,8 +91,11 @@ export function SourceStep({
 	const isBlockedByIdProblem =
 		isBlocked && idProblem !== null && readiness.reason === idProblem;
 	const blockingHintId = isBlockedByIdProblem ? ID_HINT_ID : readinessHintId;
+	const usesCodingAgent = !addingTo && setup.source === "coding_agent";
+	const agentPrompt = knowledgeBaseAgentPrompt(setup.name);
 	const submit = (event: SyntheticEvent<HTMLFormElement>) => {
 		event.preventDefault();
+		if (usesCodingAgent) return;
 		if (isNameMissing) {
 			setShowsNameError(true);
 			nameInput.current?.focus();
@@ -115,24 +126,33 @@ export function SourceStep({
 						{isBlocked && !isBlockedByIdProblem && (
 							<ReadinessHint id={readinessHintId} readiness={readiness} />
 						)}
-						<Button
-							type="submit"
-							variant="primary"
-							disabled={isBusy || isBlocked}
-							aria-busy={isBusy || undefined}
-							aria-describedby={isBlocked ? blockingHintId : undefined}
-						>
-							<ArrowRightIcon size={14} aria-hidden="true" />
-							{continueLabel(setup, addingTo !== null, isBusy)}
-						</Button>
+						{usesCodingAgent ? (
+							<CopyPromptButton prompt={agentPrompt} variant="primary" />
+						) : (
+							<Button
+								type="submit"
+								variant="primary"
+								disabled={isBusy || isBlocked}
+								aria-busy={isBusy || undefined}
+								aria-describedby={isBlocked ? blockingHintId : undefined}
+							>
+								<ArrowRightIcon size={14} aria-hidden="true" />
+								{continueLabel(setup, addingTo !== null, isBusy)}
+							</Button>
+						)}
 					</>
 				}
 			/>
+			{parserWork && (
+				<p className="hint" role="status">
+					{parserWork}
+				</p>
+			)}
 			{failureMessage && <Alert announces={false}>{failureMessage}</Alert>}
 			{!addingTo && (
 				<div className="field">
 					<Label htmlFor="knowledge-base-name" icon={TagIcon}>
-						Name (required)
+						{usesCodingAgent ? "Name (optional)" : "Name (required)"}
 					</Label>
 					<Input
 						ref={nameInput}
@@ -194,6 +214,15 @@ export function SourceStep({
 			{!addingTo && (
 				<fieldset className="choice-grid" disabled={isBusy}>
 					<legend className="sr-only">Source</legend>
+					<CodingAgentOption
+						name="source"
+						value="coding_agent"
+						checked={usesCodingAgent}
+						summary="Your agent uploads the files from the inbox folder through MCP, asks you the open choices, and returns the review link before it publishes."
+						prompt={agentPrompt}
+						hasCopyButton={false}
+						onChoose={() => onSetupChange({ ...setup, source: "coding_agent" })}
+					/>
 					<ChoiceCard
 						name="source"
 						value="documents"
@@ -216,7 +245,7 @@ export function SourceStep({
 					/>
 				</fieldset>
 			)}
-			{setup.source === "documents" ? (
+			{usesCodingAgent ? null : setup.source === "documents" ? (
 				<>
 					<DocumentDropZone
 						files={setup.documents}

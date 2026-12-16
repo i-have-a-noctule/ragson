@@ -1,3 +1,4 @@
+import re
 import time
 from typing import override
 
@@ -239,3 +240,54 @@ def test_a_summary_saved_before_depths_reads_without_a_depth():
     }
 
     assert TestsetGenerationSummary.model_validate(stored_summary).depth is None
+
+
+@pytest.mark.usefixtures("scripted_quick_depth")
+def test_the_generations_list_names_the_knowledge_base_and_a_settled_one_can_not_cancel(
+    tmp_path,
+):
+    client = generation_client(tmp_path, scripted_generation_model())
+    with client:
+        submitted = client.post(
+            "/testsets/generations",
+            json={"knowledge_base_id": DEMO_KNOWLEDGE_BASE_ID, "depth": "quick"},
+        ).json()
+        wait_for_generation(client, submitted["status_url"])
+        listed = client.get("/testsets/generations").json()
+        cancel = client.post(f"/testsets/generations/{submitted['generation_id']}/cancel")
+        unknown = client.post("/testsets/generations/never-started/cancel")
+
+    assert [generation["generation_id"] for generation in listed] == [submitted["generation_id"]]
+    assert listed[0]["knowledge_base_name"]
+    assert cancel.status_code == 409
+    assert unknown.status_code == 404
+
+
+@pytest.mark.usefixtures("scripted_quick_depth")
+def test_the_stream_replays_the_events_of_a_settled_generation_then_says_settled(tmp_path):
+    client = generation_client(tmp_path, scripted_generation_model())
+    with client:
+        submitted = client.post(
+            "/testsets/generations",
+            json={"knowledge_base_id": DEMO_KNOWLEDGE_BASE_ID, "depth": "quick"},
+        ).json()
+        wait_for_generation(client, submitted["status_url"])
+        events_url = f"/testsets/generations/{submitted['generation_id']}/events"
+        stream = client.get(events_url)
+        third_event_id = re.findall(r"^id: (.+)$", stream_of(client, events_url), re.M)[2]
+        resumed_stream = client.get(events_url, headers={"Last-Event-ID": third_event_id})
+        unknown = client.get("/testsets/generations/never-started/events")
+
+    assert stream.status_code == 200
+    assert stream.headers["content-type"].startswith("text/event-stream")
+    assert stream.text.count("event: generation") == 4
+    assert '"kind":"plan_ready"' in stream.text
+    assert '"kind":"saved"' in stream.text
+    assert stream.text.rstrip().endswith("data: {}")
+    assert "event: settled" in stream.text
+    assert resumed_stream.text.count("event: generation") == 1
+    assert unknown.status_code == 404
+
+
+def stream_of(client: TestClient, events_url: str) -> str:
+    return client.get(events_url).text

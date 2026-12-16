@@ -8,6 +8,8 @@ import type {
 const SINGLE_REPEAT = 1;
 const FINAL_ANSWER_CALLS = 1;
 const SEARCH_TOOL_DELIVERY = "search_tool";
+// Mirrors FACT_FILTER of the entity_graph strategy in ragson_sdk: its switch turns the call off.
+const FACT_FILTER_STAGE_ID = "fact_filter";
 
 export interface ModelCall {
 	stageId: string;
@@ -77,7 +79,9 @@ export function modelCallsOf(
 	let total = 0;
 	let isUpperBound = false;
 	for (const stage of pipelineStagesOf(catalog)) {
-		if (!stage.model_call) continue;
+		const isOffFactFilter =
+			stage.id === FACT_FILTER_STAGE_ID && values.fact_filter === false;
+		if (!stage.model_call || isOffFactFilter) continue;
 		const count = callsOfStage(
 			stage.id,
 			stage.model_call.repeats_parameter,

@@ -126,7 +126,7 @@ Rules:
 A frame is a fill with a radius, a stroke, or both. An element gets a frame only when it has one of these four roles:
 
 1. **Floating layer:** drawer, dialog, popover, menu, toast.
-2. **Control or status signal:** button, input, picker, chip, tag, status pill, segmented control, inline alert, a tunable setting card (`SettingCard`).
+2. **Control or status signal:** button, input, picker, chip, tag, status pill, segmented control, inline alert, a control inside a tunable setting row (`SettingRow`).
 3. **The current selection:** the one selected row or option in a list. A fill, no stroke.
 4. **Data canvas:** a diagram, a chart, a code block, a table scroller, a dashboard instrument panel.
 
@@ -202,7 +202,7 @@ The Ragson brand files live in `apps/console/public/brand/`, and the app loads t
 - **Search:** a full-width search button that opens the command palette (`⌘K`).
 - **Groups:** Run, Data, Configure, Agents, with 11px uppercase labels.
 - **Item:** 18px icon, label, a 12px status line under the label, and an LED on the right. The status line is live data from that section (for example "1 running", "2 failed", "1 not indexed"). Hide the status line when there is no data. The current item has a Graphite fill, a hairline, a violet icon and a 3px violet marker on the left edge.
-- **Running now:** a block that lists running experiments with a progress line. Hide it when nothing runs.
+- **Running now:** a block that lists running experiments and the test sets being generated, each with its section icon and a progress line, linked to its page. Hide it when nothing runs.
 - **Foot:** the account row, pinned to the bottom of the sidebar: a round avatar with the initial of the admin, the username in mono, and a `EllipsisVertical` mark. Collapsed, only the avatar shows, with an Account tooltip. The row opens a popover that names the admin and holds two `text` actions: Change password (`KeyRound`, `ArrowRightIcon`) and, under a hairline, Sign out (`LogOut`, `tone="danger"`). Sign out ends every session of the admin, so it is Coral; it needs no confirm, because no data is lost.
 - Collapsed: icons only, with a tooltip that names the section and its status.
 
@@ -242,10 +242,10 @@ Current map:
 | Section | Level 2 screens | Level 3 overlays |
 |---|---|---|
 | Experiments | New experiment (primary), experiment detail (tabs: Overview, Scoreboard, Latency, Categories, Questions, Setup, Details), the comparison of two experiments, the audit of one answer (Audit on a Questions row or on an answer of the Compare answers drawer) | The cases of one pairing (from a head to head cell), the answers to one question (Compare on a row of the Questions tab), the query enrichment techniques (from an info button in the Query column of New experiment, or its Contenders heading), how a metric works (an info button on a Scoreboard header, the Categories metric or the Head to head heading, or How metrics work and How we pick a winner), Re-score (the scoring switches, the evaluators and the call count, from the header), the answer approaches (Edit approaches on a contender of New experiment: list, create, edit and delete in one drawer, because a navigation would lose the unsaved draft) |
-| Knowledge bases | New knowledge base (primary), build an index (a Build index action on each ready row, or the Indexes tab of the details), knowledge base details (tabs: Files, Indexes, Details) | Default index chooser, file handling explainer, chunking explainer, chunking preview |
+| Knowledge bases | New knowledge base (primary: Source, Organise, Review and publish, ending on a done state whose Create index opens the index builder), build an index (a Build index action on each ready row, Continue setup on a row without an index, Create index after Publish, or the Indexes tab of the details), knowledge base details (tabs: Files, Indexes, Details), the entity graph of one index (Add, Continue, Update or Open in the Entity graph column of the Indexes tab), install an official benchmark (Install on the row of a benchmark that is not installed, in the Knowledge bases or the Test sets table) | Default index chooser, file handling explainer, chunk strategy explainer and Context for search explainer (See how it works on an option card) |
 | Testsets | New testset (primary), generate a testset, testset editor (tabs: Cases, How it was made, Experiments, Details) | None (a testset keeps the knowledge base it was written for) |
 | Architectures | None (the selected architecture is a level 1 selection) | None |
-| Models | Add connection (primary), edit a connection, role default, connection details | Local model download confirm |
+| Models | Add connection (primary: a guided setup of Provider, Connect, optional Default models and Done), edit a connection, role default, connection details | Local model download confirm |
 | Storage | Add connection (primary), edit a connection, store chooser, connection details | Database switch confirm |
 | Evals | New evaluator (primary), evaluator details (the instruction, the criteria and the version), new or edit an evaluator (with its Try it region), judge criterion details (its text beside the default), edit a judge criterion | The answer picker of an evaluator trial (Pick an answer on the evaluator form), how a metric works (an info button on the Metrics tab) |
 | MCP | None (the selected host is a level 1 selection, in `?host=`; the screen has no primary action because it creates nothing) | None |
@@ -253,13 +253,14 @@ Current map:
 
 Self-check before a UI change is done: name the level of every screen, drawer and dialog you added or changed. If a drawer or a dialog opens from another drawer, move one of them to a level 2 screen.
 
-### Gate screens (`/setup`, `/sign-in`)
+### Gate screens (`/setup`, `/sign-in`, `/welcome`)
 
-The two screens before sign-in are outside the three levels: no sidebar, no top bar, no `BackLink`. They use the Bowler layout:
+The two screens before sign-in, and the welcome screen that follows the setup, are outside the three levels: no sidebar, no top bar, no `BackLink`. They use the Bowler layout:
 
 - The left half is the bowler image (`public/sign-in-bowler.jpg`), cropped to fill its half. On a phone it becomes a band above the form.
-- The right half is the form on the Void canvas, in one column of at most 380px: the horizontal Ragson logo (`/brand/logo/ragson-logo-horizontal-on-dark.svg`, 32px high) with the backend status LED, the 24px title and one line of subhead, the inline alert, the fields, one full-width `primary` button, and, on `/setup` only, a 12px footnote with a `Terminal` icon that says where the setup token comes from.
+- The right half is the form on the Void canvas, in one column of at most 380px: the horizontal Ragson logo (`/brand/logo/ragson-logo-horizontal-on-dark.svg`, 32px high) with the backend status LED, the 24px title and one line of subhead, the inline alert, the fields, one full-width `primary` button, and, on `/setup` opened without its link, a setup link field and a 12px footnote with a `Terminal` icon that says where the link comes from. The setup link carries the token, so the usual `/setup` asks only for a username and a password.
 - Nothing is framed except the controls and the alert. The password field has a Show password `IconButton` inside it.
+- The welcome screen connects a coding agent. Its column is at most 480px, and the mark of the chosen agent sits on the plinth of the photo. The photo is dim while Ragson waits and comes on with the first call of the agent: the light is the state change, so nothing else on the screen moves. It always offers Skip for now.
 
 ---
 
@@ -278,7 +279,7 @@ A data canvas (role 4 in "Earned containers"): dashboard instruments and stat gr
 The unframed group for configure and detail screens (Architectures, Models, Storage, drawers). A heading row (14px medium Paper title, 16px icon, optional meta or actions on the right), then the content on the parent surface. Two sections that follow each other are split by one hairline and 24px of space. A section never gets a fill or a stroke.
 
 ### Tabs
-Tabs that switch the whole body of a screen (Models: Default models and Connections; Architectures: Settings and How it works) are underline tabs: a hairline under the row, a 2px violet line under the current tab. The segmented control is for a view switch inside one component. A tab count is a 6px-radius mono badge on Graphite; on the current tab it turns violet on `--tint-brand`. The focus ring sits inside the tab (`outline-offset: -2px`), because the tab row scrolls and clips anything outside it. To narrow one list of records by a value, use filter selects in the data table toolbar, never tabs. A list whose records have a state shows it the same way everywhere: a Status column with a `StatusPill` and a status filter (Knowledge bases by status; Testsets by status, knowledge base and source; Experiments by knowledge base).
+Tabs that switch the whole body of a screen (Models: Default models, Connections and Model settings; Architectures: Settings and How it works) are underline tabs: a hairline under the row, a 2px violet line under the current tab. The segmented control is for a view switch inside one component. A tab count is a 6px-radius mono badge on Graphite; on the current tab it turns violet on `--tint-brand`. The focus ring sits inside the tab (`outline-offset: -2px`), because the tab row scrolls and clips anything outside it. To narrow one list of records by a value, use filter selects in the data table toolbar, never tabs. A list whose records have a state shows it the same way everywhere: a Status column with a `StatusPill` and a status filter (Knowledge bases by status; Testsets by status, knowledge base and source; Experiments by knowledge base).
 
 ### Status pill (`shared/ui/StatusPill`)
 22px high, 6px radius, Graphite fill, 12px medium text, a 13px icon from the status table. Failed pills use `--tint-error` and Coral text.
@@ -334,6 +335,20 @@ Every list of records people open or act on (testsets, knowledge bases, experime
 
 Comparison and visualization tables (scorecards, funnels, matrices, the editable case grid) are not lists of records. They keep `shared/ui/Table`: 13px cells, 11px uppercase headers in Smoke, hairline rows, a light hover. Scores show a 6px meter and a mono value, the best value in a column is violet, and data-sized tables are capped (`table-scroll-capped`).
 
+### Tunable settings (`shared/ui/SettingRow`)
+A setting with a default is one unframed row, never a card: the label, its hint and "Why this default" on the left; the control, its bounds and Restore on the right. Rows stack in `.setting-rows` with one hairline between them, never in a grid of tiles. Pick the control by the kind of value, and use no other:
+
+| Value | Control |
+|---|---|
+| Whole number (attempts, chunk size, `top_k`) | `NumberSetting` with a whole step: minus, a 72px field with a visible edge, plus |
+| Decimal (temperature, minimum score) | `NumberSetting` with a decimal step: a 120px slider beside the field |
+| On or off | `BooleanSetting`: a switch with a track and its On or Off word |
+| One of a fixed list | `ChoiceSetting`: a `Select` |
+| A recommended band (architecture parameters) | The same control, with the 4px band meter under it (`band`) |
+| Several settings in one dense row (a contender pipeline) | `CompactSetting`, never `SettingRow` |
+
+A changed value turns its control violet and shows Restore. The options that were compared before this rule, with the reasons, are in the [Setting card: 12 replacement options](https://claude.ai/artifact/7Ccn185EcHekY9SawfND68) canvas.
+
 ### Inputs and pickers
 Carbon fill, 8px radius, hairline, a violet 1px inset on focus. Labels are 12-13px medium in Cloud. Model and store pickers show the vendor logo before the mono model name.
 
@@ -359,7 +374,7 @@ Pipeline stages are 8px-radius nodes on Carbon with a teal 1px inset, joined by 
 These rules come from a critique of the whole console: each one fixes a mistake that showed up on more than one screen. Check every UI change against them, the same way as the earned containers, the button ladder and the navigation levels.
 
 1. **One name per thing.** An architecture, a metric, a role or a record has one label on every screen, read from one source (the strategy catalog, `ROLE_LABELS`, the metric columns). Never a short label in one place and a long one in another, and never two words for one score ("correct", "quality", "judge score").
-2. **Names, not numbers.** A contender or a record shows by its name in every table, chart head, drawer title and tooltip. A position ("1", "2 against 3") is never an identifier. A contender gets a name made from what it changes (`contenderName`), and the user can type another one.
+2. **Names, not numbers.** A contender or a record shows by its name in every table, chart head, drawer title and tooltip. A position ("1", "2 against 3") is never an identifier. A contender gets a name made from what it changes (`contenderName`), and the user can type another one. On every experiment screen a contender shows by its marker and its short name ("▲ Simple + Rewrite"): the marker is a shape given in contender order, never a number, and it tells apart two contenders with the same short name. The short name is the saved name up to 28 characters, else the architecture and its query techniques. The Contenders key at the top of the result screen is the one place that holds the full name and the setup of each marker.
 3. **One answer per question.** A screen gives one answer to "who is best": the quality verdict. Other panels are evidence and never crown their own winner. A pairing inside the even band (45% to 55%) reads "even" in a neutral tone; only a clear win is violet.
 4. **One format per value.** A score is a percentage everywhere it shows, never a 0 to 1 decimal in one view and a percentage in another. Times use `formatSeconds` or `formatStageTime`, costs `formatCost`.
 5. **Same task, same place.** Actions on the whole record sit in the page header; actions of one tab sit at the top of that tab; Rename and Delete sit in the Details tab. One task has one entry point (Compare with another experiment is the header picker, nowhere else).
@@ -373,6 +388,7 @@ These rules come from a critique of the whole console: each one fixes a mistake 
 13. **Controls look like what they do.** An on and off choice is a switch (`role="switch"` with a track), never a grey bar that reads as a text field. A choice between more than four options is a `Select`, not a segmented control.
 14. **Unsaved work asks before it is lost.** A form that is not saved warns before a navigation or a reload throws it away (`useBlocker`).
 15. **No frame in a data canvas.** A table inside a `Panel` has no frame of its own; the panel is already the canvas.
+16. **A label says what it names.** A field label names its record ("Experiment name", "Connection name", "Test set description"), never a bare "Name" or "Description", and a name field has one hint line that says where the name shows. A form adds no heading that only repeats the page or step title ("Setup", "Details", "Evaluator").
 
 Self-check before a UI change is done: for each label, number, action and colour you added, check that the same thing has the same name, format, place and tone on every other screen.
 

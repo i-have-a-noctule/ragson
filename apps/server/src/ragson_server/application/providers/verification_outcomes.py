@@ -6,6 +6,7 @@ CAPABILITY_NOUNS: dict[ProviderCapability, str] = {
     ProviderCapability.EMBEDDING: "embedding",
     ProviderCapability.RERANK: "rerank",
     ProviderCapability.DECISION: "decision",
+    ProviderCapability.DOCUMENT_PARSER: "document parser",
 }
 
 VERIFIED = ModelVerification(status=ModelVerificationStatus.VERIFIED)

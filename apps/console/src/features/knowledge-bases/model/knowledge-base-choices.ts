@@ -35,6 +35,7 @@ export function describeKnowledgeBaseChoice(
 	counts: KnowledgeBaseChoiceCounts = {},
 ): string {
 	const parts = [counted(knowledgeBase.documents, "document", "documents")];
+	if (knowledgeBase.origin === "benchmark") parts.unshift("Benchmark");
 	if (counts.indexes !== undefined)
 		parts.push(counted(counts.indexes, "index", "indexes"));
 	if (counts.testsets !== undefined)

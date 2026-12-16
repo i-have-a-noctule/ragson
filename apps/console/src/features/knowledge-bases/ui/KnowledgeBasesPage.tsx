@@ -1,5 +1,7 @@
+import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
+import { benchmarksQueryOptions } from "@/features/benchmarks";
 import { messageOf } from "@/shared/api/api-error";
 import { batchFailureMessage } from "@/shared/lib/batch-delete";
 import { formatInt } from "@/shared/lib/format";
@@ -22,6 +24,7 @@ import {
 	useKnowledgeBases,
 } from "../api/knowledge-base-queries";
 import { displayNameOf } from "../model/knowledge-base-details";
+import { offeredBenchmarks } from "../model/knowledge-base-rows";
 import {
 	type KnowledgeBasesSearch,
 	stagedKnowledgeBases,
@@ -79,13 +82,18 @@ export function KnowledgeBasesPage({
 	const [deleteFailure, setDeleteFailure] = useState<string | null>(null);
 
 	const everyStaged = stagedKnowledgeBases(knowledgeBaseList, catalog);
+	const benchmarks = useQuery(benchmarksQueryOptions());
+	const offers = offeredBenchmarks(
+		benchmarks.data,
+		knowledgeBaseList.map((knowledgeBase) => knowledgeBase.id),
+	);
 	const choosingIndexFor = everyStaged.find(
 		(staged) => staged.knowledgeBase.id === search.defaultIndex,
 	);
 	const show = (next: KnowledgeBasesSearch) =>
 		void navigate({
 			to: "/knowledge-bases",
-			search: { status: search.status, ...next },
+			search: { status: search.status, origin: search.origin, ...next },
 		});
 	// Until the indexes load, every knowledge base would read as not indexed, so the table waits.
 	const tableStatus =
@@ -139,6 +147,8 @@ export function KnowledgeBasesPage({
 			{deleteFailure && <Alert>{deleteFailure}</Alert>}
 			<KnowledgeBaseTable
 				staged={everyStaged}
+				benchmarks={benchmarks.data ?? []}
+				offers={offers}
 				tableStatus={tableStatus}
 				errorMessage={
 					knowledgeBases.isError
@@ -146,8 +156,8 @@ export function KnowledgeBasesPage({
 						: undefined
 				}
 				onRetry={() => void knowledgeBases.refetch()}
-				status={search.status}
-				onStatusChange={(status) => show({ status })}
+				filters={{ status: search.status, origin: search.origin }}
+				onFiltersChange={(filters) => show(filters)}
 				onOpenDefaultIndex={(knowledgeBaseId) =>
 					show({ defaultIndex: knowledgeBaseId })
 				}

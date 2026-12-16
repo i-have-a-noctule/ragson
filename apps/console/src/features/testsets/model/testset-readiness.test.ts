@@ -52,7 +52,7 @@ test("reads only the first linked knowledge base", () => {
 	).toBeNull();
 });
 
-test("a testset is ready to run or needs attention", () => {
+test("a testset is ready, waits for a step, or needs attention", () => {
 	expect(
 		testsetStatusOf(
 			{ case_count: 3, knowledge_base_ids: ["indexed"] },
@@ -64,5 +64,20 @@ test("a testset is ready to run or needs attention", () => {
 			{ case_count: 3, knowledge_base_ids: ["not-indexed"] },
 			knowledgeBases,
 		),
+	).toBe("not_ready");
+	expect(
+		testsetStatusOf(
+			{ case_count: 0, knowledge_base_ids: ["indexed"] },
+			knowledgeBases,
+		),
+	).toBe("not_ready");
+	expect(
+		testsetStatusOf(
+			{ case_count: 3, knowledge_base_ids: ["deleted"] },
+			knowledgeBases,
+		),
+	).toBe("attention");
+	expect(
+		testsetStatusOf({ case_count: 3, knowledge_base_ids: [] }, knowledgeBases),
 	).toBe("attention");
 });

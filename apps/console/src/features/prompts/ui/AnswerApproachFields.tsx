@@ -24,7 +24,7 @@ export function AnswerApproachFields({
 		<div className="prompt-fields">
 			<div className="field">
 				<Label htmlFor="approach-name" icon={TagIcon}>
-					Name
+					Approach name
 				</Label>
 				<Input
 					id="approach-name"
@@ -33,8 +33,15 @@ export function AnswerApproachFields({
 						onChange({ ...values, name: event.target.value })
 					}
 					aria-invalid={errors.name ? true : undefined}
-					aria-describedby={errors.name ? "approach-name-error" : undefined}
+					aria-describedby={
+						errors.name
+							? "approach-name-hint approach-name-error"
+							: "approach-name-hint"
+					}
 				/>
+				<p className="hint" id="approach-name-hint">
+					Shows in the Answer approach picker of each contender.
+				</p>
 				{errors.name && (
 					<p className="field-error" id="approach-name-error" role="alert">
 						{errors.name}
@@ -43,7 +50,7 @@ export function AnswerApproachFields({
 			</div>
 			<div className="field">
 				<Label htmlFor="approach-description" icon={DocumentIcon}>
-					Description
+					Approach description
 				</Label>
 				<Input
 					id="approach-description"

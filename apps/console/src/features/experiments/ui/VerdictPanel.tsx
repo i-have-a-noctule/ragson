@@ -22,6 +22,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/shared/ui/table";
+import type { ContenderIdentity } from "../model/contender-identity";
 import type {
 	ContenderOutcome,
 	ScoringRule,
@@ -35,18 +36,17 @@ import {
 	outcomeOf,
 	verdictText,
 } from "../model/verdict";
+import { ContenderIdentityCell } from "./ContenderIdentityCell";
 
 function DistinctionTag({
 	icon: Icon,
 	label,
-	isBrand = true,
 }: {
 	icon: IconComponent;
 	label: string;
-	isBrand?: boolean;
 }) {
 	return (
-		<span className={isBrand ? "tag tag-changed" : "tag"}>
+		<span className="tag tag-changed">
 			<Icon size={12} aria-hidden="true" />
 			{label}
 		</span>
@@ -75,9 +75,6 @@ function Distinctions({
 			{contenderId === verdict.balanced_contender_id && (
 				<DistinctionTag icon={ScaleIcon} label="Best balance" />
 			)}
-			{contenderId === verdict.baseline_contender_id && (
-				<DistinctionTag icon={FlagIcon} label="Baseline" isBrand={false} />
-			)}
 		</span>
 	);
 }
@@ -90,11 +87,13 @@ export const WINNER_EXPLAINER_LABEL = "How we pick a winner";
 export function VerdictPanel({
 	verdict,
 	names,
+	identities,
 	rule,
 	onExplainWinner,
 }: {
 	verdict: Verdict;
 	names: ReadonlyMap<string, string>;
+	identities: ReadonlyMap<string, ContenderIdentity>;
 	rule: ScoringRule;
 	onExplainWinner: () => void;
 }) {
@@ -173,7 +172,10 @@ export function VerdictPanel({
 							<TableRow key={outcome.contender_id}>
 								<TableCell className="num mc-mono">{position + 1}</TableCell>
 								<TableCell>
-									<span className="verdict-contender">{labelOf(outcome)}</span>
+									<ContenderIdentityCell
+										identity={identities.get(outcome.contender_id)}
+										fallbackName={labelOf(outcome)}
+									/>
 								</TableCell>
 								<TableCell>
 									<span className="experiment-meter-cell verdict-right-answers">

@@ -1,4 +1,6 @@
+import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
+import { benchmarksQueryOptions } from "@/features/benchmarks";
 import type { KnowledgeBaseInfo } from "@/features/knowledge-bases";
 import { useKnowledgeBases } from "@/features/knowledge-bases";
 import { messageOf } from "@/shared/api/api-error";
@@ -17,7 +19,8 @@ import { PageHeader } from "@/shared/ui/PageHeader";
 import { StatTile, StatTiles } from "@/shared/ui/StatTile";
 import { useTestsets } from "../api/testset-queries";
 import type { TestsetsSearch } from "../model/testset-filters";
-import { testsetStats } from "../model/testset-stats";
+import { offeredBenchmarkTestsets } from "../model/testset-rows";
+import { readinessNote, testsetStats } from "../model/testset-stats";
 import type { TestsetSummary } from "../model/testset-types";
 import { TestsetList } from "./TestsetList";
 
@@ -31,14 +34,13 @@ function TestsetStatTiles({
 	if (testsets.length === 0) return null;
 	const stats = testsetStats(testsets, knowledgeBases);
 	const withoutTestset = stats.knowledgeBases - stats.coveredKnowledgeBases;
-	const needAttention = stats.total - stats.readyToRun;
 	return (
 		<StatTiles label="Test set totals">
 			<StatTile
 				icon={DatabaseIcon}
 				label="Test sets"
 				value={stats.total}
-				note={`${formatInt(stats.bySource.generated)} by agent · ${formatInt(stats.bySource.user)} by you · ${formatInt(stats.bySource.seed)} built in`}
+				note={`${formatInt(stats.bySource.generated)} by agent · ${formatInt(stats.bySource.user)} by you · ${formatInt(stats.bySource.benchmark)} from benchmarks · ${formatInt(stats.bySource.seed)} built in`}
 			/>
 			<StatTile icon={ListIcon} label="Cases" value={formatInt(stats.cases)} />
 			<StatTile
@@ -55,11 +57,7 @@ function TestsetStatTiles({
 				icon={PlayIcon}
 				label="Ready to run"
 				value={formatInt(stats.readyToRun)}
-				note={
-					needAttention > 0
-						? `${formatInt(needAttention)} ${needAttention === 1 ? "needs" : "need"} attention`
-						: "Every test set can run"
-				}
+				note={readinessNote(stats)}
 			/>
 		</StatTiles>
 	);
@@ -69,6 +67,11 @@ export function TestsetsPage({ search }: { search: TestsetsSearch }) {
 	const navigate = useNavigate();
 	const knowledgeBases = useKnowledgeBases();
 	const testsets = useTestsets();
+	const benchmarks = useQuery(benchmarksQueryOptions());
+	const offers = offeredBenchmarkTestsets(
+		benchmarks.data,
+		(testsets.data ?? []).map((testset) => testset.testset_id),
+	);
 	const failed = knowledgeBases.isError
 		? knowledgeBases
 		: testsets.isError
@@ -114,6 +117,8 @@ export function TestsetsPage({ search }: { search: TestsetsSearch }) {
 				<TestsetList
 					tableStatus="pending"
 					testsets={[]}
+					benchmarks={[]}
+					offers={[]}
 					knowledgeBases={[]}
 					search={search}
 					onSearchChange={() => {}}
@@ -125,7 +130,9 @@ export function TestsetsPage({ search }: { search: TestsetsSearch }) {
 						testsets={testsets.data}
 						knowledgeBases={knowledgeBases.data}
 					/>
-					{knowledgeBases.data.length === 0 && testsets.data.length === 0 ? (
+					{knowledgeBases.data.length === 0 &&
+					testsets.data.length === 0 &&
+					offers.length === 0 ? (
 						<EmptyState
 							icon={LayersIcon}
 							title="No knowledge base yet"
@@ -145,6 +152,8 @@ export function TestsetsPage({ search }: { search: TestsetsSearch }) {
 						<TestsetList
 							tableStatus="success"
 							testsets={testsets.data}
+							benchmarks={benchmarks.data ?? []}
+							offers={offers}
 							knowledgeBases={knowledgeBases.data}
 							search={search}
 							onSearchChange={(next) =>

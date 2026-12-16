@@ -3,6 +3,7 @@ from enum import StrEnum
 from pydantic import Field
 
 from ragson_sdk.core.schemas import FrozenModel
+from ragson_sdk.entity_graphs.schemas import EntityGraph
 from ragson_sdk.knowledge.schemas import ConceptDoc, ConceptLink
 
 
@@ -46,6 +47,18 @@ class GraphConceptHashesRequest(FrozenModel):
 
 class GraphConceptHashes(FrozenModel):
     content_hashes_by_path: dict[str, str]
+
+
+class EntityGraphWriteRequest(FrozenModel):
+    knowledge_base_id: str
+    graph_id: str = Field(min_length=1)
+    graph: EntityGraph
+
+
+class EntityGraphCopyRequest(FrozenModel):
+    knowledge_base_id: str
+    source_graph_id: str = Field(min_length=1)
+    target_graph_id: str = Field(min_length=1)
 
 
 class NeighborhoodRequest(FrozenModel):

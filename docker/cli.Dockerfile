@@ -13,7 +13,9 @@ FROM python:3.12-slim
 COPY --from=build /opt/venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH" RAGSON_MCP_HOST=0.0.0.0
 WORKDIR /app
+COPY --chmod=755 docker/entrypoint.sh /usr/local/bin/ragson-entrypoint
 EXPOSE 8765
 HEALTHCHECK --interval=10s --timeout=5s --start-period=20s --retries=6 \
   CMD python -c "import socket; socket.create_connection(('127.0.0.1', 8765), timeout=3).close()"
+ENTRYPOINT ["ragson-entrypoint"]
 CMD ["ragson", "mcp"]

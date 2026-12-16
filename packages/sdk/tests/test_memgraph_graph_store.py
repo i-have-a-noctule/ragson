@@ -4,7 +4,7 @@ import pytest
 
 from ragson_sdk.graph_stores.schemas import GraphStoreName
 from ragson_sdk.integrations.memgraph.graph_store import (
-    MEMGRAPH_CONCEPT_INDEX_QUERY,
+    MEMGRAPH_INDEX_QUERIES,
     SHOW_VERSION_QUERY,
     MemgraphGraphStore,
 )
@@ -60,7 +60,7 @@ class _FakeDriverFactory:
         return driver
 
 
-async def test_memgraph_store_reads_the_version_and_creates_its_own_index(
+async def test_memgraph_store_reads_the_version_and_creates_its_own_indexes(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     driver_factory = _FakeDriverFactory()
@@ -75,7 +75,7 @@ async def test_memgraph_store_reads_the_version_and_creates_its_own_index(
     (driver,) = driver_factory.drivers
     assert driver.auth is None
     assert driver.queries == [
-        MEMGRAPH_CONCEPT_INDEX_QUERY,
+        *MEMGRAPH_INDEX_QUERIES,
         LIST_KNOWLEDGE_BASE_IDS_QUERY,
         SHOW_VERSION_QUERY,
     ]

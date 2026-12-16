@@ -28,6 +28,10 @@ function contenderOverrides(contender: ContenderDraft): ProviderSelections {
 	if (contender.enrichmentModel)
 		overrides.enrichment_llm = contender.enrichmentModel;
 	if (contender.embeddingModel) overrides.embedding = contender.embeddingModel;
+	if (contender.routingModel)
+		overrides.routing_decision = contender.routingModel;
+	if (contender.rerankDecisionModel)
+		overrides.rerank_decision = contender.rerankDecisionModel;
 	return chosenProviders(overrides);
 }
 
@@ -55,11 +59,16 @@ const contenderRequest = (
 	}),
 });
 
+/** Why the index of a contender can not serve its architecture; a graph can go out of date while the form is open. */
+type EntityGraphProblemOf = (contender: ContenderDraft) => string | null;
+const noProblem: EntityGraphProblemOf = () => null;
+
 /** The first problem of each contender, named by its row number. */
 export function contenderProblems(
 	draft: ExperimentDraft,
 	catalogs: readonly StrategyParameterCatalog[],
 	modelsWithoutTools: ReadonlySet<string> = new Set(),
+	entityGraphProblemOf: EntityGraphProblemOf = noProblem,
 ): string[] {
 	return draft.contenders.flatMap((contender, position) => {
 		const row = `Contender ${position + 1}`;
@@ -68,6 +77,8 @@ export function contenderProblems(
 			return [
 				`${row}: ${catalogOf(catalogs, contender)?.label ?? contender.strategy} is unavailable. ${unavailable}`,
 			];
+		const graphProblem = entityGraphProblemOf(contender);
+		if (graphProblem) return [`${row}: ${graphProblem}`];
 		const missingModel = missingModelMessage(contenderOverrides(contender));
 		if (missingModel) return [`${row}: ${missingModel}`];
 		const toolProblem = toolCallingProblem(contender, modelsWithoutTools);
@@ -83,6 +94,7 @@ export function readExperimentRequest(
 	draft: ExperimentDraft,
 	catalogs: readonly StrategyParameterCatalog[],
 	modelsWithoutTools: ReadonlySet<string> = new Set(),
+	entityGraphProblemOf: EntityGraphProblemOf = noProblem,
 ): ExperimentRequestRead {
 	const name = draft.name.trim();
 	if (!name) return { ok: false, message: "Name the experiment first." };
@@ -100,7 +112,12 @@ export function readExperimentRequest(
 	}
 	const missingModel = missingModelMessage(draft.providers);
 	if (missingModel) return { ok: false, message: missingModel };
-	const [firstProblem] = contenderProblems(draft, catalogs, modelsWithoutTools);
+	const [firstProblem] = contenderProblems(
+		draft,
+		catalogs,
+		modelsWithoutTools,
+		entityGraphProblemOf,
+	);
 	if (firstProblem) return { ok: false, message: firstProblem };
 	return {
 		ok: true,

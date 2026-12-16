@@ -3,6 +3,7 @@ import { formatPercent } from "@/shared/lib/format";
 import { IconButton } from "@/shared/ui/IconButton";
 import { Grid3x3Icon, InfoIcon } from "@/shared/ui/icons";
 import { Panel, PanelGrid } from "@/shared/ui/Panel";
+import type { ContenderIdentity } from "../model/contender-identity";
 import {
 	duelKey,
 	duelPair,
@@ -55,6 +56,7 @@ function ReportPanels({
 	tieBreak,
 	rule,
 	names,
+	identities,
 	search,
 	onSearch,
 	onExplainWinner,
@@ -64,6 +66,7 @@ function ReportPanels({
 	tieBreak: TieBreak;
 	rule: ScoringRule;
 	names: ReadonlyMap<string, string>;
+	identities: ReadonlyMap<string, ContenderIdentity>;
 	search: ExperimentDetailSearch;
 	onSearch: (next: Partial<ExperimentDetailSearch>) => void;
 	onExplainWinner: () => void;
@@ -75,6 +78,7 @@ function ReportPanels({
 			<VerdictPanel
 				verdict={report.verdict}
 				names={names}
+				identities={identities}
 				rule={rule}
 				onExplainWinner={onExplainWinner}
 			/>
@@ -120,6 +124,7 @@ interface OverviewViewProps {
 	tieBreak: TieBreak;
 	rule: ScoringRule;
 	names: ReadonlyMap<string, string>;
+	identities: ReadonlyMap<string, ContenderIdentity>;
 	search: ExperimentDetailSearch;
 	onSearch: (next: Partial<ExperimentDetailSearch>) => void;
 	onExplain: (metric: string) => void;
@@ -132,6 +137,7 @@ export function OverviewView({
 	tieBreak,
 	rule,
 	names,
+	identities,
 	search,
 	onSearch,
 	onExplain,
@@ -157,6 +163,7 @@ export function OverviewView({
 							tieBreak={tieBreak}
 							rule={rule}
 							names={names}
+							identities={identities}
 							search={search}
 							onSearch={onSearch}
 							onExplainWinner={() => onExplain(WINNER_TOPIC)}

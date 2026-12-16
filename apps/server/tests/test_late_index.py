@@ -79,7 +79,7 @@ async def test_a_half_written_document_is_embedded_whole_again(tmp_path):
     assert embedding_model.documents == [document]
 
 
-async def test_a_late_build_uses_the_same_dimensions_and_names_its_index(tmp_path):
+async def test_a_late_build_uses_the_same_dimensions(tmp_path):
     write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
     harness = build_harness(tmp_path, embedding_model=LateEmbeddingModel())
     client, _ = make_client(tmp_path, harness=harness)
@@ -90,7 +90,7 @@ async def test_a_late_build_uses_the_same_dimensions_and_names_its_index(tmp_pat
         )
         indexes = wait_for_index_builds(client, DEMO_KNOWLEDGE_BASE_ID)
 
-    late = next(index for index in indexes if index["index_id"] == "recursive-100-0-late")
+    (late,) = indexes
     assert late["status"] == "ready"
     (collection,) = await harness.vector_store.list_collections()
     manifest = await harness.vector_store.read_manifest(collection)

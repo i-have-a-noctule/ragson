@@ -1,13 +1,19 @@
 import random
+from contextlib import nullcontext
 from datetime import UTC, datetime
+from typing import override
 
 import pytest
 
 from ragson_sdk.core.progress import ProgressUpdate, ignore_progress
 from ragson_sdk.core.schemas import JsonObject
 from ragson_sdk.knowledge.schemas import ConceptDoc, ConceptLink, KnowledgeBundle, TrustTier
+from ragson_sdk.language_models.errors import LanguageModelRateLimitError
 from ragson_sdk.language_models.schemas import CompletionResult, ToolCall
 from ragson_sdk.testing.language_models import FAKE_USAGE, FakeLanguageModel
+from ragson_server.agents.testset_generation.checkpoints import (
+    InMemoryTestsetGenerationCheckpoints,
+)
 from ragson_server.agents.testset_generation.depth import DEPTH_PROFILES, DepthProfile
 from ragson_server.agents.testset_generation.errors import NoUsableCasesError
 from ragson_server.agents.testset_generation.evidence import (
@@ -18,16 +24,20 @@ from ragson_server.agents.testset_generation.pipeline import generate_testset
 from ragson_server.agents.testset_generation.profiling import knowledge_base_profile
 from ragson_server.agents.testset_generation.prompts import CaseWritingPrompt, TestPlanPrompt
 from ragson_server.agents.testset_generation.quotas import normalised_quotas, supported_query_types
-from ragson_server.agents.testset_generation.sampling import seed_sets
+from ragson_server.agents.testset_generation.sampling import seed_key, seed_sets
 from ragson_server.agents.testset_generation.schemas import (
     GENERATION_STEP_WRITING,
     UNANSWERABLE_EXPECTED_ANSWER,
     CaseWritingPromptRequest,
     EvidenceQuote,
     GeneratedCase,
+    GenerationEvent,
+    GenerationEventKind,
     GenerationInput,
+    GenerationOutput,
     SeedSet,
     TestPlanPromptRequest,
+    TestsetGenerationCheckpoint,
 )
 from ragson_server.infrastructure.app_database.schemas import (
     QueryType,
@@ -36,6 +46,8 @@ from ragson_server.infrastructure.app_database.schemas import (
     TestsetDepth,
 )
 from tests.conftest import build_harness
+
+GENERATION_ID = "generation-1"
 
 NOW = datetime(2026, 10, 22, tzinfo=UTC)
 LEAVE_PATH = "policies/leave.md"
@@ -298,6 +310,10 @@ def test_trust_traps_pair_each_outdated_concept_with_a_few_current_siblings():
     assert len({seed.concepts[1].path for seed in traps}) == 3
 
 
+def ignore_event(event: GenerationEvent) -> None:
+    del event
+
+
 def ignore_plan(plan: TestPlan) -> None:
     return None
 
@@ -394,15 +410,22 @@ async def test_pipeline_plans_writes_drops_bad_evidence_and_tops_up(tmp_path):
     settings = build_harness(tmp_path / "knowledge_bases").settings
     updates: list[ProgressUpdate] = []
     plans: list[TestPlan] = []
+    events: list[GenerationEvent] = []
 
     output = await generate_testset(
         GenerationInput(
-            bundle=handbook_bundle(), depth_profile=every_query_type_profile(4), random_seed=1
+            generation_id=GENERATION_ID,
+            bundle=handbook_bundle(),
+            depth_profile=every_query_type_profile(4),
+            random_seed=1,
         ),
         language_model=language_model,
         settings=settings,
         progress=updates.append,
         plan_listener=plans.append,
+        checkpoints=InMemoryTestsetGenerationCheckpoints(),
+        call_gate=nullcontext,
+        event_listener=events.append,
     )
 
     assert [generated_case.query_type for generated_case in output.cases] == [
@@ -421,6 +444,16 @@ async def test_pipeline_plans_writes_drops_bad_evidence_and_tops_up(tmp_path):
     assert output.usage.prompt_tokens == FAKE_USAGE.prompt_tokens * 5
     assert updates[-1] == ProgressUpdate(step=GENERATION_STEP_WRITING, done=4, total=4)
     assert plans == [output.plan]
+    assert [event.kind for event in events] == [
+        GenerationEventKind.PLAN_READY,
+        *[GenerationEventKind.BATCH_WRITTEN] * 4,
+    ]
+    assert [(event.kept, event.dropped) for event in events[1:]] == [
+        (1, 1),
+        (1, 0),
+        (1, 0),
+        (1, 0),
+    ]
     assert [request.prompt_name for request in language_model.requests] == [
         "testset.test_plan",
         *["testset.case_writing"] * 4,
@@ -443,6 +476,7 @@ async def test_pipeline_fails_when_no_case_survives(tmp_path):
     with pytest.raises(NoUsableCasesError):
         await generate_testset(
             GenerationInput(
+                generation_id=GENERATION_ID,
                 bundle=handbook_bundle().model_copy(
                     update={"concepts": handbook_bundle().concepts[:1], "links": ()}
                 ),
@@ -453,4 +487,172 @@ async def test_pipeline_fails_when_no_case_survives(tmp_path):
             settings=settings,
             progress=ignore_progress,
             plan_listener=ignore_plan,
+            checkpoints=InMemoryTestsetGenerationCheckpoints(),
+            call_gate=nullcontext,
+            event_listener=ignore_event,
         )
+
+
+class RecordingCheckpoints(InMemoryTestsetGenerationCheckpoints):
+    def __init__(self) -> None:
+        super().__init__()
+        self.saved: list[TestsetGenerationCheckpoint] = []
+
+    @override
+    async def save(self, checkpoint: TestsetGenerationCheckpoint) -> None:
+        self.saved.append(checkpoint)
+        await super().save(checkpoint)
+
+
+async def generate_with(
+    language_model: FakeLanguageModel, checkpoints: InMemoryTestsetGenerationCheckpoints, tmp_path
+) -> GenerationOutput:
+    return await generate_testset(
+        GenerationInput(
+            generation_id=GENERATION_ID,
+            bundle=handbook_bundle(),
+            depth_profile=every_query_type_profile(4),
+            random_seed=1,
+        ),
+        language_model=language_model,
+        settings=build_harness(tmp_path / "knowledge_bases").settings,
+        progress=ignore_progress,
+        plan_listener=ignore_plan,
+        checkpoints=checkpoints,
+        call_gate=nullcontext,
+        event_listener=ignore_event,
+    )
+
+
+async def test_a_generation_saves_its_plan_then_one_checkpoint_per_batch(tmp_path):
+    checkpoints = RecordingCheckpoints()
+
+    output = await generate_with(scripted_generation_model(), checkpoints, tmp_path)
+
+    plan_save, *batch_saves = checkpoints.saved
+    assert plan_save.plan == output.plan
+    assert plan_save.kept == ()
+    assert len(batch_saves) == 4
+    assert batch_saves[-1].kept == output.cases
+    assert batch_saves[-1].usage == output.usage
+    assert len(batch_saves[-1].done_seed_keys) == 5
+
+
+async def test_a_resumed_generation_skips_the_plan_and_the_done_batches(tmp_path):
+    checkpoints = InMemoryTestsetGenerationCheckpoints()
+    first_run = await generate_with(scripted_generation_model(), checkpoints, tmp_path)
+    language_model = FakeLanguageModel()
+
+    resumed = await generate_with(language_model, checkpoints, tmp_path)
+
+    assert language_model.requests == []
+    assert resumed.cases == first_run.cases
+    assert resumed.usage == first_run.usage
+
+
+def test_a_checkpoint_reads_back_as_it_was_saved():
+    checkpoint = TestsetGenerationCheckpoint(
+        generation_id=GENERATION_ID,
+        kept=(case(QueryType.SINGLE_HOP_FACT, LEAVE_QUOTE),),
+        dropped=2,
+        usage=FAKE_USAGE,
+        done_seed_keys=("unanswerable:", "unanswerable:"),
+        testset_id="saved",
+    )
+
+    assert TestsetGenerationCheckpoint.model_validate_json(checkpoint.model_dump_json()) == (
+        checkpoint
+    )
+
+
+async def test_a_batch_refused_for_the_rate_limit_waits_and_is_written_again(tmp_path):
+    language_model = scripted_generation_model()
+    first_batch = 1
+    language_model.tool_script[first_batch:first_batch] = [
+        LanguageModelRateLimitError("slow down"),
+        LanguageModelRateLimitError("slow down"),
+    ]
+    settings = build_harness(tmp_path / "knowledge_bases").settings.model_copy(
+        update={"testset_generation_rate_limit_wait_seconds": (0.001, 0.001)}
+    )
+
+    output = await generate_testset(
+        GenerationInput(
+            generation_id=GENERATION_ID,
+            bundle=handbook_bundle(),
+            depth_profile=every_query_type_profile(4),
+            random_seed=1,
+        ),
+        language_model=language_model,
+        settings=settings,
+        progress=ignore_progress,
+        plan_listener=ignore_plan,
+        checkpoints=InMemoryTestsetGenerationCheckpoints(),
+        call_gate=nullcontext,
+        event_listener=ignore_event,
+    )
+
+    assert len(output.cases) == 4
+    assert output.cases_dropped == 1
+
+
+async def test_a_planner_tool_call_reports_its_tool_and_concept_path(tmp_path):
+    language_model = scripted_generation_model()
+    read_leave = ToolCall(call_id="read", name="read_concept", arguments={"path": LEAVE_PATH})
+    language_model.tool_script.insert(
+        0, CompletionResult(content=None, tool_calls=(read_leave,), usage=FAKE_USAGE)
+    )
+    events: list[GenerationEvent] = []
+
+    await generate_testset(
+        GenerationInput(
+            generation_id=GENERATION_ID,
+            bundle=handbook_bundle(),
+            depth_profile=every_query_type_profile(4),
+            random_seed=1,
+        ),
+        language_model=language_model,
+        settings=build_harness(tmp_path / "knowledge_bases").settings,
+        progress=ignore_progress,
+        plan_listener=ignore_plan,
+        checkpoints=InMemoryTestsetGenerationCheckpoints(),
+        call_gate=nullcontext,
+        event_listener=events.append,
+    )
+
+    first_event = events[0]
+    assert first_event.kind is GenerationEventKind.PLANNER_TOOL_CALL
+    assert (first_event.tool_name, first_event.concept_path) == ("read_concept", LEAVE_PATH)
+
+
+def test_a_seed_key_without_concepts_repeats_so_every_unanswerable_seed_counts():
+    unanswerable = SeedSet(query_type=QueryType.UNANSWERABLE, near_topics=("parking",))
+
+    assert seed_key(unanswerable) == seed_key(
+        SeedSet(query_type=QueryType.UNANSWERABLE, near_topics=("canteen",))
+    )
+
+
+async def test_a_resume_skips_a_repeated_seed_only_as_often_as_it_was_written(tmp_path):
+    checkpoints = InMemoryTestsetGenerationCheckpoints()
+    first_run = await generate_with(scripted_generation_model(), checkpoints, tmp_path)
+    saved = checkpoints.checkpoints_by_generation[GENERATION_ID]
+    unanswerable_key = seed_key(SeedSet(query_type=QueryType.UNANSWERABLE))
+    without_unanswerable = tuple(
+        case for case in saved.kept if case.query_type is not QueryType.UNANSWERABLE
+    )
+    await checkpoints.save(
+        saved.model_copy(
+            update={
+                "kept": without_unanswerable,
+                "done_seed_keys": (*saved.done_seed_keys, unanswerable_key),
+            }
+        )
+    )
+    language_model = FakeLanguageModel()
+    language_model.tool_script = [written(case(QueryType.UNANSWERABLE, ()))]
+
+    resumed = await generate_with(language_model, checkpoints, tmp_path)
+
+    assert len(language_model.requests) == 1
+    assert len(resumed.cases) == len(first_run.cases)

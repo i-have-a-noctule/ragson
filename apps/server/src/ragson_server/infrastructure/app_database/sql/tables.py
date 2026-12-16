@@ -9,7 +9,15 @@ from sqlalchemy import (
     Text,
 )
 
+from ragson_server.infrastructure.app_database.schemas import TESTSET_SOURCES
+
 METADATA = MetaData()
+
+
+def testset_source_condition() -> str:
+    allowed_sources = ", ".join(f"'{source}'" for source in TESTSET_SOURCES)
+    return f"source IN ({allowed_sources})"
+
 
 TESTSETS = Table(
     "testsets",
@@ -21,7 +29,7 @@ TESTSETS = Table(
     Column("created_at", Text, nullable=False),
     Column("updated_at", Text, nullable=False),
     Column("generation", Text, nullable=True),
-    CheckConstraint("source IN ('user', 'seed', 'generated')", name="testsets_source_check"),
+    CheckConstraint(testset_source_condition(), name="testsets_source_check"),
 )
 Index("testsets_by_name", TESTSETS.c.name)
 
@@ -75,6 +83,20 @@ EMBEDDING_BATCH_CHECKPOINTS = Table(
     "embedding_batch_checkpoints",
     METADATA,
     Column("collection", Text, primary_key=True),
+    Column("payload", Text, nullable=False),
+)
+
+PENDING_TESTSET_GENERATIONS = Table(
+    "pending_testset_generations",
+    METADATA,
+    Column("generation_id", Text, primary_key=True),
+    Column("payload", Text, nullable=False),
+)
+
+TESTSET_GENERATION_CHECKPOINTS = Table(
+    "testset_generation_checkpoints",
+    METADATA,
+    Column("generation_id", Text, primary_key=True),
     Column("payload", Text, nullable=False),
 )
 
@@ -143,6 +165,22 @@ CHUNK_CONTEXTS = Table(
     METADATA,
     Column("context_key", Text, primary_key=True),
     Column("context", Text, nullable=False),
+)
+
+ENTITY_EXTRACTIONS = Table(
+    "entity_extractions",
+    METADATA,
+    Column("chunk_key", Text, primary_key=True),
+    Column("extractor", Text, nullable=False),
+    Column("payload", Text, nullable=False),
+)
+
+ENTITY_GRAPHS = Table(
+    "entity_graphs",
+    METADATA,
+    Column("graph_id", Text, primary_key=True),
+    Column("knowledge_base_id", Text, nullable=False),
+    Column("payload", Text, nullable=False),
 )
 
 LEGACY_METADATA = MetaData()

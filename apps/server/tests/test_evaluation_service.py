@@ -5,6 +5,7 @@ from typing import ClassVar, override
 
 import pytest
 
+from ragson_sdk.answering.citations import strip_citations
 from ragson_sdk.answering.contract import REFUSAL_SENTENCE
 from ragson_sdk.answering.prompts import MAX_ANSWER_PASSAGE_CHARACTERS
 from ragson_sdk.chunks.schemas import RetrievedChunk
@@ -30,7 +31,6 @@ from ragson_sdk.evaluation.schemas import (
     JudgePrompt,
     ScoringSwitches,
 )
-from ragson_sdk.evaluation.text_analysis import strip_citations
 from ragson_sdk.strategies.schemas import RAGResult, TokenUsage
 from ragson_sdk.testing.evaluation import INVENTED_CLAIM_MARKER, FakeHallucinationDetector
 from ragson_server.application.evaluation.factory import AnswerEvaluatorFactory
@@ -431,15 +431,15 @@ def test_shipped_demo_testset_is_valid():
     testsets_by_id = {
         testset.testset_id: testset for testset in read_testset_files(SHIPPED_TESTSETS_DIRECTORY)
     }
-    testset = testsets_by_id["demo_noctule_corp"]
+    testset = testsets_by_id["demo_acme_corp"]
     knowledge_base_root = EXAMPLES_DIRECTORY / "knowledge_bases"
 
-    assert testset.name == "Demo · Noctule Corp"
+    assert testset.name == "Demo KB - Acme Corp"
     assert len(testset.cases) == 40
-    assert testset.knowledge_base_ids == ("demo_noctule_corp",)
+    assert testset.knowledge_base_ids == ("demo_acme_corp",)
     assert all(case.category for case in testset.cases)
     assert all(
-        (knowledge_base_root / "demo_noctule_corp" / source_path).is_file()
+        (knowledge_base_root / "demo_acme_corp" / source_path).is_file()
         for case in testset.cases
         for source_path in case.expected_source_paths
     )

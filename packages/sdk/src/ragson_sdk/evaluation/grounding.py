@@ -1,14 +1,13 @@
 from collections.abc import Sequence
 
+from ragson_sdk.answering.citations import extract_cited_paths, strip_citations
 from ragson_sdk.chunks.schemas import RetrievedChunk
 from ragson_sdk.evaluation.text_analysis import (
     content_tokens,
     detect_language,
-    extract_cited_paths,
     extract_figures,
     extract_proper_names,
     split_sentences,
-    strip_citations,
 )
 
 MINIMUM_SENTENCE_CONTENT_TOKENS = 3

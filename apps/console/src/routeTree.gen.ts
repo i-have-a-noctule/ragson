@@ -14,6 +14,7 @@ import { Route as McpRouteImport } from './routes/mcp'
 import { Route as SetupRouteImport } from './routes/setup'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as StrategiesRouteImport } from './routes/strategies'
+import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as AccountPasswordRouteImport } from './routes/account/password'
 import { Route as DatasetsIndexRouteImport } from './routes/datasets/index'
 import { Route as DatasetsSplatRouteImport } from './routes/datasets/$'
@@ -25,6 +26,7 @@ import { Route as ExperimentsNewRouteImport } from './routes/experiments/new'
 import { Route as InfrastructureIndexRouteImport } from './routes/infrastructure/index'
 import { Route as KnowledgeBasesIndexRouteImport } from './routes/knowledge-bases/index'
 import { Route as KnowledgeBasesKnowledgeBaseIdRouteImport } from './routes/knowledge-bases/$knowledgeBaseId'
+import { Route as KnowledgeBasesEntityGraphRouteImport } from './routes/knowledge-bases/entity-graph'
 import { Route as KnowledgeBasesNewRouteImport } from './routes/knowledge-bases/new'
 import { Route as KnowledgeBasesNewIndexRouteImport } from './routes/knowledge-bases/new-index'
 import { Route as ProvidersIndexRouteImport } from './routes/providers/index'
@@ -36,6 +38,7 @@ import { Route as EvalsEvaluatorIdIndexRouteImport } from './routes/evals/$evalu
 import { Route as EvalsEvaluatorIdEditRouteImport } from './routes/evals/$evaluatorId/edit'
 import { Route as InfrastructureConnectionsNewRouteImport } from './routes/infrastructure/connections/new'
 import { Route as InfrastructureStoresKindRouteImport } from './routes/infrastructure/stores/$kind'
+import { Route as KnowledgeBasesBenchmarksBenchmarkIdRouteImport } from './routes/knowledge-bases/benchmarks.$benchmarkId'
 import { Route as ProvidersConnectionsNewRouteImport } from './routes/providers/connections/new'
 import { Route as ProvidersRolesRoleRouteImport } from './routes/providers/roles/$role'
 import { Route as EvalsJudgeCriterionIndexRouteImport } from './routes/evals/judge/$criterion/index'
@@ -69,6 +72,11 @@ const SignInRoute = SignInRouteImport.update({
 const StrategiesRoute = StrategiesRouteImport.update({
   id: '/strategies',
   path: '/strategies',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WelcomeRoute = WelcomeRouteImport.update({
+  id: '/welcome',
+  path: '/welcome',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AccountPasswordRoute = AccountPasswordRouteImport.update({
@@ -127,6 +135,12 @@ const KnowledgeBasesKnowledgeBaseIdRoute =
     path: '/knowledge-bases/$knowledgeBaseId',
     getParentRoute: () => rootRouteImport,
   } as any)
+const KnowledgeBasesEntityGraphRoute =
+  KnowledgeBasesEntityGraphRouteImport.update({
+    id: '/knowledge-bases/entity-graph',
+    path: '/knowledge-bases/entity-graph',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const KnowledgeBasesNewRoute = KnowledgeBasesNewRouteImport.update({
   id: '/knowledge-bases/new',
   path: '/knowledge-bases/new',
@@ -182,6 +196,12 @@ const InfrastructureStoresKindRoute =
   InfrastructureStoresKindRouteImport.update({
     id: '/infrastructure/stores/$kind',
     path: '/infrastructure/stores/$kind',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const KnowledgeBasesBenchmarksBenchmarkIdRoute =
+  KnowledgeBasesBenchmarksBenchmarkIdRouteImport.update({
+    id: '/knowledge-bases/benchmarks/$benchmarkId',
+    path: '/knowledge-bases/benchmarks/$benchmarkId',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ProvidersConnectionsNewRoute = ProvidersConnectionsNewRouteImport.update({
@@ -242,12 +262,14 @@ export interface FileRoutesByFullPath {
   '/setup': typeof SetupRoute
   '/sign-in': typeof SignInRoute
   '/strategies': typeof StrategiesRoute
+  '/welcome': typeof WelcomeRoute
   '/account/password': typeof AccountPasswordRoute
   '/datasets/$': typeof DatasetsSplatRoute
   '/evals/new': typeof EvalsNewRoute
   '/experiments/$experimentId': typeof ExperimentsExperimentIdRoute
   '/experiments/new': typeof ExperimentsNewRoute
   '/knowledge-bases/$knowledgeBaseId': typeof KnowledgeBasesKnowledgeBaseIdRoute
+  '/knowledge-bases/entity-graph': typeof KnowledgeBasesEntityGraphRoute
   '/knowledge-bases/new': typeof KnowledgeBasesNewRoute
   '/knowledge-bases/new-index': typeof KnowledgeBasesNewIndexRoute
   '/testsets/$testsetId': typeof TestsetsTestsetIdRoute
@@ -263,6 +285,7 @@ export interface FileRoutesByFullPath {
   '/evals/$evaluatorId/edit': typeof EvalsEvaluatorIdEditRoute
   '/infrastructure/connections/new': typeof InfrastructureConnectionsNewRoute
   '/infrastructure/stores/$kind': typeof InfrastructureStoresKindRoute
+  '/knowledge-bases/benchmarks/$benchmarkId': typeof KnowledgeBasesBenchmarksBenchmarkIdRoute
   '/providers/connections/new': typeof ProvidersConnectionsNewRoute
   '/providers/roles/$role': typeof ProvidersRolesRoleRoute
   '/evals/$evaluatorId/': typeof EvalsEvaluatorIdIndexRoute
@@ -280,12 +303,14 @@ export interface FileRoutesByTo {
   '/setup': typeof SetupRoute
   '/sign-in': typeof SignInRoute
   '/strategies': typeof StrategiesRoute
+  '/welcome': typeof WelcomeRoute
   '/account/password': typeof AccountPasswordRoute
   '/datasets/$': typeof DatasetsSplatRoute
   '/evals/new': typeof EvalsNewRoute
   '/experiments/$experimentId': typeof ExperimentsExperimentIdRoute
   '/experiments/new': typeof ExperimentsNewRoute
   '/knowledge-bases/$knowledgeBaseId': typeof KnowledgeBasesKnowledgeBaseIdRoute
+  '/knowledge-bases/entity-graph': typeof KnowledgeBasesEntityGraphRoute
   '/knowledge-bases/new': typeof KnowledgeBasesNewRoute
   '/knowledge-bases/new-index': typeof KnowledgeBasesNewIndexRoute
   '/testsets/$testsetId': typeof TestsetsTestsetIdRoute
@@ -301,6 +326,7 @@ export interface FileRoutesByTo {
   '/evals/$evaluatorId/edit': typeof EvalsEvaluatorIdEditRoute
   '/infrastructure/connections/new': typeof InfrastructureConnectionsNewRoute
   '/infrastructure/stores/$kind': typeof InfrastructureStoresKindRoute
+  '/knowledge-bases/benchmarks/$benchmarkId': typeof KnowledgeBasesBenchmarksBenchmarkIdRoute
   '/providers/connections/new': typeof ProvidersConnectionsNewRoute
   '/providers/roles/$role': typeof ProvidersRolesRoleRoute
   '/evals/$evaluatorId': typeof EvalsEvaluatorIdIndexRoute
@@ -319,12 +345,14 @@ export interface FileRoutesById {
   '/setup': typeof SetupRoute
   '/sign-in': typeof SignInRoute
   '/strategies': typeof StrategiesRoute
+  '/welcome': typeof WelcomeRoute
   '/account/password': typeof AccountPasswordRoute
   '/datasets/$': typeof DatasetsSplatRoute
   '/evals/new': typeof EvalsNewRoute
   '/experiments/$experimentId': typeof ExperimentsExperimentIdRoute
   '/experiments/new': typeof ExperimentsNewRoute
   '/knowledge-bases/$knowledgeBaseId': typeof KnowledgeBasesKnowledgeBaseIdRoute
+  '/knowledge-bases/entity-graph': typeof KnowledgeBasesEntityGraphRoute
   '/knowledge-bases/new': typeof KnowledgeBasesNewRoute
   '/knowledge-bases/new-index': typeof KnowledgeBasesNewIndexRoute
   '/testsets/$testsetId': typeof TestsetsTestsetIdRoute
@@ -340,6 +368,7 @@ export interface FileRoutesById {
   '/evals/$evaluatorId/edit': typeof EvalsEvaluatorIdEditRoute
   '/infrastructure/connections/new': typeof InfrastructureConnectionsNewRoute
   '/infrastructure/stores/$kind': typeof InfrastructureStoresKindRoute
+  '/knowledge-bases/benchmarks/$benchmarkId': typeof KnowledgeBasesBenchmarksBenchmarkIdRoute
   '/providers/connections/new': typeof ProvidersConnectionsNewRoute
   '/providers/roles/$role': typeof ProvidersRolesRoleRoute
   '/evals/$evaluatorId/': typeof EvalsEvaluatorIdIndexRoute
@@ -359,12 +388,14 @@ export interface FileRouteTypes {
     | '/setup'
     | '/sign-in'
     | '/strategies'
+    | '/welcome'
     | '/account/password'
     | '/datasets/$'
     | '/evals/new'
     | '/experiments/$experimentId'
     | '/experiments/new'
     | '/knowledge-bases/$knowledgeBaseId'
+    | '/knowledge-bases/entity-graph'
     | '/knowledge-bases/new'
     | '/knowledge-bases/new-index'
     | '/testsets/$testsetId'
@@ -380,6 +411,7 @@ export interface FileRouteTypes {
     | '/evals/$evaluatorId/edit'
     | '/infrastructure/connections/new'
     | '/infrastructure/stores/$kind'
+    | '/knowledge-bases/benchmarks/$benchmarkId'
     | '/providers/connections/new'
     | '/providers/roles/$role'
     | '/evals/$evaluatorId/'
@@ -397,12 +429,14 @@ export interface FileRouteTypes {
     | '/setup'
     | '/sign-in'
     | '/strategies'
+    | '/welcome'
     | '/account/password'
     | '/datasets/$'
     | '/evals/new'
     | '/experiments/$experimentId'
     | '/experiments/new'
     | '/knowledge-bases/$knowledgeBaseId'
+    | '/knowledge-bases/entity-graph'
     | '/knowledge-bases/new'
     | '/knowledge-bases/new-index'
     | '/testsets/$testsetId'
@@ -418,6 +452,7 @@ export interface FileRouteTypes {
     | '/evals/$evaluatorId/edit'
     | '/infrastructure/connections/new'
     | '/infrastructure/stores/$kind'
+    | '/knowledge-bases/benchmarks/$benchmarkId'
     | '/providers/connections/new'
     | '/providers/roles/$role'
     | '/evals/$evaluatorId'
@@ -435,12 +470,14 @@ export interface FileRouteTypes {
     | '/setup'
     | '/sign-in'
     | '/strategies'
+    | '/welcome'
     | '/account/password'
     | '/datasets/$'
     | '/evals/new'
     | '/experiments/$experimentId'
     | '/experiments/new'
     | '/knowledge-bases/$knowledgeBaseId'
+    | '/knowledge-bases/entity-graph'
     | '/knowledge-bases/new'
     | '/knowledge-bases/new-index'
     | '/testsets/$testsetId'
@@ -456,6 +493,7 @@ export interface FileRouteTypes {
     | '/evals/$evaluatorId/edit'
     | '/infrastructure/connections/new'
     | '/infrastructure/stores/$kind'
+    | '/knowledge-bases/benchmarks/$benchmarkId'
     | '/providers/connections/new'
     | '/providers/roles/$role'
     | '/evals/$evaluatorId/'
@@ -474,12 +512,14 @@ export interface RootRouteChildren {
   SetupRoute: typeof SetupRoute
   SignInRoute: typeof SignInRoute
   StrategiesRoute: typeof StrategiesRoute
+  WelcomeRoute: typeof WelcomeRoute
   AccountPasswordRoute: typeof AccountPasswordRoute
   DatasetsSplatRoute: typeof DatasetsSplatRoute
   EvalsNewRoute: typeof EvalsNewRoute
   ExperimentsExperimentIdRoute: typeof ExperimentsExperimentIdRoute
   ExperimentsNewRoute: typeof ExperimentsNewRoute
   KnowledgeBasesKnowledgeBaseIdRoute: typeof KnowledgeBasesKnowledgeBaseIdRoute
+  KnowledgeBasesEntityGraphRoute: typeof KnowledgeBasesEntityGraphRoute
   KnowledgeBasesNewRoute: typeof KnowledgeBasesNewRoute
   KnowledgeBasesNewIndexRoute: typeof KnowledgeBasesNewIndexRoute
   TestsetsTestsetIdRoute: typeof TestsetsTestsetIdRoute
@@ -495,6 +535,7 @@ export interface RootRouteChildren {
   EvalsEvaluatorIdEditRoute: typeof EvalsEvaluatorIdEditRoute
   InfrastructureConnectionsNewRoute: typeof InfrastructureConnectionsNewRoute
   InfrastructureStoresKindRoute: typeof InfrastructureStoresKindRoute
+  KnowledgeBasesBenchmarksBenchmarkIdRoute: typeof KnowledgeBasesBenchmarksBenchmarkIdRoute
   ProvidersConnectionsNewRoute: typeof ProvidersConnectionsNewRoute
   ProvidersRolesRoleRoute: typeof ProvidersRolesRoleRoute
   EvalsEvaluatorIdIndexRoute: typeof EvalsEvaluatorIdIndexRoute
@@ -542,6 +583,13 @@ declare module '@tanstack/react-router' {
       path: '/strategies'
       fullPath: '/strategies'
       preLoaderRoute: typeof StrategiesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/welcome': {
+      id: '/welcome'
+      path: '/welcome'
+      fullPath: '/welcome'
+      preLoaderRoute: typeof WelcomeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/account/password': {
@@ -621,6 +669,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof KnowledgeBasesKnowledgeBaseIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/knowledge-bases/entity-graph': {
+      id: '/knowledge-bases/entity-graph'
+      path: '/knowledge-bases/entity-graph'
+      fullPath: '/knowledge-bases/entity-graph'
+      preLoaderRoute: typeof KnowledgeBasesEntityGraphRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/knowledge-bases/new': {
       id: '/knowledge-bases/new'
       path: '/knowledge-bases/new'
@@ -698,6 +753,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof InfrastructureStoresKindRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/knowledge-bases/benchmarks/$benchmarkId': {
+      id: '/knowledge-bases/benchmarks/$benchmarkId'
+      path: '/knowledge-bases/benchmarks/$benchmarkId'
+      fullPath: '/knowledge-bases/benchmarks/$benchmarkId'
+      preLoaderRoute: typeof KnowledgeBasesBenchmarksBenchmarkIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/providers/connections/new': {
       id: '/providers/connections/new'
       path: '/providers/connections/new'
@@ -770,12 +832,14 @@ const rootRouteChildren: RootRouteChildren = {
   SetupRoute: SetupRoute,
   SignInRoute: SignInRoute,
   StrategiesRoute: StrategiesRoute,
+  WelcomeRoute: WelcomeRoute,
   AccountPasswordRoute: AccountPasswordRoute,
   DatasetsSplatRoute: DatasetsSplatRoute,
   EvalsNewRoute: EvalsNewRoute,
   ExperimentsExperimentIdRoute: ExperimentsExperimentIdRoute,
   ExperimentsNewRoute: ExperimentsNewRoute,
   KnowledgeBasesKnowledgeBaseIdRoute: KnowledgeBasesKnowledgeBaseIdRoute,
+  KnowledgeBasesEntityGraphRoute: KnowledgeBasesEntityGraphRoute,
   KnowledgeBasesNewRoute: KnowledgeBasesNewRoute,
   KnowledgeBasesNewIndexRoute: KnowledgeBasesNewIndexRoute,
   TestsetsTestsetIdRoute: TestsetsTestsetIdRoute,
@@ -791,6 +855,8 @@ const rootRouteChildren: RootRouteChildren = {
   EvalsEvaluatorIdEditRoute: EvalsEvaluatorIdEditRoute,
   InfrastructureConnectionsNewRoute: InfrastructureConnectionsNewRoute,
   InfrastructureStoresKindRoute: InfrastructureStoresKindRoute,
+  KnowledgeBasesBenchmarksBenchmarkIdRoute:
+    KnowledgeBasesBenchmarksBenchmarkIdRoute,
   ProvidersConnectionsNewRoute: ProvidersConnectionsNewRoute,
   ProvidersRolesRoleRoute: ProvidersRolesRoleRoute,
   EvalsEvaluatorIdIndexRoute: EvalsEvaluatorIdIndexRoute,

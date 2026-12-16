@@ -15,21 +15,23 @@ from ragson_sdk.retrieval.errors import RouteOutsideFilterError
 from ragson_sdk.retrieval.retrievers.hybrid import ranked_lists_of, total_usage
 from ragson_sdk.retrieval.schemas import (
     EnrichmentDetails,
+    EntityGraphDetails,
     FusionDetails,
     GraphExpansionDetails,
     Ranking,
     RetrievalRequest,
     RetrievalResult,
     RetrieverName,
+    SearchDetails,
 )
 from ragson_sdk.tracing.base import TracingRuntime
 
 SEARCH_WHOLE_INDEX: tuple[str, ...] = ()
 
 
-def _search_base(result: RetrievalResult) -> FusionDetails | GraphExpansionDetails | None:
+def _search_base(result: RetrievalResult) -> SearchDetails | None:
     match result.details:
-        case FusionDetails() | GraphExpansionDetails():
+        case FusionDetails() | GraphExpansionDetails() | EntityGraphDetails():
             return result.details
         case _:
             return None

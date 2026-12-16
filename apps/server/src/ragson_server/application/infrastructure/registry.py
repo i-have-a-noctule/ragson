@@ -32,6 +32,8 @@ class DatabaseCopyTracker:
                 "evaluators_copied": counts.evaluators_copied,
                 "judge_prompts_copied": counts.judge_prompts_copied,
                 "chunk_contexts_copied": counts.chunk_contexts_copied,
+                "entity_extractions_copied": counts.entity_extractions_copied,
+                "entity_graphs_copied": counts.entity_graphs_copied,
                 "finished_at": datetime.now(UTC),
             }
         )

@@ -1,5 +1,5 @@
 // The examples of the query enrichment explainer, on folders like the ones of the
-// Noctule Corp sample bundle. Every number is illustrative.
+// Acme Corp sample bundle. Every number is illustrative.
 
 export interface FolderProbability {
 	folder: string;

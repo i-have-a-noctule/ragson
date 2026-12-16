@@ -72,6 +72,8 @@ def publish_draft_files(draft: KnowledgeBaseDraft, settings: Settings) -> None:
             description=previous_manifest.description if previous_manifest else None,
             source="okf_bundle" if draft.mode is DraftMode.IMPORT_BUNDLE else "documents",
             composer=draft.composer,
+            parser=draft.parser,
+            parser_model=draft.parser_model,
             text_language=previous_manifest.text_language
             if previous_manifest
             else TextLanguage.ENGLISH,

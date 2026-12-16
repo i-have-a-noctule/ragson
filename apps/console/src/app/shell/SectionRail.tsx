@@ -2,8 +2,13 @@ import { Link } from "@tanstack/react-router";
 import { AccountMenu } from "@/features/auth";
 import { useBackendHealth } from "@/features/health";
 import { searchShortcutLabel } from "@/shared/lib/platform";
-import { ActivityIcon, FlaskIcon, SearchIcon } from "@/shared/ui/icons";
-import type { SectionSignal } from "./console-signals";
+import {
+	ActivityIcon,
+	DatabaseIcon,
+	FlaskIcon,
+	SearchIcon,
+} from "@/shared/ui/icons";
+import type { RunningJob, SectionSignal } from "./console-signals";
 import { OnboardingBlock } from "./OnboardingBlock";
 import { RailTooltip } from "./RailTooltip";
 import {
@@ -12,15 +17,52 @@ import {
 	type SectionInfo,
 	type SectionPath,
 } from "./sections";
-import type { RunningExperiment } from "./useConsoleSignals";
 
 export const SECTION_RAIL_ID = "section-rail";
+
+function RunningJobBody({ job }: { job: RunningJob }) {
+	const Icon = job.kind === "experiment" ? FlaskIcon : DatabaseIcon;
+	return (
+		<>
+			<span className="rail-job-icon">
+				<Icon aria-hidden="true" />
+			</span>
+			<span className="rail-label rail-text">
+				<span className="rail-name">{job.name}</span>
+				<span className="rail-status">Running</span>
+			</span>
+			<span className="rail-job-track" aria-hidden="true" />
+		</>
+	);
+}
+
+function RunningJobLink({ job }: { job: RunningJob }) {
+	if (job.kind === "experiment")
+		return (
+			<Link
+				className="rail-job"
+				to="/experiments/$experimentId"
+				params={{ experimentId: job.id }}
+			>
+				<RunningJobBody job={job} />
+			</Link>
+		);
+	return (
+		<Link
+			className="rail-job"
+			to="/testsets/generate"
+			search={{ generationId: job.id }}
+		>
+			<RunningJobBody job={job} />
+		</Link>
+	);
+}
 
 interface SectionRailProps {
 	section: SectionInfo | undefined;
 	isExpanded: boolean;
 	signals: Partial<Record<SectionPath, SectionSignal>>;
-	running: RunningExperiment[];
+	running: RunningJob[];
 	onSectionChange: (section: SectionInfo) => void;
 	onOpenSearch: () => void;
 }
@@ -169,26 +211,13 @@ export function SectionRail({
 						<ActivityIcon aria-hidden="true" />
 						Running now
 					</h2>
-					{running.map((experiment) => (
+					{running.map((job) => (
 						<RailTooltip
-							key={experiment.experimentId}
-							label={`${experiment.name}, running`}
+							key={`${job.kind}-${job.id}`}
+							label={`${job.name}, running`}
 							isLabelVisible={isExpanded}
 						>
-							<Link
-								className="rail-job"
-								to="/experiments/$experimentId"
-								params={{ experimentId: experiment.experimentId }}
-							>
-								<span className="rail-job-icon">
-									<FlaskIcon aria-hidden="true" />
-								</span>
-								<span className="rail-label rail-text">
-									<span className="rail-name">{experiment.name}</span>
-									<span className="rail-status">Running</span>
-								</span>
-								<span className="rail-job-track" aria-hidden="true" />
-							</Link>
+							<RunningJobLink job={job} />
 						</RailTooltip>
 					))}
 				</section>

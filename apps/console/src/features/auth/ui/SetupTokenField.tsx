@@ -3,6 +3,7 @@ import { KeyRoundIcon } from "@/shared/ui/icons";
 
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
+import { setupTokenFromLink } from "../model/setup-link";
 import { editedToken, maskedToken } from "../model/setup-token-mask";
 
 interface SetupTokenFieldProps {
@@ -30,7 +31,7 @@ export function SetupTokenField({
 	return (
 		<div className="field">
 			<Label htmlFor={id} icon={KeyRoundIcon}>
-				Setup token
+				Setup link
 			</Label>
 			<Input
 				ref={input}
@@ -38,7 +39,7 @@ export function SetupTokenField({
 				className="auth-token-input"
 				autoComplete="off"
 				spellCheck={false}
-				placeholder="Paste the token"
+				placeholder="Paste the link from the terminal"
 				required
 				value={maskedToken(token)}
 				onChange={(event) => {
@@ -47,11 +48,13 @@ export function SetupTokenField({
 						event.target.value,
 						event.target.selectionStart ?? event.target.value.length,
 					);
-					onTokenChange(edit.token);
+					onTokenChange(setupTokenFromLink(edit.token) ?? edit.token);
 					setCaret(edit.caret);
 				}}
 			/>
-			<p className="hint">Only the first and last four characters show.</p>
+			<p className="hint">
+				Only the first and last four characters of its token show.
+			</p>
 		</div>
 	);
 }

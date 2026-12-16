@@ -36,6 +36,18 @@
 	align-items: center;
 }
 
+/* A long step title wraps beside its icon; with the default wrap the whole title drops below it. */
+.step-bar .panel-title,
+.step-bar .block-title {
+	flex-wrap: nowrap;
+	align-items: flex-start;
+}
+
+.step-bar .title-icon {
+	flex: none;
+	margin-top: 4px;
+}
+
 @media (max-width: 599px) {
 	.step-bar {
 		padding-block: var(--spacing-12);
@@ -202,6 +214,13 @@
 	width: 200px;
 }
 
+.case-pager {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: var(--spacing-8);
+}
+
 /* Testsets list: who wrote the testset, then its description, on the quiet line under the name. */
 .data-table .testset-row-meta {
 	display: flex;
@@ -240,6 +259,10 @@
 	flex: none;
 	color: var(--status-error);
 	cursor: help;
+}
+
+.testset-attention[data-tone="pending"] {
+	color: var(--text-subtle);
 }
 
 .testset-attention svg {
@@ -742,14 +765,6 @@
 	align-items: start;
 }
 
-/* The settings most comparisons change, then each advanced one that differs from its default. */
-.contender-basics {
-	display: flex;
-	flex-wrap: wrap;
-	gap: var(--spacing-16) var(--spacing-24);
-	align-items: flex-start;
-}
-
 .contender-collapsed-error {
 	display: flex;
 	flex-wrap: wrap;
@@ -868,15 +883,6 @@
 	cursor: not-allowed;
 }
 
-.enrichment-note {
-	display: flex;
-	align-items: center;
-	gap: var(--spacing-4);
-	margin: 0;
-	color: var(--text-subtle);
-	font-size: var(--text-label-sm);
-}
-
 .contender-name {
 	min-width: 0;
 	font-size: var(--text-body-sm);
@@ -892,22 +898,45 @@
 }
 
 /* The pipeline is the row's data canvas (role 4): stages on one Obsidian tone, no stroke. */
+/* The pipeline of an open contender, always shown: a data canvas (role 4) of stage columns. */
 .contender-pipeline {
 	display: grid;
+	gap: var(--spacing-16);
 	min-width: 0;
 	margin: 0;
 	border: 0;
-	grid-auto-flow: column;
-	grid-auto-columns: minmax(196px, 1fr);
 	padding: var(--spacing-16) var(--spacing-8);
 	border-radius: var(--radius-cards);
 	background: var(--surface-card);
+}
+
+.contender-pipeline-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--spacing-8) var(--spacing-16);
+	padding: 0 var(--spacing-12);
+}
+
+.contender-pipeline-title {
+	font-size: var(--text-caption);
+	font-weight: var(--font-weight-medium);
+	text-transform: uppercase;
+	letter-spacing: 0.023em;
+	color: var(--text-subtle);
+}
+
+.contender-stages {
+	display: grid;
+	grid-auto-flow: column;
+	grid-auto-columns: minmax(240px, 1fr);
 	overflow-x: auto;
 }
 
 .contender-stage {
 	display: grid;
-	grid-template-rows: auto 1fr;
+	align-content: start;
 	gap: var(--spacing-16);
 	min-width: 0;
 	padding: 0 var(--spacing-12);
@@ -940,6 +969,36 @@
 .contender-stage-empty {
 	font-size: var(--text-label-sm);
 	color: var(--text-subtle);
+}
+
+/* A saved contender reads its settings as label and value rows on the pipeline canvas, no frame. */
+.contender-readout {
+	display: grid;
+	gap: var(--spacing-12);
+	margin: 0;
+}
+
+.contender-readout-row {
+	display: grid;
+	gap: var(--spacing-4);
+	min-width: 0;
+}
+
+.contender-readout-row dt {
+	font-size: var(--text-label-sm);
+	color: var(--text-subtle);
+}
+
+.contender-readout-row dd {
+	margin: 0;
+	overflow-wrap: anywhere;
+	font-family: var(--font-code);
+	font-size: var(--text-label-sm);
+	color: var(--text-body);
+}
+
+.contender-readout-row[data-changed] dd {
+	color: var(--accent-brand);
 }
 
 .contender-select.select-trigger {
@@ -1275,8 +1334,134 @@
 	min-width: 150px;
 }
 
-.verdict-contender {
+/* The quiet line of facts under an index or a contender: each fact with its mark, split by dots. It
+   sits after providers.css, so its 14px marks win over the 16px marks of a model name. */
+.index-facts,
+.contender-identity-facts {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-8);
+	min-width: 0;
+	overflow: hidden;
 	white-space: nowrap;
+	font-family: var(--font-code);
+	font-size: var(--text-label-sm);
+	font-weight: var(--font-weight-regular);
+	color: var(--text-subtle);
+}
+
+.index-facts > *,
+.contender-identity-facts > * {
+	flex: 0 1 auto;
+	min-width: 0;
+}
+
+.index-facts > * + *::before,
+.contender-identity-facts > * + *::before {
+	content: "·";
+	margin-right: var(--spacing-8);
+	color: var(--text-disabled);
+}
+
+/* The store name is short, so the model id and the index cut first. */
+.index-facts > .logo-option,
+.contender-identity-facts > .logo-option {
+	flex-shrink: 0;
+}
+
+.index-facts .brand-logo,
+.contender-identity-facts .brand-logo {
+	width: 14px;
+	height: 14px;
+}
+
+.index-facts .model-name-id,
+.contender-identity-facts .model-name-id {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+/* The contender key: each contender once, with its full name and setup, in columns that wrap. */
+.contender-key {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+	gap: var(--spacing-20) var(--spacing-32);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.contender-key-entry {
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+	gap: var(--spacing-4);
+	min-width: 0;
+}
+
+.contender-key-name {
+	font-weight: var(--font-weight-medium);
+	color: var(--text-strong);
+}
+
+/* The key holds the whole setup, so its facts wrap instead of cutting. */
+.contender-key .contender-identity-facts {
+	flex-wrap: wrap;
+	gap: var(--spacing-4) var(--spacing-16);
+	white-space: normal;
+}
+
+.contender-key .contender-identity-facts > * {
+	flex-shrink: 0;
+}
+
+/* A dot would start a wrapped line, so the key splits facts by space alone. */
+.contender-key .contender-identity-facts > * + *::before {
+	content: none;
+}
+
+.contender-key-full-name {
+	font-size: var(--text-label);
+	color: var(--text-muted);
+	overflow-wrap: anywhere;
+}
+
+/* The contenders of a listed experiment: one marker per contender, then the count. */
+.contenders-cell {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-8);
+	white-space: nowrap;
+}
+
+.contender-markers {
+	color: var(--text-body);
+	letter-spacing: 0.08em;
+}
+
+/* A contender on a result row: its short name and tag, then one quiet line of facts with marks. */
+.contender-identity {
+	display: flex;
+	flex-direction: column;
+	gap: var(--spacing-4);
+	align-items: stretch;
+	/* A fixed width, because a table cell grows to its content and never cuts it. */
+	width: 320px;
+}
+
+.contender-identity-name {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-8);
+	min-width: 0;
+}
+
+.contender-identity-title {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-weight: var(--font-weight-medium);
 	color: var(--text-strong);
 }
 
@@ -1381,9 +1566,14 @@
 	color: var(--text-body);
 }
 
+/* A long contender name wraps in its header, so the score columns stay narrow. */
 .question-grid th.question-grid-score {
+	min-width: 120px;
+	max-width: 180px;
 	text-align: center;
-	white-space: nowrap;
+	white-space: normal;
+	overflow-wrap: break-word;
+	vertical-align: bottom;
 }
 
 .question-grid td.question-grid-score {
@@ -1421,9 +1611,34 @@
 	color: var(--text-strong);
 }
 
-.question-grid .question-grid-action {
+/* Compare and Audit stay at the right edge when the table scrolls sideways. */
+.question-grid-scroll {
+	container-type: scroll-state;
+}
+
+.question-grid :is(th, td).question-grid-action {
+	position: sticky;
+	right: 0;
+	z-index: 1;
 	text-align: right;
 	white-space: nowrap;
+	background: var(--surface-card);
+}
+
+.question-grid-actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: var(--spacing-12);
+}
+
+.table-scroll-capped .question-grid thead th.question-grid-action {
+	z-index: 3;
+}
+
+@container scroll-state(scrollable: right) {
+	.question-grid :is(th, td).question-grid-action {
+		box-shadow: inset 1px 0 0 var(--border-hairline);
+	}
 }
 
 .question-grid .category-row th {
@@ -1432,30 +1647,123 @@
 	color: var(--text-subtle);
 }
 
-/* Compare drawer: the answers side by side, split by hairlines, so they read across. */
-.compared-answers {
+/* Compare drawer: the question and its expected answer sit in one Carbon band across the top of the
+   drawer, so they read as the reference and never as one more result. The answers follow on the drawer surface. */
+.compare-reference {
 	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-	gap: var(--spacing-24);
+	gap: var(--spacing-20);
+	margin: calc(-1 * var(--spacing-24)) calc(-1 * var(--spacing-24)) 0;
+	padding: var(--spacing-24);
+	background: var(--surface-nested);
 }
 
-.compared-answer {
+@media (min-width: 600px) {
+	.compare-reference {
+		margin-inline: calc(-1 * var(--spacing-32));
+		padding-inline: var(--spacing-32);
+	}
+}
+
+.compare-reference-part {
 	display: grid;
-	align-content: start;
 	gap: var(--spacing-8);
 	min-width: 0;
 }
 
+.compare-reference-part + .compare-reference-part {
+	padding-top: var(--spacing-20);
+	border-top: 1px solid var(--border-hairline);
+}
+
+.compare-reference-label {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-8);
+	margin: 0;
+	font-size: var(--text-caption);
+	font-weight: 500;
+	letter-spacing: 0.023em;
+	text-transform: uppercase;
+	color: var(--text-subtle);
+}
+
+.compare-reference-question {
+	margin: 0;
+	max-width: 72ch;
+	font-size: var(--text-subheading);
+	line-height: var(--leading-subheading);
+	font-weight: 500;
+	color: var(--text-strong);
+}
+
+.compare-reference-answer {
+	max-width: 72ch;
+	font-size: var(--text-body-md);
+	line-height: var(--leading-body-md);
+	color: var(--text-strong);
+}
+
+.compare-reference-sources {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--spacing-8);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.compare-reference-sources .tag {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-4);
+	background: var(--surface-raised);
+	font-size: var(--text-label-sm);
+}
+
+/* Compare drawer: one full-width row per answer, split by hairlines.
+   The facts of each answer sit on the left, so every answer starts at the same place and reads down. */
+.compared-answers {
+	display: grid;
+	min-width: 0;
+}
+
+.compared-answer {
+	display: grid;
+	grid-template-columns: 220px minmax(0, 1fr);
+	gap: var(--spacing-24);
+	padding: var(--spacing-20) 0;
+	min-width: 0;
+}
+
+.compared-answer:first-child {
+	padding-top: 0;
+}
+
 .compared-answer + .compared-answer {
-	padding-left: var(--spacing-24);
-	border-left: 1px solid var(--border-hairline);
+	border-top: 1px solid var(--border-hairline);
+}
+
+.compared-answer-side {
+	display: grid;
+	align-content: start;
+	justify-items: start;
+	gap: var(--spacing-8);
+	min-width: 0;
+}
+
+.compared-answer-body {
+	display: grid;
+	align-content: start;
+	gap: var(--spacing-12);
+	min-width: 0;
+	max-width: 72ch;
+	color: var(--text-body);
 }
 
 @media (max-width: 760px) {
-	.compared-answer + .compared-answer {
-		padding: var(--spacing-16) 0 0;
-		border-left: 0;
-		border-top: 1px solid var(--border-hairline);
+	.compared-answer {
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--spacing-12);
 	}
 }
 
@@ -1476,35 +1784,46 @@
 	white-space: nowrap;
 }
 
-.compared-answer-head {
+.compared-answer-title {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-8);
+	margin: 0;
+	font-size: var(--text-body-sm);
+	font-weight: 500;
+	line-height: var(--leading-body-sm);
+	overflow-wrap: anywhere;
+	color: var(--text-strong);
+}
+
+.compared-answer-verdict {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
 	gap: var(--spacing-8);
 }
 
-.compared-answer-title {
-	margin: 0;
-	font-size: var(--text-body-sm);
-	font-weight: 500;
-	color: var(--text-strong);
-}
-
 .compared-answer-score {
-	margin-left: auto;
+	font-size: var(--text-body-sm);
 	color: var(--text-strong);
 }
 
 .compared-answer-meta {
-	display: flex;
-	flex-wrap: wrap;
-	gap: var(--spacing-4) var(--spacing-16);
+	display: grid;
+	gap: var(--spacing-4);
 	margin: 0;
+	padding: 0;
+	list-style: none;
 	font-size: var(--text-label-sm);
 	color: var(--text-subtle);
 }
 
-.compared-answer-meta span,
+.compared-answer-meta li {
+	overflow-wrap: anywhere;
+}
+
+.compared-answer-meta li,
+.compared-answer-verdict .tag,
 .answer-verdict {
 	display: inline-flex;
 	align-items: center;
@@ -1516,7 +1835,12 @@
 	color: var(--accent-brand);
 }
 
-.answer-verdict[data-verdict="wrong"],
+/* A wrong answer is a result, not an error: neutral. Only a failed run is coral. */
+.answer-verdict[data-verdict="wrong"] {
+	background: var(--surface-raised);
+	color: var(--text-muted);
+}
+
 .answer-verdict[data-verdict="failed"] {
 	background: var(--tint-error);
 	color: var(--status-error);
@@ -1750,65 +2074,458 @@
 	color: var(--text-subtle);
 }
 
-/* The audit of one answer (level 2): the stage flow on its canvas, then one unframed section per stage. */
-.audit-flow {
-	padding: var(--spacing-16) var(--spacing-20);
+/* The audit of one answer (level 2): the metro map of the run beside the inspector of one step. */
+.audit-workbench {
+	display: grid;
+	grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
+	gap: var(--spacing-24);
+	align-items: start;
+}
+
+/* The metro map is a diagram, so it sits on one data canvas. */
+.audit-metro {
+	position: sticky;
+	top: calc(var(--workspace-bar-height) + var(--spacing-16));
+	padding: var(--spacing-16) var(--spacing-12) var(--spacing-12);
 	border-radius: var(--radius-cards);
 	background: var(--surface-card);
 	box-shadow: var(--elevation-card);
 }
 
-.audit-stage-meta {
+.audit-clock {
+	display: grid;
+	gap: var(--spacing-8);
+	padding: 0 var(--spacing-8) var(--spacing-16);
+	margin-bottom: var(--spacing-8);
+	border-bottom: 1px solid var(--border-hairline);
+}
+
+.audit-clock-label {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-8);
+	font-size: var(--text-caption);
+	font-weight: var(--font-weight-medium);
+	letter-spacing: 0.023em;
+	text-transform: uppercase;
+	color: var(--text-subtle);
+}
+
+.audit-clock-bar {
+	display: flex;
+	gap: 2px;
+	height: 8px;
+	overflow: hidden;
+	border-radius: var(--radius-round);
+}
+
+.audit-clock-bar > span {
+	flex-basis: 0;
+	min-width: 2px;
+	opacity: 0.45;
+	transition: opacity 150ms ease;
+}
+
+.audit-clock-bar > span[data-selected] {
+	opacity: 1;
+}
+
+.audit-clock-note {
+	margin: 0;
+	font-size: var(--text-label-sm);
+	color: var(--text-muted);
+}
+
+.audit-clock-bar > [data-tone="retrieval"],
+.audit-metro-line[data-tone="retrieval"],
+.audit-metro-station[data-tone="retrieval"],
+.audit-dot[data-tone="retrieval"] {
+	--station-color: var(--accent-diagram);
+}
+
+.audit-clock-bar > [data-tone="scoring"],
+.audit-metro-line[data-tone="scoring"],
+.audit-metro-station[data-tone="scoring"],
+.audit-dot[data-tone="scoring"] {
+	--station-color: var(--text-body);
+}
+
+.audit-clock-bar > [data-tone="model"],
+.audit-metro-line[data-tone="model"],
+.audit-metro-station[data-tone="model"],
+.audit-dot[data-tone="model"] {
+	--station-color: var(--accent-brand);
+}
+
+.audit-clock-bar > span {
+	background: var(--station-color);
+}
+
+.audit-metro-map {
+	position: relative;
+	outline: none;
+}
+
+.audit-metro-lines {
+	position: absolute;
+	top: 0;
+	left: 0;
+	pointer-events: none;
+}
+
+.audit-metro-line {
+	fill: none;
+	stroke: var(--station-color);
+	stroke-width: 3;
+	stroke-linecap: round;
+	opacity: 0.7;
+}
+
+/* A retrieval station is filled; a scoring or model station is a ring, as on a metro map. */
+.audit-metro-station {
+	fill: var(--station-color);
+	stroke: var(--station-color);
+	stroke-width: 3;
+}
+
+.audit-metro-station[data-tone="scoring"],
+.audit-metro-station[data-tone="model"] {
+	fill: var(--surface-card);
+}
+
+.audit-metro-halo {
+	fill: var(--surface-spotlight);
+}
+
+.audit-metro-row {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-4);
+	height: 76px;
+	padding-left: var(--metro-rail);
+}
+
+.audit-station {
+	display: grid;
+	gap: 2px;
+	min-width: 0;
+	min-height: 52px;
+	padding: var(--spacing-8) var(--spacing-12);
+	border: 0;
+	border-radius: var(--radius-buttons);
+	background: transparent;
+	text-align: left;
+	color: inherit;
+	cursor: pointer;
+	transition: background-color 150ms ease;
+}
+
+.audit-station:hover {
+	background: var(--surface-nested);
+}
+
+.audit-station[aria-selected="true"] {
+	background: var(--surface-spotlight);
+}
+
+.audit-station:focus-visible {
+	outline: var(--focus-ring);
+	outline-offset: -2px;
+}
+
+.audit-station-name {
+	overflow: hidden;
+	font-size: var(--text-body-sm);
+	font-weight: var(--font-weight-medium);
+	color: var(--text-strong);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.audit-station-meta {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 var(--spacing-8);
+	font-family: var(--font-code);
+	font-size: var(--text-label-sm);
+	color: var(--text-subtle);
+	white-space: nowrap;
+}
+
+.audit-station-meta > span + span::before {
+	content: "· ";
+}
+
+.audit-inspector {
+	display: grid;
+	gap: var(--spacing-20);
+	min-width: 0;
+}
+
+.audit-inspector-head {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	align-items: flex-start;
+	gap: var(--spacing-12);
+}
+
+.audit-inspector-head h2 {
+	margin: var(--spacing-4) 0 0;
+	font-size: var(--text-page-title);
+	font-weight: var(--font-weight-medium);
+	letter-spacing: -0.02em;
+	color: var(--text-strong);
+}
+
+.audit-inspector-step {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-8);
+	margin: 0;
 	font-size: var(--text-label-sm);
 	color: var(--text-subtle);
 }
 
-.audit-stage-line {
-	margin: 0 0 var(--spacing-8);
+.audit-dot {
+	width: 8px;
+	height: 8px;
+	border-radius: var(--radius-round);
+	background: var(--station-color);
+}
+
+.audit-inspector-does {
+	max-width: 62ch;
+	margin: var(--spacing-4) 0 0;
+	color: var(--text-muted);
+}
+
+.audit-chips {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: var(--spacing-8);
+	max-width: 420px;
+}
+
+.audit-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-8);
+	height: 24px;
+	padding: 0 var(--spacing-8);
+	border-radius: var(--radius-badges);
+	background: var(--surface-raised);
+	box-shadow: var(--elevation-hairline);
+	font-family: var(--font-code);
+	font-size: var(--text-label-sm);
+	color: var(--text-body);
+	white-space: nowrap;
+}
+
+.audit-threads {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 96px minmax(0, 1fr);
+}
+
+.audit-thread-column {
+	display: grid;
+	grid-auto-rows: var(--thread-row);
+	align-content: start;
+	min-width: 0;
+}
+
+.audit-thread-head {
+	display: flex;
+	align-items: flex-start;
+	height: 28px;
+	font-size: var(--text-caption);
+	font-weight: var(--font-weight-medium);
+	letter-spacing: 0.023em;
+	text-transform: uppercase;
+	color: var(--text-subtle);
+}
+
+.audit-thread-item {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: center;
+	gap: var(--spacing-8);
+	min-width: 0;
+	padding: 0 var(--spacing-12);
+	border: 0;
+	border-radius: var(--radius-buttons);
+	background: transparent;
+	text-align: left;
+	color: var(--text-body);
+	cursor: pointer;
+	transition:
+		background-color 150ms ease,
+		opacity 150ms ease;
+}
+
+.audit-thread-item:hover {
+	background: var(--surface-nested);
+}
+
+.audit-thread-item[data-focused] {
+	background: var(--surface-spotlight);
+	color: var(--text-strong);
+}
+
+.audit-thread-item[data-dimmed] {
+	opacity: 0.35;
+}
+
+.audit-thread-item:focus-visible {
+	outline: var(--focus-ring);
+	outline-offset: -2px;
+}
+
+.audit-thread-label {
+	overflow: hidden;
+	font-family: var(--font-code);
+	font-size: var(--text-label-sm);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.audit-thread-item[data-dropped] .audit-thread-label {
+	color: var(--text-muted);
+	text-decoration: line-through;
+	text-decoration-color: var(--text-disabled);
+}
+
+.audit-thread-detail {
+	font-family: var(--font-code);
+	font-size: var(--text-label-sm);
+	color: var(--text-subtle);
+	white-space: nowrap;
+}
+
+/* The threads are a diagram: teal finds, violet climbs or agrees, grey falls, a dash drops. */
+.audit-thread-lines path {
+	fill: none;
+	stroke: var(--text-subtle);
+	stroke-width: 1.5;
+	transition: opacity 150ms ease;
+}
+
+.audit-thread-lines path[data-kind="derived"],
+.audit-thread-lines path[data-kind="found"] {
+	stroke: var(--accent-diagram);
+}
+
+.audit-thread-lines path[data-kind="up"],
+.audit-thread-lines path[data-kind="agreed"] {
+	stroke: var(--accent-brand);
+	stroke-width: 2;
+}
+
+.audit-thread-lines path[data-kind="down"],
+.audit-thread-lines path[data-kind="dropped"],
+.audit-thread-lines path[data-kind="left"] {
+	stroke: var(--text-disabled);
+}
+
+.audit-thread-lines path[data-kind="dropped"] {
+	stroke-dasharray: 3 4;
+}
+
+.audit-thread-lines path[data-dimmed] {
+	opacity: 0.08;
+}
+
+.audit-thread-focus {
+	display: grid;
+	gap: var(--spacing-4);
+	margin-top: var(--spacing-12);
+	padding-top: var(--spacing-12);
+	border-top: 1px solid var(--border-hairline);
 	font-size: var(--text-label);
 	color: var(--text-muted);
 }
 
-.audit-passages .audit-passage-text {
+.audit-thread-focus .mc-mono {
+	color: var(--text-strong);
+}
+
+.audit-thread-focus p {
+	margin: 0;
+}
+
+.audit-tab {
+	padding-top: var(--spacing-16);
+}
+
+.audit-item-list {
+	display: grid;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.audit-item {
+	display: grid;
+	grid-template-columns: 28px minmax(0, 1fr) auto;
+	gap: var(--spacing-4) var(--spacing-12);
+	padding: var(--spacing-12) var(--spacing-4);
+	border-bottom: 1px solid var(--border-hairline);
+}
+
+.audit-item:last-child {
+	border-bottom: 0;
+}
+
+.audit-item-rank,
+.audit-item-detail {
+	font-size: var(--text-label-sm);
+	color: var(--text-subtle);
+}
+
+.audit-item-label {
+	display: block;
+	overflow: hidden;
+	color: var(--text-strong);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.audit-item-text {
 	display: -webkit-box;
-	max-width: 72ch;
+	max-width: 80ch;
+	margin: var(--spacing-4) 0 0;
 	overflow: hidden;
 	-webkit-box-orient: vertical;
 	-webkit-line-clamp: 2;
 	font-size: var(--text-label-sm);
-	color: var(--text-subtle);
-}
-
-.audit-rank-move {
-	display: inline-flex;
-	align-items: center;
-	gap: var(--spacing-4);
-}
-
-.audit-status {
 	color: var(--text-muted);
 }
 
-.audit-status[data-kept][data-deciding] {
-	color: var(--accent-brand);
-}
-
-.audit-drops {
+.audit-raw {
 	display: grid;
+	justify-items: end;
 	gap: var(--spacing-8);
-	margin: var(--spacing-12) 0 0;
-	padding: 0;
-	list-style: none;
-	font-size: var(--text-label);
 }
 
-.audit-drops li {
-	display: flex;
-	flex-wrap: wrap;
-	gap: var(--spacing-4) var(--spacing-12);
-	padding-bottom: var(--spacing-8);
-	border-bottom: 1px solid var(--border-hairline);
-	color: var(--text-muted);
+.audit-raw pre {
+	justify-self: stretch;
+}
+
+@media (max-width: 1080px) {
+	.audit-workbench {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.audit-metro {
+		position: static;
+	}
+}
+
+@media (max-width: 600px) {
+	.audit-threads {
+		grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1fr);
+	}
 }
 
 .audit-contender-trigger {
@@ -1821,8 +2538,28 @@
 	gap: var(--spacing-16);
 }
 
-.scoring-switches {
+/* The live activity of a generation: rows on the page tone, the clock in mono, no frame. */
+.generation-activity {
 	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+	gap: var(--spacing-4);
+	max-height: 240px;
+	margin: 0;
+	padding: 0;
+	overflow-y: auto;
+	list-style: none;
+	font-size: var(--text-label-sm);
+	color: var(--text-body);
+}
+
+.generation-activity-row {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
 	gap: var(--spacing-12);
+	overflow-wrap: anywhere;
+}
+
+.generation-activity-time {
+	font-family: var(--font-code);
+	font-variant-numeric: tabular-nums;
+	color: var(--text-subtle);
 }

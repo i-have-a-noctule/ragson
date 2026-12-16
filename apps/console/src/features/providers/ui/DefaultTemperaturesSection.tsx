@@ -6,7 +6,7 @@ import { Button } from "@/shared/ui/button";
 import { CheckIcon, ThermometerIcon } from "@/shared/ui/icons";
 import { Loader } from "@/shared/ui/Loader";
 import { Section } from "@/shared/ui/Section";
-import { NumberSetting } from "@/shared/ui/SettingCard";
+import { NumberSetting } from "@/shared/ui/SettingRow";
 import { useUpdateDefaultTemperatures } from "../api/provider-mutations";
 import { defaultTemperaturesQueryOptions } from "../api/provider-queries";
 import {

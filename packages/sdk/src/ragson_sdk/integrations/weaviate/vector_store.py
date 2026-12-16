@@ -18,6 +18,7 @@ from weaviate.util import generate_uuid5
 
 from ragson_sdk.chunks.schemas import Chunk, ConceptFilter, root_folder_of
 from ragson_sdk.core.batching import batched
+from ragson_sdk.ingestion.index_options import VectorQuantization
 from ragson_sdk.tracing.base import TracingRuntime
 from ragson_sdk.vector_stores.base import VectorStore
 from ragson_sdk.vector_stores.catalog import (
@@ -32,6 +33,7 @@ from ragson_sdk.vector_stores.errors import (
     VectorStoreOperationError,
     VectorStoreWriteError,
 )
+from ragson_sdk.vector_stores.quantization import QUANTIZATION_SUPPORT
 from ragson_sdk.vector_stores.records import (
     CONCEPT_PATH_FIELD,
     CONCEPT_TYPE_FIELD,
@@ -97,6 +99,12 @@ CATALOG_PROPERTIES = [
     Property(name=CATALOG_MANIFEST_FIELD, data_type=DataType.TEXT),
     Property(name=CATALOG_DIMENSIONS_FIELD, data_type=DataType.INT),
 ]
+# The float32 entry is explicit, because a Weaviate server quantizes a new collection by default.
+QUANTIZERS = {
+    VectorQuantization.NONE: Configure.VectorIndex.Quantizer.none(),
+    VectorQuantization.INT8: Configure.VectorIndex.Quantizer.rq(bits=8),
+    VectorQuantization.BINARY: Configure.VectorIndex.Quantizer.rq(bits=1),
+}
 
 record_fields_adapter = TypeAdapter(dict[str, RecordFieldValue])
 
@@ -196,6 +204,7 @@ def _async_client(url: str, grpc_port: int, api_key: str | None) -> weaviate.Wea
 
 class WeaviateVectorStore(VectorStore):
     name = VectorStoreName.WEAVIATE
+    quantization_support = QUANTIZATION_SUPPORT[name]
     vendor_errors = (WeaviateBaseError,)
 
     def __init__(
@@ -236,7 +245,9 @@ class WeaviateVectorStore(VectorStore):
             stored_manifest = request.manifest.model_dump_json()
         if request.chunks:
             stored_dimensions = len(request.vectors[0])
-            chunk_collection = await self._chunk_collection(request.collection)
+            chunk_collection = await self._chunk_collection(
+                request.collection, request.quantization
+            )
             await self._insert_chunks(chunk_collection, request)
         await self._write_catalog_entry(request.collection, stored_manifest, stored_dimensions)
 
@@ -361,7 +372,9 @@ class WeaviateVectorStore(VectorStore):
             vector_config=Configure.Vectors.self_provided(),
         )
 
-    async def _chunk_collection(self, collection: str) -> CollectionAsync:
+    async def _chunk_collection(
+        self, collection: str, quantization: VectorQuantization
+    ) -> CollectionAsync:
         collection_name = weaviate_collection_name(collection)
         if not await self._client.collections.exists(collection_name):
             await self._client.collections.create(
@@ -369,7 +382,8 @@ class WeaviateVectorStore(VectorStore):
                 properties=CHUNK_PROPERTIES,
                 vector_config=Configure.Vectors.self_provided(
                     vector_index_config=Configure.VectorIndex.hnsw(
-                        distance_metric=VectorDistances.COSINE
+                        distance_metric=VectorDistances.COSINE,
+                        quantizer=QUANTIZERS[quantization],
                     )
                 ),
             )

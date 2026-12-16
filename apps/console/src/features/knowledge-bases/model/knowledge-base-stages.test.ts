@@ -1,6 +1,8 @@
 import { expect, test } from "vitest";
 import {
+	countOfOrigin,
 	countOfStage,
+	filteredByOrigin,
 	filteredByStage,
 	knowledgeBasesSearchSchema,
 	stagedKnowledgeBases,
@@ -28,6 +30,7 @@ const baseOf = (
 	last_ingestion_error: null,
 	source_files: [],
 	text_language: "english",
+	preloaded: false,
 	...overrides,
 });
 
@@ -41,6 +44,7 @@ const indexOf = (
 	uses_current_embedding_model: true,
 	vector_store_connection_id: "builtin:chroma",
 	vector_store_name: "Chroma",
+	options: { quantization: "none" },
 	vector_store_type: "chroma",
 	in_default_vector_store: true,
 	status,
@@ -101,4 +105,26 @@ test("drops an unknown status from the link instead of failing", () => {
 			defaultIndex: "handbook",
 		}),
 	).toEqual({ status: undefined, defaultIndex: "handbook" });
+});
+
+test("the origin filter keeps benchmarks apart from your own knowledge bases", () => {
+	const staged = stagedKnowledgeBases(
+		[
+			baseOf("uploaded", { origin: "uploaded" }),
+			baseOf("benchmark_frames", { origin: "benchmark" }),
+			baseOf("demo", { origin: "built_in" }),
+		],
+		catalogOf([]),
+	);
+
+	const ids = (origin: "benchmarks" | "yours" | undefined) =>
+		filteredByOrigin(staged, origin).map((item) => item.knowledgeBase.id);
+
+	expect(ids("benchmarks")).toEqual(["benchmark_frames"]);
+	expect(ids("yours")).toEqual(["uploaded"]);
+	expect(ids(undefined)).toHaveLength(3);
+	expect(countOfOrigin(staged, "benchmarks")).toBe(1);
+	expect(knowledgeBasesSearchSchema.parse({ origin: "elsewhere" }).origin).toBe(
+		undefined,
+	);
 });

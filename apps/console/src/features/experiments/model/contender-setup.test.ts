@@ -131,6 +131,7 @@ const index = (
 	uses_current_embedding_model: true,
 	vector_store_connection_id: "builtin:chroma",
 	vector_store_name: "Chroma",
+	options: { quantization: "none" },
 	vector_store_type: "chroma",
 	in_default_vector_store: true,
 	status: "ready",
@@ -264,6 +265,24 @@ describe("contenderSetupGroups", () => {
 		).toEqual(["120", "90"]);
 	});
 
+	it("shows the routing model only for a contender that routes", () => {
+		const routed = contender({
+			contender_id: "routed",
+			query_enrichment: {
+				routing: { maximum_folders: 2, minimum_probability: 0.5 },
+			},
+			provider_selections: {
+				routing_decision: { connection_id: "c", model: "jev-mini" },
+			},
+		});
+		const groups = groupsFor([baseline, routed]);
+		expect(rowOf(groups, "models", "routing_decision")?.cells).toEqual([
+			{ text: "Not used", tone: "absent" },
+			{ text: "jev-mini", tone: "changed" },
+		]);
+		expect(rowOf(groups, "models", "rerank_decision")).toBeUndefined();
+	});
+
 	it("says an experiment saved before stores per index did not record its store", () => {
 		const groups = groupsFor([baseline, proContender]);
 		expect(rowOf(groups, "index", "vector-store")?.cells).toEqual([
@@ -306,6 +325,33 @@ describe("contenderSetupGroups", () => {
 		expect(changedCountsOf(groupsFor([baseline, proContender]))).toEqual([
 			0, 3,
 		]);
+	});
+});
+
+describe("index options", () => {
+	const shorter: IndexInfo = {
+		...index("sentence-5-1-dim-512", "embed-fast", 120),
+		options: { quantization: "none", embedding_dimensions: 512 },
+	};
+	const groupsWith = (other: IndexInfo) =>
+		contenderSetupGroups({
+			contenders: [
+				baseline,
+				contender({ contender_id: "other", index_id: other.index_id }),
+			],
+			baselineContenderId: "baseline",
+			enrichmentCatalog,
+			indexes: [index("default", "embed-fast", 120), other],
+			directory,
+		});
+
+	it("counts a contender that differs only in size once", () => {
+		const groups = groupsWith(shorter);
+		expect(rowOf(groups, "index", "vector-size")?.cells).toEqual([
+			{ text: "Full size", tone: "same" },
+			{ text: "512", tone: "changed" },
+		]);
+		expect(changedCountsOf(groups)).toEqual([0, 1]);
 	});
 });
 

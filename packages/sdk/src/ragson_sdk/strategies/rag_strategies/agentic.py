@@ -18,7 +18,7 @@ from ragson_sdk.strategies.agent_tools.search import SEARCH_TOOL_NAME
 from ragson_sdk.strategies.agentic_toolbox import AgenticToolbox
 from ragson_sdk.strategies.audit import answer_stage
 from ragson_sdk.strategies.base import RAGStrategy
-from ragson_sdk.strategies.pipeline import ModelCallSpec, PipelineStageSpec
+from ragson_sdk.strategies.pipeline import VECTOR, ModelCallSpec, PipelineStageSpec
 from ragson_sdk.strategies.rag_strategies.agentic_prompts import (
     AgentNavigationPrompt,
     AgentNavigationWithoutGraphPrompt,
@@ -51,6 +51,9 @@ AGENT_TOOLS = PipelineStageSpec(
     parameter_names=(
         "search_result_count",
         "retriever_candidate_count",
+        "vector_candidate_count",
+        "lexical_candidate_count",
+        *VECTOR.parameter_names,
         "rank_fusion",
         "rank_fusion_smoothing_constant",
         "semantic_fusion_weight",
@@ -163,7 +166,14 @@ class AgenticRAGStrategy(RAGStrategy):
             stage.detail(
                 {"stop_reason": outcome.stop_reason, "touched": len(toolbox.touched_chunks)}
             )
-        run.audit_stage(answer_stage(AGENT_DONE_STEP_NAME, outcome.answer, latency_ms=None))
+        run.audit_stage(
+            answer_stage(
+                AGENT_DONE_STEP_NAME,
+                outcome.answer,
+                latency_ms=None,
+                evidence=toolbox.touched_chunks,
+            )
+        )
         found_by_search = [
             chunk for chunk in toolbox.touched_chunks if chunk.signals.found_by == SEARCH_TOOL_NAME
         ]

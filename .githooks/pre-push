@@ -11,7 +11,7 @@ while read -r local_ref local_sha remote_ref remote_sha; do
 		continue
 	fi
 	if [ "$remote_sha" = "$ZERO" ]; then
-		base=$(git merge-base origin/main "$local_sha" 2>/dev/null) || base=""
+		base=$(git merge-base origin/develop "$local_sha" 2>/dev/null) || base=""
 		if [ -z "$base" ]; then
 			backend_changed=1
 			continue

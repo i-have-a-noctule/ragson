@@ -2,7 +2,6 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useStrategyDirectory } from "@/features/strategies";
 import { isRetryable, messageOf } from "@/shared/api/api-error";
-import { formatPercent } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import { BackLink } from "@/shared/ui/BackLink";
 import { Button } from "@/shared/ui/button";
@@ -22,14 +21,12 @@ import {
 	runAuditQueryOptions,
 } from "../api/experiment-queries";
 import { contenderNamesOf } from "../model/contender-labels";
-import type { RunAuditSearch } from "../model/experiment-detail-search";
-import {
-	AUDIT_FLOW_KINDS,
-	type AuditStageView,
-	auditStageViews,
-	decidingStageKey,
-} from "../model/run-audit";
-import { AuditStageSection } from "./AuditStageSection";
+import type {
+	AuditTab,
+	RunAuditSearch,
+} from "../model/experiment-detail-search";
+import { AuditInspector } from "./AuditInspector";
+import { AuditMetro } from "./AuditMetro";
 
 interface RunAuditPageProps {
 	experimentId: string;
@@ -37,35 +34,22 @@ interface RunAuditPageProps {
 	search: RunAuditSearch;
 }
 
-function AuditFlow({ views }: { views: readonly AuditStageView[] }) {
-	return (
-		<div
-			className="pipeline-flow audit-flow"
-			role="img"
-			aria-label={`Stages: ${views.map((view) => view.label).join(", ")}`}
-		>
-			{views.map((view) => (
-				<span key={view.key} className="pipeline-flow-column">
-					<span
-						className="pipeline-flow-node"
-						data-kind={AUDIT_FLOW_KINDS[view.kind]}
-					>
-						{view.label}
-					</span>
-				</span>
-			))}
-		</div>
-	);
-}
-
 function RunAuditBody({
 	experimentId,
 	caseId,
 	contenderId,
+	selectedStage,
+	tab,
+	onSelectStage,
+	onTabChange,
 }: {
 	experimentId: string;
 	caseId: string;
 	contenderId: string;
+	selectedStage: number;
+	tab: AuditTab;
+	onSelectStage: (stage: number) => void;
+	onTabChange: (tab: AuditTab) => void;
 }) {
 	const auditQuery = useQuery(
 		runAuditQueryOptions(experimentId, caseId, contenderId),
@@ -89,7 +73,7 @@ function RunAuditBody({
 			</Alert>
 		);
 	const audit = auditQuery.data;
-	const views = auditStageViews(audit.stages);
+	const stages = audit.stages;
 	const isRunUnfinished =
 		audit.status === "pending" || audit.status === "running";
 	if (isRunUnfinished)
@@ -105,7 +89,7 @@ function RunAuditBody({
 				The experiment stopped before this contender answered the question.
 			</EmptyState>
 		);
-	if (views.length === 0)
+	if (stages.length === 0)
 		return (
 			<EmptyState icon={ListTreeIcon} title="No audit for this answer">
 				{audit.error
@@ -113,21 +97,24 @@ function RunAuditBody({
 					: "This answer was saved before runs recorded their stages. Run the experiment again to audit it."}
 			</EmptyState>
 		);
-	const decidingKey = decidingStageKey(views);
-	const answerScore =
-		audit.correctness === null ? null : formatPercent(audit.correctness);
+	const selected = Math.min(selectedStage, stages.length - 1);
 	return (
-		<>
-			<AuditFlow views={views} />
-			{views.map((view) => (
-				<AuditStageSection
-					key={view.key}
-					view={view}
-					isDeciding={view.key === decidingKey}
-					answerScore={answerScore}
-				/>
-			))}
-		</>
+		<div className="audit-workbench">
+			<AuditMetro
+				stages={stages}
+				question={audit.question}
+				selected={selected}
+				onSelect={onSelectStage}
+			/>
+			<AuditInspector
+				stages={stages}
+				index={selected}
+				question={audit.question}
+				correctness={audit.correctness}
+				tab={tab}
+				onTabChange={onTabChange}
+			/>
+		</div>
 	);
 }
 
@@ -153,6 +140,20 @@ export function RunAuditPage({
 			to: "/experiments/$experimentId/cases/$caseId",
 			params: { experimentId, caseId },
 			search: { ...search, contender },
+			replace: true,
+		});
+	const showStage = (stage: number) =>
+		void navigate({
+			to: "/experiments/$experimentId/cases/$caseId",
+			params: { experimentId, caseId },
+			search: { ...search, stage },
+			replace: true,
+		});
+	const showTab = (tab: AuditTab) =>
+		void navigate({
+			to: "/experiments/$experimentId/cases/$caseId",
+			params: { experimentId, caseId },
+			search: { ...search, tab },
 			replace: true,
 		});
 	return (
@@ -218,6 +219,10 @@ export function RunAuditPage({
 						experimentId={experimentId}
 						caseId={caseId}
 						contenderId={contenderId}
+						selectedStage={search.stage ?? 0}
+						tab={search.tab ?? "output"}
+						onSelectStage={showStage}
+						onTabChange={showTab}
 					/>
 				)}
 			</div>

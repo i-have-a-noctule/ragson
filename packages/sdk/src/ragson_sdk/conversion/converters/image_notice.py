@@ -1,11 +1,11 @@
 from typing import override
 
 from ragson_sdk.conversion.base import DocumentConverter
+from ragson_sdk.conversion.results import skipped_conversion
 from ragson_sdk.conversion.schemas import (
     ConversionLimitation,
     ConversionRequest,
     ConversionResult,
-    ConversionStatus,
     DocumentConverterName,
 )
 
@@ -14,10 +14,9 @@ class ImageNoticeConverter(DocumentConverter):
     name = DocumentConverterName.IMAGE_NOTICE
 
     @override
-    def _convert(self, request: ConversionRequest) -> ConversionResult:
-        return ConversionResult(
-            document=request.document,
-            status=ConversionStatus.SKIPPED,
-            converter=self.name,
-            limitation=ConversionLimitation.IMAGE_TEXT_EXTRACTION_UNSUPPORTED,
+    async def _convert(self, request: ConversionRequest) -> ConversionResult:
+        return skipped_conversion(
+            request.document,
+            self.name,
+            ConversionLimitation.IMAGE_TEXT_EXTRACTION_UNSUPPORTED,
         )

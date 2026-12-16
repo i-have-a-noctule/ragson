@@ -26,6 +26,11 @@ REWRITE_PROMPT_MARKER = "You rewrite a user question"
 DECOMPOSE_PROMPT_MARKER = "You split a question"
 EXPAND_PROMPT_MARKER = "You add related search terms"
 HYPOTHETICAL_ANSWER_PROMPT_MARKER = "You write, for each numbered search query"
+ENTITIES_PROMPT_MARKER = "You list the named entities of one passage"
+FACTS_PROMPT_MARKER = "You write the facts of one passage"
+FACT_FILTER_PROMPT_MARKER = "You choose the facts that help"
+PASSAGE_TITLE_PATTERN = re.compile(r"^<passage>\nTitle: (.+)$", re.MULTILINE)
+FAKE_FACT_OBJECT = "the knowledge base"
 NUMBERED_QUERY_PATTERN = re.compile(r"^\d+\. ", re.MULTILINE)
 FAKE_REWRITTEN_QUERY = "consulta reescrita"
 FAKE_SUB_QUESTIONS = ["subpregunta uno", "subpregunta dos"]
@@ -73,6 +78,18 @@ def _enrichment_output(prompt_content: str) -> str | None:
         )
     if HYPOTHETICAL_ANSWER_PROMPT_MARKER in prompt_content:
         return json.dumps([FAKE_HYPOTHETICAL_ANSWER] * numbered_query_count)
+    return None
+
+
+def _extraction_output(prompt_content: str) -> str | None:
+    """Every passage names its document, so the chunks of one document share an entity."""
+    titles = PASSAGE_TITLE_PATTERN.findall(prompt_content)
+    if ENTITIES_PROMPT_MARKER in prompt_content:
+        return json.dumps(titles)
+    if FACTS_PROMPT_MARKER in prompt_content:
+        return json.dumps([[title, "belongs to", FAKE_FACT_OBJECT] for title in titles])
+    if FACT_FILTER_PROMPT_MARKER in prompt_content:
+        return json.dumps([1])
     return None
 
 
@@ -157,9 +174,9 @@ class FakeLanguageModel(LanguageModel):
                     for position, passage_id in enumerate(passage_ids)
                 ]
             )
-        enrichment_output = _enrichment_output(prompt_content)
-        if enrichment_output is not None:
-            return enrichment_output
+        json_output = _enrichment_output(prompt_content) or _extraction_output(prompt_content)
+        if json_output is not None:
+            return json_output
         if ANSWER_PROMPT_MARKER in prompt_content:
             cited_paths = CONCEPT_PATH_PATTERN.findall(prompt_content)
             return f"Respuesta basada en {cited_paths[0] if cited_paths else 'los pasajes'}."

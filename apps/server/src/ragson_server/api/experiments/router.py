@@ -6,8 +6,10 @@ from fastapi import APIRouter, Body, Depends, Query, Response, status
 from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_server.api.batch_deletion import BatchDeletion
 from ragson_server.api.dependencies import (
+    ensure_entity_graph_ready_or_http,
     ensure_knowledge_bases_ready_or_http,
     ensure_query_enrichment_possible_or_http,
+    ensure_rescore_selectable_or_http,
     ensure_strategy_available_or_http,
 )
 from ragson_server.api.evaluators.dependencies import get_evaluator_library, get_judge_prompts
@@ -28,6 +30,7 @@ from ragson_server.api.experiments.schemas import (
 from ragson_server.api.schemas import BatchDeleteResult
 from ragson_server.api.testsets.dependencies import get_testset_service
 from ragson_server.application.connections.client_leases import ClientLeases
+from ragson_server.application.entity_graphs.service import EntityGraphs
 from ragson_server.application.evaluators.service import EvaluatorLibraryService
 from ragson_server.application.experiment_reports.schemas import (
     DuelReport,
@@ -39,7 +42,7 @@ from ragson_server.application.experiment_reports.service import (
     build_experiment_report,
 )
 from ragson_server.application.jobs.audit import run_audit, without_audits
-from ragson_server.application.jobs.contenders import ensure_tool_calling
+from ragson_server.application.jobs.contenders import contender_name, ensure_tool_calling
 from ragson_server.application.jobs.registry import JobRegistry
 from ragson_server.application.jobs.runtime import ConnectionGates
 from ragson_server.application.jobs.schemas import (
@@ -68,6 +71,7 @@ from ragson_server.application.testsets.service import TestsetService
 from ragson_server.composition import (
     get_client_leases,
     get_connection_gates,
+    get_entity_graphs,
     get_experiment_store,
     get_experiments_registry,
     get_model_call_settings_service,
@@ -94,6 +98,7 @@ async def submit_experiment(
     testsets: TestsetService = Depends(get_testset_service),
     store: ExperimentStore = Depends(get_experiment_store),
     leases: ClientLeases = Depends(get_client_leases),
+    entity_graphs: EntityGraphs = Depends(get_entity_graphs),
 ) -> ExperimentSubmission:
     for contender_execution in execution.contenders:
         ensure_strategy_available_or_http(
@@ -138,6 +143,24 @@ async def submit_experiment(
     for readiness in await asyncio.gather(*readiness_checks, return_exceptions=True):
         if isinstance(readiness, BaseException):
             raise readiness
+    for contender_execution in execution.contenders:
+        contender = contender_execution.contender
+        await ensure_rescore_selectable_or_http(
+            contender.strategy,
+            contender.parameters,
+            contender_execution.components,
+            [request.knowledge_base_id],
+            contender.index_id,
+            contender_name=contender_name(contender),
+        )
+        await ensure_entity_graph_ready_or_http(
+            contender.strategy,
+            contender_execution.components,
+            [request.knowledge_base_id],
+            contender.index_id,
+            entity_graphs,
+            contender_name=contender_name(contender),
+        )
     with experiment_errors_to_http():
         testset = await testsets.get_testset(request.testset_id)
         experiment = submit_experiment_job(

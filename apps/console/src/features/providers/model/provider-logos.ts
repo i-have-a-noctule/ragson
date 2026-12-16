@@ -42,6 +42,9 @@ export const PROVIDER_LOGOS: Record<ProviderType, BrandLogoAsset> = {
 	openai_compatible: mono("openai"),
 	anthropic_compatible: mono("anthropic"),
 	local: color("hugging-face"),
+	docling: color("docling"),
+	llamaparse: color("llamaindex"),
+	azure_document_intelligence: color("azure-document-intelligence"),
 };
 
 export const MODEL_CREATOR_LOGOS: Readonly<Record<string, BrandLogoAsset>> = {
@@ -103,3 +106,9 @@ export function modelLogo(
 	const creatorLogo = creator ? modelCreatorLogo(creator) : null;
 	return creatorLogo ?? (providerType ? PROVIDER_LOGOS[providerType] : null);
 }
+
+const PROVIDER_TYPES = new Set<string>(Object.keys(PROVIDER_LOGOS));
+
+/** A provider type read from a saved record, which the wire types as a plain string. */
+export const isProviderType = (value: string): value is ProviderType =>
+	PROVIDER_TYPES.has(value);

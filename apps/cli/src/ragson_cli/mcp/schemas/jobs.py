@@ -4,7 +4,7 @@ from pydantic import Field
 
 from ragson_cli.mcp.schemas.common import ProgressView, ToolOutput
 
-JobKind = Literal["index_build", "testset_generation", "experiment"]
+JobKind = Literal["index_build", "entity_graph_build", "testset_generation", "experiment"]
 
 
 class JobReport(ToolOutput):

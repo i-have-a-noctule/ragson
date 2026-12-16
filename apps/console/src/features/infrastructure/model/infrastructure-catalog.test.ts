@@ -4,6 +4,7 @@ import {
 	describeCopy,
 	describeReadOnlySource,
 	failingVectorStoresOf,
+	unansweringVectorStoresOf,
 	vectorStoreConnectionsOf,
 } from "./infrastructure-catalog";
 import type { InfrastructureConnectionView } from "./infrastructure-types";
@@ -42,10 +43,12 @@ test("describes a database copy", () => {
 		evaluators_copied: 3,
 		judge_prompts_copied: 1,
 		chunk_contexts_copied: 0,
+		entity_extractions_copied: 0,
+		entity_graphs_copied: 0,
 		started_at: "2026-01-01T00:00:00Z",
 	};
 	expect(describeCopy(copy)).toBe(
-		"Copy finished · 1 testsets, 0 experiments, 2 answer approaches, 3 saved evaluators, 1 judge prompts, 0 chunk contexts",
+		"Copy finished · 1 testsets, 0 experiments, 2 answer approaches, 3 saved evaluators, 1 judge prompts, 0 chunk contexts, 0 extracted chunks, 0 entity graph records",
 	);
 	expect(describeCopy({ ...copy, state: "failed" })).toBe(
 		"Copy failed: unknown error",
@@ -87,4 +90,23 @@ test("names the failing vector stores, whose indexes are not listed", () => {
 	expect(failingVectorStoresOf([chroma, failing, failingDatabase])).toEqual([
 		failing,
 	]);
+});
+
+test("a failing, locked or unsupported vector store may hold the default index", () => {
+	const failing = {
+		...chroma,
+		connection_id: "user:weaviate",
+		status: { state: "failing" as const, checks: [] },
+	};
+	const locked = {
+		...chroma,
+		connection_id: "user:pinecone",
+		status: { state: "locked" as const, checks: [] },
+	};
+	const lockedDatabase = { ...locked, kind: "database" as const };
+	expect(
+		unansweringVectorStoresOf([chroma, failing, locked, lockedDatabase]).map(
+			(connection) => connection.connection_id,
+		),
+	).toEqual(["user:weaviate", "user:pinecone"]);
 });

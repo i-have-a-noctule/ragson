@@ -6,7 +6,13 @@ from pydantic import Field, JsonValue
 from ragson_cli.mcp.schemas.common import ApiReadModel, ProviderSelection, ToolOutput
 
 StrategyName = Literal[
-    "simple", "hybrid_bm25", "hybrid_bm25_rerank", "evidence_judge", "knowledge_graph", "agentic"
+    "simple",
+    "hybrid_bm25",
+    "hybrid_bm25_rerank",
+    "evidence_judge",
+    "knowledge_graph",
+    "entity_graph",
+    "agentic",
 ]
 TieBreak = Literal["latency", "cost"]
 CONTENDER_ID_PATTERN = r"^[A-Za-z0-9_-]+$"
@@ -44,6 +50,12 @@ class ContenderModels(ToolOutput):
         default=None, description="Must be the embedding model the index was built with."
     )
     rerank: ProviderSelection | None = None
+    routing_decision: ProviderSelection | None = Field(
+        default=None, description="The decision model of query routing; the judge's by default."
+    )
+    rerank_decision: ProviderSelection | None = Field(
+        default=None, description="The decision model that reranks; the judge's by default."
+    )
     judge_llm: ProviderSelection | None = None
 
 

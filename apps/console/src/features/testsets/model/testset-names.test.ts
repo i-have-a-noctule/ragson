@@ -12,15 +12,13 @@ test("drops the knowledge base name and its separator", () => {
 });
 
 test("matches the knowledge base id when the name uses it", () => {
-	expect(
-		nameWithinGroup("noctule_corp - seed questions", ["noctule_corp"]),
-	).toBe("Seed questions");
+	expect(nameWithinGroup("acme_corp - seed questions", ["acme_corp"])).toBe(
+		"Seed questions",
+	);
 });
 
 test("keeps names that equal the group or only share its first letters", () => {
-	expect(nameWithinGroup("noctule_corp", ["noctule_corp"])).toBe(
-		"noctule_corp",
-	);
+	expect(nameWithinGroup("acme_corp", ["acme_corp"])).toBe("acme_corp");
 	expect(nameWithinGroup("General-examples", ["General-example"])).toBe(
 		"General-examples",
 	);

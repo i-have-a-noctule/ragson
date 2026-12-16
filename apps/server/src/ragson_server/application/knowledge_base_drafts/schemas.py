@@ -16,6 +16,7 @@ from ragson_sdk.authoring.schemas import (
 from ragson_sdk.conversion.schemas import ConversionLimitation, ConversionStatus, DocumentFormat
 from ragson_sdk.core.progress import ProgressUpdate
 from ragson_sdk.core.schemas import FrozenModel, ModelUsage
+from ragson_sdk.ingestion.index_options import DocumentParserName
 from ragson_sdk.lexical.schemas import TextLanguage
 from ragson_sdk.tables.schemas import TabularStrategy
 from ragson_server.application.providers.role_schemas import ProviderSelection
@@ -31,7 +32,9 @@ DRAFT_BUNDLE_ARCHIVE_NAME = "bundle.zip"
 TABLES_DATABASE_FILE_NAME = "tables.sqlite3"
 
 DraftTreeEntryKind = Literal["asset", "concept", "index", "log"]
-UploadSource = Literal["documents", "okf_bundle"]
+UploadSource = Literal["documents", "okf_bundle", "benchmark"]
+BENCHMARK_UPLOAD_SOURCE: UploadSource = "benchmark"
+BUNDLE_SOURCES: frozenset[UploadSource] = frozenset({"okf_bundle", BENCHMARK_UPLOAD_SOURCE})
 
 
 class DraftStatus(StrEnum):
@@ -145,6 +148,9 @@ class KnowledgeBaseDraft(BaseModel):
     title: str
     mode: DraftMode
     composer: BundleComposerName | None
+    # None reads each file with the text parser of its format.
+    parser: DocumentParserName | None = None
+    parser_model: str | None = None
     embedding_model: str | None = None
     language_model: ProviderSelection | None = None
     status: DraftStatus = DraftStatus.PENDING
@@ -168,6 +174,8 @@ class UploadManifest(FrozenModel):
     description: str | None = None
     source: UploadSource = "documents"
     composer: BundleComposerName | None
+    parser: DocumentParserName | None = None
+    parser_model: str | None = None
     text_language: TextLanguage = TextLanguage.ENGLISH
     embedding_model: str | None = None
     language_model: ProviderSelection | None = None
@@ -175,6 +183,8 @@ class UploadManifest(FrozenModel):
     updated_at: datetime
     documents: tuple[UploadedDocument, ...]
     log: tuple[ComposedLogEntry, ...]
+    # True only for the knowledge bases that ship in examples/.
+    preloaded: bool = False
 
     # The table strategy moved to the index build (CER-88); manifests written before keep the key.
     @model_validator(mode="before")

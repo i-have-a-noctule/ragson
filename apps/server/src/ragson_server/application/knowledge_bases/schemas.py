@@ -10,6 +10,7 @@ from ragson_sdk.chunking.schemas import ChunkerName
 from ragson_sdk.conversion.schemas import DocumentFormat
 from ragson_sdk.core.schemas import FrozenModel
 from ragson_sdk.graph_stores.base import GraphStore
+from ragson_sdk.ingestion.index_options import DocumentParserName
 from ragson_sdk.ingestion.pipeline import IngestionPipeline
 from ragson_sdk.ingestion.schemas import IngestionReport
 from ragson_sdk.lexical.schemas import TextLanguage
@@ -26,6 +27,7 @@ class KnowledgeBaseOrigin(StrEnum):
     BUILT_IN = "built_in"
     UPLOADED = "uploaded"
     IMPORTED = "imported"
+    BENCHMARK = "benchmark"
 
 
 class KnowledgeBaseSourceFile(FrozenModel):
@@ -50,7 +52,11 @@ class KnowledgeBaseInfo(FrozenModel):
     # Uploaded knowledge bases only: the files as uploaded and the organiser that placed them.
     source_files: tuple[KnowledgeBaseSourceFile, ...] = ()
     composer: BundleComposerName | None = None
+    # None: the text parser of each format.
+    parser: DocumentParserName | None = None
+    parser_model: str | None = None
     text_language: TextLanguage = TextLanguage.ENGLISH
+    preloaded: bool = False
 
 
 class KnowledgeBaseStatus(KnowledgeBaseInfo):

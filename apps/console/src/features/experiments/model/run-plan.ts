@@ -34,6 +34,15 @@ export const enrichmentCallsPerQuestion = (
 	answersWithSearchTool: boolean,
 ): number => (answersWithSearchTool ? 0 : techniqueCount);
 
+/**
+ * The extra calls of the fact filter: the architecture counts one for each question, and an
+ * enriched plan searches several queries, each with its own filter call.
+ */
+export const extraFactFilterCalls = (
+	isOn: boolean,
+	searchCount: number,
+): number => (isOn ? searchCount - 1 : 0);
+
 export interface ModelCallEstimate {
 	/** Answering calls plus the judge and evaluator calls of every answer. */
 	total: number;

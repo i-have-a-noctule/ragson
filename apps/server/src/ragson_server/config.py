@@ -1,6 +1,6 @@
 import os
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
 from dotenv import dotenv_values
 from pydantic import AliasChoices, Field, SecretStr
@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=ENV_FILE,
         env_file_encoding="utf-8",
+        # .env is a copy of .env.example, where an empty value means that nothing is set.
+        env_ignore_empty=True,
         frozen=True,
         extra="ignore",
         populate_by_name=True,
@@ -33,8 +35,12 @@ class Settings(BaseSettings):
     judge_connection_id: str | None = None
     enrichment_connection_id: str | None = None
     chunk_context_connection_id: str | None = None
+    entity_extraction_connection_id: str | None = None
+    vision_connection_id: str | None = None
     embedding_connection_id: str | None = None
     decision_connection_id: str | None = None
+    routing_decision_connection_id: str | None = None
+    rerank_decision_connection_id: str | None = None
     rerank_connection_id: str | None = "builtin:local"
 
     embedding_model: str = "openai/text-embedding-3-small"
@@ -45,11 +51,18 @@ class Settings(BaseSettings):
     enrichment_model: str = ""
     # Empty: the chunk contexts of an index use the LLM default model.
     chunk_context_model: str = ""
+    # Empty: the facts of an entity graph come from the LLM default model.
+    entity_extraction_model: str = ""
+    # Empty: the vision parser reads pages with the LLM default model.
+    vision_model: str = ""
     # OpenRouter alias that always points to the newest Jev release.
     decision_model: str = Field(
         default="~typesafe/jev-latest",
         validation_alias=AliasChoices("DECISION_MODEL", "JEV_MODEL", "decision_model"),
     )
+    # Empty: routing and the decision reranker use the decision model.
+    routing_decision_model: str = ""
+    rerank_decision_model: str = ""
     rerank_model: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
     embedding_batch_size: int = 64
     embedding_batches_enabled: bool = True
@@ -76,6 +89,7 @@ class Settings(BaseSettings):
     knowledge_bases_directory: Path = Path("./data/knowledge_bases")
     knowledge_base_uploads_directory: Path = Path("./data/knowledge_base_uploads")
     index_tables_directory: Path = Path("./data/index_tables")
+    document_parses_directory: Path = Path("./data/document_parses")
     upload_max_file_bytes: int = Field(default=25 * MEBIBYTE, gt=0)
     upload_max_files: int = Field(default=50, ge=1)
     upload_max_total_bytes: int = Field(default=200 * MEBIBYTE, gt=0)
@@ -113,6 +127,11 @@ class Settings(BaseSettings):
     testset_generation_batch_size: int = Field(default=5, ge=1, le=10)
     testset_generation_top_up_rounds: int = Field(default=2, ge=0, le=5)
     testset_generation_concept_characters: int = Field(default=2500, ge=200)
+    # A generation waits these seconds, one after the other, when a provider keeps
+    # refusing a batch for its rate limit; () fails the batch at the first refusal.
+    testset_generation_rate_limit_wait_seconds: tuple[
+        Annotated[float, Field(ge=1, le=600)], ...
+    ] = (15, 30, 60, 120)
     testset_upload_max_bytes: int = Field(default=5_000_000, ge=1)
 
 

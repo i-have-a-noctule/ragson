@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { benchmarksQueryOptions } from "@/features/benchmarks";
 
 import {
 	KnowledgeBasesPage,
@@ -10,6 +11,7 @@ export const Route = createFileRoute("/knowledge-bases/")({
 	validateSearch: knowledgeBasesSearchSchema,
 	loader: ({ context: { queryClient } }) => {
 		void queryClient.prefetchQuery(knowledgeBasesQueryOptions());
+		void queryClient.prefetchQuery(benchmarksQueryOptions());
 	},
 	component: KnowledgeBasesRoute,
 });

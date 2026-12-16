@@ -19,6 +19,7 @@ LLM = ProviderCapability.LLM
 EMBEDDING = ProviderCapability.EMBEDDING
 DECISION = ProviderCapability.DECISION
 RERANK = ProviderCapability.RERANK
+DOCUMENT_PARSER = ProviderCapability.DOCUMENT_PARSER
 
 VERCEL_DOCUMENTED_API_KEY_VARIABLE = "AI_GATEWAY_API_KEY"
 LITELLM_VERCEL_API_KEY_VARIABLE = "VERCEL_AI_GATEWAY_API_KEY"
@@ -205,7 +206,7 @@ _PROVIDER_SPECS: tuple[ProviderTypeSpec, ...] = (
     _api_key_provider(
         ProviderType.MISTRAL,
         "Mistral",
-        frozenset({LLM, EMBEDDING}),
+        frozenset({LLM, EMBEDDING, DOCUMENT_PARSER}),
         "MISTRAL_API_KEY",
         "https://docs.mistral.ai",
         supports_live_model_listing=True,
@@ -446,12 +447,58 @@ _PROVIDER_SPECS: tuple[ProviderTypeSpec, ...] = (
     ),
     ProviderTypeSpec(
         provider_type=ProviderType.LOCAL,
-        display_name="Local (sentence-transformers)",
+        display_name="Local",
         model_routing_prefix=None,
         capabilities=frozenset({EMBEDDING, RERANK}),
         credential_fields=(),
         environment_activation_variable_sets=(),
         documentation_url="https://www.sbert.net",
+    ),
+    ProviderTypeSpec(
+        provider_type=ProviderType.DOCLING,
+        display_name="Docling",
+        model_routing_prefix=None,
+        capabilities=frozenset({DOCUMENT_PARSER}),
+        credential_fields=(
+            api_base_field("DOCLING_SERVE_URL", required=True, placeholder="http://localhost:5001"),
+            api_key_field("DOCLING_SERVE_API_KEY", required=False),
+        ),
+        environment_activation_variable_sets=(("DOCLING_SERVE_URL",),),
+        documentation_url="https://github.com/docling-project/docling-serve",
+    ),
+    ProviderTypeSpec(
+        provider_type=ProviderType.LLAMAPARSE,
+        display_name="LlamaParse",
+        model_routing_prefix=None,
+        capabilities=frozenset({DOCUMENT_PARSER}),
+        credential_fields=(
+            api_key_field("LLAMA_CLOUD_API_KEY"),
+            api_base_field(
+                "LLAMA_CLOUD_BASE_URL",
+                required=False,
+                placeholder="https://api.cloud.llamaindex.ai",
+            ),
+        ),
+        environment_activation_variable_sets=(("LLAMA_CLOUD_API_KEY",),),
+        documentation_url="https://developers.llamaindex.ai/llamaparse/",
+    ),
+    ProviderTypeSpec(
+        provider_type=ProviderType.AZURE_DOCUMENT_INTELLIGENCE,
+        display_name="Azure Document Intelligence",
+        model_routing_prefix=None,
+        capabilities=frozenset({DOCUMENT_PARSER}),
+        credential_fields=(
+            api_key_field("AZURE_DOCUMENT_INTELLIGENCE_KEY"),
+            api_base_field(
+                "AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT",
+                required=True,
+                placeholder="https://my-resource.cognitiveservices.azure.com",
+            ),
+        ),
+        environment_activation_variable_sets=(
+            ("AZURE_DOCUMENT_INTELLIGENCE_KEY", "AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT"),
+        ),
+        documentation_url="https://learn.microsoft.com/azure/ai-services/document-intelligence/",
     ),
 )
 

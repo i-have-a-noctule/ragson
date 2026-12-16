@@ -9,19 +9,24 @@ from ragson_sdk.tracing.base import TracingRuntime
 from ragson_server.api.dependencies import provider_selection_errors_to_http
 from ragson_server.application.connections.client_leases import ClientLeases
 from ragson_server.application.jobs.registry import JobRegistry
+from ragson_server.application.jobs.runtime import ConnectionGates
 from ragson_server.application.providers.factory import ProviderFactory
 from ragson_server.application.providers.resolution import ProviderSelectionResolver
 from ragson_server.application.testset_generation.errors import (
+    TestsetGenerationNotRunningError,
     TestsetGenerationTooLargeError,
     UnknownTestsetGenerationError,
 )
+from ragson_server.application.testset_generation.events import GenerationEvents
 from ragson_server.application.testset_generation.schemas import TestsetGeneration
 from ragson_server.application.testset_generation.service import TestsetGenerationService
 from ragson_server.application.testsets.errors import TestsetCaseLimitError
 from ragson_server.application.testsets.service import TestsetService
 from ragson_server.composition import (
     get_app_database,
+    get_app_database_opener,
     get_client_leases,
+    get_connection_gates,
     get_knowledge_base_loader,
     get_provider_factory,
     get_provider_selection_resolver,
@@ -30,7 +35,7 @@ from ragson_server.composition import (
     get_tracing,
 )
 from ragson_server.config import Settings
-from ragson_server.infrastructure.app_database.base import AppDatabase
+from ragson_server.infrastructure.app_database.base import AppDatabase, AppDatabaseOpener
 from ragson_server.infrastructure.app_database.errors import (
     AppDatabaseOperationError,
     UnknownTestsetCaseError,
@@ -45,6 +50,7 @@ UNPROCESSABLE_ERRORS = (UnknownKnowledgeBaseError, TestsetFileFormatError)
 UNAVAILABLE_ERRORS = (AppDatabaseOperationError,)
 GENERATION_NOT_FOUND_ERRORS = (UnknownKnowledgeBaseError, UnknownTestsetGenerationError)
 GENERATION_UNPROCESSABLE_ERRORS = (TestsetGenerationTooLargeError,)
+GENERATION_CONFLICT_ERRORS = (TestsetGenerationNotRunningError,)
 
 logger = get_logger(__name__)
 
@@ -67,6 +73,8 @@ def get_testset_generation_service(
     loader: KnowledgeBaseLoader = Depends(get_knowledge_base_loader),
     settings: Settings = Depends(get_settings),
     tracing: TracingRuntime = Depends(get_tracing),
+    open_app_database: AppDatabaseOpener = Depends(get_app_database_opener),
+    connection_gates: ConnectionGates = Depends(get_connection_gates),
 ) -> TestsetGenerationService:
     return TestsetGenerationService(
         registry=registry,
@@ -77,7 +85,18 @@ def get_testset_generation_service(
         loader=loader,
         settings=settings,
         tracing=tracing,
+        open_app_database=open_app_database,
+        connection_gates=connection_gates,
     )
+
+
+def get_testset_generation_events(
+    generation_id: str,
+    generations: TestsetGenerationService = Depends(get_testset_generation_service),
+) -> GenerationEvents:
+    # Resolved here: an error raised after the stream starts can no longer change its status.
+    with testset_generation_errors_to_http():
+        return generations.events_of(generation_id)
 
 
 @contextmanager
@@ -90,6 +109,13 @@ def testset_generation_errors_to_http() -> Generator[None, None, None]:
     except GENERATION_UNPROCESSABLE_ERRORS as error:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error)
+        ) from error
+    except GENERATION_CONFLICT_ERRORS as error:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
+    except UNAVAILABLE_ERRORS as error:
+        logger.error("testset_generation_store_unavailable", error=str(error))
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(error)
         ) from error
 
 

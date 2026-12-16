@@ -186,7 +186,11 @@ def title_from(frontmatter_title: str | None, body: str, concept_path: str) -> s
 
 
 def parse_concept(
-    raw_bytes: bytes, concept_path: str, *, bundle_root: Path | None = None
+    raw_bytes: bytes,
+    concept_path: str,
+    *,
+    bundle_root: Path | None = None,
+    parse_root: Path | None = None,
 ) -> ConceptDoc:
     decoded = raw_bytes.decode("utf-8", errors="replace")
     parsed = frontmatter.loads(decoded)
@@ -200,7 +204,7 @@ def parse_concept(
         return _concept_doc(
             concept_frontmatter, concept_path, raw_bytes, metadata_body, body=metadata_body
         )
-    parse_bytes = read_parse(bundle_root, asset_path)
+    parse_bytes = read_parse(bundle_root, asset_path, parse_root=parse_root)
     return _concept_doc(
         concept_frontmatter,
         concept_path,
@@ -259,6 +263,7 @@ class OKFKnowledgeBaseLoader(KnowledgeBaseLoader):
                     file_path.read_bytes(),
                     file_path.relative_to(source.root).as_posix(),
                     bundle_root=source.root,
+                    parse_root=source.parse_root,
                 )
             )
         # An uploaded Markdown original is an asset of its metadata file, not a concept.

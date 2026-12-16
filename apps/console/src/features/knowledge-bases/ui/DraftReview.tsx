@@ -5,7 +5,15 @@ import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
 import { ConfirmButton } from "@/shared/ui/ConfirmButton";
-import { ListChecksIcon, UploadIcon, XIcon } from "@/shared/ui/icons";
+import { EmptyState } from "@/shared/ui/EmptyState";
+import {
+	ArrowRightIcon,
+	CheckIcon,
+	ListChecksIcon,
+	PlusIcon,
+	UploadIcon,
+	XIcon,
+} from "@/shared/ui/icons";
 import { StepBar } from "@/shared/ui/StepBar";
 import {
 	useDiscardDraft,
@@ -25,7 +33,7 @@ import { DraftProgress } from "./DraftProgress";
 import { ValidationReport } from "./ValidationReport";
 
 const REVIEWABLE_HINT =
-	"Publishing adds it to every screen. Next you choose how it is chunked and indexed.";
+	"Publishing adds it to every screen. Then you build an index, so experiments can search it.";
 
 const VALIDATION_ERRORS_HINT =
 	"Fix the errors in the validation report below before publishing.";
@@ -44,12 +52,49 @@ const FAILED_HINTS: Record<KnowledgeBaseDraft["mode"], string> = {
 
 interface DraftReviewProps {
 	draft: KnowledgeBaseDraft;
-	onPublished: () => Promise<void>;
+	isPublished: boolean;
+	onPublished: () => void;
 	onDiscarded: () => Promise<void>;
+}
+
+/** The last view of the wizard: the published knowledge base and the way to its first index. */
+function PublishedView({ draft }: { draft: KnowledgeBaseDraft }) {
+	return (
+		<EmptyState
+			icon={CheckIcon}
+			title={`${draft.title} is published`}
+			action={
+				<div className="run-actions">
+					<Button asChild variant="quiet">
+						<Link to="/knowledge-bases">
+							Go to knowledge bases
+							<ArrowRightIcon size={14} aria-hidden="true" />
+						</Link>
+					</Button>
+					<Button asChild variant="primary">
+						<Link
+							to="/knowledge-bases/new-index"
+							search={{
+								knowledgeBaseId: draft.knowledge_base_id,
+								from: "created",
+							}}
+						>
+							<PlusIcon size={14} aria-hidden="true" />
+							Create index
+							<ArrowRightIcon size={14} aria-hidden="true" />
+						</Link>
+					</Button>
+				</div>
+			}
+		>
+			Build an index to search it in experiments.
+		</EmptyState>
+	);
 }
 
 export function DraftReview({
 	draft,
+	isPublished,
 	onPublished,
 	onDiscarded,
 }: DraftReviewProps) {
@@ -70,7 +115,7 @@ export function DraftReview({
 		setFailureMessage(null);
 		try {
 			await publishDraft.mutateAsync(draft.knowledge_base_id);
-			await onPublished();
+			onPublished();
 		} catch (error) {
 			setFailureMessage(messageOf(error, "The draft could not be published."));
 		}
@@ -86,21 +131,8 @@ export function DraftReview({
 		}
 	};
 
-	if (step === "published") {
-		return (
-			<div className="record-form">
-				<p className="form-note">
-					{draft.knowledge_base_id} is published. Build an index for it before
-					running questions against it.
-				</p>
-				<div className="run-actions">
-					<Button asChild variant="secondary">
-						<Link to="/knowledge-bases">Go to knowledge bases</Link>
-					</Button>
-				</div>
-			</div>
-		);
-	}
+	if (isPublished || step === "published")
+		return <PublishedView draft={draft} />;
 
 	return (
 		<section className="record-form" aria-labelledby="draft-review-title">
@@ -137,7 +169,7 @@ export function DraftReview({
 									onClick={() => void publish()}
 								>
 									<UploadIcon size={14} aria-hidden="true" />
-									{isPublishing ? "Publishing" : "Publish and choose chunking"}
+									{isPublishing ? "Publishing" : "Publish knowledge base"}
 								</Button>
 							)}
 						</>

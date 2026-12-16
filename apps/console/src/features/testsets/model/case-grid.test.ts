@@ -12,7 +12,7 @@ import {
 import type { TestsetCase } from "./testset-types";
 
 const testsetCase: TestsetCase = {
-	case_id: "noctule-01",
+	case_id: "acme-01",
 	question: "How many vacation days?",
 	expected_answer: "26 days",
 	category: "single_hop_fact",

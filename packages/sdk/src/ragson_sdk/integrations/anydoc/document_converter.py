@@ -5,16 +5,20 @@ from typing import override
 import anydoc
 
 from ragson_sdk.conversion.base import DocumentConverter
-from ragson_sdk.conversion.markdown_blocks import blocks_from_markdown, first_heading_title
+from ragson_sdk.conversion.results import (
+    converted_from_markdown,
+    failed_conversion,
+    skipped_conversion,
+)
 from ragson_sdk.conversion.schemas import (
     ConversionLimitation,
     ConversionRequest,
     ConversionResult,
-    ConversionStatus,
     DocumentConverterName,
     DocumentFormat,
     SourceDocument,
 )
+from ragson_sdk.core.blocking import BlockingPool, run_blocking
 
 ANYDOC_FORMATS: frozenset[DocumentFormat] = frozenset(
     {
@@ -42,8 +46,10 @@ class AnydocDocumentConverter(DocumentConverter):
     name = DocumentConverterName.ANYDOC
 
     @override
-    def _convert(self, request: ConversionRequest) -> ConversionResult:
-        document = request.document
+    async def _convert(self, request: ConversionRequest) -> ConversionResult:
+        return await run_blocking(BlockingPool.LONG_JOB, self._read, request.document)
+
+    def _read(self, document: SourceDocument) -> ConversionResult:
         try:
             markdown = anydoc.to_markdown_bytes(
                 document.path.read_bytes(),
@@ -51,27 +57,11 @@ class AnydocDocumentConverter(DocumentConverter):
                 ocr=OFFLINE_OCR_POLICY,
             )
         except anydoc.NeedsOcrError:
-            return ConversionResult(
-                document=document,
-                status=ConversionStatus.SKIPPED,
-                converter=self.name,
-                limitation=ConversionLimitation.SCANNED_PDF_NEEDS_OCR,
+            return skipped_conversion(
+                document, self.name, ConversionLimitation.SCANNED_PDF_NEEDS_OCR
             )
         except anydoc.EncryptedError:
-            return self._failed(document, ENCRYPTED_FILE_ERROR)
+            return failed_conversion(document, self.name, ENCRYPTED_FILE_ERROR)
         except anydoc.ConvertError as error:
-            return self._failed(document, str(error))
-        blocks = blocks_from_markdown(markdown)
-        return ConversionResult(
-            document=document,
-            status=ConversionStatus.CONVERTED,
-            converter=self.name,
-            title=first_heading_title(blocks),
-            blocks=blocks,
-            markdown=markdown,
-        )
-
-    def _failed(self, document: SourceDocument, error: str) -> ConversionResult:
-        return ConversionResult(
-            document=document, status=ConversionStatus.FAILED, converter=self.name, error=error
-        )
+            return failed_conversion(document, self.name, str(error))
+        return converted_from_markdown(document, self.name, markdown)

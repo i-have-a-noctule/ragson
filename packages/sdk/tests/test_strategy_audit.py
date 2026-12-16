@@ -8,6 +8,12 @@ from ragson_sdk.chunks.schemas import RetrievedChunk
 from ragson_sdk.core.schemas import ModelUsage
 from ragson_sdk.core.usage_recording import recording_usage
 from ragson_sdk.language_models.schemas import CompletionResult, ToolCall, ToolSpec
+from ragson_sdk.query_enrichment.schemas import (
+    EnrichmentOutcome,
+    EnrichmentStep,
+    EnrichmentTechnique,
+    QueryPlan,
+)
 from ragson_sdk.reranking.schemas import RerankerName, RerankResult, RerankStatus
 from ragson_sdk.retrieval.schemas import (
     FusionDetails,
@@ -20,11 +26,12 @@ from ragson_sdk.selection.schemas import MinimumScoreConfig
 from ragson_sdk.selection.selectors.minimum_score import MinimumScoreContextSelector
 from ragson_sdk.strategies.agent_tools.base import AgentTool, AgentToolContext, AgentToolOutput
 from ragson_sdk.strategies.answering_step import answer_with
+from ragson_sdk.strategies.audit import cited_chunk_ids
 from ragson_sdk.strategies.rag_strategies.agentic import AgenticRAGStrategy
 from ragson_sdk.strategies.run import StrategyRun
 from ragson_sdk.strategies.schemas import AgenticParameters, RAGQuery
 from ragson_sdk.strategies.selection_step import record_selection, select_context
-from ragson_sdk.testing.language_models import FakeLanguageModel
+from ragson_sdk.testing.language_models import FakeLanguageModel, ScriptedLanguageModel
 from ragson_sdk.tracing.noop import NoopTracingRuntime
 
 QUESTION = "How many days does the refund take?"
@@ -269,3 +276,124 @@ async def test_an_agentic_run_lists_its_tool_calls_in_order():
         {"query": "payments"},
     ]
     assert result.audit[-1].answer == "Ten days."
+
+
+def test_the_lists_of_one_fusion_share_a_parallel_group_and_the_fusion_keeps_their_ranks():
+    run = fresh_run()
+
+    run.record_retrieval(hybrid_retrieval())
+
+    _, retrieve_vector, retrieve_bm25, fuse = run.audit_for(QUESTION)
+    assert retrieve_vector.parallel_group is not None
+    assert retrieve_vector.parallel_group == retrieve_bm25.parallel_group
+    assert fuse.parallel_group is None
+    assert [
+        (item.chunk_id, [(rank.step, rank.rank) for rank in item.input_ranks])
+        for item in fuse.passages
+    ] == [
+        ("payments", [("retrieve.vector", 2), ("retrieve.bm25", 1)]),
+        ("refund", [("retrieve.vector", 1)]),
+        ("blog", [("retrieve.bm25", 2)]),
+    ]
+
+
+def test_two_searches_open_two_parallel_groups():
+    run = fresh_run()
+
+    run.record_retrieval(hybrid_retrieval())
+    first_group = run.audit_for(QUESTION)[1].parallel_group
+    run.record_retrieval(hybrid_retrieval())
+
+    assert run.audit_for(QUESTION)[-2].parallel_group != first_group
+
+
+def test_each_enrichment_technique_is_a_stage_that_reads_the_queries_before_it():
+    run = fresh_run()
+    rewritten = "refund duration in days"
+    expanded = (rewritten, "refund processing time")
+    usage = ModelUsage(prompt_tokens=40, completion_tokens=8, cost_usd=0.001, calls=1)
+
+    run.record_enrichment(
+        EnrichmentOutcome(
+            plan=QueryPlan(question=QUESTION, search_queries=expanded),
+            steps=(
+                EnrichmentStep(
+                    technique=EnrichmentTechnique.REWRITING,
+                    search_queries=(rewritten,),
+                    model="mini",
+                    usage=usage,
+                    latency_ms=40.0,
+                ),
+                EnrichmentStep(
+                    technique=EnrichmentTechnique.EXPANSION,
+                    search_queries=expanded,
+                    model="mini",
+                    latency_ms=60.0,
+                ),
+            ),
+        ),
+        route_widened=False,
+    )
+
+    rewrite, expansion = run.audit_for(QUESTION)
+    assert (rewrite.step, rewrite.input_queries, rewrite.search_queries) == (
+        "enrich.rewriting",
+        (QUESTION,),
+        (rewritten,),
+    )
+    assert (expansion.step, expansion.input_queries, expansion.search_queries) == (
+        "enrich.expansion",
+        (rewritten,),
+        expanded,
+    )
+    assert (rewrite.model, rewrite.usage, rewrite.latency_ms) == ("mini", usage, 40.0)
+    assert expansion.usage is None
+
+
+def test_a_rerank_stage_names_its_model_and_its_usage():
+    run = fresh_run()
+    run.record_retrieval(hybrid_retrieval())
+    reranked = (passage("refund", 0.9),)
+    usage = ModelUsage(prompt_tokens=120, calls=1)
+
+    run.record_reranking(
+        "rerank.provider",
+        RerankResult(
+            reranker=RerankerName.CROSS_ENCODER,
+            model="rerank-v3",
+            status=RerankStatus.RERANKED,
+            chunks=reranked,
+            candidates=reranked,
+            usage=usage,
+        ),
+        reranked,
+        {},
+        latency_ms=RERANK_MS,
+    )
+
+    rerank = run.audit_for(QUESTION)[-1]
+    assert (rerank.model, rerank.usage) == ("rerank-v3", usage)
+
+
+def test_an_answer_cites_the_evidence_whose_path_it_names():
+    evidence = (passage("refund", 0.9), passage("payments", 0.5), passage("blog", 0.4))
+
+    cited = cited_chunk_ids(
+        "Ten days [policies/refund.md]. Paid by card [policies/blog.md] [policies/refund.md].",
+        evidence,
+    )
+
+    assert cited == ("refund", "blog")
+
+
+async def test_an_answer_stage_names_its_model_and_the_passages_it_cites():
+    run = fresh_run()
+    language_model = ScriptedLanguageModel(["Ten days [policies/refund.md]."])
+    generator = SinglePromptAnswerGenerator(language_model=language_model)
+    query = RAGQuery(query=QUESTION, strategy="simple", knowledge_base_ids=("docs",))
+
+    await answer_with(generator, query, (passage("refund", 0.9), passage("blog", 0.2)), run)
+
+    answer = run.audit_for(QUESTION)[-1]
+    assert answer.model == generator.model_name
+    assert answer.cited_chunk_ids == ("refund",)

@@ -84,7 +84,7 @@ export function KnowledgeBaseDetailsForm({
 			</h3>
 			<div className="field">
 				<Label htmlFor={`${fieldId}-name`} icon={TagIcon}>
-					Name
+					Knowledge base name
 				</Label>
 				<Input
 					id={`${fieldId}-name`}
@@ -95,13 +95,14 @@ export function KnowledgeBaseDetailsForm({
 					onChange={(event) => setName(event.target.value)}
 				/>
 				<p className="hint" id={`${fieldId}-id-hint`}>
-					The id <code className="index-chip">{knowledgeBase.id}</code> stays
-					the same, so test sets and experiments keep pointing here.
+					Shows on Knowledge bases and in every knowledge base picker. The id{" "}
+					<code className="index-chip">{knowledgeBase.id}</code> stays the same,
+					so test sets and experiments keep pointing here.
 				</p>
 			</div>
 			<div className="field">
 				<Label htmlFor={`${fieldId}-description`} icon={AlignLeftIcon}>
-					Description
+					Knowledge base description
 				</Label>
 				<Textarea
 					id={`${fieldId}-description`}

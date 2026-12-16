@@ -9,6 +9,9 @@ from ragson_cli.mcp.schemas.common import (
     ProviderSelection,
     ToolOutput,
 )
+from ragson_cli.mcp.schemas.entity_graphs import EntityGraphView
+
+DEFAULT_INDEX_ID = "default"
 
 
 class KnowledgeBaseRow(ApiReadModel):
@@ -33,6 +36,7 @@ class IndexRow(ApiReadModel):
     is_default: bool
     status: str
     chunker: str | None = None
+    options: dict[str, JsonValue] = Field(default_factory=dict[str, JsonValue])
     chunks: int = 0
     embedding_model: str | None = None
     vector_store_connection_id: str
@@ -40,6 +44,9 @@ class IndexRow(ApiReadModel):
     in_default_vector_store: bool | None = None
     error: str | None = None
     progress: ProgressView | None = None
+    entity_graph: EntityGraphView | None = Field(
+        default=None, description="None while the index is not ready."
+    )
 
     @computed_field(description="Pass it to delete with kind indexes. Copy it, never build it.")
     @property

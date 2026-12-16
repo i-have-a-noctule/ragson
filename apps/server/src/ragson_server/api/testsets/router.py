@@ -1,3 +1,4 @@
+from collections.abc import AsyncIterator
 from typing import Annotated
 
 from fastapi import (
@@ -5,16 +6,19 @@ from fastapi import (
     Depends,
     File,
     Form,
+    Header,
     HTTPException,
     Query,
     Response,
     UploadFile,
     status,
 )
+from fastapi.sse import EventSourceResponse, ServerSentEvent
 
 from ragson_server.api.batch_deletion import BatchDeletion
 from ragson_server.api.schemas import BatchDeleteResult
 from ragson_server.api.testsets.dependencies import (
+    get_testset_generation_events,
     get_testset_generation_service,
     get_testset_service,
     testset_errors_to_http,
@@ -25,6 +29,7 @@ from ragson_server.api.testsets.schemas import (
     TestsetBatchDeleteRequest,
     TestsetGenerationSubmission,
 )
+from ragson_server.application.testset_generation.events import GenerationEvents
 from ragson_server.application.testset_generation.schemas import (
     TestsetGeneration,
     TestsetGenerationRequest,
@@ -57,6 +62,9 @@ logger = get_logger(__name__)
 
 BYTES_PER_MEGABYTE = 1_000_000
 DEFAULT_UPLOAD_NAME = "testset"
+# Wire contract with apps/console (features/testsets/api/generation-event-stream.ts).
+GENERATION_EVENT_NAME = "generation"
+SETTLED_EVENT_NAME = "settled"
 
 
 @router.get("", response_model=list[TestsetSummary])
@@ -131,6 +139,37 @@ async def start_testset_generation(
             generation_id=generation.generation_id
         ),
     )
+
+
+@router.get("/generations", response_model=list[TestsetGeneration])
+def list_testset_generations(
+    generations: TestsetGenerationService = Depends(get_testset_generation_service),
+) -> list[TestsetGeneration]:
+    return generations.list_all()
+
+
+@router.post("/generations/{generation_id}/cancel", response_model=TestsetGeneration)
+async def cancel_testset_generation(
+    generation_id: str,
+    generations: TestsetGenerationService = Depends(get_testset_generation_service),
+) -> TestsetGeneration:
+    with testset_generation_errors_to_http():
+        return await generations.cancel(generation_id)
+
+
+@router.get("/generations/{generation_id}/events", response_class=EventSourceResponse)
+async def stream_testset_generation_events(
+    events: GenerationEvents = Depends(get_testset_generation_events),
+    last_event_id: Annotated[str | None, Header(alias="Last-Event-ID")] = None,
+) -> AsyncIterator[ServerSentEvent]:
+    """The live activity of a generation: the events after Last-Event-ID, then `settled`."""
+    async for numbered in events.follow(after=events.number_after(last_event_id)):
+        yield ServerSentEvent(
+            id=events.event_id(numbered),
+            event=GENERATION_EVENT_NAME,
+            raw_data=numbered.event.model_dump_json(),
+        )
+    yield ServerSentEvent(event=SETTLED_EVENT_NAME, raw_data="{}")
 
 
 @router.get("/generations/{generation_id}", response_model=TestsetGeneration)

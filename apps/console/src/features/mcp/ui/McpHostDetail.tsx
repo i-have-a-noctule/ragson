@@ -1,37 +1,34 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
 import { Button } from "@/shared/ui/button";
+import {
+	Collapsible,
+	CollapsibleContent,
+	CollapsibleTrigger,
+} from "@/shared/ui/collapsible";
 import {
 	BookOpenIcon,
 	DownloadIcon,
 	ExternalLinkIcon,
 } from "@/shared/ui/icons";
+import { StatusPill } from "@/shared/ui/StatusPill";
 import { mcpStatusQueryOptions } from "../api/mcp-queries";
-import type { HostConnection } from "../model/host-connection";
+import {
+	HOST_CONNECTION_LABELS,
+	type HostConnection,
+	isConnected,
+} from "../model/host-connection";
 import type { McpSetupStep } from "../model/mcp-hosts";
 import { CodeSnippet } from "./CodeSnippet";
+import { ExistingEntryHint } from "./ExistingEntryHint";
 import { HostMark } from "./HostMark";
+import { McpClientFacts } from "./McpClientFacts";
 import { McpConnectionCheck } from "./McpConnectionCheck";
+import { useFastPollWindow } from "./useFastPollWindow";
 
 interface McpHostDetailProps {
 	connection: HostConnection;
 	mcpUrl: string;
 	isServerRunning: boolean;
-}
-
-const FAST_POLL_WINDOW_MS = 120_000;
-
-// A host that never calls must not keep the 2 s poll for as long as the screen stays open.
-function useFastPollWindow() {
-	const [isOpen, setIsOpen] = useState(true);
-	useEffect(() => {
-		const closeTimer = window.setTimeout(
-			() => setIsOpen(false),
-			FAST_POLL_WINDOW_MS,
-		);
-		return () => window.clearTimeout(closeTimer);
-	}, []);
-	return isOpen;
 }
 
 interface SetupStepProps {
@@ -46,6 +43,7 @@ function SetupStep({ step, mcpUrl, hostLabel }: SetupStepProps) {
 			<>
 				<h3>{step.title}</h3>
 				<CodeSnippet code={step.command(mcpUrl)} label="Command" />
+				<ExistingEntryHint removeCommand={step.removeCommand} />
 			</>
 		);
 	return (
@@ -67,38 +65,58 @@ export function McpHostDetail({
 	isServerRunning,
 }: McpHostDetailProps) {
 	const { host } = connection;
+	const titleId = `mcp-${host.id}-title`;
 	const isFastPollWindowOpen = useFastPollWindow();
 	const isWaitingForFirstCall =
 		isServerRunning && connection.lastCallAt === null && isFastPollWindowOpen;
 	useQuery(mcpStatusQueryOptions({ waitingForHost: isWaitingForFirstCall }));
+	const setupSteps = (
+		<ol className="mcp-steps">
+			{host.installLink && (
+				<li>
+					<h3>Add Ragson in one click</h3>
+					<Button asChild variant="text">
+						<a href={host.installLink(mcpUrl)}>
+							<DownloadIcon size={14} aria-hidden="true" />
+							{host.installLabel}
+							<ExternalLinkIcon size={14} aria-hidden="true" />
+						</a>
+					</Button>
+				</li>
+			)}
+			<li>
+				<SetupStep step={host.setup} mcpUrl={mcpUrl} hostLabel={host.label} />
+			</li>
+			<li>
+				<McpConnectionCheck connection={connection} />
+			</li>
+		</ol>
+	);
 	return (
-		<article className="mcp-host-detail" aria-labelledby="mcp-host-title">
+		<article className="mcp-host-detail" aria-labelledby={titleId}>
 			<header className="mcp-host-head">
 				<HostMark host={host} />
-				<h2 id="mcp-host-title">{host.label}</h2>
-			</header>
-			<ol className="mcp-steps">
-				{host.installLink && (
-					<li>
-						<h3>Add Ragson in one click</h3>
-						<Button asChild variant="text">
-							<a href={host.installLink(mcpUrl)}>
-								<DownloadIcon size={14} aria-hidden="true" />
-								{host.installLabel}
-								<ExternalLinkIcon size={14} aria-hidden="true" />
-							</a>
-						</Button>
-					</li>
+				<h2 id={titleId}>{host.label}</h2>
+				{isConnected(connection) && (
+					<StatusPill
+						status={connection.state === "active" ? "done" : "pending"}
+						label={HOST_CONNECTION_LABELS[connection.state]}
+					/>
 				)}
-				{host.setup.map((step) => (
-					<li key={step.title}>
-						<SetupStep step={step} mcpUrl={mcpUrl} hostLabel={host.label} />
-					</li>
-				))}
-				<li>
-					<McpConnectionCheck connection={connection} />
-				</li>
-			</ol>
+			</header>
+			{isConnected(connection) ? (
+				<>
+					{connection.clients.map((client) => (
+						<McpClientFacts key={client.client_name} client={client} />
+					))}
+					<Collapsible className="mcp-host-setup">
+						<CollapsibleTrigger>Setup steps</CollapsibleTrigger>
+						<CollapsibleContent>{setupSteps}</CollapsibleContent>
+					</Collapsible>
+				</>
+			) : (
+				setupSteps
+			)}
 			<Button asChild variant="text">
 				<a href={host.docsUrl} target="_blank" rel="noreferrer">
 					<BookOpenIcon size={14} aria-hidden="true" />

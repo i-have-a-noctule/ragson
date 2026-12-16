@@ -1,8 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
-import { Fragment } from "react";
-import { indexesOfEveryEmbeddingModelQueryOptions } from "@/features/knowledge-bases";
+import { Fragment, useState } from "react";
+import {
+	indexesOfEveryEmbeddingModelQueryOptions,
+	useIndexOptionCatalog,
+} from "@/features/knowledge-bases";
 import {
 	enrichmentCatalogQueryOptions,
+	type StrategyDirectory,
+	strategyLabelOf,
 	useStrategyDirectory,
 } from "@/features/strategies";
 import { messageOf } from "@/shared/api/api-error";
@@ -32,6 +37,7 @@ import {
 import { evaluatorsOf } from "../model/custom-metrics";
 import type { Experiment } from "../model/experiment-types";
 import { describeScoring } from "../model/scoring-switches";
+import { ContenderPipelineReadout } from "./ContenderPipelineReadout";
 
 const DECISION_ROLE = "decision";
 
@@ -172,13 +178,53 @@ function SetupTable({
 	);
 }
 
+function ContenderPipelines({
+	experiment,
+	groups,
+	names,
+	directory,
+}: {
+	experiment: Experiment;
+	groups: readonly SetupGroup[];
+	names: ReadonlyMap<string, string>;
+	directory: StrategyDirectory;
+}) {
+	const [openContenderId, setOpenContenderId] = useState<string | null>(
+		experiment.baseline_contender_id,
+	);
+	const changedCounts = changedCountsOf(groups);
+	return (
+		<ul className="contender-list">
+			{experiment.contenders.map((contender, position) => (
+				<ContenderPipelineReadout
+					key={contender.contender_id}
+					contender={contender}
+					position={position}
+					name={names.get(contender.contender_id) ?? contender.contender_id}
+					architecture={strategyLabelOf(directory, contender.strategy)}
+					catalog={directory.get(contender.strategy)}
+					groups={groups}
+					isBaseline={
+						contender.contender_id === experiment.baseline_contender_id
+					}
+					changedCount={changedCounts[position] ?? 0}
+					isOpen={openContenderId === contender.contender_id}
+					onOpenChange={(isOpen) =>
+						setOpenContenderId(isOpen ? contender.contender_id : null)
+					}
+				/>
+			))}
+		</ul>
+	);
+}
+
 interface SetupViewProps {
 	experiment: Experiment;
 	knowledgeBaseName: string;
 	names: ReadonlyMap<string, string>;
 }
 
-/** What each contender ran with, side by side: the settings that differ from the baseline are violet. */
+/** What each contender ran with: its pipeline one at a time, then every contender side by side. Violet marks a change from the baseline. */
 export function SetupView({
 	experiment,
 	knowledgeBaseName,
@@ -186,6 +232,7 @@ export function SetupView({
 }: SetupViewProps) {
 	const directory = useStrategyDirectory();
 	const enrichmentQuery = useQuery(enrichmentCatalogQueryOptions());
+	const optionCatalog = useIndexOptionCatalog().data;
 	const indexesQuery = useQuery(
 		indexesOfEveryEmbeddingModelQueryOptions(experiment.knowledge_base_id),
 	);
@@ -193,6 +240,14 @@ export function SetupView({
 	const failedQuery = [indexesQuery, enrichmentQuery].find(
 		(query) => query.isError,
 	);
+	const groups = contenderSetupGroups({
+		contenders: experiment.contenders,
+		baselineContenderId: experiment.baseline_contender_id,
+		enrichmentCatalog: enrichmentQuery.data ?? [],
+		indexes: indexesQuery.data ?? [],
+		directory,
+		optionCatalog,
+	});
 	return (
 		<div className="experiment-details">
 			<SharedSetup
@@ -206,8 +261,9 @@ export function SetupView({
 				titleId="experiment-contender-setup-title"
 				aside={
 					<span className="mc-sub">
-						Violet marks a setting that differs from the baseline. Indexes show
-						as they are now in the knowledge base.
+						Open a contender to read its pipeline. Violet marks a setting that
+						differs from the baseline. Indexes show as they are now in the
+						knowledge base.
 					</span>
 				}
 			>
@@ -231,17 +287,15 @@ export function SetupView({
 				) : isPending ? (
 					<Loader size="block" label="Loading the contender setup" />
 				) : (
-					<SetupTable
-						experiment={experiment}
-						names={names}
-						groups={contenderSetupGroups({
-							contenders: experiment.contenders,
-							baselineContenderId: experiment.baseline_contender_id,
-							enrichmentCatalog: enrichmentQuery.data ?? [],
-							indexes: indexesQuery.data ?? [],
-							directory,
-						})}
-					/>
+					<>
+						<ContenderPipelines
+							experiment={experiment}
+							groups={groups}
+							names={names}
+							directory={directory}
+						/>
+						<SetupTable experiment={experiment} names={names} groups={groups} />
+					</>
 				)}
 			</Section>
 		</div>

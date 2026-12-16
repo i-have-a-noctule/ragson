@@ -3,9 +3,10 @@ from typing import ClassVar, override
 
 from pydantic import JsonValue
 
+from ragson_sdk.answering.citations import extract_cited_paths
 from ragson_sdk.evaluation.base import Metric
 from ragson_sdk.evaluation.schemas import EvaluationEvidence, MetricReading
-from ragson_sdk.evaluation.text_analysis import content_tokens, extract_cited_paths
+from ragson_sdk.evaluation.text_analysis import content_tokens
 from ragson_sdk.strategies.agent_tools.read_concept import READ_CONCEPT_TOOL_NAME
 from ragson_sdk.strategies.agent_tools.search import SEARCH_TOOL_NAME
 from ragson_sdk.strategies.schemas import StrategyName, TraceStep

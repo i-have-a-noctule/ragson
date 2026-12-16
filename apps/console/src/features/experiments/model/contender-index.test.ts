@@ -6,7 +6,6 @@ import {
 	contenderEmbeddingModel,
 	contenderIndexChoices,
 	contenderIndexValue,
-	indexChoiceLabel,
 	withIndexChoice,
 } from "./contender-index";
 
@@ -21,6 +20,7 @@ const index = (overrides: Partial<IndexInfo>): IndexInfo => ({
 	uses_current_embedding_model: true,
 	vector_store_connection_id: "builtin:chroma",
 	vector_store_name: "Chroma",
+	options: { quantization: "none" },
 	vector_store_type: "chroma",
 	in_default_vector_store: true,
 	status: "ready",
@@ -46,6 +46,8 @@ const contender: ContenderDraft = {
 	languageModel: null,
 	enrichmentModel: null,
 	embeddingModel: null,
+	routingModel: null,
+	rerankDecisionModel: null,
 	vectorStore: null,
 	answerApproach: null,
 };
@@ -110,6 +112,7 @@ test("the same index in two vector stores is two choices, and the default store 
 				is_default: false,
 				vector_store_connection_id: "env:pgvector",
 				vector_store_name: "pgvector local",
+				options: { quantization: "none" },
 				vector_store_type: "pgvector",
 				in_default_vector_store: false,
 			}),
@@ -118,16 +121,14 @@ test("the same index in two vector stores is two choices, and the default store 
 		[connection("env:openrouter", "openrouter")],
 	);
 	expect(
-		choices.map((choice) =>
-			indexChoiceLabel(
-				choice.indexId,
-				choice.embeddingModel,
-				choice.vectorStoreName,
-			),
-		),
+		choices.map((choice) => [
+			choice.indexId,
+			choice.embeddingModel,
+			choice.vectorStoreName,
+		]),
 	).toEqual([
-		`default · ${SMALL} · Chroma`,
-		`default · ${SMALL} · pgvector local`,
+		["default", SMALL, "Chroma"],
+		["default", SMALL, "pgvector local"],
 	]);
 	const [inChroma, inPgvector] = choices;
 
@@ -156,6 +157,7 @@ test("a contender that picks no index holds the default index, whatever its mode
 				embedding_model: LARGE,
 				vector_store_connection_id: "env:lancedb",
 				vector_store_name: "LanceDB",
+				options: { quantization: "none" },
 				vector_store_type: "lancedb",
 				in_default_vector_store: false,
 			}),

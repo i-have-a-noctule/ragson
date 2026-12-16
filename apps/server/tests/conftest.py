@@ -5,21 +5,25 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from functools import partial
 from pathlib import Path
+from typing import override
 
 import pytest
 from fastapi import FastAPI
 
 from ragson_sdk.chunking.factory import default_chunking_config
 from ragson_sdk.chunking.schemas import ChunkerName
+from ragson_sdk.conversion.base import DocumentConverter
 from ragson_sdk.embedding_batches.base import EmbeddingBatchClient
 from ragson_sdk.embeddings.base import EmbeddingModel
 from ragson_sdk.evaluation.evaluators.answer_evaluator import AnswerEvaluator
 from ragson_sdk.evaluation.evaluators.decision_custom_evaluator import DecisionCustomEvaluator
 from ragson_sdk.ingestion.checkpoints import EmbeddingBatchCheckpoints
 from ragson_sdk.ingestion.chunk_contexts import ChunkContextWriter, InMemoryChunkContextCache
+from ragson_sdk.ingestion.index_options import DocumentParserName, IndexOptions
 from ragson_sdk.ingestion.pipeline import IngestionPipeline
 from ragson_sdk.ingestion.schemas import IngestionConfig, IngestionRequest
 from ragson_sdk.knowledge.okf_loader import OKFKnowledgeBaseLoader
+from ragson_sdk.language_models.base import LanguageModel
 from ragson_sdk.reranking.rerankers.decision import DecisionReranker
 from ragson_sdk.reranking.rerankers.evidence_judge import EvidenceJudgeReranker
 from ragson_sdk.strategies.schemas import RAGQuery, RAGResult, StrategyRequirement
@@ -34,9 +38,15 @@ from ragson_sdk.testing.vector_stores import FakeVectorStore
 from ragson_sdk.tracing.base import TracingRuntime
 from ragson_sdk.tracing.noop import NoopTracingRuntime
 from ragson_sdk.vector_stores.naming import lexical_collection_name_for
+from ragson_sdk.vector_stores.schemas import CollectionManifest
 from ragson_server.api.auth.dependencies import require_admin
 from ragson_server.api.evaluators.dependencies import get_default_custom_evaluator
 from ragson_server.application.connections.schemas import ConnectionKey
+from ragson_server.application.document_parses.resolution import DocumentParserResolver
+from ragson_server.application.document_parses.service import DocumentParses
+from ragson_server.application.entity_graphs.registry import EntityGraphRegistry
+from ragson_server.application.entity_graphs.schemas import EntityGraphModels
+from ragson_server.application.entity_graphs.service import EntityGraphs
 from ragson_server.application.evaluation.factory import AnswerEvaluatorFactory
 from ragson_server.application.execution.service import execute_query
 from ragson_server.application.execution.tuning import ExecutionTuning
@@ -54,7 +64,11 @@ from ragson_server.application.knowledge_bases.service import text_language_of
 from ragson_server.application.knowledge_bases.tables import KnowledgeBaseTables
 from ragson_server.application.providers.call_settings import ModelCallSettingsService
 from ragson_server.application.providers.generation_settings import GenerationSettingsService
-from ragson_server.application.providers.role_schemas import ProviderSelection, ProviderSelections
+from ragson_server.application.providers.role_schemas import (
+    ProviderRole,
+    ProviderSelection,
+    ProviderSelections,
+)
 from ragson_server.application.providers.schemas import (
     ResolvedProviders,
     ResolvedProvidersKey,
@@ -76,14 +90,20 @@ from ragson_server.composition import (
     get_app_database_opener,
     get_connection_store,
     get_document_converter,
+    get_document_parser_resolver,
+    get_document_parses,
+    get_entity_graph_models,
     get_experiment_store,
     get_generation_settings_service,
+    get_graph_store,
+    get_graph_store_connection_id,
     get_infrastructure_connection_service,
     get_infrastructure_factory,
     get_infrastructure_resolver,
     get_knowledge_base_loader,
     get_lexical_store,
     get_model_call_settings_service,
+    get_pdf_pages,
     get_provider_selection_resolver,
     get_settings,
     get_stores_used,
@@ -246,6 +266,10 @@ class TestHarness:
     chunk_context_cache: InMemoryChunkContextCache = field(
         default_factory=InMemoryChunkContextCache
     )
+    document_parser: DocumentConverter | None = None
+    # None: the language model of the harness.
+    entity_extraction_model: LanguageModel | None = None
+    graph_store_connection_id: str = FAKE_CONNECTION_ID
 
     def lexical_collection_for(self, vector_collection: str) -> str:
         return lexical_collection_name_for(vector_collection, self.vector_store_connection_id)
@@ -264,8 +288,41 @@ class TestHarness:
         return DefaultIndexes(open_app_database=self.open_app_database)
 
     @property
+    def document_parses(self) -> DocumentParses:
+        return DocumentParses(
+            settings=self.settings,
+            parser_of=FakeDocumentParserResolver(self).converter_for,
+            pdf_pages=get_pdf_pages(),
+        )
+
+    @property
     def knowledge_base_tables(self) -> KnowledgeBaseTables:
         return KnowledgeBaseTables(settings=self.settings, converter_of=get_document_converter)
+
+    @property
+    def entity_graph_models(self) -> EntityGraphModels:
+        return EntityGraphModels(
+            embedding_model_of=self._embedding_model_of_index,
+            extraction_language_model=self._entity_extraction_language_model,
+        )
+
+    def entity_graphs(self, registry: EntityGraphRegistry | None = None) -> EntityGraphs:
+        return EntityGraphs(
+            open_app_database=self.open_app_database,
+            registry=registry or EntityGraphRegistry(),
+            graph_store=self.graph_store,
+            graph_store_connection_id=self.graph_store_connection_id,
+            tracing=self.tracing,
+        )
+
+    async def active_graph_store_id(self) -> str:
+        return self.graph_store_connection_id
+
+    async def _embedding_model_of_index(self, _manifest: CollectionManifest) -> EmbeddingModel:
+        return self.embedding_model
+
+    async def _entity_extraction_language_model(self) -> LanguageModel:
+        return self.entity_extraction_model or self.language_model
 
     @property
     def components(self) -> StrategyComponents:
@@ -286,7 +343,7 @@ class TestHarness:
             graph_store=self.graph_store,
             lexical_store=self.lexical_store,
             vector_store_connection_id=self.vector_store_connection_id,
-            decision_model=FakeDecisionModel(probabilities=FAKE_PASSAGE_PROBABILITIES),
+            routing_model=FakeDecisionModel(probabilities=FAKE_PASSAGE_PROBABILITIES),
         )
 
     @property
@@ -385,9 +442,29 @@ class TestHarness:
             chunk_context_writer=ChunkContextWriter(
                 language_model=self._chunk_context_language_model, cache=self.chunk_context_cache
             ),
+            parse_variants=self.document_parses,
             vector_store_connection_id=self.vector_store_connection_id,
             tracing=self.tracing,
         )
+
+
+class FakeDocumentParserResolver(DocumentParserResolver):
+    """Every parser is connected and reads with the parser of the harness."""
+
+    def __init__(self, harness: TestHarness) -> None:
+        self._harness = harness
+
+    @override
+    async def converter_for(self, options: IndexOptions) -> DocumentConverter:
+        return self._harness.document_parser or get_document_converter()
+
+    @override
+    async def resolved_options(self, options: IndexOptions) -> IndexOptions:
+        return options
+
+    @override
+    async def unavailable_reason(self, parser: DocumentParserName) -> str | None:
+        return None
 
 
 def build_harness(
@@ -408,6 +485,9 @@ def build_harness(
         "history_database_path": history_database_path,
         "knowledge_base_uploads_directory": knowledge_bases_directory.with_name(
             f"{knowledge_bases_directory.name}-uploads"
+        ),
+        "document_parses_directory": knowledge_bases_directory.with_name(
+            f"{knowledge_bases_directory.name}-document-parses"
         ),
         "index_tables_directory": knowledge_bases_directory.with_name(
             f"{knowledge_bases_directory.name}-index-tables"
@@ -502,7 +582,9 @@ class FakeProviderSelectionResolver:
     async def embedding_selection_for(self, model: str, _provider_type: str) -> ProviderSelection:
         return ProviderSelection(connection_id=FAKE_CONNECTION_ID, model=model)
 
-    async def has_default_decision_model(self) -> bool:
+    async def has_default_decision_model(
+        self, stage_role: ProviderRole = ProviderRole.DECISION
+    ) -> bool:
         return True
 
     async def has_default_reranker(self) -> bool:
@@ -548,6 +630,9 @@ class FakeVectorStoreTargets:
 
     async def every_target(self) -> list[VectorStoreTarget]:
         return list(self._targets.values())
+
+    async def unreachable_connection_ids(self) -> frozenset[str]:
+        return frozenset()
 
     async def target(self, connection_id: str | None) -> VectorStoreTarget:
         chosen_connection_id = connection_id or self._active_connection_id
@@ -624,6 +709,13 @@ def install_app_overrides(
     app.dependency_overrides[get_active_infrastructure_key] = active_fake_infrastructure_key
     app.dependency_overrides[get_provider_selection_resolver] = FakeProviderSelectionResolver
     app.dependency_overrides[get_default_custom_evaluator] = lambda: harness.custom_evaluator
+    app.dependency_overrides[get_document_parser_resolver] = lambda: FakeDocumentParserResolver(
+        harness
+    )
+    app.dependency_overrides[get_graph_store] = lambda: harness.graph_store
+    app.dependency_overrides[get_entity_graph_models] = lambda: harness.entity_graph_models
+    app.dependency_overrides[get_graph_store_connection_id] = harness.active_graph_store_id
+    app.dependency_overrides[get_document_parses] = lambda: harness.document_parses
     app.dependency_overrides[get_strategy_factory] = lambda: harness.strategy_factory
     app.dependency_overrides[get_knowledge_base_loader] = lambda: harness.knowledge_base_loader
     app.dependency_overrides[get_lexical_store] = lambda: harness.lexical_store

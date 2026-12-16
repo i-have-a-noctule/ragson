@@ -4,7 +4,9 @@ from typing import Literal
 
 from pydantic import Field
 
+from ragson_sdk.conversion.schemas import DocumentFormat
 from ragson_sdk.core.schemas import FrozenModel
+from ragson_sdk.ingestion.index_options import DocumentParserName
 from ragson_server.infrastructure.connections.schemas import (
     ConnectionCredentials,
     ConnectionTypeSpec,
@@ -38,6 +40,9 @@ class ProviderType(StrEnum):
     OPENAI_COMPATIBLE = "openai_compatible"
     ANTHROPIC_COMPATIBLE = "anthropic_compatible"
     LOCAL = "local"
+    DOCLING = "docling"
+    LLAMAPARSE = "llamaparse"
+    AZURE_DOCUMENT_INTELLIGENCE = "azure_document_intelligence"
 
 
 class ProviderCapability(StrEnum):
@@ -45,6 +50,7 @@ class ProviderCapability(StrEnum):
     EMBEDDING = "embedding"
     DECISION = "decision"
     RERANK = "rerank"
+    DOCUMENT_PARSER = "document_parser"
 
 
 LANGUAGE_MODEL_CAPABILITIES = frozenset({ProviderCapability.LLM, ProviderCapability.DECISION})
@@ -133,6 +139,27 @@ class LocalModelSpec(FrozenModel):
     supports_late_chunking: bool = False
 
 
+class EmbeddingDimensionsSpec(FrozenModel):
+    """The shorter sizes that a vendor documents for one or more models of the same size."""
+
+    model_names: tuple[str, ...]
+    full_size: int
+    sizes: tuple[int, ...]
+    documentation_url: str
+
+
+class DocumentParserSpec(FrozenModel):
+    parser: DocumentParserName
+    label: str
+    description: str
+    formats: frozenset[DocumentFormat]
+    # The first one is the default.
+    models: tuple[str, ...] = ()
+    is_paid: bool
+    # None for a parser that needs no connection of its own.
+    provider_type: ProviderType | None = None
+
+
 class ProviderConnection(TypedConnection):
     provider_type: ProviderType
     enabled_capabilities: frozenset[ProviderCapability]
@@ -167,3 +194,25 @@ class LocalModelHardware(FrozenModel):
     estimated_memory_megabytes: int
     accelerator: LocalModelAccelerator
     is_estimated: bool = True
+
+
+class OfficialBenchmarkName(StrEnum):
+    MULTIHOP_RAG = "multihop_rag"
+    FRAMES = "frames"
+
+
+class BenchmarkSpec(FrozenModel):
+    benchmark_id: OfficialBenchmarkName
+    knowledge_base_id: str
+    title: str
+    description: str
+    license: str
+    attribution: str
+    source_url: str
+    documentation_url: str
+    repository_id: str
+    revision: str
+    document_count: int
+    case_count: int
+    approximate_tokens: int
+    download_bytes: int

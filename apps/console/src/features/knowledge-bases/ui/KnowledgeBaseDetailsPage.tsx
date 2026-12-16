@@ -6,13 +6,13 @@ import { batchFailureMessage } from "@/shared/lib/batch-delete";
 import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import { BackLink } from "@/shared/ui/BackLink";
+import { BenchmarkTag } from "@/shared/ui/BenchmarkTag";
 import { Button } from "@/shared/ui/button";
 import {
 	Collapsible,
 	CollapsibleContent,
 	CollapsibleTrigger,
 } from "@/shared/ui/collapsible";
-import { DemoTag } from "@/shared/ui/DemoTag";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import {
 	DatabaseIcon,
@@ -26,6 +26,7 @@ import {
 } from "@/shared/ui/icons";
 import { Loader } from "@/shared/ui/Loader";
 import { PageHeader } from "@/shared/ui/PageHeader";
+import { PreloadedTag } from "@/shared/ui/PreloadedTag";
 import { StatTile, StatTiles } from "@/shared/ui/StatTile";
 import {
 	useDeleteIndexes,
@@ -49,6 +50,7 @@ import {
 	displayNameOf,
 	showsIdBesideName,
 } from "../model/knowledge-base-details";
+import { isBenchmark } from "../model/knowledge-base-stages";
 import type {
 	IndexInfo,
 	KnowledgeBaseInfo,
@@ -134,7 +136,7 @@ export function KnowledgeBaseDetailsPage({
 	const knowledgeBase = knowledgeBases.data?.find(
 		(each) => each.id === knowledgeBaseId,
 	);
-	const sectionSearch = { status: search.status };
+	const sectionSearch = { status: search.status, origin: search.origin };
 	const activeTab = search.tab ?? DEFAULT_KNOWLEDGE_BASE_DETAIL_TAB;
 	const indexList = indexes.data ?? [];
 	const isReady =
@@ -147,7 +149,7 @@ export function KnowledgeBaseDetailsPage({
 			to: "/knowledge-bases/$knowledgeBaseId",
 			params: { knowledgeBaseId },
 			search: {
-				status: search.status,
+				...sectionSearch,
 				tab: tab === DEFAULT_KNOWLEDGE_BASE_DETAIL_TAB ? undefined : tab,
 			},
 			replace: true,
@@ -184,7 +186,8 @@ export function KnowledgeBaseDetailsPage({
 					title={
 						<>
 							{knowledgeBase ? displayNameOf(knowledgeBase) : knowledgeBaseId}{" "}
-							<DemoTag recordId={knowledgeBaseId} />
+							{knowledgeBase && isBenchmark(knowledgeBase) && <BenchmarkTag />}
+							{knowledgeBase?.preloaded && <PreloadedTag />}
 						</>
 					}
 					titleId="knowledge-base-details-title"

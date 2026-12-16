@@ -1,23 +1,19 @@
+import { codingAgentPrompt } from "@/features/mcp";
 import type { ProviderSelection } from "@/features/providers";
 import { formatInt } from "@/shared/lib/format";
 import { bundleSelectionLabel } from "./bundle-selection";
-import { describeChunking } from "./chunkers";
 import { draftStepOf } from "./draft-steps";
+import type { ParserChoice } from "./index-options";
 import type {
 	BundleComposerName,
 	KnowledgeBaseDraft,
 } from "./knowledge-base-draft-types";
-import type { ChunkingConfig, KnowledgeBaseInfo } from "./knowledge-base-types";
+import type { KnowledgeBaseInfo } from "./knowledge-base-types";
 import { composerLabel, type OfferedComposer } from "./organisers";
 
-export type CreationStepId =
-	| "source"
-	| "organise"
-	| "review"
-	| "chunking"
-	| "index";
+export type CreationStepId = "source" | "organise" | "review";
 export type CreationStepState = "done" | "current" | "upcoming" | "skipped";
-export type CreationSource = "documents" | "okf_bundle";
+export type CreationSource = "coding_agent" | "documents" | "okf_bundle";
 export type SetupStep = Extract<CreationStepId, "source" | "organise">;
 
 export interface CreationSetup {
@@ -28,38 +24,35 @@ export interface CreationSetup {
 	composer: OfferedComposer | null;
 	/** The agent model. Left undefined, the agent starts with the default LLM of the user. */
 	languageModel?: ProviderSelection | null;
+	/** Who reads the files; no parser uses the text parser of each format. */
+	parser: ParserChoice;
 }
 
 export const EMPTY_SETUP: CreationSetup = {
 	name: "",
-	source: "documents",
+	source: "coding_agent",
 	documents: [],
 	bundle: [],
 	composer: null,
+	parser: { parser: null, parser_model: null },
 };
 
 export const CREATION_STEP_ORDER: readonly CreationStepId[] = [
 	"source",
 	"organise",
 	"review",
-	"chunking",
-	"index",
 ];
 
 export const CREATION_STEP_LABELS: Record<CreationStepId, string> = {
 	source: "Source",
 	organise: "Organise",
-	review: "Review bundle",
-	chunking: "Chunking",
-	index: "Build index",
+	review: "Review and publish",
 };
 
 const PENDING_SUMMARIES: Record<CreationStepId, string> = {
 	source: "Not chosen yet",
 	organise: "Not chosen yet",
 	review: "Not started",
-	chunking: "Not chosen yet",
-	index: "Not started",
 };
 
 export interface CreationStepView {
@@ -107,19 +100,14 @@ export function creationSteps({
 }
 
 interface CurrentStepInput {
-	isPublished: boolean;
-	hasChunking: boolean;
 	hasDraft: boolean;
 	setupStep: SetupStep;
 }
 
 export function currentCreationStep({
-	isPublished,
-	hasChunking,
 	hasDraft,
 	setupStep,
 }: CurrentStepInput): CreationStepId {
-	if (isPublished) return hasChunking ? "index" : "chunking";
 	return hasDraft ? "review" : setupStep;
 }
 
@@ -178,16 +166,13 @@ interface SummaryInput {
 	setup: CreationSetup;
 	draft: KnowledgeBaseDraft | undefined;
 	publishedKnowledgeBase: KnowledgeBaseInfo | null;
-	chunking: ChunkingConfig | null;
 }
 
 export function stepSummaries({
 	setup,
 	draft,
 	publishedKnowledgeBase,
-	chunking,
 }: SummaryInput): Partial<Record<CreationStepId, string>> {
-	const chunkingSummary = chunking ? describeChunking(chunking) : undefined;
 	if (draft)
 		return {
 			source: sourceSummary({
@@ -202,7 +187,6 @@ export function stepSummaries({
 					)
 				: undefined,
 			review: reviewSummary(draft),
-			chunking: chunkingSummary,
 		};
 	if (publishedKnowledgeBase)
 		return {
@@ -216,7 +200,6 @@ export function stepSummaries({
 			}),
 			organise: PUBLISHED_ORGANISE_SUMMARY,
 			review: "Published",
-			chunking: chunkingSummary,
 		};
 	const hasSourceFiles =
 		setup.source === "documents"
@@ -236,4 +219,22 @@ export function stepSummaries({
 			? organiseSummary(setup.composer, null)
 			: undefined,
 	};
+}
+
+const KNOWLEDGE_BASE_OPEN_DECISIONS = [
+	"Which files or folder of the inbox to upload",
+	"Who organises them into concepts (the organiser)",
+	"Which document parser reads them",
+];
+
+/** The prompt of the coding agent choice: a typed name is a fact, the rest is asked. */
+export function knowledgeBaseAgentPrompt(typedName: string): string {
+	const name = typedName.trim();
+	return codingAgentPrompt({
+		action: "build-knowledge-base",
+		facts: name ? [{ label: "Knowledge base name", value: name }] : [],
+		openDecisions: name
+			? KNOWLEDGE_BASE_OPEN_DECISIONS
+			: [...KNOWLEDGE_BASE_OPEN_DECISIONS, "The knowledge base name"],
+	});
 }

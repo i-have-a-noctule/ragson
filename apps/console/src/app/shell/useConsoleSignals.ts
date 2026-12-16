@@ -6,7 +6,10 @@ import { knowledgeBasesQueryOptions } from "@/features/knowledge-bases";
 import { mcpStatusQueryOptions, mcpSummaryOf } from "@/features/mcp";
 import { providerConnectionsQueryOptions } from "@/features/providers";
 import { parameterCatalogQueryOptions } from "@/features/strategies";
-import { testsetsQueryOptions } from "@/features/testsets";
+import {
+	testsetGenerationsQueryOptions,
+	testsetsQueryOptions,
+} from "@/features/testsets";
 import {
 	architecturesSignal,
 	connectionsHealth,
@@ -16,15 +19,11 @@ import {
 	knowledgeBasesSignal,
 	mcpHealth,
 	mcpSignal,
+	runningJobsOf,
 	type SectionSignal,
 	testsetsSignal,
 } from "./console-signals";
 import type { SectionPath } from "./sections";
-
-export interface RunningExperiment {
-	experimentId: string;
-	name: string;
-}
 
 /**
  * Live state for the sidebar status lines, the running-now block and the top bar LEDs. The
@@ -39,6 +38,7 @@ export function useConsoleSignals() {
 	const architectures = useQuery(parameterCatalogQueryOptions());
 	const mcp = useQuery(mcpStatusQueryOptions());
 	const evaluators = useQuery(evaluatorsQueryOptions());
+	const generations = useQuery(testsetGenerationsQueryOptions());
 
 	const experimentStatuses = experiments.data?.map((item) => item.status);
 	const providerStates = providers.data?.map((item) => item.status.state);
@@ -60,9 +60,7 @@ export function useConsoleSignals() {
 	const mcpSummary = mcp.data ? mcpSummaryOf(mcp.data) : null;
 	if (mcpSummary) signals["/mcp"] = mcpSignal(mcpSummary);
 
-	const running: RunningExperiment[] = (experiments.data ?? [])
-		.filter((item) => item.status === "running")
-		.map((item) => ({ experimentId: item.experiment_id, name: item.name }));
+	const running = runningJobsOf(experiments.data ?? [], generations.data ?? []);
 
 	return {
 		signals,

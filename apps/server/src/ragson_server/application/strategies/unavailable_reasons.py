@@ -13,10 +13,12 @@ REQUIREMENT_UNAVAILABLE_REASONS: Mapping[StrategyRequirement, str] = {
     StrategyRequirement.EVIDENCE_JUDGE: "no judge model configured; assign the judge LLM role",
 }
 NO_DECISION_MODEL_REASON = (
-    "no decision model configured; choose one for the Decision role in Models"
+    "no decision model configured; choose a rerank decision model for the contender, or one "
+    "for the Decision role in Models"
 )
 ROUTING_NEEDS_DECISION_MODEL_REASON = (
-    "routing needs a decision model; choose one for the Decision role in Models"
+    "routing needs a decision model; choose a routing model for the contender, or one for "
+    "the Decision role in Models"
 )
 
 

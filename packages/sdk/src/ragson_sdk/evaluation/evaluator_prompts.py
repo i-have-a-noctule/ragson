@@ -4,13 +4,13 @@ from collections.abc import Sequence
 from hashlib import sha256
 from typing import Final
 
+from ragson_sdk.answering.citations import strip_citations
 from ragson_sdk.chunks.schemas import RetrievedChunk
 from ragson_sdk.evaluation.schemas import (
     CustomEvaluatorDefinition,
     EvaluationCase,
     EvaluatorVariables,
 )
-from ragson_sdk.evaluation.text_analysis import strip_citations
 from ragson_sdk.prompts.passages import passage_block
 from ragson_sdk.strategies.schemas import RAGResult
 

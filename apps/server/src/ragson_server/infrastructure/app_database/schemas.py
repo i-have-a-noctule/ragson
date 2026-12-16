@@ -1,15 +1,17 @@
 from datetime import datetime
 from enum import StrEnum
-from typing import Literal, Self
+from typing import Literal, Self, get_args
 
 from pydantic import AliasChoices, Field, field_validator, model_validator
 
 from ragson_sdk.chunking.schemas import ChunkingConfig
 from ragson_sdk.core.schemas import MAXIMUM_QUESTION_CHARACTERS, FrozenModel, ModelUsage
+from ragson_sdk.entity_graphs.schemas import ChunkExtraction
 from ragson_sdk.evaluation.schemas import JudgePrompt
+from ragson_sdk.ingestion.index_options import IndexOptions
 from ragson_sdk.strategies.schemas import RETIRED_STRATEGY_NAMES, StrategyName
 
-MAXIMUM_TESTSET_CASES = 1000
+MAXIMUM_TESTSET_CASES = 3000
 MAXIMUM_TESTSET_NAME_LENGTH = 120
 MAXIMUM_TESTSET_DESCRIPTION_LENGTH = 2000
 MAXIMUM_CATEGORY_LENGTH = 80
@@ -18,7 +20,8 @@ MAXIMUM_TESTSET_PAGE_SIZE = 200
 MAXIMUM_PLAN_SUMMARY_LENGTH = 800
 MAXIMUM_QUOTA_RATIONALE_LENGTH = 400
 
-TestsetSource = Literal["user", "seed", "generated"]
+TestsetSource = Literal["user", "seed", "generated", "benchmark"]
+TESTSET_SOURCES: tuple[TestsetSource, ...] = get_args(TestsetSource)
 
 
 # Testsets were called datasets: saved experiments, legacy rows and old files keep the old keys.
@@ -165,6 +168,22 @@ class PendingIndexBuild(FrozenModel):
     embedding_model: str
     embedding_connection_id: str
     chunking: ChunkingConfig
+    options: IndexOptions = IndexOptions()
+    started_at: datetime
+
+
+class PendingTestsetGeneration(FrozenModel):
+    """A testset generation that has not settled, so the next boot can continue it."""
+
+    __test__ = False
+
+    generation_id: str
+    knowledge_base_id: str
+    depth: TestsetDepth
+    name: str | None
+    language_model_connection_id: str
+    language_model: str
+    case_count: int
     started_at: datetime
 
 
@@ -178,6 +197,8 @@ class McpClientRecord(FrozenModel):
 class AppSettingName(StrEnum):
     MODEL_CALL_ATTEMPTS = "model_call_attempts"
     DEFAULT_TEMPERATURES = "default_temperatures"
+    AGENT_STEP_SKIPPED = "agent_step_skipped"
+    SEEDED_TESTSET_IDS = "seeded_testset_ids"
 
 
 class AppSettingRecord(FrozenModel):
@@ -216,6 +237,26 @@ class SavedEvaluatorRecord(FrozenModel):
 class SavedJudgePromptRecord(FrozenModel):
     prompt: JudgePrompt
     updated_at: datetime
+
+
+class SavedExtraction(FrozenModel):
+    """The entities and facts of one chunk, and who found them: a model name or "agent"."""
+
+    extractor: str
+    extraction: ChunkExtraction
+
+
+class EntityGraphRecord(FrozenModel):
+    graph_id: str
+    knowledge_base_id: str
+    index_id: str
+    embedding_model: str
+    vector_store_connection_id: str
+    graph_store_connection_id: str | None
+    # The version of the index that the graph was built from; none while the graph is incomplete.
+    index_version: str | None = None
+    entities: int = 0
+    facts: int = 0
 
 
 class SavedChunkContext(FrozenModel):

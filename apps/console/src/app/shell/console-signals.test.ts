@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import type { components } from "@/shared/api/schema.gen";
 
 import {
 	architecturesSignal,
@@ -9,6 +10,7 @@ import {
 	knowledgeBasesSignal,
 	mcpHealth,
 	mcpSignal,
+	runningJobsOf,
 	testsetsSignal,
 } from "./console-signals";
 
@@ -41,9 +43,14 @@ test("failed experiments raise an alert above running work", () => {
 });
 
 test("knowledge bases rank ingestion errors above pending indexes", () => {
-	const ready = { ingested: true, last_ingestion_error: null };
-	const pending = { ingested: false, last_ingestion_error: null };
-	const broken = { ingested: true, last_ingestion_error: "boom" };
+	const ready = {
+		ingested: true,
+		last_ingestion_error: null,
+		origin: "uploaded" as const,
+	};
+	const pending = { ...ready, ingested: false };
+	const broken = { ...ready, last_ingestion_error: "boom" };
+	const benchmark = { ...pending, origin: "benchmark" as const };
 	expect(knowledgeBasesSignal([ready, pending, broken]).level).toBe("alert");
 	expect(knowledgeBasesSignal([ready, pending])).toEqual({
 		line: "1 not indexed",
@@ -52,6 +59,7 @@ test("knowledge bases rank ingestion errors above pending indexes", () => {
 		attention: true,
 	});
 	expect(knowledgeBasesSignal([ready, ready]).line).toBe("2 ready");
+	expect(knowledgeBasesSignal([ready, benchmark]).line).toBe("1 ready");
 	expect(knowledgeBasesSignal([]).level).toBe("idle");
 });
 
@@ -136,12 +144,16 @@ test("the MCP LED counts the active agents and stays hollow without one", () => 
 		knownHosts: 3,
 	} as const;
 
-	expect(mcpSignal(active).line).toBe("2 active");
+	expect(mcpSignal(active)).toMatchObject({ line: "2 active", count: "3" });
 	expect(mcpHealth(active, 15)).toMatchObject({ label: "MCP 2", level: "ok" });
 	expect(mcpSignal(quiet)).toMatchObject({
-		line: "No agent active",
+		line: "3 seen, none active",
 		level: "idle",
+		count: "3",
 	});
+	expect(
+		mcpSignal({ serverState: "running", activeHosts: 0, knownHosts: 0 }),
+	).toMatchObject({ line: "No agent connected", count: "0" });
 	expect(mcpHealth(quiet, 15).detail).toBe(
 		"MCP server running, no agent in the last 15 min",
 	);
@@ -156,4 +168,59 @@ test("the evals line counts the saved evaluators beside the built-in ones", () =
 		]),
 	).toEqual({ line: "1 saved", level: "ok", count: "3", attention: false });
 	expect(evalsSignal([{ source: "built_in" }]).level).toBe("idle");
+});
+
+const experimentSummary = (
+	experimentId: string,
+	status: components["schemas"]["ExperimentSummary"]["status"],
+): components["schemas"]["ExperimentSummary"] => ({
+	contender_names: [],
+	created_at: "2026-12-14T10:00:00Z",
+	experiment_id: experimentId,
+	name: `Experiment ${experimentId}`,
+	status,
+	strategies: ["simple"],
+	testset_id: "testset",
+});
+
+const generation = (
+	generationId: string,
+	status: components["schemas"]["TestsetGeneration"]["status"],
+): components["schemas"]["TestsetGeneration"] => ({
+	generation_id: generationId,
+	knowledge_base_id: "handbook",
+	knowledge_base_name: "Handbook",
+	depth: "balanced",
+	case_count: 30,
+	status,
+	language_model: { connection_id: "c", model: "m" },
+	cases_kept: 0,
+	cases_dropped: 0,
+	usage: {
+		prompt_tokens: 0,
+		completion_tokens: 0,
+		cached_prompt_tokens: 0,
+		calls: 0,
+	},
+	started_at: "2026-12-14T10:00:00Z",
+});
+
+test("running now lists the running experiments, then the test sets being written", () => {
+	expect(
+		runningJobsOf(
+			[
+				experimentSummary("done", "completed"),
+				experimentSummary("live", "running"),
+			],
+			[
+				generation("queued", "pending"),
+				generation("writing", "running"),
+				generation("stopped", "cancelled"),
+			],
+		),
+	).toEqual([
+		{ kind: "experiment", id: "live", name: "Experiment live" },
+		{ kind: "generation", id: "queued", name: "Test set · Handbook" },
+		{ kind: "generation", id: "writing", name: "Test set · Handbook" },
+	]);
 });

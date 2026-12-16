@@ -62,7 +62,7 @@ import { Input } from "@/shared/ui/input";
 import { Loader } from "@/shared/ui/Loader";
 import { Label } from "@/shared/ui/label";
 import { Section } from "@/shared/ui/Section";
-import { NumberSetting } from "@/shared/ui/SettingCard";
+import { NumberSetting } from "@/shared/ui/SettingRow";
 import { StepBar } from "@/shared/ui/StepBar";
 import {
 	Select,
@@ -81,12 +81,14 @@ import {
 	readCallAttempts,
 } from "../model/call-attempts";
 import {
+	addedContender,
 	answersWithSearchTool,
 	type ContenderDraft,
 	contenderTitle,
 	duplicatedContender,
 	movedToFront,
 	newContender,
+	requestedEnrichment,
 	startingContenders,
 	toolCallingProblem,
 	withAnswerApproach,
@@ -95,6 +97,11 @@ import {
 	withSavedApproach,
 	withStrategy,
 } from "../model/contender-draft";
+import {
+	ENTITY_GRAPH_STRATEGY,
+	entityGraphProblem,
+	FACT_FILTER_PARAMETER,
+} from "../model/entity-graph-choice";
 import {
 	contenderProblems,
 	readExperimentRequest,
@@ -112,6 +119,7 @@ import {
 } from "../model/parallel-runs";
 import {
 	canTurnOnTechnique,
+	searchQueryLimit,
 	withTechnique,
 } from "../model/query-enrichment-draft";
 import {
@@ -119,6 +127,7 @@ import {
 	describeRunPlan,
 	describeScoringCalls,
 	enrichmentCallsPerQuestion,
+	extraFactFilterCalls,
 	modelCallEstimate,
 	runCountOf,
 	scoringCallsPerAnswer,
@@ -129,6 +138,7 @@ import { ContenderRow } from "./ContenderRow";
 import { ExperimentSetupSummary } from "./ExperimentSetupSummary";
 import { ScoringFields } from "./ScoringFields";
 import { SweepBuilder } from "./SweepBuilder";
+import { useContenderIndexes } from "./useContenderIndexes";
 import { useModelsWithoutTools } from "./useModelsWithoutTools";
 
 const EXPERIMENT_NAME_MAXIMUM_LENGTH = 120;
@@ -163,6 +173,13 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 	const enrichmentCatalog =
 		useQuery(enrichmentCatalogQueryOptions()).data ?? [];
 	const correctnessJudge = useRoleDefault("decision");
+	const sharedRoutingModel = useRoleDefault("routing_decision");
+	const sharedRerankDecisionModel = useRoleDefault("rerank_decision");
+	const sharedDecisionModels = {
+		routingModel: (sharedRoutingModel ?? correctnessJudge)?.model ?? null,
+		rerankDecisionModel:
+			(sharedRerankDecisionModel ?? correctnessJudge)?.model ?? null,
+	};
 	const submitExperiment = useSubmitExperiment();
 	const knowledgeBaseChoices = orderKnowledgeBaseChoices(
 		knowledgeBases.data ?? [],
@@ -232,6 +249,20 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 		strategy: StrategyName,
 	) =>
 		newContender(existing, strategy, catalogOf(strategy), overrides[strategy]);
+	const contenderIndexes = useContenderIndexes(
+		knowledgeBaseId,
+		sharedEmbedding,
+		providers,
+	);
+	const defaultIndex =
+		contenderIndexes.choices.find((choice) => choice.isDefault) ?? null;
+	const entityGraphProblemOf = (contender: ContenderDraft) =>
+		contenderIndexes.isLoaded
+			? entityGraphProblem(
+					contender.strategy,
+					contenderIndexes.currentOf(contender),
+				)
+			: null;
 	const [editedContenders, setEditedContenders] = useState<
 		ContenderDraft[] | null
 	>(null);
@@ -243,7 +274,9 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 					prefill.strategy
 						? (listedStrategyOf(directory, prefill.strategy) ?? null)
 						: null,
-					(strategy) => !unavailableStrategies.has(strategy),
+					(strategy) =>
+						!unavailableStrategies.has(strategy) &&
+						!(defaultIndex && entityGraphProblem(strategy, defaultIndex)),
 					strategyNamesOf(directory),
 					contenderFor,
 				)
@@ -364,6 +397,14 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 						enrichmentCallsPerQuestion(
 							Object.keys(contender.enrichment).length,
 							answersWithSearchTool(contender),
+						) +
+						extraFactFilterCalls(
+							contender.strategy === ENTITY_GRAPH_STRATEGY &&
+								values[FACT_FILTER_PARAMETER] === true,
+							searchQueryLimit(
+								requestedEnrichment(contender),
+								enrichmentCatalog,
+							),
 						),
 					isUpperBound: plan.isUpperBound,
 				},
@@ -385,7 +426,12 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 		testsetId,
 		contenderCount: contenders.length,
 		missingModel: null,
-		contenderProblems: contenderProblems(draft, catalogs, modelsWithoutTools),
+		contenderProblems: contenderProblems(
+			draft,
+			catalogs,
+			modelsWithoutTools,
+			entityGraphProblemOf,
+		),
 		parallelRunsProblem:
 			parallelRuns && !parallelRuns.ok ? parallelRuns.message : null,
 		callAttemptsProblem,
@@ -420,6 +466,7 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 			draft,
 			catalogs,
 			modelsWithoutTools,
+			entityGraphProblemOf,
 		);
 		if (!requestRead.ok) {
 			setFailureMessage(requestRead.message);
@@ -553,254 +600,246 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 				)}
 				<div className="section-stack">
 					{step === "setup" && (
-						<Section
-							icon={TagIcon}
-							title="Setup"
-							titleId="experiment-setup-title"
-						>
-							<div className="experiment-setup-layout">
-								<div className="experiment-setup">
-									<div className="field experiment-setup-wide">
-										<Label htmlFor="experiment-name" icon={TagIcon}>
-											Name
-										</Label>
-										<Input
-											id="experiment-name"
-											value={name}
-											maxLength={EXPERIMENT_NAME_MAXIMUM_LENGTH}
-											required
-											placeholder="For example, passages per answer on Hybrid BM25"
-											onChange={(event) => setName(event.target.value)}
-										/>
-									</div>
-									<div className="field">
-										<Label
-											htmlFor="experiment-knowledge-base"
-											icon={LayersIcon}
+						<div className="experiment-setup-layout">
+							<div className="experiment-setup">
+								<div className="field experiment-setup-wide">
+									<Label htmlFor="experiment-name" icon={TagIcon}>
+										Experiment name
+									</Label>
+									<Input
+										id="experiment-name"
+										value={name}
+										maxLength={EXPERIMENT_NAME_MAXIMUM_LENGTH}
+										required
+										placeholder="For example, passages per answer on Hybrid BM25"
+										aria-describedby="experiment-name-hint"
+										onChange={(event) => setName(event.target.value)}
+									/>
+									<p className="hint" id="experiment-name-hint">
+										Names this experiment in the Experiments list and when you
+										compare it with another one.
+									</p>
+								</div>
+								<div className="field">
+									<Label htmlFor="experiment-knowledge-base" icon={LayersIcon}>
+										Knowledge base
+									</Label>
+									{knowledgeBases.isSuccess && (
+										<Select
+											value={knowledgeBaseId ?? ""}
+											onValueChange={chooseKnowledgeBase}
 										>
-											Knowledge base
-										</Label>
-										{knowledgeBases.isSuccess && (
-											<Select
-												value={knowledgeBaseId ?? ""}
-												onValueChange={chooseKnowledgeBase}
-											>
-												<SelectTrigger id="experiment-knowledge-base">
-													<SelectValue placeholder="No knowledge base has an index yet" />
-												</SelectTrigger>
-												<SelectContent>
-													{knowledgeBaseChoices.map((knowledgeBase) => (
-														<SelectItem
-															key={knowledgeBase.id}
-															value={knowledgeBase.id}
-															disabled={!knowledgeBase.ingested}
-															description={
-																<>
-																	<span>
-																		{describeKnowledgeBaseChoice(
-																			knowledgeBase,
-																			{
-																				indexes: readyIndexCounts.get(
-																					knowledgeBase.id,
-																				),
-																				testsets: testsetCounts
-																					? (testsetCounts.get(
-																							knowledgeBase.id,
-																						) ?? 0)
-																					: undefined,
-																			},
-																		)}
+											<SelectTrigger id="experiment-knowledge-base">
+												<SelectValue placeholder="No knowledge base has an index yet" />
+											</SelectTrigger>
+											<SelectContent>
+												{knowledgeBaseChoices.map((knowledgeBase) => (
+													<SelectItem
+														key={knowledgeBase.id}
+														value={knowledgeBase.id}
+														disabled={!knowledgeBase.ingested}
+														description={
+															<>
+																<span>
+																	{describeKnowledgeBaseChoice(knowledgeBase, {
+																		indexes: readyIndexCounts.get(
+																			knowledgeBase.id,
+																		),
+																		testsets: testsetCounts
+																			? (testsetCounts.get(knowledgeBase.id) ??
+																				0)
+																			: undefined,
+																	})}
+																</span>
+																{!knowledgeBase.ingested && (
+																	<span className="menu-item-reason">
+																		<InfoIcon aria-hidden="true" />
+																		{NO_INDEX_REASON}
 																	</span>
-																	{!knowledgeBase.ingested && (
-																		<span className="menu-item-reason">
-																			<InfoIcon aria-hidden="true" />
-																			{NO_INDEX_REASON}
-																		</span>
-																	)}
-																</>
-															}
-														>
-															{displayNameOf(knowledgeBase)}
-														</SelectItem>
-													))}
-												</SelectContent>
-											</Select>
-										)}
-										{knowledgeBases.isPending && (
-											<Loader
-												size="inline"
-												motion="trace"
-												label="Loading knowledge bases"
-											/>
-										)}
-										{knowledgeBases.isError && (
-											<Alert>
-												{messageOf(
-													knowledgeBases.error,
-													"Could not load knowledge bases.",
-												)}
-											</Alert>
-										)}
-										{knowledgeBases.isSuccess &&
-											ingestedKnowledgeBases.length <
-												knowledgeBases.data.length && (
-												<p className="hint">
-													Knowledge bases without an index cannot run yet.{" "}
-													<Link to="/knowledge-bases">
-														Build an index
-														<ArrowRightIcon size={12} aria-hidden="true" />
-													</Link>
-												</p>
+																)}
+															</>
+														}
+													>
+														{displayNameOf(knowledgeBase)}
+													</SelectItem>
+												))}
+											</SelectContent>
+										</Select>
+									)}
+									{knowledgeBases.isPending && (
+										<Loader
+											size="inline"
+											motion="trace"
+											label="Loading knowledge bases"
+										/>
+									)}
+									{knowledgeBases.isError && (
+										<Alert>
+											{messageOf(
+												knowledgeBases.error,
+												"Could not load knowledge bases.",
 											)}
-									</div>
-									<div className="field">
-										<Label htmlFor="experiment-testset" icon={DatabaseIcon}>
-											Test set
-										</Label>
-										{!knowledgeBaseId && (
-											<p className="hint">Choose a knowledge base first.</p>
-										)}
-										{knowledgeBaseId && testsets.isPending && (
-											<Loader
-												size="inline"
-												motion="trace"
-												label="Loading testsets"
-											/>
-										)}
-										{testsets.isError && (
-											<Alert>
-												{messageOf(testsets.error, "Could not load test sets.")}
-											</Alert>
-										)}
-										{knowledgeBaseId &&
-											testsets.isSuccess &&
-											assignedTestsets.length === 0 && (
-												<p className="hint">
-													No test set is assigned to this knowledge base.{" "}
-													<Link to="/testsets/new" search={{ knowledgeBaseId }}>
-														Create a test set for it
-														<ArrowRightIcon size={12} aria-hidden="true" />
-													</Link>
-												</p>
-											)}
-										{assignedTestsets.length > 0 && (
-											<Select
-												value={testsetId ?? ""}
-												onValueChange={setChosenTestsetId}
-											>
-												<SelectTrigger id="experiment-testset">
-													<SelectValue placeholder="Pick a test set" />
-												</SelectTrigger>
-												<SelectContent>
-													{assignedTestsets.map((testset) => (
-														<SelectItem
-															key={testset.testset_id}
-															value={testset.testset_id}
-															disabled={testset.case_count === 0}
-														>
-															{testset.name} · {formatInt(testset.case_count)}{" "}
-															cases
-														</SelectItem>
-													))}
-												</SelectContent>
-											</Select>
-										)}
-										{isJudgedByItsWriter && (
+										</Alert>
+									)}
+									{knowledgeBases.isSuccess &&
+										ingestedKnowledgeBases.length <
+											knowledgeBases.data.length && (
 											<p className="hint">
-												This test set was written by the same model that judges
-												answers; scores may favour it.
+												Knowledge bases without an index cannot run yet.{" "}
+												<Link to="/knowledge-bases">
+													Build an index
+													<ArrowRightIcon size={12} aria-hidden="true" />
+												</Link>
 											</p>
 										)}
-									</div>
-									<fieldset className="field experiment-setup-wide">
-										<legend className="field-label">
-											<GaugeIcon
-												className="field-label-icon"
-												aria-hidden="true"
-											/>
-											What to score
-										</legend>
-										<ScoringFields
-											scoring={scoring}
-											evaluators={evaluators}
-											hasDecisionModel={correctnessJudge !== null}
-											onScoringChange={setScoring}
-											onEvaluatorsChange={setEvaluators}
+								</div>
+								<div className="field">
+									<Label htmlFor="experiment-testset" icon={DatabaseIcon}>
+										Test set
+									</Label>
+									{!knowledgeBaseId && (
+										<p className="hint">Choose a knowledge base first.</p>
+									)}
+									{knowledgeBaseId && testsets.isPending && (
+										<Loader
+											size="inline"
+											motion="trace"
+											label="Loading testsets"
 										/>
-									</fieldset>
-									{loadedExecutionDefaults && parallelRuns && callAttempts && (
-										<Collapsible className="experiment-setup-wide">
-											<CollapsibleTrigger>
-												Advanced: parallel runs and retries
-											</CollapsibleTrigger>
-											<CollapsibleContent>
-												<NumberSetting
-													id="experiment-parallel-runs"
-													title="Parallel runs"
-													hint="Runs that execute at the same time. Lower it if a provider rate-limits your key."
-													recommendation={`From 1 to ${loadedExecutionDefaults.maximum_concurrent_runs}`}
-													defaultText={defaultParallelRunsText}
-													draft={parallelRunsDraft}
-													value={
-														parallelRuns.ok
-															? parallelRuns.value
-															: loadedExecutionDefaults.max_concurrent_runs
-													}
-													defaultValue={
-														loadedExecutionDefaults.max_concurrent_runs
-													}
-													range={parallelRunsRange(loadedExecutionDefaults)}
-													invalid={!parallelRuns.ok}
-													error={
-														parallelRuns.ok ? undefined : parallelRuns.message
-													}
-													isChanged={
-														parallelRunsText !== null &&
-														parallelRunsText !== defaultParallelRunsText
-													}
-													onDraftChange={setParallelRunsText}
-													onRestore={() => setParallelRunsText(null)}
-												/>
-												<NumberSetting
-													id="experiment-call-attempts"
-													title={CALL_ATTEMPTS_LABEL}
-													hint="1 means no retry. Rate limits wait up to 30 s between attempts."
-													recommendation={`From ${callAttemptsRange(loadedExecutionDefaults).minimum} to ${loadedExecutionDefaults.maximum_provider_max_attempts}. Default from Models.`}
-													defaultText={defaultCallAttemptsText}
-													draft={callAttemptsDraft}
-													value={
-														callAttempts.ok
-															? callAttempts.value
-															: loadedExecutionDefaults.provider_max_attempts
-													}
-													defaultValue={
-														loadedExecutionDefaults.provider_max_attempts
-													}
-													range={callAttemptsRange(loadedExecutionDefaults)}
-													invalid={!callAttempts.ok}
-													error={
-														callAttempts.ok ? undefined : callAttempts.message
-													}
-													isChanged={
-														callAttemptsText !== null &&
-														callAttemptsText !== defaultCallAttemptsText
-													}
-													onDraftChange={setCallAttemptsText}
-													onRestore={() => setCallAttemptsText(null)}
-												/>
-											</CollapsibleContent>
-										</Collapsible>
+									)}
+									{testsets.isError && (
+										<Alert>
+											{messageOf(testsets.error, "Could not load test sets.")}
+										</Alert>
+									)}
+									{knowledgeBaseId &&
+										testsets.isSuccess &&
+										assignedTestsets.length === 0 && (
+											<p className="hint">
+												No test set is assigned to this knowledge base.{" "}
+												<Link to="/testsets/new" search={{ knowledgeBaseId }}>
+													Create a test set for it
+													<ArrowRightIcon size={12} aria-hidden="true" />
+												</Link>
+											</p>
+										)}
+									{assignedTestsets.length > 0 && (
+										<Select
+											value={testsetId ?? ""}
+											onValueChange={setChosenTestsetId}
+										>
+											<SelectTrigger id="experiment-testset">
+												<SelectValue placeholder="Pick a test set" />
+											</SelectTrigger>
+											<SelectContent>
+												{assignedTestsets.map((testset) => (
+													<SelectItem
+														key={testset.testset_id}
+														value={testset.testset_id}
+														disabled={testset.case_count === 0}
+													>
+														{testset.name} · {formatInt(testset.case_count)}{" "}
+														cases
+													</SelectItem>
+												))}
+											</SelectContent>
+										</Select>
+									)}
+									{isJudgedByItsWriter && (
+										<p className="hint">
+											This test set was written by the same model that judges
+											answers; scores may favour it.
+										</p>
 									)}
 								</div>
-								<ExperimentSetupSummary
-									knowledgeBaseId={knowledgeBaseId}
-									testsetId={testsetId}
-									caseCount={caseCount}
-									judgeModel={isJudged ? correctnessJudge.model : null}
-									parallelRuns={parallelRuns?.ok ? parallelRuns.value : null}
-								/>
+								<fieldset className="field experiment-setup-wide">
+									<legend className="field-label">
+										<GaugeIcon
+											className="field-label-icon"
+											aria-hidden="true"
+										/>
+										What to score
+									</legend>
+									<ScoringFields
+										scoring={scoring}
+										evaluators={evaluators}
+										hasDecisionModel={correctnessJudge !== null}
+										onScoringChange={setScoring}
+										onEvaluatorsChange={setEvaluators}
+									/>
+								</fieldset>
+								{loadedExecutionDefaults && parallelRuns && callAttempts && (
+									<Collapsible className="experiment-setup-wide">
+										<CollapsibleTrigger>
+											Advanced: parallel runs and retries
+										</CollapsibleTrigger>
+										<CollapsibleContent>
+											<NumberSetting
+												id="experiment-parallel-runs"
+												title="Parallel runs"
+												hint="Runs that execute at the same time. Lower it if a provider rate-limits your key."
+												recommendation={`From 1 to ${loadedExecutionDefaults.maximum_concurrent_runs}`}
+												defaultText={defaultParallelRunsText}
+												draft={parallelRunsDraft}
+												value={
+													parallelRuns.ok
+														? parallelRuns.value
+														: loadedExecutionDefaults.max_concurrent_runs
+												}
+												defaultValue={
+													loadedExecutionDefaults.max_concurrent_runs
+												}
+												range={parallelRunsRange(loadedExecutionDefaults)}
+												invalid={!parallelRuns.ok}
+												error={
+													parallelRuns.ok ? undefined : parallelRuns.message
+												}
+												isChanged={
+													parallelRunsText !== null &&
+													parallelRunsText !== defaultParallelRunsText
+												}
+												onDraftChange={setParallelRunsText}
+												onRestore={() => setParallelRunsText(null)}
+											/>
+											<NumberSetting
+												id="experiment-call-attempts"
+												title={CALL_ATTEMPTS_LABEL}
+												hint="1 means no retry. Rate limits wait up to 30 s between attempts."
+												recommendation={`From ${callAttemptsRange(loadedExecutionDefaults).minimum} to ${loadedExecutionDefaults.maximum_provider_max_attempts}. Default from Models.`}
+												defaultText={defaultCallAttemptsText}
+												draft={callAttemptsDraft}
+												value={
+													callAttempts.ok
+														? callAttempts.value
+														: loadedExecutionDefaults.provider_max_attempts
+												}
+												defaultValue={
+													loadedExecutionDefaults.provider_max_attempts
+												}
+												range={callAttemptsRange(loadedExecutionDefaults)}
+												invalid={!callAttempts.ok}
+												error={
+													callAttempts.ok ? undefined : callAttempts.message
+												}
+												isChanged={
+													callAttemptsText !== null &&
+													callAttemptsText !== defaultCallAttemptsText
+												}
+												onDraftChange={setCallAttemptsText}
+												onRestore={() => setCallAttemptsText(null)}
+											/>
+										</CollapsibleContent>
+									</Collapsible>
+								)}
 							</div>
-						</Section>
+							<ExperimentSetupSummary
+								knowledgeBaseId={knowledgeBaseId}
+								testsetId={testsetId}
+								caseCount={caseCount}
+								judgeModel={isJudged ? correctnessJudge.model : null}
+								parallelRuns={parallelRuns?.ok ? parallelRuns.value : null}
+							/>
+						</div>
 					)}
 					{step === "contenders" && (
 						<Section
@@ -860,6 +899,7 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 											sharedEmbedding={sharedEmbedding}
 											sharedLanguageModel={sharedLanguageModel}
 											sharedEnrichmentModel={sharedEnrichmentModel}
+											sharedDecisionModels={sharedDecisionModels}
 											enrichmentCatalog={enrichmentCatalog}
 											providers={providers}
 											canRemove={contenders.length > 1}
@@ -926,7 +966,12 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 												const last = contenders[contenders.length - 1];
 												if (last)
 													addContenders([
-														contenderFor(contenders, last.strategy),
+														addedContender(
+															contenders,
+															last,
+															catalogOf(last.strategy),
+															overrides[last.strategy],
+														),
 													]);
 											}}
 										>

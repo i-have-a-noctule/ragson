@@ -1,4 +1,4 @@
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from pathlib import Path
 
 from ragson_sdk.authoring.asset_writer import write_asset_bundle
@@ -18,10 +18,10 @@ from ragson_sdk.authoring.schemas import (
     ValidationSeverity,
 )
 from ragson_sdk.authoring.validation import BundleValidator
-from ragson_sdk.conversion.base import DocumentConverter
+from ragson_sdk.conversion.errors import DocumentParseFailedError, UnreadablePdfError
+from ragson_sdk.conversion.results import failed_conversion
 from ragson_sdk.conversion.schemas import (
     LIMITATION_MESSAGES,
-    ConversionRequest,
     ConversionResult,
     ConversionStatus,
     DocumentConverterName,
@@ -49,6 +49,8 @@ from ragson_server.config import Settings
 from ragson_server.logging_config import get_logger
 
 logger = get_logger(__name__)
+
+ConvertDocument = Callable[[SourceDocument], Awaitable[ConversionResult]]
 
 TEXT_ENCODING = "utf-8"
 SINGLE_STEP_TOTAL = 1
@@ -116,8 +118,19 @@ def stored_original(
     return paths.legacy_originals / document.file_name
 
 
-def convert_documents(
-    converter: DocumentConverter,
+async def _converted_or_failed(
+    convert: ConvertDocument, document: SourceDocument
+) -> ConversionResult:
+    try:
+        return await convert(document)
+    except DocumentParseFailedError as error:
+        return failed_conversion(document, DocumentConverterName.ROUTING, error.reason)
+    except UnreadablePdfError as error:
+        return failed_conversion(document, DocumentConverterName.ROUTING, str(error))
+
+
+async def convert_documents(
+    convert: ConvertDocument,
     paths: KnowledgeBaseUploadPaths,
     sources: DraftSources,
     published_bundle: Path,
@@ -144,7 +157,7 @@ def convert_documents(
         conversion = (
             _duplicate_conversion(document, original_name)
             if is_duplicate
-            else converter.convert(ConversionRequest(document=document))
+            else await _converted_or_failed(convert, document)
         )
         if not is_duplicate:
             conversions.append(conversion)

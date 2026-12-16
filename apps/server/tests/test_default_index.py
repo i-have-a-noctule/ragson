@@ -193,6 +193,7 @@ async def test_a_default_index_in_another_store_is_read_listed_and_made_default(
         harness.lexical_store,
         MODEL_A,
         IndexBuildRegistry(),
+        harness.entity_graphs(),
         defaults=harness.default_indexes,
         every_target=targets,
         current_embedding_model=FAKE_EMBEDDINGS_MODEL_NAME,

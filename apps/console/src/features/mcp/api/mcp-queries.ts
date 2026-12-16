@@ -16,3 +16,13 @@ export const mcpStatusQueryOptions = ({ waitingForHost = false } = {}) =>
 		queryFn: async () => dataOf(await api.GET("/mcp/status")),
 		refetchInterval: waitingForHost ? POLL_INTERVAL_MS : MCP_STATUS_INTERVAL_MS,
 	});
+
+/** For the welcome screen, which only waits: a user can need many minutes to restart an agent. */
+export const agentStepQueryOptions = () =>
+	queryOptions({
+		...mcpStatusQueryOptions(),
+		refetchInterval: ({ state }) =>
+			state.data?.agent_step === "connected"
+				? MCP_STATUS_INTERVAL_MS
+				: POLL_INTERVAL_MS,
+	});

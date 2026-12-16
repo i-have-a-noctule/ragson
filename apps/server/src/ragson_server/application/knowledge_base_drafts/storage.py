@@ -15,6 +15,7 @@ from ragson_server.application.knowledge_base_drafts.errors import (
     UploadLimitExceededError,
 )
 from ragson_server.application.knowledge_base_drafts.schemas import (
+    BENCHMARK_UPLOAD_SOURCE,
     KnowledgeBaseUploadPaths,
     StoredUpload,
     UploadedFileStream,
@@ -81,6 +82,8 @@ def knowledge_base_origin(knowledge_base_id: str, settings: Settings) -> Knowled
 def origin_of(manifest: UploadManifest | None) -> KnowledgeBaseOrigin:
     if manifest is None:
         return KnowledgeBaseOrigin.BUILT_IN
+    if manifest.source == BENCHMARK_UPLOAD_SOURCE:
+        return KnowledgeBaseOrigin.BENCHMARK
     if manifest.source == "okf_bundle":
         return KnowledgeBaseOrigin.IMPORTED
     return KnowledgeBaseOrigin.UPLOADED

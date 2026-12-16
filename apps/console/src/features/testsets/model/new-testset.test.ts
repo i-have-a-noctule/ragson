@@ -1,9 +1,9 @@
 import { expect, test } from "vitest";
 
-import { newTestsetProblem } from "./new-testset";
+import { newTestsetProblem, testsetAgentPrompt } from "./new-testset";
 
 const choice = {
-	knowledgeBaseId: "noctule",
+	knowledgeBaseId: "acme",
 	hasFile: false,
 	fileErrorCount: 0,
 	name: "",
@@ -35,4 +35,19 @@ test("needs a file to import and a name to start empty", () => {
 	expect(
 		newTestsetProblem({ ...choice, method: "empty", name: "Checks" }),
 	).toBeNull();
+});
+
+test("the coding agent needs nothing chosen and asks what is open", () => {
+	expect(
+		newTestsetProblem({
+			...choice,
+			method: "coding_agent",
+			knowledgeBaseId: null,
+		}),
+	).toBeNull();
+	const chosen = testsetAgentPrompt("Demo KB - Acme Corp");
+	expect(chosen).toContain("actions/make-testset.md");
+	expect(chosen).toContain("- Knowledge base: Demo KB - Acme Corp");
+	expect(chosen).not.toContain("- The knowledge base");
+	expect(testsetAgentPrompt(null)).toContain("- The knowledge base");
 });

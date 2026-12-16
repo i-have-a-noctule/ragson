@@ -12,7 +12,7 @@ const icon = (name) => iconSvg(name);
 const HAT =
 	'<svg class="hat" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 15c0-5 1.6-9 5-9s5 4 5 9H7Z"/><rect fill="currentColor" x="2.5" y="15.5" width="19" height="2.4" rx="1.2"/></svg>';
 
-// The startup banner of `make up`: the hat of ragson_server/startup_banner.py beside the facts.
+// The startup banner of the server: the hat of ragson_server/startup_banner.py beside the facts.
 const BANNER_HAT = [
 	"     ▗▄▟█████▄▄",
 	"    ▗███████████▄",
@@ -125,12 +125,12 @@ const setupCopy = () => {
 
 /* ---------- Terminal ---------- */
 
-// The Docker path: `make up` copies .env.example to .env when it is missing (scripts/ensure-env.sh).
-const INSTALL_COMMANDS = ["git clone https://github.com/i-have-a-noctule/ragson.git", "cd ragson", "make up"];
+// The quick start of the README.
+const INSTALL_COMMANDS = ["git clone https://github.com/i-have-a-noctule/ragson.git", "cd ragson", "cp .env.example .env", "docker compose up"];
 
 const INSTALL_OUTPUT = {
 	0: ["Cloning into 'ragson'..."],
-	2: ["docker compose up --build --wait ... done"],
+	3: ["Open this link to create the admin: http://localhost:8080/setup#token=..."],
 };
 
 const renderTerminal = (node) => {
@@ -184,6 +184,7 @@ const ARCHITECTURES = [
 	{ id: "hybrid_bm25_rerank", label: "Hybrid BM25 + rerank", stages: ["query", "index", "retrieve", "fuse", "rerank", "answer"] },
 	{ id: "evidence_judge", label: "Evidence judge", stages: ["query", "index", "retrieve", "judge", "answer"] },
 	{ id: "knowledge_graph", label: "Knowledge graph", stages: ["query", "index", "retrieve", "graph", "answer"] },
+	{ id: "entity_graph", label: "Entity graph", stages: ["query", "index", "facts", "entities", "answer"] },
 	{ id: "agentic", label: "Agentic", stages: ["query", "index", "agent", "answer"] },
 ];
 
@@ -218,6 +219,8 @@ const STAGES = {
 	rerank: { label: "Rerank", icon: "rank", settings: ["top_k"] },
 	judge: { label: "Evidence judge", icon: "scale", llm: true, settings: ["top_k"] },
 	graph: { label: "Graph expand", icon: "graph", settings: ["hops"] },
+	facts: { label: "Fact filter", icon: "search", llm: true, settings: ["linked_facts"] },
+	entities: { label: "Graph rank", icon: "graph", settings: ["damping"] },
 	agent: { label: "Agent turn", icon: "agent", llm: true, settings: ["max_searches"] },
 	answer: { label: "Answer", icon: "answer", llm: true, settings: ["model"] },
 };
@@ -234,6 +237,8 @@ const SETTINGS = {
 	fusion_k: { label: "Fusion k", kind: "number", default: 60, step: 10, min: 10, max: 120 },
 	top_k: { label: "top_k", kind: "number", default: 5, step: 1, min: 1, max: 20 },
 	hops: { label: "Hops", kind: "number", default: 1, step: 1, min: 1, max: 3 },
+	linked_facts: { label: "Linked facts", kind: "number", default: 5, step: 1, min: 1, max: 20 },
+	damping: { label: "Damping", kind: "number", default: 0.5, step: 0.1, min: 0.1, max: 0.9, decimals: 1 },
 	max_searches: { label: "Max searches", kind: "number", default: 4, step: 1, min: 1, max: 10 },
 	model: { label: "Model", kind: "select", options: MODELS, default: MODELS[0] },
 };
@@ -250,6 +255,8 @@ const SHORT = {
 	fusion_k: "k",
 	top_k: "top_k",
 	hops: "hops",
+	linked_facts: "facts",
+	damping: "damping",
 	max_searches: "searches",
 	model: "model",
 };
@@ -298,12 +305,13 @@ const renderBuilder = (node) => {
 		index === 0 ? 0 : changedKeys(contender).length + (contender.architecture === baseline().architecture ? 0 : 1);
 
 	// One answer call and one judge call per case, plus one call per enrichment technique, the
-	// evidence judge and each agent search.
+	// evidence judge, the fact filter and each agent search.
 	const llmCallsPerCase = (contender) => {
 		const arch = ARCHITECTURES.find((item) => item.id === contender.architecture);
 		let calls = 2;
 		for (const technique of ENRICHMENT_TECHNIQUES) if (contender.values[technique]) calls += 1;
 		if (arch.stages.includes("judge")) calls += 1;
+		if (arch.stages.includes("facts")) calls += 1;
 		if (arch.stages.includes("agent")) calls += contender.values.max_searches;
 		return calls;
 	};
@@ -467,7 +475,7 @@ const renderTrace = (node) => {
 /* ---------- Agent chat ---------- */
 
 // The link the MCP server returns for an experiment ({web_url}/experiments/{experiment_id}?view=overview,
-// apps/cli/src/ragson_cli/ui_urls.py), with a sample id and the console port of `make up`.
+// apps/cli/src/ragson_cli/ui_urls.py), with a sample id and the console port of docker-compose.yml.
 const RESULTS_URL = "http://localhost:8080/experiments/3f9c2a71d84e4b0f9a6c15e2b7d0c843?view=overview";
 
 // One request, the whole process: knowledge base, index, test set, experiment, then the result.

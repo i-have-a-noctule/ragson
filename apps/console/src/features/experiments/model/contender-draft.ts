@@ -1,15 +1,18 @@
-import { DEFAULT_INDEX_ID } from "@/features/knowledge-bases";
+import { DEFAULT_INDEX_ID, indexLabelOf } from "@/features/knowledge-bases";
 import { DIRECT_APPROACH_ID, type PromptEntry } from "@/features/prompts";
 import type { ProviderSelection } from "@/features/providers";
 import {
+	atLeastMessage,
 	ENRICHMENT_COPY,
 	formatParameterValue,
+	isOffValue,
 	type ParameterSpec,
 	type ParameterValue,
 	type StrategyName,
 	type StrategyParameterCatalog,
 	visibleParameters,
 } from "@/features/strategies";
+import { ENTITY_GRAPH_STRATEGY } from "./entity-graph-choice";
 import {
 	changedEnrichmentSettingCount,
 	type EnrichmentDraft,
@@ -35,6 +38,10 @@ export interface ContenderDraft {
 	languageModel: ProviderSelection | null;
 	enrichmentModel: ProviderSelection | null;
 	embeddingModel: ProviderSelection | null;
+	/** The decision model that routes the question; null uses the shared one, the judge's by default. */
+	routingModel: ProviderSelection | null;
+	/** The decision model of a decision rerank; null uses the shared one, the judge's by default. */
+	rerankDecisionModel: ProviderSelection | null;
 	/** The store of the index; null searches the default vector store. */
 	vectorStore: ContenderVectorStore | null;
 	/** How the answer model works toward its answer; null runs Direct, the answer prompt as it was. */
@@ -99,22 +106,46 @@ export function newContender(
 		languageModel: null,
 		enrichmentModel: null,
 		embeddingModel: null,
+		routingModel: null,
+		rerankDecisionModel: null,
 		vectorStore: null,
 		answerApproach: null,
 	};
 }
 
+const RERANK_STRATEGY: StrategyName = "hybrid_bm25_rerank";
+const RERANKER_PARAMETER = "reranker";
+const DECISION_RERANKER = "decision";
+
+/** A stage model is dropped once its stage stops running, so it is never sent or counted unseen. */
+export const withRunningStageModels = (
+	contender: ContenderDraft,
+): ContenderDraft => {
+	const routes = contender.enrichment.routing !== undefined;
+	const reranksWithDecisionModel =
+		contender.strategy === RERANK_STRATEGY &&
+		contender.parameters[RERANKER_PARAMETER] === DECISION_RERANKER;
+	return {
+		...contender,
+		routingModel: routes ? contender.routingModel : null,
+		rerankDecisionModel: reranksWithDecisionModel
+			? contender.rerankDecisionModel
+			: null,
+	};
+};
+
 /** New query techniques; the enrichment model goes back to shared once no technique calls it. */
 export const withEnrichment = (
 	contender: ContenderDraft,
 	enrichment: EnrichmentDraft,
-): ContenderDraft => ({
-	...contender,
-	enrichment,
-	enrichmentModel: usesEnrichmentModel(enrichment)
-		? contender.enrichmentModel
-		: null,
-});
+): ContenderDraft =>
+	withRunningStageModels({
+		...contender,
+		enrichment,
+		enrichmentModel: usesEnrichmentModel(enrichment)
+			? contender.enrichmentModel
+			: null,
+	});
 
 export const duplicatedContender = (
 	contenders: readonly ContenderDraft[],
@@ -137,7 +168,7 @@ export const withStrategy = (
 ): ContenderDraft =>
 	contender.strategy === strategy
 		? contender
-		: {
+		: withRunningStageModels({
 				...withEnrichment(
 					contender,
 					supportedEnrichment(
@@ -148,7 +179,7 @@ export const withStrategy = (
 				name: null,
 				strategy,
 				parameters: meaningfulParameters(catalog, savedValues),
-			};
+			});
 
 export function withParameter(
 	contender: ContenderDraft,
@@ -171,10 +202,10 @@ export const withShownParameter = (
 	catalog: StrategyParameterCatalog | undefined,
 ): ContenderDraft => {
 	const changed = withParameter(contender, spec, value);
-	return {
+	return withRunningStageModels({
 		...changed,
 		parameters: meaningfulParameters(catalog, changed.parameters),
-	};
+	});
 };
 
 const CONTEXT_DELIVERY = "context_delivery";
@@ -217,6 +248,16 @@ export const parameterValueOf = (
 	spec: ParameterSpec,
 ): ParameterValue => contender.parameters[spec.name] ?? spec.default;
 
+/** The default index can have no entity graph, so a contender that needs one keeps its index. */
+const needsItsOwnIndex = (contender: ContenderDraft) =>
+	contender.strategy === ENTITY_GRAPH_STRATEGY;
+
+const indexSettingOf = ({
+	indexId,
+	embeddingModel,
+	vectorStore,
+}: ContenderDraft) => ({ indexId, embeddingModel, vectorStore });
+
 export const withDefaults = (contender: ContenderDraft): ContenderDraft => ({
 	...contender,
 	indexId: DEFAULT_INDEX_ID,
@@ -225,8 +266,22 @@ export const withDefaults = (contender: ContenderDraft): ContenderDraft => ({
 	languageModel: null,
 	enrichmentModel: null,
 	embeddingModel: null,
+	routingModel: null,
+	rerankDecisionModel: null,
 	vectorStore: null,
 	answerApproach: null,
+	...(needsItsOwnIndex(contender) && indexSettingOf(contender)),
+});
+
+/** One more contender of the last architecture, on its default settings. */
+export const addedContender = (
+	contenders: readonly ContenderDraft[],
+	last: ContenderDraft,
+	catalog: StrategyParameterCatalog | undefined,
+	savedValues: Readonly<Record<string, ParameterValue>> = {},
+): ContenderDraft => ({
+	...newContender(contenders, last.strategy, catalog, savedValues),
+	...(needsItsOwnIndex(last) && indexSettingOf(last)),
 });
 
 /** Null, or the Direct approach, runs the answer prompt as it was. */
@@ -274,6 +329,8 @@ export function changedSettingCount(contender: ContenderDraft): number {
 		changesIndex(contender),
 		contender.languageModel !== null,
 		contender.enrichmentModel !== null,
+		contender.routingModel !== null,
+		contender.rerankDecisionModel !== null,
 		contender.answerApproach !== null,
 	].filter(Boolean).length;
 	return (
@@ -284,9 +341,10 @@ export function changedSettingCount(contender: ContenderDraft): number {
 }
 
 /**
- * A readable name: the architecture with its query techniques, then each changed value, for
- * example "Hybrid BM25 + Rewrite · Top k 8". An index in another vector store adds the store
- * name, so two contenders that differ only by store read "Simple" and "Simple · pgvector local".
+ * A short readable name: the architecture with its query techniques, then the first changed value
+ * only, for example "Hybrid BM25 + Rewrite · Top k 8". The other changes show as the changed count
+ * beside the name, so a long list of changes never makes a long name. An index reads by its label
+ * ("Semantic p95"), never by its id.
  */
 export function contenderName(
 	contender: ContenderDraft,
@@ -299,11 +357,13 @@ export function contenderName(
 				`${spec.title} ${formatParameterValue(spec, contender.parameters[spec.name])}`,
 		);
 	if (contender.indexId !== DEFAULT_INDEX_ID)
-		changes.push(`index ${contender.indexId}`);
+		changes.push(indexLabelOf(contender.indexId).text);
 	for (const model of [
 		contender.languageModel,
 		contender.enrichmentModel,
 		contender.embeddingModel,
+		contender.routingModel,
+		contender.rerankDecisionModel,
 	]) {
 		const modelName = model?.model.trim();
 		if (modelName) changes.push(modelName);
@@ -316,7 +376,7 @@ export function contenderName(
 			(technique) => ENRICHMENT_COPY[technique].label,
 		),
 	].join(" + ");
-	return [architecture, ...changes].join(" · ");
+	return [architecture, ...changes.slice(0, 1)].join(" · ");
 }
 
 /** The name the contender shows everywhere: the one typed, else the one made from its changes. */
@@ -410,9 +470,9 @@ export function contenderParameterErrors(
 		);
 		if (!floorSpec) continue;
 		const floor = Number(parameterValueOf(contender, floorSpec));
-		if (Number(parameterValueOf(contender, spec)) < floor)
-			errors[spec.name] =
-				`Must be at least ${floorSpec.title.toLowerCase()} (${floor}).`;
+		const value = Number(parameterValueOf(contender, spec));
+		if (value < floor && !isOffValue(spec, value))
+			errors[spec.name] = atLeastMessage(spec, floorSpec.title, floor);
 	}
 	return errors;
 }

@@ -3,6 +3,7 @@ from collections.abc import Coroutine, Iterator
 from contextlib import contextmanager
 from functools import partial
 
+from ragson_sdk.core.schemas import DEFAULT_INDEX_ID
 from ragson_server.application.indexes.schemas import IndexBuild, IndexStatus
 from ragson_server.logging_config import get_logger
 
@@ -49,6 +50,14 @@ class IndexBuildRegistry:
         build = self.get(knowledge_base_id, embedding_model, index_id)
         is_reserved = build_key(knowledge_base_id, embedding_model, index_id) in self._reserved_keys
         return is_reserved or (build is not None and build.status is IndexStatus.BUILDING)
+
+    def is_building_default(self, knowledge_base_id: str) -> bool:
+        default_keys = {
+            key
+            for key in self._reserved_keys | self._builds.keys()
+            if key[0] == knowledge_base_id and key[2] == DEFAULT_INDEX_ID
+        }
+        return any(self.is_building(*key) for key in default_keys)
 
     @contextmanager
     def reserved(

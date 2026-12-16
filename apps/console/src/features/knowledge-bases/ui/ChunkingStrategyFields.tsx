@@ -3,20 +3,8 @@ import { messageOf } from "@/shared/api/api-error";
 import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
-import {
-	BoxesIcon,
-	BrainCircuitIcon,
-	DocumentIcon,
-	HeadingIcon,
-	type IconComponent,
-	ListTreeIcon,
-	PlayIcon,
-	RefreshIcon,
-	RulerIcon,
-	TextQuoteIcon,
-	TextSearchIcon,
-} from "@/shared/ui/icons";
-import { BooleanSetting, NumberSetting } from "@/shared/ui/SettingCard";
+import { RefreshIcon, SlidersIcon, SplitIcon } from "@/shared/ui/icons";
+import { BooleanSetting, NumberSetting } from "@/shared/ui/SettingRow";
 import { CHUNKERS } from "../model/chunkers";
 import {
 	boundsOf,
@@ -28,28 +16,15 @@ import {
 } from "../model/chunking-draft";
 import type { ChunkerName } from "../model/knowledge-base-types";
 import { ChunkerExplainer } from "./ChunkerExplainer";
-
-const CHUNKER_ICONS: Record<ChunkerName, IconComponent> = {
-	recursive: ListTreeIcon,
-	fixed_size: RulerIcon,
-	sentence: TextQuoteIcon,
-	markdown_headings: HeadingIcon,
-	semantic: BrainCircuitIcon,
-	parent_child: BoxesIcon,
-	sentence_window: TextSearchIcon,
-	whole_doc: DocumentIcon,
-};
+import { ChunkerGlyph } from "./ChunkerGlyph";
+import { ExplainButton } from "./ExplainButton";
+import { PickCard } from "./PickCard";
 
 const PARAMETERS_FAILURE_FALLBACK =
 	"The chunking parameters could not be loaded from the server.";
 
 export const parametersFailureOf = (error: unknown): string | null =>
 	error ? messageOf(error, PARAMETERS_FAILURE_FALLBACK) : null;
-
-function ChunkerIcon({ chunker }: { chunker: ChunkerName }) {
-	const Icon = CHUNKER_ICONS[chunker];
-	return <Icon className="chunker-icon" aria-hidden="true" />;
-}
 
 const BREADCRUMB_HINT =
 	"Starts each chunk with its file and section, for example q3-sales-review.pptx › Regional results. The agent can then read the whole document.";
@@ -96,55 +71,43 @@ export function ChunkingStrategyFields({
 		<>
 			<fieldset className="form-step">
 				<legend className="form-step-title">
-					{stepNumber(0)}Chunking strategy
+					{stepNumber(0)}
+					<SplitIcon aria-hidden="true" />
+					Chunk strategy
 				</legend>
-				<div className="chunker-grid">
+				<div className="pick-grid">
 					{CHUNKERS.map((chunkerOption) => (
-						<div key={chunkerOption.id} className="chunker-card">
-							<label className="chunker-choice">
-								<input
-									type="radio"
-									name="chunker"
-									value={chunkerOption.id}
-									checked={chunker === chunkerOption.id}
-									onChange={() => onChunkerChange(chunkerOption.id)}
-								/>
-								<span className="chunker-name">
-									<ChunkerIcon chunker={chunkerOption.id} />
-									{chunkerOption.label}
-								</span>
-								{chunkerOption.id === recommendedChunker &&
-									recommendationLabel && (
-										<span className="tags">
-											<span className="tag tag-warn">
-												{recommendationLabel}
-											</span>
-										</span>
-									)}
-								<span className="chunker-summary">{chunkerOption.summary}</span>
-								<span className="chunker-good-for">
-									{chunkerOption.goodFor}
-								</span>
-							</label>
-							<Button
-								type="button"
-								variant="text"
-								className="chunker-play"
-								aria-haspopup="dialog"
-								aria-label={`Play how ${chunkerOption.label.toLowerCase()} works`}
-								onClick={() => setExplainedChunker(chunkerOption.id)}
-							>
-								<PlayIcon size={14} aria-hidden="true" />
-								Play how it works
-							</Button>
-						</div>
+						<PickCard
+							key={chunkerOption.id}
+							name="chunker"
+							value={chunkerOption.id}
+							checked={chunker === chunkerOption.id}
+							mark={<ChunkerGlyph chunker={chunkerOption.id} />}
+							title={chunkerOption.label}
+							tag={
+								chunkerOption.id === recommendedChunker
+									? recommendationLabel
+									: undefined
+							}
+							summary={chunkerOption.summary}
+							onChoose={() => onChunkerChange(chunkerOption.id)}
+						>
+							<ExplainButton
+								subject={chunkerOption.label}
+								onExplain={() => setExplainedChunker(chunkerOption.id)}
+							/>
+						</PickCard>
 					))}
 				</div>
 			</fieldset>
 
 			<fieldset className="form-step">
-				<legend className="form-step-title">{stepNumber(1)}Parameters</legend>
-				<div className="parameter-grid">
+				<legend className="form-step-title">
+					{stepNumber(1)}
+					<SlidersIcon aria-hidden="true" />
+					Parameters
+				</legend>
+				<div className="setting-rows">
 					{parametersFailure !== null && (
 						<Alert>
 							<span>{parametersFailure}</span>

@@ -27,22 +27,25 @@ test("labels bundle and index steps with their counts", () => {
 
 test("index build progress keeps advancing from the parses and tables to linking", () => {
 	expect(indexBuildPercent(undefined)).toBeNull();
-	expect(indexBuildPercent({ step: "converting", done: 0, total: 1 })).toBe(0);
+	expect(indexBuildPercent({ step: "parsing", done: 0, total: 1 })).toBe(0);
+	expect(
+		indexBuildPercent({ step: "converting", done: 0, total: 1 }),
+	).toBeCloseTo(100 / 8);
 	expect(
 		indexBuildPercent({ step: "profiling_tables", done: 1, total: 1 }),
-	).toBeCloseTo((100 * 2) / 7);
+	).toBeCloseTo((100 * 3) / 8);
 	expect(
 		indexBuildPercent({ step: "chunking", done: 0, total: 10 }),
-	).toBeCloseTo((100 * 2) / 7);
+	).toBeCloseTo((100 * 3) / 8);
 	expect(
 		indexBuildPercent({ step: "chunk_context", done: 5, total: 10 }),
-	).toBeCloseTo((100 * 3.5) / 7);
+	).toBeCloseTo((100 * 4.5) / 8);
 	expect(
 		indexBuildPercent({ step: "embedding_batch", done: 5, total: 10 }),
-	).toBeCloseTo((100 * 4.5) / 7);
+	).toBeCloseTo((100 * 5.5) / 8);
 	expect(
 		indexBuildPercent({ step: "embedding", done: 0, total: 10 }),
-	).toBeCloseTo((100 * 5) / 7);
+	).toBeCloseTo((100 * 6) / 8);
 	expect(indexBuildPercent({ step: "linking", done: 0, total: 0 })).toBe(100);
 });
 

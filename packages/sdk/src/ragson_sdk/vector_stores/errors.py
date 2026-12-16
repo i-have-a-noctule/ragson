@@ -70,6 +70,16 @@ class FilterableMetadataTooLargeError(ChunkLimitExceededError):
         )
 
 
+class QuantizationUnsupportedError(VectorStoreError):
+    def __init__(self, *, store: str, quantization: str) -> None:
+        self.store = store
+        self.quantization = quantization
+        super().__init__(
+            f"{store} can not store {quantization} vectors; use float32 vectors or another "
+            "vector store"
+        )
+
+
 class CollectionNotFoundError(VectorStoreError):
     def __init__(self, *, collection: str) -> None:
         self.collection = collection

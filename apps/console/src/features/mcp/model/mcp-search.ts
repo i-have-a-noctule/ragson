@@ -9,6 +9,9 @@ export const DEFAULT_MCP_TAB: McpTab = "connect";
 
 export const mcpSearchSchema = z.object({
 	tab: z.enum(MCP_TABS).optional().catch(undefined),
+	/** The connected agent to show. */
+	agent: z.enum(MCP_HOST_IDS).optional().catch(undefined),
+	/** The agent to connect. */
 	host: z.enum(MCP_HOST_IDS).optional().catch(undefined),
 });
 

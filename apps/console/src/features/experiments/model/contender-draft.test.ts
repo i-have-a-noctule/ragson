@@ -94,6 +94,8 @@ test("new contenders take the next free id and the saved values that differ", ()
 		languageModel: null,
 		enrichmentModel: null,
 		embeddingModel: null,
+		routingModel: null,
+		rerankDecisionModel: null,
 		vectorStore: null,
 		answerApproach: null,
 	});
@@ -139,13 +141,22 @@ test("a new architecture keeps the index and drops the old parameters", () => {
 	expect(withStrategy(contender, "hybrid_bm25", hybrid)).toBe(contender);
 });
 
-test("the name lists each changed value after the architecture", () => {
+test("the name shows the first changed value, and the count holds the others", () => {
 	const contender = {
 		...withParameter(newContender([], "hybrid_bm25", hybrid), topK, 8),
 		languageModel: { connection_id: "openai", model: "gpt-4.1" },
 	};
-	expect(contenderName(contender, hybrid)).toBe(
-		"Hybrid BM25 · Top k 8 · gpt-4.1",
+	expect(contenderName(contender, hybrid)).toBe("Hybrid BM25 · Top k 8");
+	expect(changedSettingCount(contender)).toBe(2);
+});
+
+test("a changed index reads by its label in the name, not by its id", () => {
+	const contender = {
+		...newContender([], "simple", simple),
+		indexId: "semantic-p95-buffer1-max2000-contextual",
+	};
+	expect(contenderName(contender, simple)).toBe(
+		"Simple · Semantic p95 · Contextual",
 	);
 });
 
@@ -222,7 +233,7 @@ test("the request sends each contender with only its changes", () => {
 				},
 				{
 					contender_id: "contender-2",
-					name: "Hybrid BM25 · Top k 8 · bge-m3",
+					name: "Hybrid BM25 · Top k 8",
 					strategy: "hybrid_bm25",
 					index_id: "default",
 					parameters: { hybrid_bm25: { top_k: 8 } },
@@ -699,4 +710,33 @@ test("an approach names its contender, follows a rename and leaves when it is de
 		withAnswerApproach(chosen, { ...legalTone, prompt_id: "direct" })
 			.answerApproach,
 	).toBeNull();
+});
+
+test("a stage model is dropped once its stage stops running", () => {
+	const routed = {
+		...newContender([], "simple", simple),
+		enrichment: { routing: {} },
+		routingModel: { connection_id: "openrouter", model: "jev-mini" },
+	};
+	expect(withEnrichment(routed, NO_ENRICHMENT).routingModel).toBeNull();
+	expect(withEnrichment(routed, routed.enrichment).routingModel).toEqual(
+		routed.routingModel,
+	);
+});
+
+test("0 is the off value of a list depth, any other value needs the floor", () => {
+	const depth = spec({
+		name: "vector_candidate_count",
+		title: "Vector candidates",
+		default: 0,
+		minimum: 0,
+		at_least_parameter: "top_k",
+	});
+	const catalog = { ...simple, parameters: [topK, depth] };
+	const off = newContender([], "simple", catalog);
+	const tooShallow = withParameter(off, depth, 2);
+	expect(contenderParameterErrors(off, catalog)).toEqual({});
+	expect(contenderParameterErrors(tooShallow, catalog)).toEqual({
+		vector_candidate_count: "Must be 0 or at least top k (5).",
+	});
 });

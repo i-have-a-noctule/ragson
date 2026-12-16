@@ -1,8 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { benchmarkKeys } from "@/features/benchmarks";
 import type { ProviderSelection } from "@/features/providers";
 
 import { api, dataOf } from "@/shared/api/client";
 import { bundleFormData, relativePathOf } from "../model/bundle-selection";
+import type { ParserChoice } from "../model/index-options";
 import type { BundleComposerName } from "../model/knowledge-base-draft-types";
 import { uploadFormData } from "../model/upload-limits";
 import { knowledgeBaseKeys } from "./knowledge-base-queries";
@@ -17,6 +19,7 @@ interface StartDraftInput {
 	files: readonly File[];
 	composer: BundleComposerName | null;
 	languageModel: ProviderSelection | null;
+	parser: ParserChoice;
 }
 
 export function useStartDraft() {
@@ -28,6 +31,7 @@ export function useStartDraft() {
 			files,
 			composer,
 			languageModel,
+			parser,
 		}: StartDraftInput) =>
 			dataOf(
 				await api.POST("/knowledge-bases/{knowledge_base_id}/draft", {
@@ -40,7 +44,13 @@ export function useStartDraft() {
 						files: files as unknown as string[],
 					},
 					bodySerializer: (body) =>
-						uploadFormData(body.title ?? null, files, composer, languageModel),
+						uploadFormData(
+							body.title ?? null,
+							files,
+							composer,
+							languageModel,
+							parser,
+						),
 				}),
 			),
 		onSuccess: (draft) =>
@@ -141,6 +151,7 @@ export function useDeleteKnowledgeBases() {
 		onSettled: async () => {
 			await queryClient.invalidateQueries({ queryKey: knowledgeBaseKeys.all });
 			await queryClient.invalidateQueries({ queryKey: TESTSETS_ROOT_KEY });
+			await queryClient.invalidateQueries({ queryKey: benchmarkKeys.all });
 		},
 	});
 }

@@ -18,15 +18,6 @@ body:
         2. ...
     validations:
       required: true
-  - type: dropdown
-    id: how-you-run
-    attributes:
-      label: How you run Ragson
-      options:
-        - make up (Docker)
-        - make dev
-    validations:
-      required: true
   - type: input
     id: version
     attributes:
@@ -43,5 +34,5 @@ body:
     id: logs
     attributes:
       label: Logs
-      description: The output of `make logs SERVICE=server`, or the error in the console. Remove any API key first.
+      description: The output of `docker compose logs server`, or the error in the console. Remove any API key first.
       render: text

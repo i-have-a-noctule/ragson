@@ -69,8 +69,54 @@ export const filteredByStage = (
 ): StagedKnowledgeBase[] =>
 	stage ? staged.filter((item) => stageOf(item) === stage) : [...staged];
 
+export const KNOWLEDGE_BASE_ORIGIN_FILTERS = ["benchmarks", "yours"] as const;
+
+export type KnowledgeBaseOriginFilter =
+	(typeof KNOWLEDGE_BASE_ORIGIN_FILTERS)[number];
+
+export const isKnowledgeBaseOriginFilter = (
+	value: string,
+): value is KnowledgeBaseOriginFilter =>
+	KNOWLEDGE_BASE_ORIGIN_FILTERS.some((origin) => origin === value);
+
+export const ORIGIN_FILTER_TITLES: Record<KnowledgeBaseOriginFilter, string> = {
+	benchmarks: "Official benchmarks",
+	yours: "Your own",
+};
+
+export const isBenchmark = (knowledgeBase: Pick<KnowledgeBaseInfo, "origin">) =>
+	knowledgeBase.origin === "benchmark";
+
+/** Your own knowledge bases are the ones you uploaded or imported, never one that ships with Ragson. */
+export const isOwnKnowledgeBase = (
+	knowledgeBase: Pick<KnowledgeBaseInfo, "origin">,
+) => knowledgeBase.origin === "uploaded" || knowledgeBase.origin === "imported";
+
+const MATCHES_ORIGIN_FILTER: Record<
+	KnowledgeBaseOriginFilter,
+	(knowledgeBase: KnowledgeBaseInfo) => boolean
+> = {
+	benchmarks: isBenchmark,
+	yours: isOwnKnowledgeBase,
+};
+
+/** The rows the origin filter keeps: every knowledge base when no origin is chosen. */
+export const filteredByOrigin = (
+	staged: readonly StagedKnowledgeBase[],
+	origin: KnowledgeBaseOriginFilter | undefined,
+): StagedKnowledgeBase[] =>
+	origin
+		? staged.filter((item) => MATCHES_ORIGIN_FILTER[origin](item.knowledgeBase))
+		: [...staged];
+
+export const countOfOrigin = (
+	staged: readonly StagedKnowledgeBase[],
+	origin: KnowledgeBaseOriginFilter,
+) => filteredByOrigin(staged, origin).length;
+
 export const knowledgeBasesSearchSchema = z.object({
 	status: z.enum(KNOWLEDGE_BASE_STAGES).optional().catch(undefined),
+	origin: z.enum(KNOWLEDGE_BASE_ORIGIN_FILTERS).optional().catch(undefined),
 	defaultIndex: z.string().optional().catch(undefined),
 });
 

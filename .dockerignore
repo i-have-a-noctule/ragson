@@ -3,7 +3,6 @@
 .githooks/
 docs/
 data/
-examples/
 .env
 .env.*
 !.env.example

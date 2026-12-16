@@ -5,7 +5,6 @@
 <p align="center">
   <a href="https://github.com/i-have-a-noctule/ragson/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/i-have-a-noctule/ragson/ci.yml?branch=develop&style=flat-square&label=CI&color=b6abff" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-b6abff?style=flat-square" alt="Licencia: AGPL-3.0"></a>
-  <img src="https://img.shields.io/badge/python-3.12%2B-b6abff?style=flat-square" alt="Python 3.12+">
   <img src="https://img.shields.io/badge/runs%20with-Docker-b6abff?style=flat-square" alt="Funciona con Docker">
   <img src="https://img.shields.io/badge/MCP-ready-b6abff?style=flat-square" alt="Listo para MCP">
 </p>
@@ -15,7 +14,7 @@
   <a href="#cómo-funciona">Cómo funciona</a> ·
   <a href="#qué-puedes-comparar">Qué puedes comparar</a> ·
   <a href="#úsalo-desde-un-agente-de-código">MCP</a> ·
-  <a href="#desarrollo">Desarrollo</a>
+  <a href="#contribuir">Contribuir</a>
 </p>
 
 [English](README.md) · Español
@@ -28,7 +27,7 @@ Le das tus documentos y un conjunto de preguntas de prueba. Eliges dos o más pi
 
 - **Qué contendiente responde mejor**, y por cuánto supera a tu línea base.
 - **Cuánto tarda cada etapa**: recuperación, rerank, turnos del agente, respuesta.
-- **Cuánto cuesta**, por contendiente, antes y después de ejecutarlo.
+- **Cuánto cuesta**, por contendiente. Ragson muestra el número de llamadas a modelos antes de empezar.
 - **Por qué falló un caso**: la etapa, el pasaje que faltó y la razón.
 
 Sin hojas de cálculo, sin notebooks, sin adivinar. Funciona en tu máquina, y tus documentos y claves se quedan ahí.
@@ -40,35 +39,37 @@ Sin hojas de cálculo, sin notebooks, sin adivinar. Funciona en tu máquina, y t
 
 ## Inicio rápido
 
-Necesitas [Docker](https://docs.docker.com/get-docker/), `make` y una clave de API de un proveedor de modelos ([OpenRouter](https://openrouter.ai) es el predeterminado).
+Necesitas [Docker](https://docs.docker.com/get-docker/) con Compose 2.24 o posterior, en Windows, macOS o Linux, y una clave de API de un proveedor de modelos.
 
-1. Descarga el código y crea tu archivo de configuración:
+```bash
+git clone https://github.com/i-have-a-noctule/ragson.git
+cd ragson
+cp .env.example .env
+docker compose up
+```
 
-   ```bash
-   git clone https://github.com/i-have-a-noctule/ragson.git
-   cd ragson
-   cp .env.example .env
-   ```
+`.env` es el único lugar para todos los ajustes, por grupos. Pon la clave de tu proveedor de modelos en el grupo 1, o agrégala después en la consola. Puedes dejar todo lo demás vacío: un valor vacío usa el valor predeterminado y no activa nada.
 
-2. Pon la clave de tu proveedor en `.env`: `OPENROUTER_API_KEY=...`
-3. Inicia Ragson. Esto construye la app, inicia los almacenes en Docker y espera a que todo responda:
+El primer inicio construye la app, así que tarda unos minutos. Después:
 
-   ```bash
-   make up
-   ```
+1. Abre el enlace de configuración que imprime la terminal y elige un usuario y una contraseña. Eso crea la cuenta de administrador e inicia tu sesión.
+2. Conecta tu agente de código, u omite ese paso.
+3. Si dejaste vacía la clave del proveedor, agrega tu proveedor de modelos en la pantalla **Models**.
 
-4. Crea la cuenta de administrador. Este paso necesita [uv](https://docs.astral.sh/uv/):
+La próxima vez, abre **http://localhost:8080**.
 
-   ```bash
-   uv run --project apps/cli ragson setup
-   ```
+### Comandos de uso diario
 
-5. Abre **http://localhost:8080** e inicia sesión.
+| Comando | Qué hace |
+|---|---|
+| `docker compose up -d` | Inicia Ragson en segundo plano. `docker compose logs welcome` muestra el enlace de configuración, y `docker compose logs server` muestra el registro de la app |
+| `docker compose down` | Detiene Ragson y conserva tus datos |
+| `docker compose up` | Inicia Ragson, o aplica un cambio en `.env` |
+| `docker compose up --build` | Inicia la versión nueva después de un `git pull` |
+| `docker compose exec server python -m ragson_server.admin_cli reset-password` | Define una nueva contraseña de administrador y cierra todas las sesiones |
+| `docker compose down -v` | Borra todos los datos de Ragson para empezar de cero |
 
-También puedes agregar o cambiar proveedores de modelos más tarde en la consola, en la pantalla **Models**.
-
-> [!TIP]
-> `make down` detiene los contenedores y conserva tus datos. `make logs` muestra la salida del servidor.
+La [guía de la cuenta de administrador](apps/site/src/content/docs/running-locally/admin-account.md) (en inglés) explica el enlace de configuración, el inicio de sesión y dónde se guardan las claves.
 
 ## Tu primer experimento
 
@@ -77,7 +78,7 @@ La consola te guía en cada paso. Un paso pendiente aparece en la barra lateral,
 | Paso | Dónde | Qué haces |
 |---|---|---|
 | 1. Agrega documentos | **Knowledge bases** → New knowledge base | Sube PDF, archivos de Office, Markdown, hojas de cálculo o imágenes. Ragson los lee, los organiza y construye un primer índice. |
-| 2. Prepara preguntas de prueba | **Testsets** → New testset | Escribe tus preguntas con las respuestas esperadas, importa un archivo o deja que un modelo las genere desde tus documentos. |
+| 2. Prepara preguntas de prueba | **Test sets** → New test set | Escribe tus preguntas con las respuestas esperadas, importa un archivo o deja que un modelo las genere desde tus documentos. |
 | 3. Elige los contendientes | **Experiments** → New experiment | Parte de una línea base y agrega contendientes. Cambia una cosa por contendiente, o recorre varios valores de un ajuste. |
 | 4. Lee el veredicto | El experimento | Overview muestra al ganador. Las otras pestañas muestran la evidencia: marcador, latencia, categorías y cada pregunta. |
 
@@ -98,9 +99,9 @@ Cada contendiente es un pipeline hecho de estas etapas. Ragson ejecuta todos los
 
 | Comparación | Ejemplo |
 |---|---|
-| **Arquitecturas** | Búsqueda vectorial simple, híbrida BM25, híbrida con rerank, juez de evidencia, grafo de conocimiento, agéntica |
+| **Arquitecturas** | Búsqueda vectorial simple, híbrida BM25, híbrida con rerank, juez de evidencia, grafo de conocimiento, grafo de entidades, agéntica |
 | **Enriquecimiento de la consulta** | Enrutamiento a carpetas raíz, reescritura, descomposición, expansión, respuesta hipotética: cada una activada o no |
-| **Ajustes** | Fragmentación e índice, número de candidatos, `top_k`, puntaje mínimo de similitud, prompt de respuesta |
+| **Ajustes** | Fragmentación e índice (pasajes padre, recuperación contextual, late chunking), parser de documentos (Docling, un modelo de visión, Mistral OCR, LlamaParse, Azure), tamaño del vector, vectores int8 y binarios, diversidad de pasajes, número de candidatos, `top_k`, puntaje mínimo de similitud, prompt de respuesta |
 | **Modelos** | Modelo de embeddings, reranker, modelo de respuesta, por contendiente |
 | **Un ajuste a la vez** | Un barrido: una línea base y un parámetro que cambia entre ejecuciones (por ejemplo `top_k` de 3 a 10) |
 
@@ -125,59 +126,25 @@ Cada respuesta recibe dos tipos de puntaje. Un solo modelo juez puntúa a todos 
 
 ## Funciona con lo que ya usas
 
-- **Proveedores de modelos:** OpenRouter, OpenAI, Anthropic, Google AI Studio, Vertex AI, Azure OpenAI, Azure AI Foundry, AWS Bedrock, Mistral, Groq, Cerebras, xAI, DeepSeek, Together AI, Fireworks AI, Cohere, Jina AI, Voyage AI, Ollama, cualquier endpoint compatible con OpenAI o Anthropic, y modelos locales (sentence-transformers).
-- **Almacenes vectoriales:** Qdrant (predeterminado), Chroma, pgvector, Weaviate, Pinecone.
-- **Almacenes de grafos:** Memgraph (predeterminado), Neo4j.
-- **BM25:** SQLite FTS5, incluido.
-- **Base de datos de la app:** PostgreSQL en Docker, SQLite sin Docker.
+- **Proveedores de modelos:** OpenRouter, Vercel AI Gateway, OpenAI, Anthropic, Google AI Studio, Vertex AI, Azure OpenAI, Azure AI Foundry, AWS Bedrock, Mistral, Groq, Cerebras, xAI, DeepSeek, Z.ai, Together AI, Fireworks AI, Cohere, Jina AI, Voyage AI, Ollama, cualquier endpoint compatible con OpenAI o Anthropic, y modelos locales (sentence-transformers).
+- **Almacenes vectoriales:** Qdrant (predeterminado), Chroma, pgvector, Weaviate, Pinecone, Elasticsearch, OpenSearch, Milvus, LanceDB, AWS S3 Vectors.
+- **Almacenes de grafos:** Memgraph (predeterminado), Neo4j, FalkorDB, LadybugDB.
+- **BM25:** SQLite FTS5 (predeterminado, incluido), Elasticsearch, OpenSearch.
+- **Base de datos de la app:** PostgreSQL (predeterminada), SQLite.
 
 ## Úsalo desde un agente de código
 
-Ragson incluye un servidor MCP, así un agente de código puede crear bases de conocimiento, ejecutar experimentos y leer el veredicto por ti. Con `make up`, el servidor escucha en el puerto 8765:
+Ragson incluye un servidor MCP, así un agente de código puede crear bases de conocimiento, ejecutar experimentos y leer el veredicto por ti. Funciona en el puerto 8765:
 
 ```bash
-claude mcp add --transport http ragson http://localhost:8765/mcp
+claude mcp add --scope user --transport http ragson http://localhost:8765/mcp
 ```
 
 La pantalla **MCP** de la consola muestra los pasos para otros clientes, las herramientas y los agentes conectados.
 
-## Desarrollo
-
-Ejecuta el servidor y la consola en tu máquina, con solo los almacenes en Docker. Necesitas Python 3.12+, [uv](https://docs.astral.sh/uv/), Node 22.12+, pnpm 10 y Docker.
-
-```bash
-cp .env.example .env
-cp apps/console/.env.example apps/console/.env
-make install      # uv sync + pnpm install
-make infra-up     # Qdrant, Memgraph y PostgreSQL en Docker
-make dev          # API en :8000, consola en :5174
-```
-
-En el primer inicio, el servidor imprime un token de configuración de un solo uso. Abre http://localhost:5174/setup y pégalo. La [guía de la cuenta de administrador](apps/site/src/content/docs/running-locally/admin-account.md) (en inglés) explica el token, el inicio de sesión, una contraseña olvidada y dónde se guardan las claves.
-
-| Comando | Qué hace |
-|---|---|
-| `make test` | Todas las pruebas de Python (`make test-sdk`, `make test-server` para un paquete) |
-| `make lint` | ruff, ruff format, pyright e import-linter |
-| `make format` | Corrige el lint y formatea el código Python |
-| `make build-web` | Build de producción de la consola |
-| `make check` | Lint, pruebas y build de la consola: ejecútalo antes de un pull request |
-| `make admin-reset-password` | Define una nueva contraseña de administrador y cierra todas las sesiones |
-
-### Estructura del proyecto
-
-| Ruta | Qué es |
-|---|---|
-| [`packages/sdk`](packages/sdk) | `ragson_sdk`: las primitivas RAG abiertas (fragmentadores, recuperadores, rerankers, almacenes, modelos, estrategias, evaluación) y fakes de prueba. No tiene framework web. |
-| [`apps/server`](apps/server) | `ragson_server`: la API FastAPI que ejecuta y puntúa los experimentos |
-| [`apps/console`](apps/console) | La consola (Vite, React, TanStack Router y Query) |
-| [`apps/cli`](apps/cli) | El CLI `ragson` y el servidor MCP |
-| [`apps/site`](apps/site) | La página pública y la documentación (Astro, Starlight) |
-| [`examples`](examples) | La base de conocimiento de demostración y su testset |
-
 ## Contribuir
 
-Los issues y pull requests son bienvenidos. Lee primero [`CONTRIBUTING.md`](CONTRIBUTING.md) (en inglés): explica la instalación, las reglas y las verificaciones. Reporta los problemas de seguridad como indica [`SECURITY.md`](SECURITY.md) y sigue el [código de conducta](CODE_OF_CONDUCT.md). Los cambios de cada versión están en [`CHANGELOG.md`](CHANGELOG.md).
+Los issues y pull requests son bienvenidos. Lee primero [`CONTRIBUTING.md`](CONTRIBUTING.md) (en inglés): explica cómo trabajar en el código, las reglas y las verificaciones. Reporta los problemas de seguridad como indica [`SECURITY.md`](SECURITY.md) y sigue el [código de conducta](CODE_OF_CONDUCT.md). Los cambios de cada versión están en [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Licencia
 
