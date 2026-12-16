@@ -21,6 +21,7 @@ export type OnboardingStepState = "done" | "current" | "upcoming";
 export type OnboardingLink =
 	| { to: "/providers" }
 	| { to: "/mcp" }
+	| { to: "/welcome" }
 	| { to: "/knowledge-bases" }
 	| { to: "/knowledge-bases/new" }
 	| {
@@ -60,8 +61,8 @@ const STEP_LABELS: Record<OnboardingStepId, string> = {
 };
 
 const STEP_ORDER: readonly OnboardingStepId[] = [
-	"providers",
 	"agent",
+	"providers",
 	"knowledge-base",
 	"index",
 	"testset",
@@ -143,7 +144,8 @@ function experimentLinkOf(
 
 /**
  * The setup order of a new install, each step done from live data. Built-in knowledge bases and
- * seeded test sets never count, because a fresh install already has them.
+ * seeded test sets never count, because a fresh install already has them. A skipped agent step stays
+ * open, but it is never the current one.
  */
 export function onboardingStepsOf(data: OnboardingData): OnboardingStep[] {
 	const userKnowledgeBases = data.knowledgeBases.filter(isUserKnowledgeBase);
@@ -172,7 +174,7 @@ export function onboardingStepsOf(data: OnboardingData): OnboardingStep[] {
 	};
 	const links: Record<OnboardingStepId, OnboardingLink> = {
 		providers: { to: "/providers" },
-		agent: { to: "/mcp" },
+		agent: { to: isDone.agent ? "/mcp" : "/welcome" },
 		"knowledge-base": { to: "/knowledge-bases/new" },
 		index: indexLinkOf(userKnowledgeBases, indexedIds),
 		testset: {
@@ -181,7 +183,10 @@ export function onboardingStepsOf(data: OnboardingData): OnboardingStep[] {
 		},
 		experiment: experimentLinkOf(userTestsets, indexedIds),
 	};
-	const currentId = STEP_ORDER.find((id) => !isDone[id]);
+	const isAgentSkipped = data.mcpStatus.agent_step === "skipped";
+	const currentId = STEP_ORDER.find(
+		(id) => !isDone[id] && !(id === "agent" && isAgentSkipped),
+	);
 	return STEP_ORDER.map((id) => ({
 		id,
 		label: STEP_LABELS[id],

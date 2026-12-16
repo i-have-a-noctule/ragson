@@ -87,3 +87,20 @@ export function mcpSummaryOf(status: McpStatus): McpSummary {
 		knownHosts: connections.filter(({ state }) => state !== "never").length,
 	};
 }
+
+/**
+ * The agent that ended the wait of the onboarding: the chosen one, else any agent that called,
+ * because a host can report a client name that the console does not know.
+ */
+export function connectedHostOf(
+	connections: HostConnection[],
+	chosenHostId: McpHostId | undefined,
+): HostConnection | undefined {
+	const called = connections.filter(
+		(connection) => connection.lastCallAt !== null,
+	);
+	return (
+		called.find((connection) => connection.host.id === chosenHostId) ??
+		called[0]
+	);
+}

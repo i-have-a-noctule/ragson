@@ -3,6 +3,7 @@ import type { AuthSession } from "./auth-types";
 export const SETUP_PATH = "/setup";
 export const SIGN_IN_PATH = "/sign-in";
 export const SIGNED_IN_HOME = "/experiments";
+export const WELCOME_PATH = "/welcome";
 export const STANDALONE_AUTH_PATHS: readonly string[] = [
 	SETUP_PATH,
 	SIGN_IN_PATH,
@@ -20,6 +21,11 @@ interface CurrentLocation {
 
 export function isStandaloneAuthPath(pathname: string): boolean {
 	return STANDALONE_AUTH_PATHS.includes(pathname);
+}
+
+/** The welcome screen needs a session, unlike the standalone screens, but it shows no shell either. */
+export function rendersWithoutShell(pathname: string): boolean {
+	return isStandaloneAuthPath(pathname) || pathname === WELCOME_PATH;
 }
 
 /**

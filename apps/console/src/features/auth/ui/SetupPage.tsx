@@ -8,7 +8,7 @@ import { OptionCheckbox } from "@/shared/ui/OptionCheckbox";
 import { useSetUpAdmin } from "../api/auth-mutations";
 import { authQueries } from "../api/auth-queries";
 import { type AuthFailure, setupFailure } from "../model/auth-failures";
-import { SIGNED_IN_HOME } from "../model/auth-redirect";
+import { WELCOME_PATH } from "../model/auth-redirect";
 import {
 	PASSWORD_HINT,
 	passwordProblem,
@@ -57,7 +57,7 @@ export function SetupPage() {
 				password,
 				remember_device: rememberDevice,
 			});
-			window.location.assign(SIGNED_IN_HOME);
+			window.location.assign(WELCOME_PATH);
 		} catch (cause) {
 			setFailure(setupFailure(cause));
 		}

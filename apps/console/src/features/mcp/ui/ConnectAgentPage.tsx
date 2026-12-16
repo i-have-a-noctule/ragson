@@ -1,0 +1,175 @@
+import { useQuery } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
+import { AuthLayout } from "@/features/auth";
+import { messageOf } from "@/shared/api/api-error";
+import { Alert } from "@/shared/ui/Alert";
+import { Button } from "@/shared/ui/button";
+import { ArrowLeftIcon } from "@/shared/ui/icons";
+import { Loader } from "@/shared/ui/Loader";
+import { useSkipAgentStep } from "../api/mcp-mutations";
+import { mcpStatusQueryOptions } from "../api/mcp-queries";
+import type { ConnectAgentSearch } from "../model/connect-agent-search";
+import { connectedHostOf, hostConnectionsOf } from "../model/host-connection";
+import {
+	DEFAULT_HOST_ID,
+	MCP_HOSTS,
+	type McpHost,
+	type McpHostId,
+} from "../model/mcp-hosts";
+import { AgentConnected } from "./AgentConnected";
+import { AgentInstall } from "./AgentInstall";
+import { AgentPicker } from "./AgentPicker";
+import { HostMark } from "./HostMark";
+import { UnreachableServerAlert } from "./UnreachableServerAlert";
+import { useFastPollWindow } from "./useFastPollWindow";
+
+/** The bowler of the setup screen, with the mark of the agent on its plinth. The first call lights it. */
+function AgentPlinth({ host, isLit }: { host: McpHost; isLit: boolean }) {
+	return (
+		<div className="connect-agent-photo" data-lit={isLit}>
+			<img src="/sign-in-bowler.jpg" alt="" />
+			<HostMark host={host} />
+		</div>
+	);
+}
+
+/** A gate screen outside the three navigation levels: it follows the admin setup. */
+export function ConnectAgentPage({ search }: { search: ConnectAgentSearch }) {
+	const navigate = useNavigate();
+	const skipAgentStep = useSkipAgentStep();
+	const isFastPollWindowOpen = useFastPollWindow();
+	const statusQuery = useQuery(
+		mcpStatusQueryOptions({ waitingForHost: isFastPollWindowOpen }),
+	);
+	const [pickedHostId, setPickedHostId] = useState<McpHostId>(
+		search.host ?? DEFAULT_HOST_ID,
+	);
+	const status = statusQuery.data;
+	const connected = connectedHostOf(hostConnectionsOf(status), search.host);
+	const shownHostId = search.host ?? pickedHostId;
+	const host =
+		connected?.host ?? MCP_HOSTS.find(({ id }) => id === shownHostId);
+	if (!host) return null;
+
+	const showSearch = (nextSearch: ConnectAgentSearch) =>
+		void navigate({ to: "/welcome", search: nextSearch });
+	// A skip that the server could not save must not hold the user on this screen.
+	const skip = () =>
+		skipAgentStep.mutate(undefined, {
+			onSettled: () => void navigate({ to: "/experiments" }),
+		});
+	const retry = () => void statusQuery.refetch();
+	const skipAction = (
+		<Button
+			type="button"
+			variant="quiet"
+			disabled={skipAgentStep.isPending}
+			onClick={skip}
+		>
+			Skip for now
+		</Button>
+	);
+	const plinth = <AgentPlinth host={host} isLit={connected !== undefined} />;
+
+	if (connected)
+		return (
+			<AuthLayout
+				visual={plinth}
+				title={
+					<span className="connect-agent-title" role="status">
+						<HostMark host={host} />
+						{host.label} is connected
+					</span>
+				}
+				description="Give it a first prompt. It reads the options and the next step from Ragson."
+				isWide
+			>
+				<AgentConnected />
+			</AuthLayout>
+		);
+
+	if (!search.host)
+		return (
+			<AuthLayout
+				visual={plinth}
+				title="Connect your coding agent"
+				description="Ragson works best from the agent you already use. Connect it once, then ask it to build, run and compare for you."
+				isWide
+			>
+				<AgentPicker
+					selected={host}
+					onSelect={setPickedHostId}
+					onContinue={() => showSearch({ host: host.id })}
+					skipAction={skipAction}
+				/>
+			</AuthLayout>
+		);
+
+	const way = search.way ?? "manual";
+	return (
+		<AuthLayout
+			visual={plinth}
+			back={
+				<Button
+					type="button"
+					variant="quiet"
+					className="connect-agent-back"
+					onClick={() => {
+						setPickedHostId(host.id);
+						showSearch({});
+					}}
+				>
+					<ArrowLeftIcon size={14} aria-hidden="true" />
+					All agents
+				</Button>
+			}
+			title={
+				<span className="connect-agent-title">
+					<HostMark host={host} />
+					Add Ragson to {host.label}
+				</span>
+			}
+			description={
+				way === "prompt" && host.installsFromPrompt
+					? "Your agent installs Ragson by itself, then tests it."
+					: "Add it yourself, then test it from your agent."
+			}
+			isWide
+		>
+			{statusQuery.isPending && (
+				<Loader size="block" label="Loading the MCP status" />
+			)}
+			{statusQuery.isError && (
+				<Alert>
+					<span>
+						{messageOf(statusQuery.error, "Could not read the MCP status.")}
+					</span>
+					<Button type="button" variant="quiet" onClick={retry}>
+						Try again
+					</Button>
+				</Alert>
+			)}
+			{status?.server_state === "unreachable" && (
+				<UnreachableServerAlert onRetry={retry} />
+			)}
+			{status && (
+				<AgentInstall
+					host={host}
+					mcpUrl={status.mcp_url}
+					way={way}
+					onWayChange={(nextWay) => showSearch({ host: host.id, way: nextWay })}
+				/>
+			)}
+			<div className="connect-agent-wait">
+				{status?.server_state === "running" && (
+					<p className="mcp-connection-state">
+						<span className="signal-led" data-level="busy" aria-hidden="true" />
+						Waiting for {host.label}
+					</p>
+				)}
+				{skipAction}
+			</div>
+		</AuthLayout>
+	);
+}

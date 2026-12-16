@@ -13,20 +13,31 @@ const BACKEND_LEVELS: Record<BackendHealth["state"], SignalLevel> = {
 };
 
 interface AuthLayoutProps {
-	title: string;
+	title: ReactNode;
 	description: string;
 	children: ReactNode;
+	/** The left half. The bowler image by default. */
+	visual?: ReactNode;
+	back?: ReactNode;
+	isWide?: boolean;
 }
 
-export function AuthLayout({ title, description, children }: AuthLayoutProps) {
+export function AuthLayout({
+	title,
+	description,
+	children,
+	visual = <img src="/sign-in-bowler.jpg" alt="" />,
+	back,
+	isWide = false,
+}: AuthLayoutProps) {
 	const backend = useBackendHealth();
 	return (
 		<div className="auth-page">
 			<div className="auth-visual" aria-hidden="true">
-				<img src="/sign-in-bowler.jpg" alt="" />
+				{visual}
 			</div>
 			<main className="auth-main">
-				<div className="auth-column">
+				<div className="auth-column" data-wide={isWide || undefined}>
 					<div className="auth-brand">
 						<img
 							className="auth-brand-logo"
@@ -44,6 +55,7 @@ export function AuthLayout({ title, description, children }: AuthLayoutProps) {
 							{backend.text}
 						</span>
 					</div>
+					{back}
 					<header className="auth-heading">
 						<h1 className="display">{title}</h1>
 						<p className="subhead">{description}</p>
