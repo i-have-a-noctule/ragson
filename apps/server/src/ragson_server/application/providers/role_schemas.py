@@ -18,6 +18,8 @@ class ProviderRole(StrEnum):
     VISION_LLM = "vision_llm"
     EMBEDDING = "embedding"
     DECISION = "decision"
+    ROUTING_DECISION = "routing_decision"
+    RERANK_DECISION = "rerank_decision"
     RERANK = "rerank"
 
 
@@ -30,6 +32,8 @@ ROLE_CAPABILITY: dict[ProviderRole, ProviderCapability] = {
     ProviderRole.VISION_LLM: ProviderCapability.LLM,
     ProviderRole.EMBEDDING: ProviderCapability.EMBEDDING,
     ProviderRole.DECISION: ProviderCapability.DECISION,
+    ProviderRole.ROUTING_DECISION: ProviderCapability.DECISION,
+    ProviderRole.RERANK_DECISION: ProviderCapability.DECISION,
     ProviderRole.RERANK: ProviderCapability.RERANK,
 }
 
@@ -45,4 +49,6 @@ class ProviderSelections(FrozenModel):
     enrichment_llm: ProviderSelection | None = None
     embedding: ProviderSelection | None = None
     decision: ProviderSelection | None = None
+    routing_decision: ProviderSelection | None = None
+    rerank_decision: ProviderSelection | None = None
     rerank: ProviderSelection | None = None

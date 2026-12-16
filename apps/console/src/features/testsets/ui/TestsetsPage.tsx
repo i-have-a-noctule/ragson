@@ -20,7 +20,7 @@ import { StatTile, StatTiles } from "@/shared/ui/StatTile";
 import { useTestsets } from "../api/testset-queries";
 import type { TestsetsSearch } from "../model/testset-filters";
 import { offeredBenchmarkTestsets } from "../model/testset-rows";
-import { testsetStats } from "../model/testset-stats";
+import { readinessNote, testsetStats } from "../model/testset-stats";
 import type { TestsetSummary } from "../model/testset-types";
 import { TestsetList } from "./TestsetList";
 
@@ -34,7 +34,6 @@ function TestsetStatTiles({
 	if (testsets.length === 0) return null;
 	const stats = testsetStats(testsets, knowledgeBases);
 	const withoutTestset = stats.knowledgeBases - stats.coveredKnowledgeBases;
-	const needAttention = stats.total - stats.readyToRun;
 	return (
 		<StatTiles label="Test set totals">
 			<StatTile
@@ -58,11 +57,7 @@ function TestsetStatTiles({
 				icon={PlayIcon}
 				label="Ready to run"
 				value={formatInt(stats.readyToRun)}
-				note={
-					needAttention > 0
-						? `${formatInt(needAttention)} ${needAttention === 1 ? "needs" : "need"} attention`
-						: "Every test set can run"
-				}
+				note={readinessNote(stats)}
 			/>
 		</StatTiles>
 	);

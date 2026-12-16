@@ -1,6 +1,7 @@
 from enum import StrEnum
 
-from pydantic import Field
+import pytest
+from pydantic import Field, ValidationError
 
 from ragson_sdk.core.parameters import (
     ParameterCondition,
@@ -12,6 +13,7 @@ from ragson_sdk.core.parameters import (
 )
 from ragson_sdk.core.schemas import FrozenModel
 from ragson_sdk.strategies.catalog import ALL_STRATEGY_REQUIREMENTS, strategy_catalog
+from ragson_sdk.strategies.schemas import AgenticParameters, HybridBM25RerankParameters
 
 SOURCE = ParameterSource(label="Reference", url="https://example.com")
 OPTIONS = (
@@ -75,3 +77,14 @@ def test_only_max_searches_waits_for_the_search_tool_delivery():
         assert conditional == {
             "max_searches": ParameterCondition(parameter="context_delivery", equals="search_tool")
         }
+
+
+def test_a_list_depth_is_zero_or_covers_the_answer():
+    assert HybridBM25RerankParameters(top_k=5).vector_candidate_count == 0
+    assert (
+        HybridBM25RerankParameters(top_k=5, lexical_candidate_count=5).lexical_candidate_count == 5
+    )
+    with pytest.raises(ValidationError, match="vector_candidate_count must be 0 or at least top_k"):
+        HybridBM25RerankParameters(top_k=5, vector_candidate_count=4)
+    with pytest.raises(ValidationError, match="at least search_result_count"):
+        AgenticParameters(search_result_count=5, lexical_candidate_count=2)

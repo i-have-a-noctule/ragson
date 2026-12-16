@@ -56,6 +56,7 @@ class KnowledgeBaseInfo(FrozenModel):
     parser: DocumentParserName | None = None
     parser_model: str | None = None
     text_language: TextLanguage = TextLanguage.ENGLISH
+    preloaded: bool = False
 
 
 class KnowledgeBaseStatus(KnowledgeBaseInfo):

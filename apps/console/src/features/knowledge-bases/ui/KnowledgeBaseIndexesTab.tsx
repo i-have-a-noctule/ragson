@@ -82,7 +82,6 @@ export function KnowledgeBaseIndexesTab({
 	onMakeDefaultIndex,
 }: KnowledgeBaseIndexesTabProps) {
 	const [notice, setNotice] = useState<Notice>(null);
-	const isBuiltIn = knowledgeBase.origin === "built_in";
 
 	const deleteIndexes = async (deleted: IndexInfo[]) => {
 		try {
@@ -126,17 +125,14 @@ export function KnowledgeBaseIndexesTab({
 					icon={DatabaseIcon}
 					title="No index yet"
 					action={
-						!isBuiltIn && (
-							<BuildIndexLink
-								knowledgeBaseId={knowledgeBase.id}
-								label="Build first index"
-							/>
-						)
+						<BuildIndexLink
+							knowledgeBaseId={knowledgeBase.id}
+							label="Build first index"
+						/>
 					}
 				>
-					{isBuiltIn
-						? "The backend builds the default index on startup."
-						: "An index splits the documents into chunks and embeds them, so experiments can search them."}
+					An index splits the documents into chunks and embeds them, so
+					experiments can search them.
 				</EmptyState>
 			</>
 		);

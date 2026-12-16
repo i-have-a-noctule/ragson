@@ -94,6 +94,8 @@ test("new contenders take the next free id and the saved values that differ", ()
 		languageModel: null,
 		enrichmentModel: null,
 		embeddingModel: null,
+		routingModel: null,
+		rerankDecisionModel: null,
 		vectorStore: null,
 		answerApproach: null,
 	});
@@ -708,4 +710,33 @@ test("an approach names its contender, follows a rename and leaves when it is de
 		withAnswerApproach(chosen, { ...legalTone, prompt_id: "direct" })
 			.answerApproach,
 	).toBeNull();
+});
+
+test("a stage model is dropped once its stage stops running", () => {
+	const routed = {
+		...newContender([], "simple", simple),
+		enrichment: { routing: {} },
+		routingModel: { connection_id: "openrouter", model: "jev-mini" },
+	};
+	expect(withEnrichment(routed, NO_ENRICHMENT).routingModel).toBeNull();
+	expect(withEnrichment(routed, routed.enrichment).routingModel).toEqual(
+		routed.routingModel,
+	);
+});
+
+test("0 is the off value of a list depth, any other value needs the floor", () => {
+	const depth = spec({
+		name: "vector_candidate_count",
+		title: "Vector candidates",
+		default: 0,
+		minimum: 0,
+		at_least_parameter: "top_k",
+	});
+	const catalog = { ...simple, parameters: [topK, depth] };
+	const off = newContender([], "simple", catalog);
+	const tooShallow = withParameter(off, depth, 2);
+	expect(contenderParameterErrors(off, catalog)).toEqual({});
+	expect(contenderParameterErrors(tooShallow, catalog)).toEqual({
+		vector_candidate_count: "Must be 0 or at least top k (5).",
+	});
 });

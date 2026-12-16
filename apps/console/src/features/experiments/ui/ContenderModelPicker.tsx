@@ -8,9 +8,17 @@ import { Button } from "@/shared/ui/button";
 import { ChevronDownIcon } from "@/shared/ui/icons";
 import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
 
+type PickedCapability = "llm" | "embedding" | "decision";
+
+const PICKER_LABELS: Record<PickedCapability, string> = {
+	llm: "Language model",
+	embedding: "Embedding model",
+	decision: "Decision model",
+};
+
 interface ContenderModelPickerProps {
 	id: string;
-	capability: "llm" | "embedding";
+	capability: PickedCapability;
 	providers: ProvidersState;
 	selection: ProviderSelection | null;
 	/** The shared model this contender uses when it picks none. */
@@ -61,7 +69,7 @@ export function ContenderModelPicker({
 					providers={providers}
 					selection={selection}
 					capability={capability}
-					label={capability === "llm" ? "Language model" : "Embedding model"}
+					label={PICKER_LABELS[capability]}
 					defaultLabel={
 						sharedModel ? `Shared: ${sharedModel}` : "Shared: server default"
 					}

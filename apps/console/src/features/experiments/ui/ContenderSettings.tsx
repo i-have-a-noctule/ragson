@@ -40,6 +40,7 @@ import {
 	contenderLayout,
 	describeStageAdvanced,
 	type StageLayout,
+	type StageModel,
 } from "../model/contender-layout";
 import { indexesWithEntityGraph } from "../model/entity-graph-choice";
 import { RESCORE_PARAMETER } from "../model/rescore-setting";
@@ -63,6 +64,8 @@ export interface ContenderSettingsProps {
 	sharedEmbedding: ProviderSelection | null;
 	sharedLanguageModel: string | null;
 	sharedEnrichmentModel: string | null;
+	/** The shared model of each stage decision role: its own default, else the Judge's. */
+	sharedDecisionModels: Record<StageModel, string | null>;
 	enrichmentCatalog: readonly EnrichmentTechniqueCatalog[];
 	providers: ProvidersState;
 	onChange: (contender: ContenderDraft) => void;
@@ -94,7 +97,7 @@ export function ContenderSettings(props: ContenderSettingsProps) {
 		: null;
 	const errors = contenderParameterErrors(contender, catalog);
 	const foldingStages = (layout?.stages ?? []).filter(
-		(stage) => stage.advancedParameters.length > 0,
+		(stage) => stage.advancedTotal > 0,
 	);
 	const isEveryStageOpen =
 		foldingStages.length > 0 &&
@@ -314,6 +317,53 @@ function StageSettingControl({
 	);
 }
 
+const STAGE_MODEL_COPY: Record<
+	StageModel,
+	{ label: string; guidance: string }
+> = {
+	routingModel: {
+		label: "Routing model",
+		guidance:
+			"The decision model that picks the root folders of the question. Shared uses the Routing model default, else the Judge.",
+	},
+	rerankDecisionModel: {
+		label: "Rerank model",
+		guidance:
+			"The decision model that scores each passage. Shared uses the Rerank decision model default, else the Judge.",
+	},
+};
+
+function StageModelControl({
+	model,
+	contender,
+	providers,
+	sharedDecisionModels,
+	onChange,
+}: ContenderSettingsProps & { model: StageModel }) {
+	const id = `${contender.contenderId}-${model}`;
+	const copy = STAGE_MODEL_COPY[model];
+	return (
+		<CompactField
+			id={id}
+			label={copy.label}
+			icon={CpuIcon}
+			guidance={copy.guidance}
+			isChanged={contender[model] !== null}
+		>
+			<ContenderModelPicker
+				id={id}
+				capability="decision"
+				providers={providers}
+				selection={contender[model]}
+				sharedModel={sharedDecisionModels[model]}
+				onSelectionChange={(selection) =>
+					onChange({ ...contender, [model]: selection })
+				}
+			/>
+		</CompactField>
+	);
+}
+
 function StageSettings({
 	stage,
 	isOpen,
@@ -333,10 +383,11 @@ function StageSettings({
 		(spec) =>
 			spec.name in props.contender.parameters || touchedNames.has(spec.name),
 	);
+	const changedModelsWhileClosed = stage.advancedModels.filter(
+		(model) => props.contender[model] !== null,
+	);
 	const hasNoSettings =
-		stage.settings.length +
-			stage.keyParameters.length +
-			stage.advancedParameters.length ===
+		stage.settings.length + stage.keyParameters.length + stage.advancedTotal ===
 		0;
 	return (
 		<>
@@ -346,16 +397,23 @@ function StageSettings({
 				))}
 				{stage.keyParameters.map(parameterControl)}
 				{!isOpen && shownWhileClosed.map(parameterControl)}
+				{!isOpen &&
+					changedModelsWhileClosed.map((model) => (
+						<StageModelControl key={model} {...props} model={model} />
+					))}
 				{hasNoSettings && (
 					<span className="contender-stage-empty">No settings</span>
 				)}
 			</div>
-			{stage.advancedParameters.length > 0 && (
+			{stage.advancedTotal > 0 && (
 				<Collapsible open={isOpen} onOpenChange={onOpenChange}>
 					<CollapsibleTrigger>
 						{describeStageAdvanced(stage)}
 					</CollapsibleTrigger>
 					<CollapsibleContent className="contender-stage-settings">
+						{stage.advancedModels.map((model) => (
+							<StageModelControl key={model} {...props} model={model} />
+						))}
 						{stage.advancedParameters.map(parameterControl)}
 					</CollapsibleContent>
 				</Collapsible>

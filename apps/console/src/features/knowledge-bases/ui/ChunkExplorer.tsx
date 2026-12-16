@@ -23,11 +23,13 @@ import { Loader } from "@/shared/ui/Loader";
 import {
 	chunkAtLine,
 	chunksUnder,
+	countsAreDeferred,
 	documentsMatching,
 	type ExplorerDocument,
 	explorerDocumentsOf,
 	foldersOf,
 	MAX_MAPPED_CHUNKS,
+	SEMANTIC_PREVIEW_NOTICE,
 	steppedPath,
 	treeOrderOf,
 } from "../model/chunk-explorer";
@@ -42,8 +44,8 @@ import type {
 } from "../model/knowledge-base-types";
 import { uploadedPathOf } from "../model/upload-limits";
 import { FileBreadcrumb } from "./BundleBrowser";
-import { PreviewedChunks } from "./ChunkingPreview";
 import { UnreadDocumentNotice } from "./DocumentParserField";
+import { PreviewedChunks } from "./PreviewedChunks";
 
 /** How far under the top edge of the viewer a chunk counts as the one on the screen. */
 const READING_LINE = 48;
@@ -336,133 +338,138 @@ export function ChunkExplorer({
 			...(shownDocument?.chunks.map((chunk) => chunk.characters) ?? []),
 		);
 	return (
-		<section
-			ref={setExplorer}
-			className="bundle-explorer chunk-explorer"
-			aria-label="Chunk explorer"
-		>
-			<nav className="bundle-explorer-files" aria-label="Documents">
-				<div className="chunk-tree-head">
-					<Input
-						type="search"
-						value={searchText}
-						placeholder="Find a document"
-						aria-label="Find a document"
-						onChange={(event) => setSearchText(event.target.value)}
-					/>
-					<p className="chunk-tree-columns">
-						<span>
-							{formatInt(documents.length)}{" "}
-							{documents.length === 1 ? "document" : "documents"}
-						</span>
-						<span>Chunks</span>
-					</p>
-				</div>
-				<div className="bundle-pane-scroll scroll-visible" ref={tree}>
-					<ul className="bundle-tree">
-						<DocumentTree
-							nodes={shownNodes}
-							shownPath={shownPath}
-							collapsedPaths={isSearching ? [] : collapsedPaths}
-							onChoose={choose}
-							onToggle={(path, isCollapsed) =>
-								setCollapsedPaths(toggled(collapsedPaths, path, isCollapsed))
-							}
+		<>
+			{countsAreDeferred(data.chunking.chunker) && (
+				<Alert tone="notice">{SEMANTIC_PREVIEW_NOTICE}</Alert>
+			)}
+			<section
+				ref={setExplorer}
+				className="bundle-explorer chunk-explorer"
+				aria-label="Chunk explorer"
+			>
+				<nav className="bundle-explorer-files" aria-label="Documents">
+					<div className="chunk-tree-head">
+						<Input
+							type="search"
+							value={searchText}
+							placeholder="Find a document"
+							aria-label="Find a document"
+							onChange={(event) => setSearchText(event.target.value)}
 						/>
-					</ul>
-					{shownNodes.length === 0 && (
-						<p className="hint chunk-tree-empty">
-							No document has this text in its path or title.
+						<p className="chunk-tree-columns">
+							<span>
+								{formatInt(documents.length)}{" "}
+								{documents.length === 1 ? "document" : "documents"}
+							</span>
+							<span>Chunks</span>
 						</p>
-					)}
-				</div>
-			</nav>
-			<section className="bundle-viewer" aria-label="Chunks of the document">
-				<div className="bundle-pane-head chunk-explorer-head">
-					<div className="chunk-explorer-document">
-						{shownPath && <FileBreadcrumb path={uploadedPathOf(shownPath)} />}
-						{shownDocument && !isLoadingDocument && (
-							<p className="chunk-explorer-facts">
-								<span>
-									<b>{formatInt(chunks.length)}</b>{" "}
-									{chunks.length === 1 ? "chunk" : "chunks"}
-								</span>
-								<span>
-									<b>{formatInt(shownDocument.characters)}</b> characters
-								</span>
-								{hasOverlap && (
-									<span className="chunk-explorer-overlap">
-										Shared with the previous chunk
-									</span>
-								)}
+					</div>
+					<div className="bundle-pane-scroll scroll-visible" ref={tree}>
+						<ul className="bundle-tree">
+							<DocumentTree
+								nodes={shownNodes}
+								shownPath={shownPath}
+								collapsedPaths={isSearching ? [] : collapsedPaths}
+								onChoose={choose}
+								onToggle={(path, isCollapsed) =>
+									setCollapsedPaths(toggled(collapsedPaths, path, isCollapsed))
+								}
+							/>
+						</ul>
+						{shownNodes.length === 0 && (
+							<p className="hint chunk-tree-empty">
+								No document has this text in its path or title.
 							</p>
 						)}
 					</div>
-					<div className="chunk-explorer-nav">
-						<span className="chunk-explorer-position" aria-live="polite">
-							Document {formatInt(position + 1)} of{" "}
-							{formatInt(orderedPaths.length)}
-						</span>
-						<IconButton
-							icon={ArrowLeftIcon}
-							label="Previous document (←)"
-							disabled={previousPath === null}
-							onClick={() => choose(previousPath)}
-						/>
-						<IconButton
-							icon={ArrowRightIcon}
-							label="Next document (→)"
-							disabled={nextPath === null}
-							onClick={() => choose(nextPath)}
-						/>
+				</nav>
+				<section className="bundle-viewer" aria-label="Chunks of the document">
+					<div className="bundle-pane-head chunk-explorer-head">
+						<div className="chunk-explorer-document">
+							{shownPath && <FileBreadcrumb path={uploadedPathOf(shownPath)} />}
+							{shownDocument && !isLoadingDocument && (
+								<p className="chunk-explorer-facts">
+									<span>
+										<b>{formatInt(chunks.length)}</b>{" "}
+										{chunks.length === 1 ? "chunk" : "chunks"}
+									</span>
+									<span>
+										<b>{formatInt(shownDocument.characters)}</b> characters
+									</span>
+									{hasOverlap && (
+										<span className="chunk-explorer-overlap">
+											Shared with the previous chunk
+										</span>
+									)}
+								</p>
+							)}
+						</div>
+						<div className="chunk-explorer-nav">
+							<span className="chunk-explorer-position" aria-live="polite">
+								Document {formatInt(position + 1)} of{" "}
+								{formatInt(orderedPaths.length)}
+							</span>
+							<IconButton
+								icon={ArrowLeftIcon}
+								label="Previous document (←)"
+								disabled={previousPath === null}
+								onClick={() => choose(previousPath)}
+							/>
+							<IconButton
+								icon={ArrowRightIcon}
+								label="Next document (→)"
+								disabled={nextPath === null}
+								onClick={() => choose(nextPath)}
+							/>
+						</div>
 					</div>
-				</div>
-				{!isLoadingDocument &&
-				chunks.length > 1 &&
-				chunks.length <= MAX_MAPPED_CHUNKS ? (
-					<ChunkMap
-						chunks={chunks}
-						overlapLengths={overlapLengths}
-						current={currentChunk}
-						onChoose={showChunk}
-					/>
-				) : (
-					<div />
-				)}
-				<div
-					className="bundle-viewer-body scroll-visible"
-					ref={viewer}
-					onScroll={followScroll}
-					aria-busy={isLoadingDocument}
-				>
-					{isLoadingDocument || !shownDocument ? (
-						<Loader label="Cutting this document" />
+					{!isLoadingDocument &&
+					chunks.length > 1 &&
+					chunks.length <= MAX_MAPPED_CHUNKS ? (
+						<ChunkMap
+							chunks={chunks}
+							overlapLengths={overlapLengths}
+							current={currentChunk}
+							onChoose={showChunk}
+						/>
 					) : (
-						<>
-							{isUnreadByParser && parserLabel && (
-								<UnreadDocumentNotice parserLabel={parserLabel} />
-							)}
-							{shownPath !== null &&
-							chunks.length === 0 &&
-							pathsWithoutText.has(uploadedPathOf(shownPath)) ? (
-								<EmptyState
-									icon={FileIcon}
-									title="This file has no text to cut"
-								>
-									The text layer found only an image in it. Choose a document
-									parser with OCR, such as Docling or a vision model.
-								</EmptyState>
-							) : (
-								<PreviewedChunks chunks={chunks} sizeScale={sizeScale} />
-							)}
-						</>
+						<div />
 					)}
-				</div>
-				<p className="chunk-explorer-keys">
-					<kbd>←</kbd>
-					<kbd>→</kbd> move between documents
-				</p>
+					<div
+						className="bundle-viewer-body scroll-visible"
+						ref={viewer}
+						onScroll={followScroll}
+						aria-busy={isLoadingDocument}
+					>
+						{isLoadingDocument || !shownDocument ? (
+							<Loader label="Cutting this document" />
+						) : (
+							<>
+								{isUnreadByParser && parserLabel && (
+									<UnreadDocumentNotice parserLabel={parserLabel} />
+								)}
+								{shownPath !== null &&
+								chunks.length === 0 &&
+								pathsWithoutText.has(uploadedPathOf(shownPath)) ? (
+									<EmptyState
+										icon={FileIcon}
+										title="This file has no text to cut"
+									>
+										The text layer found only an image in it. Choose a document
+										parser with OCR, such as Docling or a vision model.
+									</EmptyState>
+								) : (
+									<PreviewedChunks chunks={chunks} sizeScale={sizeScale} />
+								)}
+							</>
+						)}
+					</div>
+					<p className="chunk-explorer-keys">
+						<kbd>←</kbd>
+						<kbd>→</kbd> move between documents
+					</p>
+				</section>
 			</section>
-		</section>
+		</>
 	);
 }

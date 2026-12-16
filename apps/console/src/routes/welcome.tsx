@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { AuthLayout } from "@/features/auth";
 import {
 	ConnectAgentPage,
 	connectAgentSearchSchema,
@@ -15,5 +16,5 @@ export const Route = createFileRoute("/welcome")({
 });
 
 function WelcomeRoute() {
-	return <ConnectAgentPage search={Route.useSearch()} />;
+	return <ConnectAgentPage search={Route.useSearch()} layout={AuthLayout} />;
 }

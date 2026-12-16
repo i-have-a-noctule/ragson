@@ -3,7 +3,7 @@ okf_version: "0.2"
 base:
   name: Ragson example knowledge bases
   roots:
-    - path: knowledge_bases/demo_noctule_corp
+    - path: knowledge_bases/demo_acme_corp
   reserved_files:
     index: index.md
     log: log.md

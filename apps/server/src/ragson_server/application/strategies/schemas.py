@@ -38,7 +38,8 @@ class StrategyComponents:
     graph_store: GraphStore | None
     lexical_store: LexicalStore
     vector_store_connection_id: str
-    decision_model: DecisionModel | None = None
+    # The decision model that routes a question to the root folders.
+    routing_model: DecisionModel | None = None
     provenance: tuple[ProviderProvenance, ...] = ()
 
     @property

@@ -76,6 +76,8 @@ def with_parameters(stage: PipelineStageSpec, *parameter_names: str) -> Pipeline
     return stage.model_copy(update={"parameter_names": parameter_names})
 
 
+HYBRID_VECTOR = with_parameters(VECTOR, *VECTOR.parameter_names, "vector_candidate_count")
+HYBRID_BM25 = with_parameters(BM25, *BM25.parameter_names, "lexical_candidate_count")
 HYBRID_FUSION = with_parameters(
     FUSION, *FUSION.parameter_names, "semantic_fusion_weight", "lexical_fusion_weight"
 )

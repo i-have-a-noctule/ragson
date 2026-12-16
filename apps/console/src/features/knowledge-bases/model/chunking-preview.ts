@@ -1,7 +1,6 @@
 import { formatInt } from "@/shared/lib/format";
 import type {
 	ChunkingConfig,
-	ChunkingPreview,
 	ChunkPreview,
 	ChunkSizeBucket,
 } from "./knowledge-base-types";
@@ -12,6 +11,8 @@ import { overlapWithPrevious } from "./text-overlap";
 export const PREVIEW_DOCUMENTS_PER_PAGE = 10;
 
 export const PREVIEW_DEBOUNCE_MS = 350;
+
+export const FIRST_PAGE = 1;
 
 /** Stands in for the chunking of a preview that is not requested yet. */
 export const WHOLE_DOCUMENT_CHUNKING: ChunkingConfig = {
@@ -70,20 +71,3 @@ export function highlightedOverlapLengths(chunks: ChunkPreview[]): number[] {
 			: 0;
 	});
 }
-
-export function showsMissingOverlap(preview: ChunkingPreview): boolean {
-	const asksForOverlap =
-		preview.chunking.chunker === "recursive" &&
-		preview.chunking.chunk_overlap > 0;
-	const pageShowsNoOverlap = preview.documents.every((previewedDocument) =>
-		highlightedOverlapLengths(previewedDocument.chunks).every(
-			(overlapLength) => overlapLength === 0,
-		),
-	);
-	return asksForOverlap && pageShowsNoOverlap;
-}
-
-export const describePreviewWork = (chunking: ChunkingConfig) =>
-	chunking.chunker === "semantic"
-		? "Embedding this page's sentences to find the topic shifts."
-		: "Chunking the knowledge base.";

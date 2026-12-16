@@ -13,7 +13,6 @@ import {
 	CollapsibleContent,
 	CollapsibleTrigger,
 } from "@/shared/ui/collapsible";
-import { DemoTag } from "@/shared/ui/DemoTag";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import {
 	DatabaseIcon,
@@ -27,6 +26,7 @@ import {
 } from "@/shared/ui/icons";
 import { Loader } from "@/shared/ui/Loader";
 import { PageHeader } from "@/shared/ui/PageHeader";
+import { PreloadedTag } from "@/shared/ui/PreloadedTag";
 import { StatTile, StatTiles } from "@/shared/ui/StatTile";
 import {
 	useDeleteIndexes,
@@ -187,7 +187,7 @@ export function KnowledgeBaseDetailsPage({
 						<>
 							{knowledgeBase ? displayNameOf(knowledgeBase) : knowledgeBaseId}{" "}
 							{knowledgeBase && isBenchmark(knowledgeBase) && <BenchmarkTag />}
-							<DemoTag recordId={knowledgeBaseId} />
+							{knowledgeBase?.preloaded && <PreloadedTag />}
 						</>
 					}
 					titleId="knowledge-base-details-title"

@@ -25,9 +25,10 @@ from ragson_sdk.selection.selectors.judged_relevance import JudgedRelevanceConte
 from ragson_sdk.selection.selectors.minimum_score import MinimumScoreContextSelector
 from ragson_sdk.strategies.errors import StrategyUnavailableError
 from ragson_sdk.strategies.schemas import (
+    AgenticParameters,
     ContextDeliveryName,
     EntityGraphParameters,
-    HybridSearchParameters,
+    HybridRetrievalParameters,
     KnowledgeGraphParameters,
     RAGQuery,
     RankedRetrievalParameters,
@@ -138,7 +139,7 @@ class StrategyParts:
     def hybrid_retriever(
         self,
         *,
-        parameters: HybridSearchParameters,
+        parameters: HybridRetrievalParameters | AgenticParameters,
         candidate_count: int,
     ) -> HybridRetriever:
         lexical_retriever = BM25Retriever(
@@ -155,7 +156,10 @@ class StrategyParts:
             retrievers=component_retrievers,
             rank_fusion=self.rank_fusion(parameters.rank_fusion_config),
             config=HybridRetrievalConfig(
-                candidate_count_per_retriever=candidate_count,
+                candidate_counts_per_retriever=(
+                    parameters.vector_candidate_count or candidate_count,
+                    parameters.lexical_candidate_count or candidate_count,
+                ),
                 retriever_weights=parameters.fusion_weights,
             ),
             tracing=self.tracing,

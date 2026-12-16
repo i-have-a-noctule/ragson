@@ -24,7 +24,7 @@ def ensure_query_enrichment_possible(
             strategy=strategy,
             techniques=tuple(technique.value for technique in unsupported_techniques),
         )
-    routes_without_decision_model = config.routing is not None and components.decision_model is None
+    routes_without_decision_model = config.routing is not None and components.routing_model is None
     if routes_without_decision_model:
         raise EnrichmentUnavailableError(
             technique=EnrichmentTechnique.ROUTING, reason=ROUTING_NEEDS_DECISION_MODEL_REASON
@@ -38,7 +38,7 @@ def query_enrichment_chain(
     return build_query_enrichment(
         query.query_enrichment,
         language_model=components.enrichment_language_model,
-        decision_model=components.decision_model,
+        decision_model=components.routing_model,
         temperature=query.parameters.parameters_of(query.strategy).enrichment_temperature,
         tracing=tracing,
     )

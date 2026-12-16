@@ -1,13 +1,18 @@
 import { useQuery } from "@tanstack/react-query";
 import { useBlocker, useNavigate } from "@tanstack/react-router";
 import { type SyntheticEvent, useLayoutEffect, useRef, useState } from "react";
+import { CodingAgentOption } from "@/features/mcp";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
 import { BackLink } from "@/shared/ui/BackLink";
 import { Button } from "@/shared/ui/button";
+import { ChoiceCard } from "@/shared/ui/ChoiceCard";
+import { CopyPromptButton } from "@/shared/ui/CopyPromptButton";
 import {
+	AgentIcon,
 	CheckIcon,
 	DocumentIcon,
+	PencilIcon,
 	PlusIcon,
 	ScaleIcon,
 	ScrollTextIcon,
@@ -28,11 +33,13 @@ import {
 import { evaluatorQueryOptions, useEvaluators } from "../api/evaluator-queries";
 import {
 	EMPTY_EVALUATOR_FORM,
+	EVALUATOR_AGENT_PROMPT,
 	EVALUATOR_CRITERION_MAXIMUM_LENGTH,
 	EVALUATOR_INSTRUCTION_MAXIMUM_LENGTH,
 	type EvaluatorFormErrors,
 	type EvaluatorFormSearch,
 	type EvaluatorFormValues,
+	type EvaluatorWriteMode,
 	evaluatorFormReturn,
 	formValuesOf,
 	isFormChanged,
@@ -102,6 +109,11 @@ function EvaluatorForm({
 	const create = useCreateEvaluator();
 	const update = useUpdateEvaluator(evaluatorId ?? "");
 	const [values, setValues] = useState(initial);
+	// Only a new evaluator offers the coding agent; an edit always opens on the form.
+	const [writeMode, setWriteMode] = useState<EvaluatorWriteMode>(
+		evaluatorId ? "here" : "coding_agent",
+	);
+	const usesCodingAgent = writeMode === "coding_agent";
 	const [errors, setErrors] = useState<EvaluatorFormErrors>({});
 	const [failureMessage, setFailureMessage] = useState<string | null>(null);
 	const instructionRef = useRef<HTMLTextAreaElement>(null);
@@ -164,6 +176,7 @@ function EvaluatorForm({
 
 	const save = async (event: SyntheticEvent<HTMLFormElement>) => {
 		event.preventDefault();
+		if (usesCodingAgent) return;
 		setFailureMessage(null);
 		const read = readEvaluatorForm(values, variableNames);
 		if (!read.ok) {
@@ -207,8 +220,14 @@ function EvaluatorForm({
 					<StepBar
 						heading={
 							<h2 className="panel-title" id="evaluator-form-title">
-								<ScaleIcon className="title-icon" aria-hidden="true" />
-								Instruction and criteria
+								{usesCodingAgent ? (
+									<AgentIcon className="title-icon" aria-hidden="true" />
+								) : (
+									<ScaleIcon className="title-icon" aria-hidden="true" />
+								)}
+								{usesCodingAgent
+									? "How to write it"
+									: "Instruction and criteria"}
 							</h2>
 						}
 						actions={
@@ -217,10 +236,17 @@ function EvaluatorForm({
 									<XIcon size={14} aria-hidden="true" />
 									Cancel
 								</Button>
-								<Button type="submit" variant="primary" disabled={isSaving}>
-									<CheckIcon size={14} aria-hidden="true" />
-									Save evaluator
-								</Button>
+								{usesCodingAgent ? (
+									<CopyPromptButton
+										prompt={EVALUATOR_AGENT_PROMPT}
+										variant="primary"
+									/>
+								) : (
+									<Button type="submit" variant="primary" disabled={isSaving}>
+										<CheckIcon size={14} aria-hidden="true" />
+										Save evaluator
+									</Button>
+								)}
 							</>
 						}
 					/>
@@ -233,115 +259,141 @@ function EvaluatorForm({
 						</UnsavedWorkAlert>
 					)}
 					{failureMessage && <Alert>{failureMessage}</Alert>}
-					<div className="section-stack">
-						<div className="prompt-fields">
-							<div className="field">
-								<Label htmlFor="evaluator-name" icon={TagIcon}>
-									Evaluator name
-								</Label>
-								<Input
-									id="evaluator-name"
-									value={values.name}
-									onChange={change("name")}
-									aria-invalid={errors.name ? true : undefined}
-									aria-describedby="evaluator-name-hint"
-								/>
-								<p className="hint" id="evaluator-name-hint">
-									Shows on Evals, in the evaluator list of New experiment and as
-									a Scoreboard column.
-								</p>
-								{errors.name && <p className="field-error">{errors.name}</p>}
-							</div>
-							<div className="field">
-								<Label htmlFor="evaluator-description" icon={DocumentIcon}>
-									Evaluator description
-								</Label>
-								<Input
-									id="evaluator-description"
-									value={values.description}
-									onChange={change("description")}
-									aria-invalid={errors.description ? true : undefined}
-								/>
-								{errors.description && (
-									<p className="field-error">{errors.description}</p>
-								)}
-							</div>
-							<div className="field">
-								<Label htmlFor="evaluator-instruction" icon={ScrollTextIcon}>
-									Instruction
-								</Label>
-								<Textarea
-									id="evaluator-instruction"
-									ref={instructionRef}
-									rows={8}
-									value={values.instruction}
-									maxLength={EVALUATOR_INSTRUCTION_MAXIMUM_LENGTH}
-									onChange={change("instruction")}
-									aria-invalid={errors.instruction ? true : undefined}
-									aria-describedby="evaluator-instruction-hint"
-								/>
-								<div className="evaluator-variables">
-									{variables.map((variable) => (
-										<Button
-											key={variable.name}
-											type="button"
-											variant="text"
-											title={variable.description}
-											aria-label={`Insert ${placeholderOf(variable.name)}: ${variable.description}`}
-											onClick={() => insertPlaceholder(variable.name)}
-										>
-											<PlusIcon size={14} aria-hidden="true" />
-											<span className="mc-mono">
-												{placeholderOf(variable.name)}
-											</span>
-										</Button>
-									))}
+					{!evaluatorId && (
+						<fieldset className="choice-grid">
+							<legend className="sr-only">How to write it</legend>
+							<CodingAgentOption
+								name="evaluator-write-mode"
+								value="coding_agent"
+								checked={usesCodingAgent}
+								summary="Your agent asks you what to check and when an answer passes or fails, writes the instruction and saves it through MCP."
+								prompt={EVALUATOR_AGENT_PROMPT}
+								hasCopyButton={false}
+								onChoose={() => setWriteMode("coding_agent")}
+							/>
+							<ChoiceCard
+								name="evaluator-write-mode"
+								value="here"
+								checked={!usesCodingAgent}
+								icon={<PencilIcon size={16} aria-hidden="true" />}
+								title="Write it here"
+								summary="Write the instruction and the criteria in this form, and try them on sample answers before you save."
+								facts={["Try it before saving"]}
+								onChoose={() => setWriteMode("here")}
+							/>
+						</fieldset>
+					)}
+					{!usesCodingAgent && (
+						<div className="section-stack">
+							<div className="prompt-fields">
+								<div className="field">
+									<Label htmlFor="evaluator-name" icon={TagIcon}>
+										Evaluator name
+									</Label>
+									<Input
+										id="evaluator-name"
+										value={values.name}
+										onChange={change("name")}
+										aria-invalid={errors.name ? true : undefined}
+										aria-describedby="evaluator-name-hint"
+									/>
+									<p className="hint" id="evaluator-name-hint">
+										Shows on Evals, in the evaluator list of New experiment and
+										as a Scoreboard column.
+									</p>
+									{errors.name && <p className="field-error">{errors.name}</p>}
 								</div>
-								<p className="hint" id="evaluator-instruction-hint">
-									{`Each placeholder takes the value of the case. An answer whose case has no value for a placeholder is not scored. ${values.instruction.length} of ${EVALUATOR_INSTRUCTION_MAXIMUM_LENGTH} characters.`}
-								</p>
-								{errors.instruction && (
-									<p className="field-error">{errors.instruction}</p>
-								)}
+								<div className="field">
+									<Label htmlFor="evaluator-description" icon={DocumentIcon}>
+										Evaluator description
+									</Label>
+									<Input
+										id="evaluator-description"
+										value={values.description}
+										onChange={change("description")}
+										aria-invalid={errors.description ? true : undefined}
+									/>
+									{errors.description && (
+										<p className="field-error">{errors.description}</p>
+									)}
+								</div>
+								<div className="field">
+									<Label htmlFor="evaluator-instruction" icon={ScrollTextIcon}>
+										Instruction
+									</Label>
+									<Textarea
+										id="evaluator-instruction"
+										ref={instructionRef}
+										rows={8}
+										value={values.instruction}
+										maxLength={EVALUATOR_INSTRUCTION_MAXIMUM_LENGTH}
+										onChange={change("instruction")}
+										aria-invalid={errors.instruction ? true : undefined}
+										aria-describedby="evaluator-instruction-hint"
+									/>
+									<div className="evaluator-variables">
+										{variables.map((variable) => (
+											<Button
+												key={variable.name}
+												type="button"
+												variant="text"
+												title={variable.description}
+												aria-label={`Insert ${placeholderOf(variable.name)}: ${variable.description}`}
+												onClick={() => insertPlaceholder(variable.name)}
+											>
+												<PlusIcon size={14} aria-hidden="true" />
+												<span className="mc-mono">
+													{placeholderOf(variable.name)}
+												</span>
+											</Button>
+										))}
+									</div>
+									<p className="hint" id="evaluator-instruction-hint">
+										{`Each placeholder takes the value of the case. An answer whose case has no value for a placeholder is not scored. ${values.instruction.length} of ${EVALUATOR_INSTRUCTION_MAXIMUM_LENGTH} characters.`}
+									</p>
+									{errors.instruction && (
+										<p className="field-error">{errors.instruction}</p>
+									)}
+								</div>
+								<div className="field">
+									<Label htmlFor="evaluator-pass" icon={CheckIcon}>
+										Pass when
+									</Label>
+									<Textarea
+										id="evaluator-pass"
+										rows={2}
+										value={values.pass_criterion}
+										maxLength={EVALUATOR_CRITERION_MAXIMUM_LENGTH}
+										onChange={change("pass_criterion")}
+										aria-invalid={errors.pass_criterion ? true : undefined}
+									/>
+									{errors.pass_criterion && (
+										<p className="field-error">{errors.pass_criterion}</p>
+									)}
+								</div>
+								<div className="field">
+									<Label htmlFor="evaluator-fail" icon={XIcon}>
+										Fail when
+									</Label>
+									<Textarea
+										id="evaluator-fail"
+										rows={2}
+										value={values.fail_criterion}
+										maxLength={EVALUATOR_CRITERION_MAXIMUM_LENGTH}
+										onChange={change("fail_criterion")}
+										aria-invalid={errors.fail_criterion ? true : undefined}
+									/>
+									{errors.fail_criterion && (
+										<p className="field-error">{errors.fail_criterion}</p>
+									)}
+								</div>
 							</div>
-							<div className="field">
-								<Label htmlFor="evaluator-pass" icon={CheckIcon}>
-									Pass when
-								</Label>
-								<Textarea
-									id="evaluator-pass"
-									rows={2}
-									value={values.pass_criterion}
-									maxLength={EVALUATOR_CRITERION_MAXIMUM_LENGTH}
-									onChange={change("pass_criterion")}
-									aria-invalid={errors.pass_criterion ? true : undefined}
-								/>
-								{errors.pass_criterion && (
-									<p className="field-error">{errors.pass_criterion}</p>
-								)}
-							</div>
-							<div className="field">
-								<Label htmlFor="evaluator-fail" icon={XIcon}>
-									Fail when
-								</Label>
-								<Textarea
-									id="evaluator-fail"
-									rows={2}
-									value={values.fail_criterion}
-									maxLength={EVALUATOR_CRITERION_MAXIMUM_LENGTH}
-									onChange={change("fail_criterion")}
-									aria-invalid={errors.fail_criterion ? true : undefined}
-								/>
-								{errors.fail_criterion && (
-									<p className="field-error">{errors.fail_criterion}</p>
-								)}
-							</div>
+							<EvaluatorTrialSection
+								values={values}
+								variableNames={variableNames}
+							/>
 						</div>
-						<EvaluatorTrialSection
-							values={values}
-							variableNames={variableNames}
-						/>
-					</div>
+					)}
 				</form>
 			</div>
 		</div>

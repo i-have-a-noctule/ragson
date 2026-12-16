@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { codingAgentPrompt } from "@/features/mcp";
 import { unknownPlaceholders } from "./evaluator-placeholders";
 import type { EvaluatorEntry, EvaluatorWrite } from "./evaluator-types";
 
@@ -153,3 +154,17 @@ export const isSavedEvaluator = (evaluator: EvaluatorEntry): boolean =>
 /** The description, or the pass criterion of an evaluator saved without one. */
 export const evaluatorSummaryOf = (evaluator: EvaluatorEntry): string =>
 	evaluator.description || evaluator.pass_criterion;
+
+/** Who writes a new evaluator: the coding agent from a copied prompt, or the form of this screen. */
+export type EvaluatorWriteMode = "coding_agent" | "here";
+
+export const EVALUATOR_AGENT_PROMPT = codingAgentPrompt({
+	action: "write-evaluator",
+	facts: [],
+	openDecisions: [
+		"What the evaluator checks in every answer",
+		"When an answer passes",
+		"When an answer fails",
+		"The evaluator name",
+	],
+});

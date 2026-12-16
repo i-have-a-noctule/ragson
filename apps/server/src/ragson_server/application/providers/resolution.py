@@ -56,6 +56,12 @@ class ProviderSelectionResolver:
             embedding=embedding,
             rerank=rerank,
             decision=decision,
+            routing_decision=await self._resolved_with_decision_fallback(
+                ProviderRole.ROUTING_DECISION, selections.routing_decision, decision
+            ),
+            rerank_decision=await self._resolved_with_decision_fallback(
+                ProviderRole.RERANK_DECISION, selections.rerank_decision, decision
+            ),
         )
         return ResolvedProviders(key=key, provenance=await self._provenance(key))
 
@@ -80,17 +86,25 @@ class ProviderSelectionResolver:
     async def resolve_decision(self, selection: ProviderSelection | None) -> ResolvedRoleKey | None:
         return await self._optional(ProviderRole.DECISION, selection)
 
-    async def has_default_decision_model(self) -> bool:
-        try:
-            return await self.resolve_decision(None) is not None
-        except BROKEN_DEFAULT_ERRORS as error:
-            logger.warning("default_decision_model_unusable", reason=str(error))
-            return False
+    async def has_default_decision_model(
+        self, stage_role: ProviderRole = ProviderRole.DECISION
+    ) -> bool:
+        """A usable default of the stage role, or of the decision role it falls back to."""
+        roles = dict.fromkeys((stage_role, ProviderRole.DECISION))
+        for role in roles:
+            try:
+                if await self._optional(role, None) is not None:
+                    return True
+            except BROKEN_DEFAULT_ERRORS as error:
+                logger.warning("default_decision_model_unusable", role=role, reason=str(error))
+        return False
 
     async def has_default_reranker(self) -> bool:
         """A default rerank model, or a default decision model that reranks instead."""
         has_default_rerank_model = await self._resolved_rerank(None) is not None
-        return has_default_rerank_model or await self.has_default_decision_model()
+        return has_default_rerank_model or await self.has_default_decision_model(
+            ProviderRole.RERANK_DECISION
+        )
 
     async def resolve_language_model(self, selection: ProviderSelection | None) -> ResolvedRoleKey:
         return await self._required(ProviderRole.LLM, selection)
@@ -204,6 +218,25 @@ class ProviderSelectionResolver:
             return replace(resolved_on_llm_connection, via_fallback=True)
         return replace(llm, via_fallback=True)
 
+    async def _resolved_with_decision_fallback(
+        self,
+        role: ProviderRole,
+        explicit_selection: ProviderSelection | None,
+        decision: ResolvedRoleKey | None,
+    ) -> ResolvedRoleKey | None:
+        """The role's own model, else the decision model, so a stage runs on the judge's model."""
+        try:
+            resolved = await self._optional(role, explicit_selection)
+        except BROKEN_DEFAULT_ERRORS as error:
+            # A broken stage default must not stop every run; a picked model still fails loudly.
+            if explicit_selection is not None:
+                raise
+            logger.warning("default_stage_decision_model_unusable", role=role, reason=str(error))
+            resolved = None
+        if resolved is not None:
+            return resolved
+        return replace(decision, via_fallback=True) if decision is not None else None
+
     async def _provenance(self, key: ResolvedProvidersKey) -> tuple[ProviderProvenance, ...]:
         role_keys: list[tuple[ProviderRole, ResolvedRoleKey]] = [
             (ProviderRole.LLM, key.llm),
@@ -215,6 +248,10 @@ class ProviderSelectionResolver:
             role_keys.append((ProviderRole.RERANK, key.rerank))
         if key.decision is not None:
             role_keys.append((ProviderRole.DECISION, key.decision))
+        if key.routing_decision is not None:
+            role_keys.append((ProviderRole.ROUTING_DECISION, key.routing_decision))
+        if key.rerank_decision is not None:
+            role_keys.append((ProviderRole.RERANK_DECISION, key.rerank_decision))
         return tuple([await self._role_provenance(role, role_key) for role, role_key in role_keys])
 
     async def _role_provenance(

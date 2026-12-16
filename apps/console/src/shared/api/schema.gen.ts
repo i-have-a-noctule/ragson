@@ -1631,6 +1631,12 @@ export interface components {
              */
             enrichment_temperature: number;
             /**
+             * BM25 candidates
+             * @description How deep the BM25 list goes before fusion, apart from the other list. 0 uses the same depth as the other list; any other value must be at least the results per search.
+             * @default 0
+             */
+            lexical_candidate_count: number;
+            /**
              * Lexical weight
              * @description How much the BM25 (keyword) ranking counts in the fusion, against the semantic weight. 0 ignores it.
              * @default 1
@@ -1720,6 +1726,12 @@ export interface components {
              * @default 1
              */
             semantic_fusion_weight: number;
+            /**
+             * Vector candidates
+             * @description How deep the vector list goes before fusion, apart from the other list. 0 uses the same depth as the other list; any other value must be at least the results per search.
+             * @default 0
+             */
+            vector_candidate_count: number;
         };
         /**
          * AnswerApproach
@@ -2464,6 +2476,7 @@ export interface components {
              *         "agent_turn_temperature": 0.1,
              *         "answer_temperature": 0.1,
              *         "enrichment_temperature": 0.3,
+             *         "lexical_candidate_count": 0,
              *         "lexical_fusion_weight": 1,
              *         "lexical_heading_weight": 1,
              *         "lexical_text_weight": 1,
@@ -2478,7 +2491,8 @@ export interface components {
              *         "rescore_quantized": true,
              *         "retriever_candidate_count": 20,
              *         "search_result_count": 5,
-             *         "semantic_fusion_weight": 1
+             *         "semantic_fusion_weight": 1,
+             *         "vector_candidate_count": 0
              *       },
              *       "entity_graph": {
              *         "answer_generator": "single_prompt",
@@ -2503,6 +2517,7 @@ export interface components {
              *         "enrichment_temperature": 0.3,
              *         "judge_candidate_count": 20,
              *         "judge_temperature": 0.1,
+             *         "lexical_candidate_count": 0,
              *         "lexical_fusion_weight": 1,
              *         "lexical_heading_weight": 1,
              *         "lexical_text_weight": 1,
@@ -2514,13 +2529,15 @@ export interface components {
              *         "rank_fusion_smoothing_constant": 60,
              *         "rescore_quantized": true,
              *         "semantic_fusion_weight": 1,
-             *         "top_k": 5
+             *         "top_k": 5,
+             *         "vector_candidate_count": 0
              *       },
              *       "hybrid_bm25": {
              *         "answer_generator": "single_prompt",
              *         "answer_temperature": 0.1,
              *         "context_delivery": "inject",
              *         "enrichment_temperature": 0.3,
+             *         "lexical_candidate_count": 0,
              *         "lexical_fusion_weight": 1,
              *         "lexical_heading_weight": 1,
              *         "lexical_text_weight": 1,
@@ -2533,13 +2550,15 @@ export interface components {
              *         "rescore_quantized": true,
              *         "retriever_candidate_count": 20,
              *         "semantic_fusion_weight": 1,
-             *         "top_k": 5
+             *         "top_k": 5,
+             *         "vector_candidate_count": 0
              *       },
              *       "hybrid_bm25_rerank": {
              *         "answer_generator": "single_prompt",
              *         "answer_temperature": 0.1,
              *         "context_delivery": "inject",
              *         "enrichment_temperature": 0.3,
+             *         "lexical_candidate_count": 0,
              *         "lexical_fusion_weight": 1,
              *         "lexical_heading_weight": 1,
              *         "lexical_text_weight": 1,
@@ -2553,7 +2572,8 @@ export interface components {
              *         "reranker": "model",
              *         "rescore_quantized": true,
              *         "semantic_fusion_weight": 1,
-             *         "top_k": 5
+             *         "top_k": 5,
+             *         "vector_candidate_count": 0
              *       },
              *       "knowledge_graph": {
              *         "answer_generator": "single_prompt",
@@ -3364,6 +3384,12 @@ export interface components {
              */
             judge_temperature: number;
             /**
+             * BM25 candidates
+             * @description How deep the BM25 list goes before fusion, apart from the other list. 0 uses the same depth as the other list; any other value must be at least the passages per answer.
+             * @default 0
+             */
+            lexical_candidate_count: number;
+            /**
              * Lexical weight
              * @description How much the BM25 (keyword) ranking counts in the fusion, against the semantic weight. 0 ignores it.
              * @default 1
@@ -3435,6 +3461,12 @@ export interface components {
              * @default 5
              */
             top_k: number;
+            /**
+             * Vector candidates
+             * @description How deep the vector list goes before fusion, apart from the other list. 0 uses the same depth as the other list; any other value must be at least the passages per answer.
+             * @default 0
+             */
+            vector_candidate_count: number;
         };
         /** ExecuteQueryRequest */
         ExecuteQueryRequest: {
@@ -3452,6 +3484,7 @@ export interface components {
              *         "agent_turn_temperature": 0.1,
              *         "answer_temperature": 0.1,
              *         "enrichment_temperature": 0.3,
+             *         "lexical_candidate_count": 0,
              *         "lexical_fusion_weight": 1,
              *         "lexical_heading_weight": 1,
              *         "lexical_text_weight": 1,
@@ -3466,7 +3499,8 @@ export interface components {
              *         "rescore_quantized": true,
              *         "retriever_candidate_count": 20,
              *         "search_result_count": 5,
-             *         "semantic_fusion_weight": 1
+             *         "semantic_fusion_weight": 1,
+             *         "vector_candidate_count": 0
              *       },
              *       "entity_graph": {
              *         "answer_generator": "single_prompt",
@@ -3491,6 +3525,7 @@ export interface components {
              *         "enrichment_temperature": 0.3,
              *         "judge_candidate_count": 20,
              *         "judge_temperature": 0.1,
+             *         "lexical_candidate_count": 0,
              *         "lexical_fusion_weight": 1,
              *         "lexical_heading_weight": 1,
              *         "lexical_text_weight": 1,
@@ -3502,13 +3537,15 @@ export interface components {
              *         "rank_fusion_smoothing_constant": 60,
              *         "rescore_quantized": true,
              *         "semantic_fusion_weight": 1,
-             *         "top_k": 5
+             *         "top_k": 5,
+             *         "vector_candidate_count": 0
              *       },
              *       "hybrid_bm25": {
              *         "answer_generator": "single_prompt",
              *         "answer_temperature": 0.1,
              *         "context_delivery": "inject",
              *         "enrichment_temperature": 0.3,
+             *         "lexical_candidate_count": 0,
              *         "lexical_fusion_weight": 1,
              *         "lexical_heading_weight": 1,
              *         "lexical_text_weight": 1,
@@ -3521,13 +3558,15 @@ export interface components {
              *         "rescore_quantized": true,
              *         "retriever_candidate_count": 20,
              *         "semantic_fusion_weight": 1,
-             *         "top_k": 5
+             *         "top_k": 5,
+             *         "vector_candidate_count": 0
              *       },
              *       "hybrid_bm25_rerank": {
              *         "answer_generator": "single_prompt",
              *         "answer_temperature": 0.1,
              *         "context_delivery": "inject",
              *         "enrichment_temperature": 0.3,
+             *         "lexical_candidate_count": 0,
              *         "lexical_fusion_weight": 1,
              *         "lexical_heading_weight": 1,
              *         "lexical_text_weight": 1,
@@ -3541,7 +3580,8 @@ export interface components {
              *         "reranker": "model",
              *         "rescore_quantized": true,
              *         "semantic_fusion_weight": 1,
-             *         "top_k": 5
+             *         "top_k": 5,
+             *         "vector_candidate_count": 0
              *       },
              *       "knowledge_graph": {
              *         "answer_generator": "single_prompt",
@@ -4000,6 +4040,12 @@ export interface components {
              */
             enrichment_temperature: number;
             /**
+             * BM25 candidates
+             * @description How deep the BM25 list goes before fusion, apart from the other list. 0 uses the same depth as the other list; any other value must be at least the passages per answer.
+             * @default 0
+             */
+            lexical_candidate_count: number;
+            /**
              * Lexical weight
              * @description How much the BM25 (keyword) ranking counts in the fusion, against the semantic weight. 0 ignores it.
              * @default 1
@@ -4077,6 +4123,12 @@ export interface components {
              * @default 5
              */
             top_k: number;
+            /**
+             * Vector candidates
+             * @description How deep the vector list goes before fusion, apart from the other list. 0 uses the same depth as the other list; any other value must be at least the passages per answer.
+             * @default 0
+             */
+            vector_candidate_count: number;
         };
         /** HybridBM25RerankParameters */
         HybridBM25RerankParameters: {
@@ -4104,6 +4156,12 @@ export interface components {
              * @default 0.3
              */
             enrichment_temperature: number;
+            /**
+             * BM25 candidates
+             * @description How deep the BM25 list goes before fusion, apart from the other list. 0 uses the same depth as the other list; any other value must be at least the passages per answer.
+             * @default 0
+             */
+            lexical_candidate_count: number;
             /**
              * Lexical weight
              * @description How much the BM25 (keyword) ranking counts in the fusion, against the semantic weight. 0 ignores it.
@@ -4188,6 +4246,12 @@ export interface components {
              * @default 5
              */
             top_k: number;
+            /**
+             * Vector candidates
+             * @description How deep the vector list goes before fusion, apart from the other list. 0 uses the same depth as the other list; any other value must be at least the passages per answer.
+             * @default 0
+             */
+            vector_candidate_count: number;
         };
         /** HypotheticalAnswerSettings */
         HypotheticalAnswerSettings: {
@@ -4639,6 +4703,11 @@ export interface components {
             /** Parser Model */
             parser_model?: string | null;
             /**
+             * Preloaded
+             * @default false
+             */
+            preloaded: boolean;
+            /**
              * Source Files
              * @default []
              */
@@ -4688,6 +4757,11 @@ export interface components {
             parser?: components["schemas"]["DocumentParserName"] | null;
             /** Parser Model */
             parser_model?: string | null;
+            /**
+             * Preloaded
+             * @default false
+             */
+            preloaded: boolean;
             /**
              * Source Files
              * @default []
@@ -5375,7 +5449,7 @@ export interface components {
          * ProviderRole
          * @enum {string}
          */
-        ProviderRole: "llm" | "judge_llm" | "enrichment_llm" | "chunk_context_llm" | "entity_extraction_llm" | "vision_llm" | "embedding" | "decision" | "rerank";
+        ProviderRole: "llm" | "judge_llm" | "enrichment_llm" | "chunk_context_llm" | "entity_extraction_llm" | "vision_llm" | "embedding" | "decision" | "routing_decision" | "rerank_decision" | "rerank";
         /** ProviderSelection */
         ProviderSelection: {
             /** Connection Id */
@@ -5391,6 +5465,8 @@ export interface components {
             judge_llm?: components["schemas"]["ProviderSelection"] | null;
             llm?: components["schemas"]["ProviderSelection"] | null;
             rerank?: components["schemas"]["ProviderSelection"] | null;
+            rerank_decision?: components["schemas"]["ProviderSelection"] | null;
+            routing_decision?: components["schemas"]["ProviderSelection"] | null;
         };
         /**
          * ProviderType
@@ -6083,6 +6159,7 @@ export interface components {
              *       "agent_turn_temperature": 0.1,
              *       "answer_temperature": 0.1,
              *       "enrichment_temperature": 0.3,
+             *       "lexical_candidate_count": 0,
              *       "lexical_fusion_weight": 1,
              *       "lexical_heading_weight": 1,
              *       "lexical_text_weight": 1,
@@ -6097,7 +6174,8 @@ export interface components {
              *       "rescore_quantized": true,
              *       "retriever_candidate_count": 20,
              *       "search_result_count": 5,
-             *       "semantic_fusion_weight": 1
+             *       "semantic_fusion_weight": 1,
+             *       "vector_candidate_count": 0
              *     }
              */
             agentic: components["schemas"]["AgenticParameters"];
@@ -6128,6 +6206,7 @@ export interface components {
              *       "enrichment_temperature": 0.3,
              *       "judge_candidate_count": 20,
              *       "judge_temperature": 0.1,
+             *       "lexical_candidate_count": 0,
              *       "lexical_fusion_weight": 1,
              *       "lexical_heading_weight": 1,
              *       "lexical_text_weight": 1,
@@ -6139,7 +6218,8 @@ export interface components {
              *       "rank_fusion_smoothing_constant": 60,
              *       "rescore_quantized": true,
              *       "semantic_fusion_weight": 1,
-             *       "top_k": 5
+             *       "top_k": 5,
+             *       "vector_candidate_count": 0
              *     }
              */
             evidence_judge: components["schemas"]["EvidenceJudgeParameters"];
@@ -6149,6 +6229,7 @@ export interface components {
              *       "answer_temperature": 0.1,
              *       "context_delivery": "inject",
              *       "enrichment_temperature": 0.3,
+             *       "lexical_candidate_count": 0,
              *       "lexical_fusion_weight": 1,
              *       "lexical_heading_weight": 1,
              *       "lexical_text_weight": 1,
@@ -6161,7 +6242,8 @@ export interface components {
              *       "rescore_quantized": true,
              *       "retriever_candidate_count": 20,
              *       "semantic_fusion_weight": 1,
-             *       "top_k": 5
+             *       "top_k": 5,
+             *       "vector_candidate_count": 0
              *     }
              */
             hybrid_bm25: components["schemas"]["HybridBM25Parameters"];
@@ -6171,6 +6253,7 @@ export interface components {
              *       "answer_temperature": 0.1,
              *       "context_delivery": "inject",
              *       "enrichment_temperature": 0.3,
+             *       "lexical_candidate_count": 0,
              *       "lexical_fusion_weight": 1,
              *       "lexical_heading_weight": 1,
              *       "lexical_text_weight": 1,
@@ -6184,7 +6267,8 @@ export interface components {
              *       "reranker": "model",
              *       "rescore_quantized": true,
              *       "semantic_fusion_weight": 1,
-             *       "top_k": 5
+             *       "top_k": 5,
+             *       "vector_candidate_count": 0
              *     }
              */
             hybrid_bm25_rerank: components["schemas"]["HybridBM25RerankParameters"];

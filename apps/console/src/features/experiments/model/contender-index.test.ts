@@ -46,6 +46,8 @@ const contender: ContenderDraft = {
 	languageModel: null,
 	enrichmentModel: null,
 	embeddingModel: null,
+	routingModel: null,
+	rerankDecisionModel: null,
 	vectorStore: null,
 	answerApproach: null,
 };

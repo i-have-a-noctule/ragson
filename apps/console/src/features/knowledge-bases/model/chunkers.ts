@@ -9,6 +9,7 @@ import type {
 	ChunkerName,
 	ChunkingConfig,
 	IndexInfo,
+	KnowledgeBaseInfo,
 } from "./knowledge-base-types";
 
 export const DEFAULT_INDEX_ID = "default";
@@ -180,3 +181,20 @@ export function describeIndex(index: IndexInfo): string {
 
 export const chunkerLabelOf = (index: IndexInfo): string =>
 	index.chunker ? chunkerInfo(index.chunker).label : "Not recorded";
+
+/** The chunker an index of this knowledge base starts on, and the note that says why. */
+export interface ChunkerRecommendation {
+	chunker: ChunkerName;
+	label: string;
+}
+
+// Every concept of an OKF bundle is already a titled Markdown document, so its headings are the natural cuts.
+const OKF_BUNDLE_RECOMMENDATION: ChunkerRecommendation = {
+	chunker: "markdown_headings",
+	label: "Recommended for OKF bundles",
+};
+
+export const chunkerRecommendationOf = (
+	origin: KnowledgeBaseInfo["origin"],
+): ChunkerRecommendation | null =>
+	origin === "imported" ? OKF_BUNDLE_RECOMMENDATION : null;

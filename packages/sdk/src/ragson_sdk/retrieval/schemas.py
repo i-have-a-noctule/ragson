@@ -1,7 +1,7 @@
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import Field, NonNegativeFloat
+from pydantic import Field, NonNegativeFloat, PositiveInt
 
 from ragson_sdk.chunks.schemas import ConceptFilter, RetrievedChunk
 from ragson_sdk.core.schemas import DEFAULT_INDEX_ID, FrozenModel, ModelUsage, Score
@@ -127,6 +127,8 @@ class RetrievalResult(FrozenModel):
 
 class HybridRetrievalConfig(FrozenModel):
     candidate_count_per_retriever: int | None = Field(default=None, gt=0)
+    # One depth per retriever, in retriever order; wins over candidate_count_per_retriever.
+    candidate_counts_per_retriever: tuple[PositiveInt, ...] | None = None
     retriever_weights: tuple[NonNegativeFloat, ...] | None = None
 
 

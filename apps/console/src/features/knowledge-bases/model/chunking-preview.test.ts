@@ -6,7 +6,6 @@ import {
 	MAX_PREVIEW_DOCUMENTS,
 	previewAvailability,
 } from "./chunking-preview";
-import { pageSlots, visiblePageNumbers } from "./preview-pages";
 import { overlapWithPrevious } from "./text-overlap";
 
 test("finds the longest end of the previous chunk that starts the next one", () => {
@@ -52,47 +51,6 @@ test("labels size buckets", () => {
 			chunks: 1,
 		}),
 	).toBe("2,000+");
-});
-
-test("keeps the same number of page slots while paging", () => {
-	expect(visiblePageNumbers(1, 5)).toEqual([1, 2, 3, 4, 5]);
-	expect(visiblePageNumbers(1, 20)).toEqual([1, 2, 3, 4, 5, 6, 7, null, 20]);
-	expect(visiblePageNumbers(10, 20)).toEqual([
-		1,
-		null,
-		8,
-		9,
-		10,
-		11,
-		12,
-		null,
-		20,
-	]);
-	expect(visiblePageNumbers(20, 20)).toEqual([
-		1,
-		null,
-		14,
-		15,
-		16,
-		17,
-		18,
-		19,
-		20,
-	]);
-});
-
-test("keys page slots, naming each gap after the page that follows it", () => {
-	expect(pageSlots(10, 20).map((slot) => slot.key)).toEqual([
-		"page-1",
-		"gap-before-8",
-		"page-8",
-		"page-9",
-		"page-10",
-		"page-11",
-		"page-12",
-		"gap-before-20",
-		"page-20",
-	]);
 });
 
 test("turns the chunk preview off for very large knowledge bases", () => {

@@ -183,6 +183,8 @@ class UploadManifest(FrozenModel):
     updated_at: datetime
     documents: tuple[UploadedDocument, ...]
     log: tuple[ComposedLogEntry, ...]
+    # True only for the knowledge bases that ship in examples/.
+    preloaded: bool = False
 
     # The table strategy moved to the index build (CER-88); manifests written before keep the key.
     @model_validator(mode="before")

@@ -670,8 +670,8 @@ async def _strategy_components_for_key(
             else None
         ),
         decision_reranker=(
-            await provider_factory.decision_reranker(providers_key.decision)
-            if providers_key.decision is not None
+            await provider_factory.decision_reranker(providers_key.rerank_decision)
+            if providers_key.rerank_decision is not None
             else None
         ),
         evidence_judge_reranker=await provider_factory.evidence_judge_reranker(
@@ -687,9 +687,9 @@ async def _strategy_components_for_key(
             infrastructure_key.lexical_store, leases
         ),
         vector_store_connection_id=infrastructure_key.vector_store.connection_id,
-        decision_model=(
-            await provider_factory.decision_model(providers_key.decision)
-            if providers_key.decision is not None
+        routing_model=(
+            await provider_factory.decision_model(providers_key.routing_decision)
+            if providers_key.routing_decision is not None
             else None
         ),
     )
@@ -1007,9 +1007,11 @@ async def _prepare_infrastructure(app: FastAPI, settings: Settings) -> None:
     if await connections.active_connection_id(InfrastructureKind.GRAPH_STORE) is None:
         logger.info("graph_store_disabled")
     async with ClientLeases() as leases:
-        testsets = (await leased_client(app, get_app_database, leases)).testsets
-        await retire_seed_testsets(testsets, settings.knowledge_bases_directory)
-        seeded_testsets = await seed_testsets(testsets, settings.evaluation_testsets_directory)
+        app_database = await leased_client(app, get_app_database, leases)
+        await retire_seed_testsets(app_database.testsets, settings.knowledge_bases_directory)
+        seeded_testsets = await seed_testsets(
+            app_database.testsets, app_database.app_settings, settings.evaluation_testsets_directory
+        )
     logger.info("testsets_seeded", count=seeded_testsets)
 
 

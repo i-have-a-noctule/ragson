@@ -7,11 +7,11 @@ from ragson_sdk.selection.schemas import ContextSelectorName
 from ragson_sdk.strategies.base import RerankAndAnswerStrategy
 from ragson_sdk.strategies.pipeline import (
     ANSWER,
-    BM25,
     BM25_WORD_SPLIT_LIMIT,
+    HYBRID_BM25,
     HYBRID_FUSION,
+    HYBRID_VECTOR,
     SELECT,
-    VECTOR,
     ModelCallSpec,
     PipelineStageSpec,
 )
@@ -36,7 +36,13 @@ class EvidenceJudgeRAGStrategy(RerankAndAnswerStrategy):
     description = (
         f"An LLM judge weighs relevance, trust tier, status and staleness. {BM25_WORD_SPLIT_LIMIT}"
     )
-    pipeline = ((VECTOR, BM25), (HYBRID_FUSION,), (EVIDENCE_JUDGE,), (SELECT,), (ANSWER,))
+    pipeline = (
+        (HYBRID_VECTOR, HYBRID_BM25),
+        (HYBRID_FUSION,),
+        (EVIDENCE_JUDGE,),
+        (SELECT,),
+        (ANSWER,),
+    )
     requirements = frozenset({StrategyRequirement.EVIDENCE_JUDGE})
 
     @override

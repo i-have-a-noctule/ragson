@@ -1,20 +1,23 @@
 import { CopyPromptButton } from "@/shared/ui/CopyPromptButton";
 import { AgentIcon } from "@/shared/ui/icons";
 import { Section } from "@/shared/ui/Section";
-import { EXAMPLE_PROMPT_GROUPS, RAGSON_SKILLS } from "../model/example-prompts";
+import {
+	EXAMPLE_PROMPT_GROUPS,
+	RAGSON_SKILL_ACTIONS,
+} from "../model/example-prompts";
 
 export function McpExamplesTab() {
 	return (
 		<div className="mcp-examples">
 			<div className="mcp-prompt">
 				<p className="hint">
-					<AgentIcon size={14} /> Claude Code also shows four skills that walk
-					an agent through a whole workflow:
+					<AgentIcon size={14} /> The ragson skill walks an agent through each
+					whole workflow, one action at a time:
 				</p>
 				<span className="mcp-prompt-tools">
-					{RAGSON_SKILLS.map((skill) => (
-						<span key={skill} className="tag mc-mono">
-							/ragson:{skill}
+					{RAGSON_SKILL_ACTIONS.map((action) => (
+						<span key={action} className="tag mc-mono">
+							{action}
 						</span>
 					))}
 				</span>

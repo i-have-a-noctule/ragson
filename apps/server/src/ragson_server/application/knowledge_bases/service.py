@@ -211,6 +211,7 @@ def _knowledge_base_info(
         parser=uploaded.parser if uploaded else None,
         parser_model=uploaded.parser_model if uploaded else None,
         text_language=upload_manifest.text_language if upload_manifest else TextLanguage.ENGLISH,
+        preloaded=upload_manifest.preloaded if upload_manifest else False,
     )
 
 

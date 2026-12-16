@@ -1,18 +1,24 @@
+import { type CodingAgentFact, codingAgentPrompt } from "@/features/mcp";
 import type { EntityGraphSearch } from "./entity-graph";
 
-/** The skill of apps/cli, with the four values that name the index, so the agent asks nothing. */
+/** The four values that name the index are facts, so the agent asks nothing before it reads the chunks. */
 export const entityGraphPrompt = ({
 	knowledgeBaseId,
 	indexId,
 	embeddingModel,
 	vectorStoreConnectionId,
-}: EntityGraphSearch): string =>
-	[
-		`Use the build-entity-graph skill of Ragson on the index "${indexId}" of the knowledge base "${knowledgeBaseId}"`,
-		embeddingModel && `with the embedding model "${embeddingModel}"`,
-		vectorStoreConnectionId &&
-			`in the vector store "${vectorStoreConnectionId}"`,
-	]
-		.filter(Boolean)
-		.join(", ")
-		.concat(".");
+}: EntityGraphSearch): string => {
+	const facts: CodingAgentFact[] = [
+		{ label: "Knowledge base", value: knowledgeBaseId },
+		{ label: "Index", value: indexId },
+	];
+	if (embeddingModel)
+		facts.push({ label: "Embedding model", value: embeddingModel });
+	if (vectorStoreConnectionId)
+		facts.push({ label: "Vector store", value: vectorStoreConnectionId });
+	return codingAgentPrompt({
+		action: "build-entity-graph",
+		facts,
+		openDecisions: [],
+	});
+};

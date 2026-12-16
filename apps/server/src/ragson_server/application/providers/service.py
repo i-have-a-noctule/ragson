@@ -70,6 +70,8 @@ LLM_FALLBACK_ROLES = (
     ProviderRole.ENTITY_EXTRACTION_LLM,
     ProviderRole.VISION_LLM,
 )
+# The decision model of a pipeline stage; the decision role itself stays the correctness judge.
+DECISION_FALLBACK_ROLES = (ProviderRole.ROUTING_DECISION, ProviderRole.RERANK_DECISION)
 BROKEN_DEFAULT_ERRORS = (
     UnknownConnectionError,
     CapabilityNotEnabledError,
@@ -345,7 +347,7 @@ class ProviderConnectionService(
         role_defaults = {role: await self._checked_default(role) for role in ProviderRole}
         llm_default = role_defaults[ProviderRole.LLM].selection
         if llm_default is None:
-            return role_defaults
+            return _with_decision_fallbacks(role_defaults)
         llm_from_environment = role_defaults[ProviderRole.LLM].source == "environment"
         for role in LLM_FALLBACK_ROLES:
             if role_defaults[role].selection is not None:
@@ -362,7 +364,7 @@ class ProviderConnectionService(
                 ),
                 source="fallback",
             )
-        return role_defaults
+        return _with_decision_fallbacks(role_defaults)
 
     async def _checked_default(self, role: ProviderRole) -> RoleDefault:
         role_default = await self.default_selection(role)
@@ -408,3 +410,18 @@ class ProviderConnectionService(
             created_at=connection.created_at,
             updated_at=connection.updated_at,
         )
+
+
+def _with_decision_fallbacks(
+    role_defaults: dict[ProviderRole, RoleDefault],
+) -> dict[ProviderRole, RoleDefault]:
+    """A stage decision role without its own default uses the decision default."""
+    decision_default = role_defaults[ProviderRole.DECISION].selection
+    if decision_default is None:
+        return role_defaults
+    return {
+        role: RoleDefault(selection=decision_default, source="fallback")
+        if role in DECISION_FALLBACK_ROLES and role_default.selection is None
+        else role_default
+        for role, role_default in role_defaults.items()
+    }

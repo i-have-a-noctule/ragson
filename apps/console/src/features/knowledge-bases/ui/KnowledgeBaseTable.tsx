@@ -20,7 +20,6 @@ import {
 	type DataTableColumn,
 	DataTableRowLink,
 } from "@/shared/ui/DataTable";
-import { DemoTag } from "@/shared/ui/DemoTag";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import {
 	ActivityIcon,
@@ -40,6 +39,7 @@ import {
 	UploadIcon,
 	XIcon,
 } from "@/shared/ui/icons";
+import { PreloadedTag } from "@/shared/ui/PreloadedTag";
 import { StatusPill } from "@/shared/ui/StatusPill";
 import {
 	Select,
@@ -232,7 +232,7 @@ function NameCell({
 					<span className="tag">Built in</span>
 				)}
 				{isBenchmark(knowledgeBase) && <BenchmarkTag />}
-				<DemoTag recordId={knowledgeBase.id} />
+				{knowledgeBase.preloaded && <PreloadedTag />}
 			</span>
 			{stage === "in_progress" && <ProgressNote staged={staged} />}
 			{isBenchmark(knowledgeBase) && benchmark && (
@@ -408,13 +408,13 @@ function BuildIndex({ staged }: { staged: StagedKnowledgeBase }) {
 function ContinueSetup({ staged }: { staged: StagedKnowledgeBase }) {
 	const { knowledgeBase, indexes } = staged;
 	const isBuilding = indexes.some((index) => index.status === "building");
-	if (isBuilding || knowledgeBase.origin === "built_in") return null;
+	if (isBuilding) return null;
 	if (isBenchmark(knowledgeBase)) return <BuildIndex staged={staged} />;
 	return (
 		<Button asChild variant="text">
 			<Link
-				to="/knowledge-bases/new"
-				search={{ knowledgeBaseId: knowledgeBase.id, step: "chunking" }}
+				to="/knowledge-bases/new-index"
+				search={{ knowledgeBaseId: knowledgeBase.id }}
 			>
 				Continue setup
 				<ArrowRightIcon size={14} aria-hidden="true" />

@@ -2,7 +2,16 @@ import { useCopyText } from "@/shared/hooks/useCopyText";
 import { Button } from "@/shared/ui/button";
 import { AlertIcon, CheckIcon, CopyIcon } from "@/shared/ui/icons";
 
-export function CopyPromptButton({ prompt }: { prompt: string }) {
+interface CopyPromptButtonProps {
+	prompt: string;
+	/** Primary when copying the prompt is the main action of the screen. */
+	variant?: "text" | "primary";
+}
+
+export function CopyPromptButton({
+	prompt,
+	variant = "text",
+}: CopyPromptButtonProps) {
 	const { outcome, copy } = useCopyText();
 	const Icon = { idle: CopyIcon, copied: CheckIcon, failed: AlertIcon }[
 		outcome
@@ -13,7 +22,7 @@ export function CopyPromptButton({ prompt }: { prompt: string }) {
 		failed: "Copy failed, select the text",
 	}[outcome];
 	return (
-		<Button type="button" variant="text" onClick={() => void copy(prompt)}>
+		<Button type="button" variant={variant} onClick={() => void copy(prompt)}>
 			<Icon size={14} aria-hidden="true" />
 			{buttonText}
 		</Button>

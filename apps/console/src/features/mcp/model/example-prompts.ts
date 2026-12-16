@@ -23,12 +23,14 @@ export interface ExamplePromptGroup {
 
 export const TEST_PROMPT = "Give me the main capabilities of the Ragson MCP";
 
-// The skill folders of ragson_cli; Claude Code shows each one as /ragson:<skill>.
-export const RAGSON_SKILLS: readonly string[] = [
-	"compare-configurations",
+// The action files of the one ragson skill of ragson_cli (skills/ragson/actions/<action>.md).
+export const RAGSON_SKILL_ACTIONS: readonly string[] = [
 	"build-knowledge-base",
+	"build-index",
 	"build-entity-graph",
 	"make-testset",
+	"write-evaluator",
+	"compare-configurations",
 	"read-experiment-result",
 ];
 

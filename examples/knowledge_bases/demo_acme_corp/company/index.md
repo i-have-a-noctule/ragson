@@ -1,0 +1,22 @@
+# Company
+
+- [Company overview](company-overview.md) - What Acme Corp does, key numbers.
+- [History timeline](history-timeline.md) - Founding, funding rounds and milestones.
+- [Mission and values](mission-and-values.md) - Why we exist and how we decide.
+- [Organization structure](org-structure.md) - Departments and reporting lines.
+- [Leadership team](leadership-team.md) - Who leads each function.
+- [Offices and locations](offices-and-locations.md) - Valencia, Lisbon and Rotterdam.
+- [Glossary](glossary.md) - Internal names: Perch, Quill, Night Watch, Nightfall and more.
+- [Fiscal and company calendar](fiscal-and-company-calendar.md) - Fiscal year, planning weeks, all-hands.
+- [Board of directors](board-of-directors.md) - The five board members and what the board approves quarterly.
+- [Investor update Q3 2026](investor-update-q3-2026.md) - CONFIDENTIAL quarterly metrics: ARR run-rate €33.1M, NRR 112%, CAC payback 14 months.
+- [Brand guidelines](brand-guidelines.md) - Bat-wing mark, wordmark, Dusk Purple #2E1A47 and Lantern Amber #F5A623.
+- [Press and media policy](press-and-media-policy.md) - All press via press@acme.example; spokespeople are the CEO and CTO.
+- [Partner program](partner-program.md) - Referral, Services and Reseller tiers, managed in Talon.
+- [Compliance and certifications](compliance-and-certifications.md) - ISO 27001 since November 2025, SOC 2 Type II in progress, GDPR register.
+- [Annual report FY2025 summary](annual-report-fy2025-summary.md) - ARR €31.4M, 71% gross margin, EBITDA −€2.1M.
+- [Meeting norms](meeting-norms.md) - Agenda 24 hours ahead, quiet Friday afternoons, the Dusk Review format.
+- [Executive decision log](executive-decisions.md) - What is logged from the Wednesday exec meeting, kept 7 years.
+- [Remote Poland setup](remote-poland-setup.md) - Vistula House employment, core hours 10:00 to 16:00 CET, quarterly Valencia on-site.
+- [Acme name FAQ](acme-name-faq.md) - Why the bat names, and the mission restated in 2025.
+- [Valencia office floor plan](office-floor-plan-valencia.md) - Floors 2 to 4 of Calle de los Murciélagos 12, rooms and access rules.

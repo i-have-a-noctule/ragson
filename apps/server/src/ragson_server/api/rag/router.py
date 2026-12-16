@@ -25,6 +25,7 @@ from ragson_server.application.infrastructure.resolution import InfrastructureRe
 from ragson_server.application.jobs.post_execution import score_single_execution
 from ragson_server.application.providers.generation_settings import GenerationSettingsService
 from ragson_server.application.providers.resolution import ProviderSelectionResolver
+from ragson_server.application.providers.role_schemas import ProviderRole
 from ragson_server.application.strategies.factory import StrategyFactory
 from ragson_server.application.strategies.schemas import StrategyComponents
 from ragson_server.application.strategies.temperatures import (
@@ -72,7 +73,9 @@ async def get_query_enrichment_catalog(
     resolver: ProviderSelectionResolver = Depends(get_provider_selection_resolver),
 ) -> list[EnrichmentTechniqueCatalog]:
     return enrichment_catalog(
-        decision_model_available=await resolver.has_default_decision_model(),
+        decision_model_available=await resolver.has_default_decision_model(
+            ProviderRole.ROUTING_DECISION
+        ),
         missing_decision_model_reason=ROUTING_NEEDS_DECISION_MODEL_REASON,
     )
 

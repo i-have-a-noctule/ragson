@@ -51,6 +51,8 @@ AGENT_TOOLS = PipelineStageSpec(
     parameter_names=(
         "search_result_count",
         "retriever_candidate_count",
+        "vector_candidate_count",
+        "lexical_candidate_count",
         *VECTOR.parameter_names,
         "rank_fusion",
         "rank_fusion_smoothing_constant",

@@ -28,6 +28,10 @@ function contenderOverrides(contender: ContenderDraft): ProviderSelections {
 	if (contender.enrichmentModel)
 		overrides.enrichment_llm = contender.enrichmentModel;
 	if (contender.embeddingModel) overrides.embedding = contender.embeddingModel;
+	if (contender.routingModel)
+		overrides.routing_decision = contender.routingModel;
+	if (contender.rerankDecisionModel)
+		overrides.rerank_decision = contender.rerankDecisionModel;
 	return chosenProviders(overrides);
 }
 

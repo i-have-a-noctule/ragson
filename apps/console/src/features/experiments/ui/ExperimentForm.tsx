@@ -173,6 +173,13 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 	const enrichmentCatalog =
 		useQuery(enrichmentCatalogQueryOptions()).data ?? [];
 	const correctnessJudge = useRoleDefault("decision");
+	const sharedRoutingModel = useRoleDefault("routing_decision");
+	const sharedRerankDecisionModel = useRoleDefault("rerank_decision");
+	const sharedDecisionModels = {
+		routingModel: (sharedRoutingModel ?? correctnessJudge)?.model ?? null,
+		rerankDecisionModel:
+			(sharedRerankDecisionModel ?? correctnessJudge)?.model ?? null,
+	};
 	const submitExperiment = useSubmitExperiment();
 	const knowledgeBaseChoices = orderKnowledgeBaseChoices(
 		knowledgeBases.data ?? [],
@@ -892,6 +899,7 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 											sharedEmbedding={sharedEmbedding}
 											sharedLanguageModel={sharedLanguageModel}
 											sharedEnrichmentModel={sharedEnrichmentModel}
+											sharedDecisionModels={sharedDecisionModels}
 											enrichmentCatalog={enrichmentCatalog}
 											providers={providers}
 											canRemove={contenders.length > 1}

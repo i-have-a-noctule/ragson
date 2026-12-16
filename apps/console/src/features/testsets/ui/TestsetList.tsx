@@ -23,7 +23,6 @@ import {
 	type DataTableColumn,
 	DataTableRowLink,
 } from "@/shared/ui/DataTable";
-import { DemoTag } from "@/shared/ui/DemoTag";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import {
 	ActivityIcon,
@@ -70,6 +69,7 @@ import { type TestsetRow, testsetRows } from "../model/testset-rows";
 import type { TestsetSummary } from "../model/testset-types";
 import { TestsetAttentionMark } from "./TestsetAttentionMark";
 import { TestsetSourceTag } from "./TestsetSourceTag";
+import { TestsetStatusPill } from "./TestsetStatusPill";
 
 const TESTSET_DELETE_CONFIRMATION = "Delete for good";
 const ALL_KNOWLEDGE_BASES = "all-knowledge-bases";
@@ -215,7 +215,6 @@ function testsetColumnsFor(
 							{benchmark && (
 								<BenchmarkDocumentationLink benchmark={benchmark} />
 							)}
-							<DemoTag recordId={testset.testset_id} />
 							{attention && <TestsetAttentionMark attention={attention} />}
 						</span>
 						<p className="data-table-meta testset-row-meta">
@@ -234,16 +233,9 @@ function testsetColumnsFor(
 			icon: ActivityIcon,
 			sortValue: (testset) =>
 				TESTSET_STATUSES.indexOf(testsetStatusOf(testset, knowledgeBases)),
-			cell: (testset) =>
-				testsetStatusOf(testset, knowledgeBases) === "ready" ? (
-					<StatusPill
-						status="done"
-						label={TESTSET_STATUS_TITLES.ready}
-						showsMarker={false}
-					/>
-				) : (
-					<StatusPill status="failed" label={TESTSET_STATUS_TITLES.attention} />
-				),
+			cell: (testset) => (
+				<TestsetStatusPill status={testsetStatusOf(testset, knowledgeBases)} />
+			),
 		},
 		{
 			id: "knowledge-base",

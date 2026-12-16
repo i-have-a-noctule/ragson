@@ -8,13 +8,7 @@ const TALLEST_BAR = 112;
 
 /** What the settings make of the whole knowledge base: the totals, then the chunks by size. */
 export function ChunkTotals({ summary }: { summary: ChunkSizeSummary | null }) {
-	if (!summary)
-		return (
-			<p className="hint">
-				Semantic chunking embeds every sentence, so the totals are counted
-				during the build. Open a document below to see its real chunks.
-			</p>
-		);
+	if (!summary) return <p className="hint">Counted during the build.</p>;
 	const largestBucket = Math.max(
 		1,
 		...summary.size_buckets.map((bucket) => bucket.chunks),

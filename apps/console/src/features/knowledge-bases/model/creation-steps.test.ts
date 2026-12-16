@@ -4,6 +4,7 @@ import {
 	creationSteps,
 	currentCreationStep,
 	EMPTY_SETUP,
+	knowledgeBaseAgentPrompt,
 	organiseSummary,
 	reviewSummary,
 	sourceSummary,
@@ -17,16 +18,10 @@ test("steps before the current one are done and later ones upcoming", () => {
 		organiseSkipReason: null,
 		summaries: { source: "Documents, 3 files" },
 	});
-	expect(steps.map((step) => step.state)).toEqual([
-		"done",
-		"done",
-		"current",
-		"upcoming",
-		"upcoming",
-	]);
+	expect(steps.map((step) => step.state)).toEqual(["done", "done", "current"]);
 	expect(steps[0].summary).toBe("Documents, 3 files");
-	expect(steps[3].summary).toBe("Not chosen yet");
-	expect(steps.map((step) => step.number)).toEqual([1, 2, 3, 4, 5]);
+	expect(steps[2].label).toBe("Review and publish");
+	expect(steps.map((step) => step.number)).toEqual([1, 2, 3]);
 });
 
 test("an imported bundle skips the organise step and says why", () => {
@@ -41,29 +36,13 @@ test("an imported bundle skips the organise step and says why", () => {
 	});
 });
 
-test.each([
-	[{ isPublished: true, hasChunking: false }, "chunking"],
-	[{ isPublished: true, hasChunking: true }, "index"],
-	[{ isPublished: false, hasChunking: false, hasDraft: true }, "review"],
-] as const)("%o is the %s step", (input, step) => {
-	expect(
-		currentCreationStep({
-			hasDraft: false,
-			setupStep: "organise",
-			...input,
-		}),
-	).toBe(step);
-});
-
-test("before any draft the setup step is current", () => {
-	expect(
-		currentCreationStep({
-			isPublished: false,
-			hasChunking: false,
-			hasDraft: false,
-			setupStep: "organise",
-		}),
-	).toBe("organise");
+test("a draft is reviewed, and before any draft the setup step is current", () => {
+	expect(currentCreationStep({ hasDraft: true, setupStep: "organise" })).toBe(
+		"review",
+	);
+	expect(currentCreationStep({ hasDraft: false, setupStep: "organise" })).toBe(
+		"organise",
+	);
 });
 
 function draftWith(
@@ -136,15 +115,19 @@ test("before upload the summaries come from the setup", () => {
 	const documents = [new File(["a"], "a.md"), new File(["b"], "b.pdf")];
 	expect(
 		stepSummaries({
-			setup: { ...EMPTY_SETUP, documents, composer: "semantic_topic" },
+			setup: {
+				...EMPTY_SETUP,
+				source: "documents",
+				documents,
+				composer: "semantic_topic",
+			},
 			draft: undefined,
 			publishedKnowledgeBase: null,
-			chunking: null,
 		}),
 	).toEqual({ source: "Documents, 2 files", organise: "Local clustering" });
 });
 
-test("a draft names its organiser model and an index names its chunking", () => {
+test("a draft names its organiser model and its bundle", () => {
 	const summaries = stepSummaries({
 		setup: EMPTY_SETUP,
 		draft: {
@@ -152,16 +135,9 @@ test("a draft names its organiser model and an index names its chunking", () => 
 			language_model: { connection_id: "openrouter", model: "gpt-4.1-mini" },
 		},
 		publishedKnowledgeBase: null,
-		chunking: {
-			chunker: "whole_doc",
-			include_breadcrumb: false,
-			tabular_strategy: "table_profiles",
-			chunk_context: "none",
-		},
 	});
 	expect(summaries.organise).toBe("Agentic, gpt-4.1-mini");
 	expect(summaries.review).toBe("1 folder, 1 file");
-	expect(summaries.chunking).toBe("Whole document");
 });
 
 test("a published knowledge base reads as organised and published", () => {
@@ -181,9 +157,17 @@ test("a published knowledge base reads as organised and published", () => {
 			last_ingestion_error: null,
 			source_files: [],
 			text_language: "english",
+			preloaded: false,
 		},
-		chunking: null,
 	});
 	expect(summaries.organise).toBe("Organised into concepts");
 	expect(summaries.review).toBe("Published");
+});
+
+test("the coding agent keeps a typed name and asks for one otherwise", () => {
+	const named = knowledgeBaseAgentPrompt("  Refund policies ");
+	expect(named).toContain("actions/build-knowledge-base.md");
+	expect(named).toContain("- Knowledge base name: Refund policies");
+	expect(named).not.toContain("- The knowledge base name");
+	expect(knowledgeBaseAgentPrompt(" ")).toContain("- The knowledge base name");
 });

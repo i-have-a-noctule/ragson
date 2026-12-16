@@ -25,7 +25,7 @@ export interface LegendItem {
 }
 
 const PIPELINE_META =
-	"One example question on the Noctule Corp sample, with default settings. Scores are illustrative.";
+	"One example question on the Acme Corp sample, with default settings. Scores are illustrative.";
 
 const PIPELINE_LEGEND: readonly LegendItem[] = [
 	{ label: "The question and model calls", color: "var(--accent-brand)" },

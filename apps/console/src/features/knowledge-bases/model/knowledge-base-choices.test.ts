@@ -23,6 +23,7 @@ const knowledgeBaseOf = (
 	created_at: null,
 	source_files: [],
 	text_language: "english",
+	preloaded: false,
 	...changes,
 });
 

@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { infrastructureDefaultsQueryOptions } from "@/features/infrastructure";
+import { CodingAgentOption } from "@/features/mcp";
 import { useRoleDefault } from "@/features/providers";
 import { messageOf } from "@/shared/api/api-error";
 import { formatInt } from "@/shared/lib/format";
@@ -9,10 +10,9 @@ import { PERCENT_MAX, progressPercent } from "@/shared/lib/progress";
 import { Alert } from "@/shared/ui/Alert";
 import { BackLink } from "@/shared/ui/BackLink";
 import { Button } from "@/shared/ui/button";
+import { ChoiceCard } from "@/shared/ui/ChoiceCard";
 import { ConfirmButton } from "@/shared/ui/ConfirmButton";
-import { CopyPromptButton } from "@/shared/ui/CopyPromptButton";
 import {
-	AgentIcon,
 	ArrowRightIcon,
 	CheckIcon,
 	CoinsIcon,
@@ -53,7 +53,6 @@ import { entityGraphPrompt } from "../model/entity-graph-prompt";
 import { indexLabelText } from "../model/index-label";
 import { displayNameOf } from "../model/knowledge-base-details";
 import { knowledgeBaseProgressCaption } from "../model/progress-steps";
-import { ChoiceCard } from "./ChoiceCard";
 import { EntityGraphStatusPill } from "./EntityGraphStatus";
 
 /** The entity graph of one index: who finds its facts, what that costs, and the build. */
@@ -318,20 +317,17 @@ function EntityGraphBuildForm({
 			<fieldset className="form-step">
 				<legend className="sr-only">Who finds the facts</legend>
 				<div className="choice-grid">
-					<ChoiceCard
+					<CodingAgentOption
 						name="extractor"
 						value="agent"
 						checked={extractor === "agent"}
-						icon={<AgentIcon size={16} aria-hidden="true" />}
-						title="With your coding agent"
 						summary="Your agent reads the chunks through MCP and saves the facts in batches. It can stop at any batch and continue later."
+						prompt={entityGraphPrompt(index)}
 						facts={["No API price for the extraction", "Your own subscription"]}
 						onChoose={() => setExtractor("agent")}
 					>
-						{extractor === "agent" && (
-							<AgentExtraction index={index} graph={graph} />
-						)}
-					</ChoiceCard>
+						<ExtractionProgress graph={graph} />
+					</CodingAgentOption>
 					<ChoiceCard
 						name="extractor"
 						value="model"
@@ -355,36 +351,17 @@ function EntityGraphBuildForm({
 	);
 }
 
-function AgentExtraction({
-	index,
-	graph,
-}: {
-	index: EntityGraphSearch;
-	graph: EntityGraphInfo;
-}) {
-	const prompt = entityGraphPrompt(index);
+function ExtractionProgress({ graph }: { graph: EntityGraphInfo }) {
 	return (
-		<div className="chunk-context-cost">
-			<p className="entity-graph-prompt">{prompt}</p>
-			<p className="entity-graph-prompt-actions">
-				<CopyPromptButton prompt={prompt} />
-				<Button asChild variant="text">
-					<Link to="/mcp">
-						Connect an agent
-						<ArrowRightIcon size={14} aria-hidden="true" />
-					</Link>
-				</Button>
-			</p>
-			<ProgressBar
-				percent={
-					graph.chunks_total === 0
-						? 0
-						: (graph.chunks_extracted / graph.chunks_total) * PERCENT_MAX
-				}
-				label="Chunks with facts"
-				caption={`${formatInt(graph.chunks_extracted)} of ${formatInt(graph.chunks_total)} chunks have their facts`}
-			/>
-		</div>
+		<ProgressBar
+			percent={
+				graph.chunks_total === 0
+					? 0
+					: (graph.chunks_extracted / graph.chunks_total) * PERCENT_MAX
+			}
+			label="Chunks with facts"
+			caption={`${formatInt(graph.chunks_extracted)} of ${formatInt(graph.chunks_total)} chunks have their facts`}
+		/>
 	);
 }
 

@@ -144,12 +144,16 @@ test("the MCP LED counts the active agents and stays hollow without one", () => 
 		knownHosts: 3,
 	} as const;
 
-	expect(mcpSignal(active).line).toBe("2 active");
+	expect(mcpSignal(active)).toMatchObject({ line: "2 active", count: "3" });
 	expect(mcpHealth(active, 15)).toMatchObject({ label: "MCP 2", level: "ok" });
 	expect(mcpSignal(quiet)).toMatchObject({
-		line: "No agent active",
+		line: "3 seen, none active",
 		level: "idle",
+		count: "3",
 	});
+	expect(
+		mcpSignal({ serverState: "running", activeHosts: 0, knownHosts: 0 }),
+	).toMatchObject({ line: "No agent connected", count: "0" });
 	expect(mcpHealth(quiet, 15).detail).toBe(
 		"MCP server running, no agent in the last 15 min",
 	);

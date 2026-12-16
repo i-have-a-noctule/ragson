@@ -76,7 +76,9 @@ const USABLE_ROLE_SOURCES: ReadonlySet<string> = new Set([
 ]);
 
 export const isUserKnowledgeBase = (knowledgeBase: KnowledgeBase) =>
-	knowledgeBase.origin !== "built_in" && knowledgeBase.origin !== "benchmark";
+	!knowledgeBase.preloaded &&
+	knowledgeBase.origin !== "built_in" &&
+	knowledgeBase.origin !== "benchmark";
 
 const SHIPPED_TESTSET_SOURCES: ReadonlySet<Testset["source"]> = new Set([
 	"seed",

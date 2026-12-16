@@ -223,7 +223,7 @@ export interface McpHealth {
 }
 
 export function mcpSignal(summary: McpSummary): SectionSignal {
-	const count = String(summary.activeHosts);
+	const count = String(summary.knownHosts);
 	if (summary.serverState === "unreachable")
 		return {
 			line: "Server unreachable",
@@ -238,7 +238,14 @@ export function mcpSignal(summary: McpSummary): SectionSignal {
 			count,
 			attention: true,
 		};
-	return { line: "No agent active", level: "idle", count, attention: false };
+	if (summary.knownHosts > 0)
+		return {
+			line: `${summary.knownHosts} seen, none active`,
+			level: "idle",
+			count,
+			attention: false,
+		};
+	return { line: "No agent connected", level: "idle", count, attention: false };
 }
 
 export function mcpHealth(

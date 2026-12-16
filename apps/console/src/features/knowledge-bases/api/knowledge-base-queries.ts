@@ -11,6 +11,7 @@ import { api, dataOf } from "@/shared/api/client";
 import { FAST_POLL_INTERVAL_MS } from "@/shared/api/polling";
 import { useDebouncedValue } from "@/shared/hooks/useDebouncedValue";
 import {
+	FIRST_PAGE,
 	PREVIEW_DEBOUNCE_MS,
 	PREVIEW_DOCUMENTS_PER_PAGE,
 	WHOLE_DOCUMENT_CHUNKING,
@@ -28,7 +29,6 @@ import type {
 	IndexCatalog,
 	IndexInfo,
 } from "../model/knowledge-base-types";
-import { FIRST_PAGE } from "../model/preview-pages";
 import { useFileHandling } from "./knowledge-base-draft-queries";
 
 const API_BASE_PATH = "/api";

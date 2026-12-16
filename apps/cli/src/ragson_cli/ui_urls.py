@@ -54,11 +54,6 @@ class UiUrls:
     def knowledge_base_draft(self, knowledge_base_id: str) -> str:
         return self._url("/knowledge-bases/new", {"knowledgeBaseId": knowledge_base_id})
 
-    def knowledge_base_chunking(self, knowledge_base_id: str) -> str:
-        return self._url(
-            "/knowledge-bases/new", {"knowledgeBaseId": knowledge_base_id, "step": "chunking"}
-        )
-
     def new_index(self, knowledge_base_id: str) -> str:
         return self._url("/knowledge-bases/new-index", {"knowledgeBaseId": knowledge_base_id})
 

@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { type ReactNode, useId } from "react";
+import { useId } from "react";
 import { PROVIDER_LOGOS, type ProviderType } from "@/features/providers";
 import { Alert } from "@/shared/ui/Alert";
 import { BrandLogo } from "@/shared/ui/BrandLogo";
@@ -26,7 +26,7 @@ import {
 	type PageCounts,
 	parserChoiceOf,
 } from "../model/document-parser";
-import { PARSER_TECHNOLOGY } from "../model/file-readers";
+import { PARSER_TECHNOLOGY } from "../model/document-parsers";
 import type {
 	DocumentParserInfo,
 	DocumentParserName,
@@ -41,7 +41,7 @@ const PARSER_PROVIDERS: Partial<Record<DocumentParserName, ProviderType>> = {
 	azure_document_intelligence: "azure_document_intelligence",
 };
 
-export function ParserMark({ parser }: { parser: DocumentParserName }) {
+function ParserMark({ parser }: { parser: DocumentParserName }) {
 	const provider = PARSER_PROVIDERS[parser];
 	if (provider) return <BrandLogo logo={PROVIDER_LOGOS[provider]} />;
 	return parser === "vision" ? (
@@ -66,8 +66,6 @@ interface DocumentParserFieldProps {
 	hiddenParser?: DocumentParserName;
 	disabled?: boolean;
 	onChange: (choice: ParserChoice) => void;
-	/** What the choice means for the files, under the cards. */
-	children?: ReactNode;
 }
 
 /** Who reads the files. A parser that is not connected is off and says where to connect it. */
@@ -79,7 +77,6 @@ export function DocumentParserField({
 	hiddenParser,
 	disabled = false,
 	onChange,
-	children,
 }: DocumentParserFieldProps) {
 	const groupName = useId();
 	const shownParsers = parsers.filter(
@@ -149,7 +146,6 @@ export function DocumentParserField({
 					}
 				/>
 			)}
-			{children}
 		</fieldset>
 	);
 }

@@ -215,6 +215,8 @@ const FALLBACK_DESCRIPTIONS: Partial<Record<ProviderRole, string>> = {
 	entity_extraction_llm: "Uses the LLM connection",
 	vision_llm: "Uses the LLM connection",
 	decision: "Correctness judge turned off",
+	routing_decision: "Uses the Judge model",
+	rerank_decision: "Uses the Judge model",
 };
 
 export function describeCurrentDefault(

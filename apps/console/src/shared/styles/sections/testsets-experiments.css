@@ -261,6 +261,10 @@
 	cursor: help;
 }
 
+.testset-attention[data-tone="pending"] {
+	color: var(--text-subtle);
+}
+
 .testset-attention svg {
 	width: 14px;
 	height: 14px;
@@ -877,15 +881,6 @@
 .enrichment-toggle:disabled {
 	opacity: 0.4;
 	cursor: not-allowed;
-}
-
-.enrichment-note {
-	display: flex;
-	align-items: center;
-	gap: var(--spacing-4);
-	margin: 0;
-	color: var(--text-subtle);
-	font-size: var(--text-label-sm);
 }
 
 .contender-name {
