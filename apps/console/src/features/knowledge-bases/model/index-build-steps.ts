@@ -1,3 +1,4 @@
+import { codingAgentPrompt } from "@/features/mcp";
 import { formatInt } from "@/shared/lib/format";
 import { describeParser, type IndexOptions } from "./index-options";
 
@@ -32,3 +33,18 @@ export const describeEmbeddingWork = (
 	options.embedding_dimensions
 		? `Cut to ${formatInt(options.embedding_dimensions)} · ${chunksToEmbed}`
 		: chunksToEmbed;
+
+/** Who builds the index: the coding agent from a copied prompt, or the two steps of this screen. */
+export type IndexBuildMode = "coding_agent" | "here";
+
+/** The prompt of the coding agent choice: the knowledge base is a fact, the index is asked. */
+export const indexAgentPrompt = (knowledgeBaseName: string): string =>
+	codingAgentPrompt({
+		action: "build-index",
+		facts: [{ label: "Knowledge base", value: knowledgeBaseName }],
+		openDecisions: [
+			"The chunking: the chunker and its main setting",
+			"The embedding model",
+			"The vector store",
+		],
+	});

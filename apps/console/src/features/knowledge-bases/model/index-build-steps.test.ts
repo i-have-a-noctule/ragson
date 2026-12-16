@@ -1,5 +1,9 @@
 import { expect, test } from "vitest";
-import { cuttingSummary, describeEmbeddingWork } from "./index-build-steps";
+import {
+	cuttingSummary,
+	describeEmbeddingWork,
+	indexAgentPrompt,
+} from "./index-build-steps";
 import { DEFAULT_INDEX_OPTIONS } from "./index-options";
 
 test("step 1 reads as its strategy, its settings and its own parser", () => {
@@ -29,4 +33,11 @@ test("the embedding work names a shorter vector size before the chunks", () => {
 			"12 chunks",
 		),
 	).toBe("Cut to 512 · 12 chunks");
+});
+
+test("the coding agent builds the index of the chosen knowledge base", () => {
+	const prompt = indexAgentPrompt("Demo KB - Acme Corp");
+	expect(prompt).toContain("actions/build-index.md");
+	expect(prompt).toContain("- Knowledge base: Demo KB - Acme Corp");
+	expect(prompt).toContain("- The vector store");
 });

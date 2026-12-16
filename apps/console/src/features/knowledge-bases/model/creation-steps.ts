@@ -1,3 +1,4 @@
+import { codingAgentPrompt } from "@/features/mcp";
 import type { ProviderSelection } from "@/features/providers";
 import { formatInt } from "@/shared/lib/format";
 import { bundleSelectionLabel } from "./bundle-selection";
@@ -12,7 +13,7 @@ import { composerLabel, type OfferedComposer } from "./organisers";
 
 export type CreationStepId = "source" | "organise" | "review";
 export type CreationStepState = "done" | "current" | "upcoming" | "skipped";
-export type CreationSource = "documents" | "okf_bundle";
+export type CreationSource = "coding_agent" | "documents" | "okf_bundle";
 export type SetupStep = Extract<CreationStepId, "source" | "organise">;
 
 export interface CreationSetup {
@@ -29,7 +30,7 @@ export interface CreationSetup {
 
 export const EMPTY_SETUP: CreationSetup = {
 	name: "",
-	source: "documents",
+	source: "coding_agent",
 	documents: [],
 	bundle: [],
 	composer: null,
@@ -218,4 +219,22 @@ export function stepSummaries({
 			? organiseSummary(setup.composer, null)
 			: undefined,
 	};
+}
+
+const KNOWLEDGE_BASE_OPEN_DECISIONS = [
+	"Which files or folder of the inbox to upload",
+	"Who organises them into concepts (the organiser)",
+	"Which document parser reads them",
+];
+
+/** The prompt of the coding agent choice: a typed name is a fact, the rest is asked. */
+export function knowledgeBaseAgentPrompt(typedName: string): string {
+	const name = typedName.trim();
+	return codingAgentPrompt({
+		action: "build-knowledge-base",
+		facts: name ? [{ label: "Knowledge base name", value: name }] : [],
+		openDecisions: name
+			? KNOWLEDGE_BASE_OPEN_DECISIONS
+			: [...KNOWLEDGE_BASE_OPEN_DECISIONS, "The knowledge base name"],
+	});
 }

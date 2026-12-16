@@ -218,8 +218,7 @@
 	gap: var(--spacing-12);
 }
 
-.coding-agent-prompt,
-.entity-graph-prompt {
+.coding-agent-prompt {
 	margin: 0;
 	white-space: pre-wrap;
 	font-family: var(--font-code);
@@ -234,8 +233,7 @@
 	background: var(--surface-raised-hover);
 }
 
-.coding-agent-prompt-actions,
-.entity-graph-prompt-actions {
+.coding-agent-prompt-actions {
 	display: flex;
 	flex-wrap: wrap;
 	gap: var(--spacing-16);

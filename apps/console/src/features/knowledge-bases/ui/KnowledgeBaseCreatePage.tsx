@@ -72,7 +72,10 @@ export function KnowledgeBaseCreatePage({
 	});
 	const startDraft = useStartDraft();
 	const startImport = useStartImport();
-	const [setup, setSetup] = useState<CreationSetup>(EMPTY_SETUP);
+	// Adding documents to a knowledge base has no source choice: it uploads documents.
+	const [setup, setSetup] = useState<CreationSetup>(
+		knowledgeBaseId ? { ...EMPTY_SETUP, source: "documents" } : EMPTY_SETUP,
+	);
 	const [setupStep, setSetupStep] = useState<SetupStep>("source");
 	const [failureMessage, setFailureMessage] = useState<string | null>(null);
 

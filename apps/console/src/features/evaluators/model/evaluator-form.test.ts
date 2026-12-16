@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import {
+	EVALUATOR_AGENT_PROMPT,
 	EVALUATOR_CRITERION_MAXIMUM_LENGTH,
 	evaluatorFormReturn,
 	isFormChanged,
@@ -67,4 +68,10 @@ test("save returns to the screen that opened the form", () => {
 test("a form is changed only when a value differs", () => {
 	expect(isFormChanged(VALUES, { ...VALUES })).toBe(false);
 	expect(isFormChanged(VALUES, { ...VALUES, fail_criterion: "x" })).toBe(true);
+});
+
+test("the coding agent asks every part of a new evaluator", () => {
+	expect(EVALUATOR_AGENT_PROMPT).toContain("actions/write-evaluator.md");
+	expect(EVALUATOR_AGENT_PROMPT).toContain("- When an answer passes");
+	expect(EVALUATOR_AGENT_PROMPT).not.toContain("already chose");
 });

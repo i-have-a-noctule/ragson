@@ -4,6 +4,7 @@ import {
 	creationSteps,
 	currentCreationStep,
 	EMPTY_SETUP,
+	knowledgeBaseAgentPrompt,
 	organiseSummary,
 	reviewSummary,
 	sourceSummary,
@@ -114,7 +115,12 @@ test("before upload the summaries come from the setup", () => {
 	const documents = [new File(["a"], "a.md"), new File(["b"], "b.pdf")];
 	expect(
 		stepSummaries({
-			setup: { ...EMPTY_SETUP, documents, composer: "semantic_topic" },
+			setup: {
+				...EMPTY_SETUP,
+				source: "documents",
+				documents,
+				composer: "semantic_topic",
+			},
 			draft: undefined,
 			publishedKnowledgeBase: null,
 		}),
@@ -156,4 +162,12 @@ test("a published knowledge base reads as organised and published", () => {
 	});
 	expect(summaries.organise).toBe("Organised into concepts");
 	expect(summaries.review).toBe("Published");
+});
+
+test("the coding agent keeps a typed name and asks for one otherwise", () => {
+	const named = knowledgeBaseAgentPrompt("  Refund policies ");
+	expect(named).toContain("actions/build-knowledge-base.md");
+	expect(named).toContain("- Knowledge base name: Refund policies");
+	expect(named).not.toContain("- The knowledge base name");
+	expect(knowledgeBaseAgentPrompt(" ")).toContain("- The knowledge base name");
 });

@@ -7,6 +7,7 @@ import {
 	unansweringVectorStoresOf,
 	vectorStoreConnectionsOf,
 } from "@/features/infrastructure";
+import { CodingAgentOption } from "@/features/mcp";
 import {
 	ModelName,
 	type ProviderSelection,
@@ -18,7 +19,10 @@ import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import { BrandLogo } from "@/shared/ui/BrandLogo";
 import { Button } from "@/shared/ui/button";
+import { ChoiceCard } from "@/shared/ui/ChoiceCard";
+import { CopyPromptButton } from "@/shared/ui/CopyPromptButton";
 import {
+	AgentIcon,
 	ArrowLeftIcon,
 	ArrowRightIcon,
 	CpuIcon,
@@ -68,7 +72,9 @@ import {
 	cuttingSummary,
 	describeEmbeddingWork,
 	INDEX_BUILD_STEP_TITLES,
+	type IndexBuildMode,
 	type IndexBuildStep,
+	indexAgentPrompt,
 } from "../model/index-build-steps";
 import {
 	DEFAULT_INDEX_OPTIONS,
@@ -79,6 +85,7 @@ import {
 	settledOptions,
 	VECTOR_FORMAT_LABELS,
 } from "../model/index-options";
+import { displayNameOf } from "../model/knowledge-base-details";
 import type { TabularStrategy } from "../model/knowledge-base-draft-types";
 import type {
 	ChunkerName,
@@ -147,6 +154,8 @@ interface IndexBuildFormProps {
 	onStarted: (start: IndexBuildStart) => void;
 }
 
+const HOW_TO_BUILD_TITLE = "How to build it";
+
 export function IndexBuildForm({
 	knowledgeBase,
 	defaultIndex,
@@ -155,6 +164,9 @@ export function IndexBuildForm({
 	const providers = useProviders();
 	const roleDefaultEmbedding = useRoleDefault("embedding");
 	const buildIndex = useBuildIndex();
+	const [buildMode, setBuildMode] = useState<IndexBuildMode>("coding_agent");
+	const usesCodingAgent = buildMode === "coding_agent";
+	const agentPrompt = indexAgentPrompt(displayNameOf(knowledgeBase));
 	const [step, setStep] = useState<IndexBuildStep>(1);
 	const hasMovedStep = useRef(false);
 	const recommendation = chunkerRecommendationOf(knowledgeBase.origin);
@@ -314,6 +326,7 @@ export function IndexBuildForm({
 
 	const submit = async (event: SyntheticEvent) => {
 		event.preventDefault();
+		if (usesCodingAgent) return;
 		if (step === 1) {
 			goToStep(2);
 			return;
@@ -350,45 +363,52 @@ export function IndexBuildForm({
 		>
 			<StepBar
 				heading={
-					<IndexStepTabs
-						step={step}
-						stepTwoBlocker={cuttingStatus.ready ? null : cuttingStatus.reason}
-						onStep={goToStep}
-						summaries={{
-							1: cuttingSummary(
-								chunkerInfo(chunker).label,
-								draft.ok
-									? describeChunkingSettings({
-											...draft.chunking,
-											chunk_context: "none",
-										})
-									: "Fix the settings first",
-								options,
-							),
-							2: (
-								<>
-									{shownEmbedding?.model ? (
-										<ModelName
-											model={shownEmbedding.model}
-											providerType={providerTypeOf(
-												shownEmbedding.connection_id,
-											)}
-										/>
-									) : (
-										"Server default"
-									)}
-									{vectorStore && (
-										<span className="logo-option">
-											<BrandLogo
-												logo={STORAGE_LOGOS[vectorStore.infrastructure_type]}
+					usesCodingAgent ? (
+						<span className="panel-title">
+							<AgentIcon className="title-icon" aria-hidden="true" />
+							{HOW_TO_BUILD_TITLE}
+						</span>
+					) : (
+						<IndexStepTabs
+							step={step}
+							stepTwoBlocker={cuttingStatus.ready ? null : cuttingStatus.reason}
+							onStep={goToStep}
+							summaries={{
+								1: cuttingSummary(
+									chunkerInfo(chunker).label,
+									draft.ok
+										? describeChunkingSettings({
+												...draft.chunking,
+												chunk_context: "none",
+											})
+										: "Fix the settings first",
+									options,
+								),
+								2: (
+									<>
+										{shownEmbedding?.model ? (
+											<ModelName
+												model={shownEmbedding.model}
+												providerType={providerTypeOf(
+													shownEmbedding.connection_id,
+												)}
 											/>
-											{vectorStore.display_name}
-										</span>
-									)}
-								</>
-							),
-						}}
-					/>
+										) : (
+											"Server default"
+										)}
+										{vectorStore && (
+											<span className="logo-option">
+												<BrandLogo
+													logo={STORAGE_LOGOS[vectorStore.infrastructure_type]}
+												/>
+												{vectorStore.display_name}
+											</span>
+										)}
+									</>
+								),
+							}}
+						/>
+					)
 				}
 				actions={
 					<>
@@ -405,26 +425,30 @@ export function IndexBuildForm({
 						{isBlocked && (
 							<ReadinessHint id={readinessHintId} readiness={readiness} />
 						)}
-						{/* Both steps submit, so React can reuse this button without a click turning into a build. */}
-						<Button
-							type="submit"
-							variant="primary"
-							disabled={isStarting || !readiness.ready}
-							aria-busy={isStarting || undefined}
-							aria-describedby={isBlocked ? readinessHintId : undefined}
-						>
-							{step === 1 ? (
-								<>
-									Continue
-									<ArrowRightIcon size={14} aria-hidden="true" />
-								</>
-							) : (
-								<>
-									<HammerIcon size={14} aria-hidden="true" />
-									{isStarting ? "Starting build" : "Build index"}
-								</>
-							)}
-						</Button>
+						{usesCodingAgent ? (
+							<CopyPromptButton prompt={agentPrompt} variant="primary" />
+						) : (
+							/* Both steps submit, so React can reuse this button without a click turning into a build. */
+							<Button
+								type="submit"
+								variant="primary"
+								disabled={isStarting || !readiness.ready}
+								aria-busy={isStarting || undefined}
+								aria-describedby={isBlocked ? readinessHintId : undefined}
+							>
+								{step === 1 ? (
+									<>
+										Continue
+										<ArrowRightIcon size={14} aria-hidden="true" />
+									</>
+								) : (
+									<>
+										<HammerIcon size={14} aria-hidden="true" />
+										{isStarting ? "Starting build" : "Build index"}
+									</>
+								)}
+							</Button>
+						)}
 					</>
 				}
 			/>
@@ -435,11 +459,33 @@ export function IndexBuildForm({
 				ref={focusStepTitle}
 				tabIndex={-1}
 			>
-				{INDEX_BUILD_STEP_TITLES[step]}
+				{usesCodingAgent ? HOW_TO_BUILD_TITLE : INDEX_BUILD_STEP_TITLES[step]}
 			</h2>
 			{failureMessage && <Alert>{failureMessage}</Alert>}
+			<fieldset className="choice-grid">
+				<legend className="sr-only">{HOW_TO_BUILD_TITLE}</legend>
+				<CodingAgentOption
+					name="index-build-mode"
+					value="coding_agent"
+					checked={usesCodingAgent}
+					summary="Your agent previews the chunks, asks you the chunking, the embedding model and the vector store, then builds the index through MCP."
+					prompt={agentPrompt}
+					hasCopyButton={false}
+					onChoose={() => setBuildMode("coding_agent")}
+				/>
+				<ChoiceCard
+					name="index-build-mode"
+					value="here"
+					checked={!usesCodingAgent}
+					icon={<HammerIcon size={16} aria-hidden="true" />}
+					title="Build it here"
+					summary="Two steps on this screen: cut the documents and see the chunks, then embed and store them."
+					facts={["Chunk explorer", "Every option"]}
+					onChoose={() => setBuildMode("here")}
+				/>
+			</fieldset>
 
-			{step === 1 ? (
+			{usesCodingAgent ? null : step === 1 ? (
 				<>
 					<DocumentParserField
 						parsers={optionCatalog.data?.parsers ?? []}
