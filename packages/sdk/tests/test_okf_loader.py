@@ -266,14 +266,14 @@ def test_a_bundle_takes_its_title_from_the_front_matter_of_its_root_index(tmp_pa
     titled = tmp_path / "titled"
     titled.mkdir()
     (titled / "index.md").write_text(
-        '---\nokf_version: "0.2"\ntitle: "Demo · Noctule Corp"\n---\n\n# Noctule\n',
+        '---\nokf_version: "0.2"\ntitle: "Demo KB - Acme Corp"\n---\n\n# Acme\n',
         encoding="utf-8",
     )
     untitled = tmp_path / "untitled"
     untitled.mkdir()
     (untitled / "index.md").write_text('---\nokf_version: "0.2"\n---\n', encoding="utf-8")
 
-    assert bundle_title(titled) == "Demo · Noctule Corp"
+    assert bundle_title(titled) == "Demo KB - Acme Corp"
     assert bundle_title(untitled) is None
     assert bundle_title(tmp_path / "missing") is None
 

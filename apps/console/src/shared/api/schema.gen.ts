@@ -4639,6 +4639,11 @@ export interface components {
             /** Parser Model */
             parser_model?: string | null;
             /**
+             * Preloaded
+             * @default false
+             */
+            preloaded: boolean;
+            /**
              * Source Files
              * @default []
              */
@@ -4688,6 +4693,11 @@ export interface components {
             parser?: components["schemas"]["DocumentParserName"] | null;
             /** Parser Model */
             parser_model?: string | null;
+            /**
+             * Preloaded
+             * @default false
+             */
+            preloaded: boolean;
             /**
              * Source Files
              * @default []

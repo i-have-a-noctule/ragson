@@ -1,3 +1,6 @@
+import shutil
+from pathlib import Path
+
 import pytest
 
 from ragson_sdk.embeddings.schemas import EmbeddingBatch, EmbeddingInputType
@@ -14,6 +17,9 @@ from tests.test_knowledge_base_drafts import (
     _wait_for_draft,
 )
 
+SHIPPED_UPLOADS_DIRECTORY = (
+    Path(__file__).resolve().parents[3] / "examples" / "knowledge_base_uploads"
+)
 RECURSIVE_INDEX_ID = "recursive-120-20"
 RECURSIVE_CHUNKING = {"chunker": "recursive", "chunk_size": 120, "chunk_overlap": 20}
 
@@ -85,6 +91,25 @@ def test_built_in_and_unknown_knowledge_bases_cannot_be_renamed(tmp_path):
         assert built_in.status_code == 409
         assert unknown.status_code == 404
         assert _listed(client, DEMO_KNOWLEDGE_BASE_ID)["name"] is None
+
+
+def test_a_preloaded_knowledge_base_can_be_renamed_like_an_imported_bundle(tmp_path):
+    client, harness = _client(tmp_path)
+    shutil.copytree(
+        SHIPPED_UPLOADS_DIRECTORY / "demo_acme_corp",
+        harness.settings.knowledge_base_uploads_directory / DEMO_KNOWLEDGE_BASE_ID,
+    )
+    with client:
+        listed = _listed(client, DEMO_KNOWLEDGE_BASE_ID)
+        renamed = client.patch(
+            f"/knowledge-bases/{DEMO_KNOWLEDGE_BASE_ID}", json={"name": "Acme handbook"}
+        )
+
+        assert listed["origin"] == "imported"
+        assert listed["preloaded"] is True
+        assert listed["name"] == "Demo KB - Acme Corp"
+        assert renamed.status_code == 200, renamed.text
+        assert _listed(client, DEMO_KNOWLEDGE_BASE_ID)["preloaded"] is True
 
 
 def _refuse_embedding(

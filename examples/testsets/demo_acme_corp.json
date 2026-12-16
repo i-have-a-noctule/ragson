@@ -1,0 +1,369 @@
+{
+  "testset_id": "demo_acme_corp",
+  "name": "Demo KB - Acme Corp",
+  "description": "Curated questions on the Acme Corp handbook: lookups, multi-hop answers, outdated documents, numbers and questions the documents do not answer.",
+  "knowledge_base_ids": [
+    "demo_acme_corp"
+  ],
+  "cases": [
+    {
+      "case_id": "acme-01",
+      "question": "How many vacation days does a full-time employee get per year at Acme Corp?",
+      "expected_answer": "26 vacation days, plus 2 personal days",
+      "category": "Conflicting or outdated",
+      "expected_source_paths": [
+        "policies/paid-time-off-policy.md"
+      ]
+    },
+    {
+      "case_id": "acme-02",
+      "question": "How many unused vacation days can carry over, and by when must they be used?",
+      "expected_answer": "5 days, used by 31 March",
+      "category": "Numbers and policy limits",
+      "expected_source_paths": [
+        "policies/paid-time-off-policy.md"
+      ]
+    },
+    {
+      "case_id": "acme-03",
+      "question": "How long can a Pipistrelle route solve run, and what happens if it runs over?",
+      "expected_answer": "8 seconds; the best route so far is returned marked partial",
+      "category": "Conflicting or outdated",
+      "expected_source_paths": [
+        "products/pipistrelle-route-planner.md"
+      ]
+    },
+    {
+      "case_id": "acme-04",
+      "question": "How quickly must a SEV-1 incident be acknowledged, and when is an incident commander assigned?",
+      "expected_answer": "Acknowledged within 10 minutes; IC within 15 minutes",
+      "category": "Numbers and policy limits",
+      "expected_source_paths": [
+        "operations/incident-severity-levels.md"
+      ]
+    },
+    {
+      "case_id": "acme-05",
+      "question": "What caused the route solver outage on 14 February 2026?",
+      "expected_answer": "Release 2026.02.10 cut the solver memory limit from 4 GB to 2 GB through a shared configuration template",
+      "category": "Fact lookup",
+      "expected_source_paths": [
+        "operations/postmortem-2026-02-14-route-solver-timeouts.md"
+      ]
+    },
+    {
+      "case_id": "acme-06",
+      "question": "How long did the 14 February 2026 outage last, and how many customers were affected?",
+      "expected_answer": "47 minutes; 12 accounts (3 Enterprise)",
+      "category": "Numbers and policy limits",
+      "expected_source_paths": [
+        "operations/postmortem-2026-02-14-route-solver-timeouts.md"
+      ]
+    },
+    {
+      "case_id": "acme-07",
+      "question": "What is the Lasiurus sampling interval while the trailer door is open?",
+      "expected_answer": "Every 5 minutes",
+      "category": "Fact lookup",
+      "expected_source_paths": [
+        "products/lasiurus-sensor-gateway.md"
+      ]
+    },
+    {
+      "case_id": "acme-08",
+      "question": "Which firmware is the current stable Lasiurus release?",
+      "expected_answer": "4.2.1",
+      "category": "Conflicting or outdated",
+      "expected_source_paths": [
+        "products/lasiurus-sensor-gateway.md"
+      ]
+    },
+    {
+      "case_id": "acme-09",
+      "question": "What is the first-response target for Gold support?",
+      "expected_answer": "2 hours",
+      "category": "Fact lookup",
+      "expected_source_paths": [
+        "customers/support-tiers-and-sla.md"
+      ]
+    },
+    {
+      "case_id": "acme-10",
+      "question": "A customer on Growth had 99.5% sensor availability last month. What service credit applies?",
+      "expected_answer": "20% (four 0.1-point steps below 99.9%)",
+      "category": "Numbers and policy limits",
+      "expected_source_paths": [
+        "customers/service-credits-and-cancellation.md"
+      ]
+    },
+    {
+      "case_id": "acme-11",
+      "question": "How much does the Growth plan cost, and how many vehicles does it include?",
+      "expected_answer": "€1,140 per month; up to 75 vehicles",
+      "category": "Numbers and policy limits",
+      "expected_source_paths": [
+        "customers/product-pricing-plans.md"
+      ]
+    },
+    {
+      "case_id": "acme-12",
+      "question": "Which region runs production, and where does disaster recovery replicate to?",
+      "expected_answer": "eu-south-1 (Madrid); eu-west-3 (Paris)",
+      "category": "Fact lookup",
+      "expected_source_paths": [
+        "engineering/engineering-overview.md"
+      ]
+    },
+    {
+      "case_id": "acme-13",
+      "question": "What are the recovery point and recovery time objectives?",
+      "expected_answer": "RPO 15 minutes; RTO 2 hours",
+      "category": "Numbers and policy limits",
+      "expected_source_paths": [
+        "operations/disaster-recovery-objectives.md"
+      ]
+    },
+    {
+      "case_id": "acme-14",
+      "question": "What replaced the VPN, and when?",
+      "expected_answer": "Burrow, a zero-trust gateway, from 1 March 2026",
+      "category": "Conflicting or outdated",
+      "expected_source_paths": [
+        "policies/zero-trust-access-burrow.md"
+      ]
+    },
+    {
+      "case_id": "acme-15",
+      "question": "What is the nightly hotel cap in Rotterdam?",
+      "expected_answer": "€190",
+      "category": "Numbers and policy limits",
+      "expected_source_paths": [
+        "policies/travel-policy.md"
+      ]
+    },
+    {
+      "case_id": "acme-16",
+      "question": "Who approves a €12,000 purchase, and is a purchase order needed?",
+      "expected_answer": "Department head and CFO; a purchase order is required",
+      "category": "Numbers and policy limits",
+      "expected_source_paths": [
+        "finance/procurement-approval-matrix.md"
+      ]
+    },
+    {
+      "case_id": "acme-17",
+      "question": "How many office days per week does a hybrid employee have, and what are the core hours?",
+      "expected_answer": "2 office days; core hours 10:00 to 16:00 local time",
+      "category": "Conflicting or outdated",
+      "expected_source_paths": [
+        "policies/remote-work-policy.md"
+      ]
+    },
+    {
+      "case_id": "acme-18",
+      "question": "How many weeks of fully paid leave does a primary caregiver get?",
+      "expected_answer": "20 weeks",
+      "category": "Numbers and policy limits",
+      "expected_source_paths": [
+        "policies/parental-leave-policy.md"
+      ]
+    },
+    {
+      "case_id": "acme-19",
+      "question": "What is the Night Watch stipend for a primary on-call week?",
+      "expected_answer": "€350 per week",
+      "category": "Numbers and policy limits",
+      "expected_source_paths": [
+        "operations/on-call-night-watch.md"
+      ]
+    },
+    {
+      "case_id": "acme-20",
+      "question": "What is Quill, and why did Acme build it instead of using a hosted broker?",
+      "expected_answer": "In-house event bus; hosted Kafka would have roughly doubled infrastructure cost (about €4,100 vs €1,900 a month)",
+      "category": "Fact lookup",
+      "expected_source_paths": [
+        "engineering/adr-0007-quill-event-bus.md"
+      ]
+    },
+    {
+      "case_id": "acme-21",
+      "question": "How long are raw sensor readings kept in Cavern?",
+      "expected_answer": "400 days",
+      "category": "Numbers and policy limits",
+      "expected_source_paths": [
+        "policies/data-retention-policy.md"
+      ]
+    },
+    {
+      "case_id": "acme-22",
+      "question": "A Lasiurus gateway stopped receiving readings in eu-south-1. Who owns it, and what should you do first?",
+      "expected_answer": "Edge team; check the Beacon dashboard and nctl gateway status; do not restart all regions at once",
+      "category": "Multi-hop",
+      "expected_source_paths": [
+        "operations/runbook-sensor-gateway-restart.md",
+        "products/lasiurus-sensor-gateway.md"
+      ]
+    },
+    {
+      "case_id": "acme-23",
+      "question": "¿Cuántos días de vacaciones tiene un empleado de la oficina de Valencia y se descuentan los festivos?",
+      "expected_answer": "26 días de vacaciones; los festivos no se descuentan",
+      "category": "Multi-hop",
+      "expected_source_paths": [
+        "policies/paid-time-off-policy.md",
+        "policies/holidays-valencia-es.md"
+      ]
+    },
+    {
+      "case_id": "acme-24",
+      "question": "How long does the standard customer implementation take?",
+      "expected_answer": "Three weeks from contract signature to go-live",
+      "category": "Fact lookup",
+      "expected_source_paths": [
+        "customers/customer-onboarding-playbook.md"
+      ]
+    },
+    {
+      "case_id": "acme-25",
+      "question": "What is the mission statement of Acme Corp?",
+      "expected_answer": "Keep perishable food safe between farm and shelf by making cold chains measurable and routes efficient",
+      "category": "Fact lookup",
+      "expected_source_paths": [
+        "company/mission-and-values.md"
+      ]
+    },
+    {
+      "case_id": "acme-26",
+      "question": "What is the policy on sabbatical leave at Acme Corp?",
+      "expected_answer": "An unpaid sabbatical of 2 to 4 weeks after 4 years of continuous service, requested with 3 months of notice; once every 24 months",
+      "category": "Numbers and policy limits",
+      "expected_source_paths": [
+        "people/sabbatical-policy.md"
+      ]
+    },
+    {
+      "case_id": "acme-27",
+      "question": "What is the name of the CFO's dog?",
+      "expected_answer": "Not covered by the knowledge base; the answer should say so",
+      "category": "Not in the documents",
+      "expected_source_paths": []
+    },
+    {
+      "case_id": "acme-28",
+      "question": "Which support tier comes with the Growth plan, and what is its first-response target?",
+      "expected_answer": "Gold support; first response within 2 hours",
+      "category": "Multi-hop",
+      "expected_source_paths": [
+        "customers/product-pricing-plans.md",
+        "customers/support-tiers-and-sla.md"
+      ]
+    },
+    {
+      "case_id": "acme-29",
+      "question": "Which event bus receives the Lasiurus gateway readings, and how far back can its events be replayed?",
+      "expected_answer": "Quill; its replay window is 72 hours",
+      "category": "Multi-hop",
+      "expected_source_paths": [
+        "products/lasiurus-sensor-gateway.md",
+        "engineering/adr-0007-quill-event-bus.md"
+      ]
+    },
+    {
+      "case_id": "acme-30",
+      "question": "Who was the incident commander of the 14 February 2026 route solver outage, and how often must updates go out at its final severity level?",
+      "expected_answer": "Lucía Ferrándiz; the incident ended as a SEV-1, so updates every 30 minutes",
+      "category": "Multi-hop",
+      "expected_source_paths": [
+        "operations/postmortem-2026-02-14-route-solver-timeouts.md",
+        "operations/incident-severity-levels.md"
+      ]
+    },
+    {
+      "case_id": "acme-31",
+      "question": "A Platinum customer reports a SEV-1 outage. How quickly must it be acknowledged, and when is the incident bridge opened?",
+      "expected_answer": "Acknowledged within 10 minutes; incident bridge opened within 15 minutes",
+      "category": "Multi-hop",
+      "expected_source_paths": [
+        "customers/support-tiers-and-sla.md",
+        "operations/incident-severity-levels.md"
+      ]
+    },
+    {
+      "case_id": "acme-32",
+      "question": "How much does Premium onboarding cost, and how long does the implementation take with it?",
+      "expected_answer": "€3,500 one-off; two weeks instead of the standard three, with a dedicated implementation engineer",
+      "category": "Multi-hop",
+      "expected_source_paths": [
+        "customers/product-pricing-plans.md",
+        "customers/customer-onboarding-playbook.md"
+      ]
+    },
+    {
+      "case_id": "acme-33",
+      "question": "How are Lasiurus sensor readings classified, and how long are the raw readings kept?",
+      "expected_answer": "Restricted, because they can be linked to a vehicle's location; raw readings are kept 400 days in Cavern",
+      "category": "Multi-hop",
+      "expected_source_paths": [
+        "products/lasiurus-sensor-gateway.md",
+        "policies/data-retention-policy.md"
+      ]
+    },
+    {
+      "case_id": "acme-34",
+      "question": "What is the monthly home office allowance?",
+      "expected_answer": "€45 per month, for employees on a hybrid or remote contract",
+      "category": "Conflicting or outdated",
+      "expected_source_paths": [
+        "policies/remote-work-policy.md",
+        "people/benefits-overview.md"
+      ]
+    },
+    {
+      "case_id": "acme-35",
+      "question": "What is the mileage rate for using a personal car on business in Spain?",
+      "expected_answer": "€0.26 per kilometre",
+      "category": "Conflicting or outdated",
+      "expected_source_paths": [
+        "policies/expense-reimbursement-policy.md"
+      ]
+    },
+    {
+      "case_id": "acme-36",
+      "question": "For how many days a year can an employee work from another EU country, and is approval needed?",
+      "expected_answer": "Up to 30 days per calendar year, with the manager's approval recorded in Nest",
+      "category": "Conflicting or outdated",
+      "expected_source_paths": [
+        "policies/remote-work-policy.md"
+      ]
+    },
+    {
+      "case_id": "acme-37",
+      "question": "How many parking spaces does the Rotterdam office have for employees?",
+      "expected_answer": "Not covered by the knowledge base; the answer should say so",
+      "category": "Not in the documents",
+      "expected_source_paths": []
+    },
+    {
+      "case_id": "acme-38",
+      "question": "How much does Acme Corp contribute to the employee pension plan?",
+      "expected_answer": "Not covered by the knowledge base; the answer should say so",
+      "category": "Not in the documents",
+      "expected_source_paths": []
+    },
+    {
+      "case_id": "acme-39",
+      "question": "How much life insurance cover does Acme Corp provide to employees?",
+      "expected_answer": "Not covered by the knowledge base; the answer should say so",
+      "category": "Not in the documents",
+      "expected_source_paths": []
+    },
+    {
+      "case_id": "acme-40",
+      "question": "Which Kubernetes version does the Acme production cluster run?",
+      "expected_answer": "Not covered by the knowledge base; the answer should say so",
+      "category": "Not in the documents",
+      "expected_source_paths": []
+    }
+  ]
+}

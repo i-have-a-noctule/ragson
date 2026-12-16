@@ -13,7 +13,7 @@ Every comparison must show, without manual work: which configuration wins on whi
 
 ## Layout
 
-Monorepo: a uv workspace (root `pyproject.toml`) for Python and a pnpm workspace (`pnpm-workspace.yaml`) for JavaScript. Run every command from the repo root; `.env`, `data/` and `examples/` live there. `data/` is local and ignored; the demo knowledge base and testset ship in `examples/`, and `scripts/ensure-examples.sh` (run by `make install`, `make dev` and the server container) copies the demo knowledge base into `data/knowledge_bases/` once.
+Monorepo: a uv workspace (root `pyproject.toml`) for Python and a pnpm workspace (`pnpm-workspace.yaml`) for JavaScript. Run every command from the repo root; `.env`, `data/` and `examples/` live there. `data/` is local and ignored; the demo knowledge base and testset ship in `examples/`, and `scripts/ensure-examples.sh` (run by `make install`, `make dev` and the server container) copies the demo knowledge base into `data/knowledge_bases/` and its upload manifest (`preloaded`, an OKF bundle) into `data/knowledge_base_uploads/` once.
 
 | Path | Package | Import name | Role |
 |---|---|---|---|

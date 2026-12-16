@@ -431,15 +431,15 @@ def test_shipped_demo_testset_is_valid():
     testsets_by_id = {
         testset.testset_id: testset for testset in read_testset_files(SHIPPED_TESTSETS_DIRECTORY)
     }
-    testset = testsets_by_id["demo_noctule_corp"]
+    testset = testsets_by_id["demo_acme_corp"]
     knowledge_base_root = EXAMPLES_DIRECTORY / "knowledge_bases"
 
-    assert testset.name == "Demo · Noctule Corp"
+    assert testset.name == "Demo KB - Acme Corp"
     assert len(testset.cases) == 40
-    assert testset.knowledge_base_ids == ("demo_noctule_corp",)
+    assert testset.knowledge_base_ids == ("demo_acme_corp",)
     assert all(case.category for case in testset.cases)
     assert all(
-        (knowledge_base_root / "demo_noctule_corp" / source_path).is_file()
+        (knowledge_base_root / "demo_acme_corp" / source_path).is_file()
         for case in testset.cases
         for source_path in case.expected_source_paths
     )
