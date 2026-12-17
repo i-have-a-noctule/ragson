@@ -30,7 +30,7 @@ About the setup link:
 - It works only once. The server prints the link in its output, and keeps a copy of the token in
   `data/auth/setup-token` (mode 0600) until the admin is created.
 - Every restart of the server prints a new link and invalidates the previous one. If `/setup` says
-  "This setup link no longer works", run `docker compose logs welcome` and open the last link that it shows.
+  "This setup link no longer works", run `docker compose logs server` and open the last link that it shows.
 - If you open the console without the link, `/setup` has a field where you can paste it.
 
 ## Sign in and sign out

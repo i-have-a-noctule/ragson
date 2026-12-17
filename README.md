@@ -39,7 +39,7 @@ No spreadsheets, no notebooks, no guessing. It runs on your machine, and your do
 
 ## Quick start
 
-You need [Docker](https://docs.docker.com/get-docker/) with Compose 2.24 or later, on Windows, macOS or Linux, and an API key from a model provider.
+You need [Docker](https://docs.docker.com/get-docker/) with Compose 2.30 or later, on Windows, macOS or Linux, and an API key from a model provider.
 
 ```bash
 git clone https://github.com/i-have-a-noctule/ragson.git
@@ -62,7 +62,7 @@ Next time, open **http://localhost:8080**.
 
 | Command | What it does |
 |---|---|
-| `docker compose up -d` | Start Ragson in the background. `docker compose logs welcome` shows the setup link, and `docker compose logs server` shows the log of the app |
+| `docker compose up -d` | Start Ragson in the background. `docker compose logs server` shows the log of the app, with the setup link |
 | `docker compose down` | Stop Ragson and keep your data |
 | `docker compose up` | Start Ragson, or apply a change in `.env` |
 | `docker compose up --build` | Start the new version after a `git pull` |
