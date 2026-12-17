@@ -39,7 +39,7 @@ Sin hojas de cálculo, sin notebooks, sin adivinar. Funciona en tu máquina, y t
 
 ## Inicio rápido
 
-Necesitas [Docker](https://docs.docker.com/get-docker/) con Compose 2.24 o posterior, en Windows, macOS o Linux, y una clave de API de un proveedor de modelos.
+Necesitas [Docker](https://docs.docker.com/get-docker/) con Compose 2.30 o posterior, en Windows, macOS o Linux, y una clave de API de un proveedor de modelos.
 
 ```bash
 git clone https://github.com/i-have-a-noctule/ragson.git
@@ -62,7 +62,7 @@ La próxima vez, abre **http://localhost:8080**.
 
 | Comando | Qué hace |
 |---|---|
-| `docker compose up -d` | Inicia Ragson en segundo plano. `docker compose logs welcome` muestra el enlace de configuración, y `docker compose logs server` muestra el registro de la app |
+| `docker compose up -d` | Inicia Ragson en segundo plano. `docker compose logs server` muestra el registro de la app, con el enlace de configuración |
 | `docker compose down` | Detiene Ragson y conserva tus datos |
 | `docker compose up` | Inicia Ragson, o aplica un cambio en `.env` |
 | `docker compose up --build` | Inicia la versión nueva después de un `git pull` |
