@@ -10,6 +10,7 @@ from ragson_cli.mcp.tool_records import records_of
 from tests.conftest import FakeRagsonApi
 
 CALLS_PATH = "/mcp/activity/calls"
+JOBS_PATH = "/mcp/activity/jobs"
 
 
 def call_reports(fake_api: FakeRagsonApi) -> list[dict[str, object]]:
@@ -96,3 +97,49 @@ async def test_a_stopped_server_fails_no_report(agent_settings):
             )
         )
         await reporter.finish()
+
+
+def job_reports(fake_api: FakeRagsonApi) -> list[dict[str, object]]:
+    return [
+        json.loads(request.content)
+        for request in fake_api.activity_reports
+        if request.url.path.endswith(JOBS_PATH)
+    ]
+
+
+async def test_a_task_call_waits_and_its_worker_reports_the_job_until_it_ends(fake_api, mcp_client):
+    fake_api.answer(
+        "POST",
+        "/knowledge-bases/docs/indexes",
+        {
+            "knowledge_base_id": "docs",
+            "index_id": "recursive-1000-200",
+            "status": "building",
+            "vector_store_connection_id": "env:chroma",
+        },
+    )
+    fake_api.answer(
+        "GET",
+        "/knowledge-bases/docs/indexes",
+        [
+            {
+                "index_id": "recursive-1000-200",
+                "is_default": True,
+                "status": "ready",
+                "embedding_model": "small",
+                "vector_store_connection_id": "env:chroma",
+            }
+        ],
+    )
+    chunking = {"chunker": "recursive", "chunk_size": 1000, "chunk_overlap": 200}
+
+    async with mcp_client as client:
+        await client.call_tool("build_index", {"knowledge_base_id": "docs", "chunking": chunking})
+
+    waiting = call_reports(fake_api)[-1]
+    assert waiting["state"] == "waiting"
+    assert waiting["task_id"] is not None
+    reports = job_reports(fake_api)
+    assert {report["task_id"] for report in reports} == {waiting["task_id"]}
+    assert reports[-1]["is_finished"] is True
+    assert reports[-1]["records"] == [{"kind": "knowledge_base", "record_id": "docs"}]
