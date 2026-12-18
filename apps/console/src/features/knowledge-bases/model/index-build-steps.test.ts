@@ -37,7 +37,7 @@ test("the embedding work names a shorter vector size before the chunks", () => {
 
 test("the coding agent builds the index of the chosen knowledge base", () => {
 	const prompt = indexAgentPrompt("Demo KB - Acme Corp");
-	expect(prompt).toContain("actions/build-index.md");
+	expect(prompt).toContain("(its build-index action)");
 	expect(prompt).toContain("- Knowledge base: Demo KB - Acme Corp");
 	expect(prompt).toContain("- The vector store");
 });

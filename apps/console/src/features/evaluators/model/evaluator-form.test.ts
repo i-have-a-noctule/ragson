@@ -71,7 +71,7 @@ test("a form is changed only when a value differs", () => {
 });
 
 test("the coding agent asks every part of a new evaluator", () => {
-	expect(EVALUATOR_AGENT_PROMPT).toContain("actions/write-evaluator.md");
+	expect(EVALUATOR_AGENT_PROMPT).toContain("(its write-evaluator action)");
 	expect(EVALUATOR_AGENT_PROMPT).toContain("- When an answer passes");
 	expect(EVALUATOR_AGENT_PROMPT).not.toContain("already chose");
 });
