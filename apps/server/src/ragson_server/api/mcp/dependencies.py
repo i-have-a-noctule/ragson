@@ -1,8 +1,16 @@
 import httpx
 from fastapi import Depends
 
+from ragson_server.application.mcp.activity import AgentActivityLog, RecordNames
+from ragson_server.application.mcp.activity_service import AgentActivityService
 from ragson_server.application.mcp.service import McpStatusService
-from ragson_server.composition import get_app_database, get_http_client, get_settings
+from ragson_server.composition import (
+    get_agent_activity_log,
+    get_app_database,
+    get_http_client,
+    get_record_names,
+    get_settings,
+)
 from ragson_server.config import Settings
 from ragson_server.infrastructure.app_database.base import AppDatabase
 from ragson_server.infrastructure.mcp.status_client import McpStatusClient
@@ -19,3 +27,12 @@ def get_mcp_status_service(
         setting_store=app_database.app_settings,
         fallback_mcp_url=settings.mcp_public_url,
     )
+
+
+def get_agent_activity_service(
+    log: AgentActivityLog = Depends(get_agent_activity_log),
+    names: RecordNames = Depends(get_record_names),
+    app_database: AppDatabase = Depends(get_app_database),
+    settings: Settings = Depends(get_settings),
+) -> AgentActivityService:
+    return AgentActivityService(log=log, names=names, app_database=app_database, settings=settings)

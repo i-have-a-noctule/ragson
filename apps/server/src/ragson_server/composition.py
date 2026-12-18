@@ -108,6 +108,7 @@ from ragson_server.application.knowledge_bases.registry import KnowledgeBaseBoot
 from ragson_server.application.knowledge_bases.schemas import IngestionClients
 from ragson_server.application.knowledge_bases.service import text_language_of
 from ragson_server.application.knowledge_bases.tables import KnowledgeBaseTables
+from ragson_server.application.mcp.activity import AgentActivityLog, RecordNames
 from ragson_server.application.providers.adapters.registry import provider_adapter_for
 from ragson_server.application.providers.call_settings import ModelCallSettingsService
 from ragson_server.application.providers.connection_testing import (
@@ -882,6 +883,14 @@ def get_knowledge_base_draft_registry(request: Request) -> KnowledgeBaseDraftReg
     return request.app.state.knowledge_base_drafts
 
 
+def get_agent_activity_log(request: Request) -> AgentActivityLog:
+    return request.app.state.agent_activity
+
+
+def get_record_names(request: Request) -> RecordNames:
+    return request.app.state.record_names
+
+
 def get_knowledge_base_bootstrap_tracker(request: Request) -> KnowledgeBaseBootstrapTracker:
     return request.app.state.knowledge_base_bootstrap
 
@@ -1249,6 +1258,8 @@ def _set_up_state(app: FastAPI, settings: Settings) -> None:
     app.state.database_copy = DatabaseCopyTracker()
     app.state.knowledge_base_drafts = KnowledgeBaseDraftRegistry()
     app.state.knowledge_base_bootstrap = KnowledgeBaseBootstrapTracker()
+    app.state.agent_activity = AgentActivityLog()
+    app.state.record_names = RecordNames()
     # The same caches back model listing and the model id check in role validation.
     app.state.openrouter_catalog = openrouter_catalog_cache()
     app.state.vercel_ai_gateway_catalog = vercel_ai_gateway_catalog_cache()

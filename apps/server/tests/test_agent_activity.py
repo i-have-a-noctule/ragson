@@ -7,6 +7,7 @@ from ragson_server.application.mcp.activity import (
     AgentActivityLog,
     RecordNames,
 )
+from ragson_server.application.mcp.activity_service import AgentActivityService
 from ragson_server.application.mcp.schemas import (
     AgentActivity,
     AgentCall,
@@ -15,7 +16,11 @@ from ragson_server.application.mcp.schemas import (
     JobWaitReport,
     RecordMention,
     RecordReference,
+    ToolCallReport,
 )
+from ragson_server.config import Settings
+from tests.conftest import connected_app_database, write_demo_bundle
+from tests.test_evaluator_store import POLICY_NUMBER
 
 FOLLOW_TIMEOUT_SECONDS = 5
 STARTED_AT = datetime(2026, 12, 17, 10, 0, tzinfo=UTC)
@@ -168,3 +173,48 @@ def test_a_kept_name_expires_so_a_rename_shows():
     assert names.name_of("experiment", "experiment-1") == "Rerank"
     clock.now = STARTED_AT + NAME_KEPT_FOR + timedelta(seconds=1)
     assert names.name_of("experiment", "experiment-1") is None
+
+
+def call_report(*references: RecordReference) -> ToolCallReport:
+    return ToolCallReport(
+        call_id="call-1",
+        client_name="claude-code",
+        client_version=None,
+        tool="get_experiment",
+        state="running",
+        started_at=STARTED_AT,
+        ended_at=None,
+        task_id=None,
+        records=references,
+        error=None,
+    )
+
+
+async def test_the_service_names_known_records_and_leaves_the_others_unnamed(tmp_path):
+    knowledge_bases_directory = tmp_path / "knowledge_bases"
+    write_demo_bundle(knowledge_bases_directory / "support_docs")
+    (knowledge_bases_directory / "support_docs" / "index.md").write_text(
+        "---\ntitle: Support docs\n---\n", encoding="utf-8"
+    )
+    app_database = connected_app_database(tmp_path / "app.sqlite3")
+    await app_database.evaluators.save(POLICY_NUMBER)
+    log = AgentActivityLog()
+    service = AgentActivityService(
+        log=log,
+        names=RecordNames(),
+        app_database=app_database,
+        settings=Settings(knowledge_bases_directory=knowledge_bases_directory),
+    )
+
+    await service.record_call(
+        call_report(
+            RecordReference(kind="knowledge_base", record_id="support_docs"),
+            RecordReference(kind="evaluator", record_id=POLICY_NUMBER.evaluator_id),
+            RecordReference(kind="experiment", record_id="never-saved"),
+            RecordReference(kind="testset", record_id="never-saved"),
+            RecordReference(kind="knowledge_base", record_id="../support_docs"),
+        )
+    )
+
+    names = [mention.name for mention in log.snapshot().agents[0].calls[0].records]
+    assert names == ["Support docs", POLICY_NUMBER.name, None, None, None]

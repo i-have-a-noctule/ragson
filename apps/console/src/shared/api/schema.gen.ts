@@ -1010,6 +1010,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mcp/activity/calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record Tool Call */
+        post: operations["record_tool_call_mcp_activity_calls_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mcp/activity/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stream Agent Activity
+         * @description The agents at work: one snapshot on connect, then one after each change.
+         */
+        get: operations["stream_agent_activity_mcp_activity_events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mcp/activity/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record Job Wait */
+        post: operations["record_job_wait_mcp_activity_jobs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mcp/agent-step/skip": {
         parameters: {
             query?: never;
@@ -4528,11 +4582,35 @@ export interface components {
              */
             usage: components["schemas"]["ModelUsage"];
         };
+        /** JobProgress */
+        JobProgress: {
+            /** Done */
+            done: number;
+            /** Step */
+            step: string | null;
+            /** Total */
+            total: number | null;
+        };
         /**
          * JobStatus
          * @enum {string}
          */
         JobStatus: "pending" | "running" | "completed" | "failed" | "cancelled";
+        /**
+         * JobWaitReport
+         * @description Sent by the MCP task worker at each progress step of the job its call waits on.
+         */
+        JobWaitReport: {
+            /** Error */
+            error: string | null;
+            /** Is Finished */
+            is_finished: boolean;
+            progress: components["schemas"]["JobProgress"] | null;
+            /** Records */
+            records: components["schemas"]["RecordReference"][];
+            /** Task Id */
+            task_id: string;
+        };
         JsonValue: unknown;
         /** JudgePrompt */
         JudgePrompt: {
@@ -5610,6 +5688,16 @@ export interface components {
          * @enum {string}
          */
         RankFusionName: "reciprocal_rank_fusion" | "relative_score_fusion";
+        /** RecordReference */
+        RecordReference: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "knowledge_base" | "testset" | "testset_generation" | "experiment" | "evaluator";
+            /** Record Id */
+            record_id: string;
+        };
         /** RecursiveChunking */
         RecursiveChunking: {
             /** @default none */
@@ -6714,6 +6802,41 @@ export interface components {
              * @default 0
              */
             prompt_tokens: number;
+        };
+        /**
+         * ToolCallReport
+         * @description Sent by the MCP server when a tool call starts and when it ends.
+         */
+        ToolCallReport: {
+            /** Call Id */
+            call_id: string;
+            /** Client Name */
+            client_name: string;
+            /** Client Version */
+            client_version: string | null;
+            /** Ended At */
+            ended_at: string | null;
+            /** Error */
+            error: string | null;
+            /** Records */
+            records: components["schemas"]["RecordReference"][];
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "running" | "waiting" | "done" | "failed";
+            /**
+             * Task Id
+             * @description The MCP task that runs the call, when it waits on one.
+             */
+            task_id: string | null;
+            /** Tool */
+            tool: string;
         };
         /** TraceStep */
         TraceStep: {
@@ -9148,6 +9271,88 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["KnowledgeBaseStatus"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_tool_call_mcp_activity_calls_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ToolCallReport"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stream_agent_activity_mcp_activity_events_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
+                };
+            };
+        };
+    };
+    record_job_wait_mcp_activity_jobs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobWaitReport"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
