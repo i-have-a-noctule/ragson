@@ -36,6 +36,7 @@ class ToolCallReport(ActivityReportModel):
     task_id: str | None
     records: tuple[RecordReference, ...]
     error: str | None
+    checked_running_job: bool
 
 
 class JobWaitReport(ActivityReportModel):

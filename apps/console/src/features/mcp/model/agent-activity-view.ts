@@ -4,6 +4,7 @@ import type {
 	AgentCallState,
 	AgentWork,
 	JobProgress,
+	RecordKind,
 } from "./agent-activity";
 import { hostIdOfClient } from "./host-connection";
 import { MCP_HOSTS, type McpHost, OTHER_HOST_ID } from "./mcp-hosts";
@@ -16,6 +17,8 @@ const JOB_CHECK_TOOLS: ReadonlySet<string> = new Set([
 	"get_experiment",
 	"get_testset",
 ]);
+// An agent checks a running job every few seconds; a minute with no check ends the wait.
+const CHECKS_STAY_OPEN_MS = 60_000;
 const SECONDS_PER_MINUTE = 60;
 const MINUTES_PER_HOUR = 60;
 const MILLISECONDS_PER_SECOND = 1000;
@@ -49,35 +52,63 @@ export interface AgentView {
 const isOpenState = (state: AgentCallState) =>
 	state === "running" || state === "waiting";
 
-// A call names the records of its arguments first, so the first one is the job it checks.
-const checkedRecordOf = ({ records: [checked] }: AgentCall) =>
-	checked ? `${checked.kind}:${checked.record_id}` : null;
+const JOB_RECORD_KINDS: ReadonlySet<RecordKind> = new Set([
+	"experiment",
+	"testset_generation",
+]);
 
+const checkedJobOf = ({ records }: AgentCall) => {
+	const job = records.find((record) => JOB_RECORD_KINDS.has(record.kind));
+	return job ? `${job.kind}:${job.record_id}` : null;
+};
+
+/** A check of a job still at work, or the next check of it, still in flight. */
 const checksSameJob = (previous: AgentCall, call: AgentCall) =>
 	JOB_CHECK_TOOLS.has(call.tool) &&
 	previous.tool === call.tool &&
-	checkedRecordOf(call) !== null &&
-	checkedRecordOf(previous) === checkedRecordOf(call);
+	previous.checked_running_job &&
+	(call.checked_running_job || isOpenState(call.state)) &&
+	checkedJobOf(call) !== null &&
+	checkedJobOf(previous) === checkedJobOf(call);
 
-function actionOf(calls: readonly AgentCall[]): ActionView {
-	const [first] = calls;
-	const last = calls[calls.length - 1];
-	const isFolded = calls.length > 1;
+const endedAgo = (call: AgentCall, now: number) =>
+	call.ended_at === null ? 0 : now - Date.parse(call.ended_at);
+
+function singleActionOf(call: AgentCall): ActionView {
 	return {
-		key: first.call_id,
-		sentence: isFolded ? waitingSentence(last) : callSentence(last),
-		state: last.state,
-		isOpen: isOpenState(last.state),
-		startedAt: first.started_at,
-		endedAt: last.ended_at,
-		progress: last.progress,
-		checks: isFolded ? calls.length : null,
-		error: last.error,
+		key: call.call_id,
+		sentence: callSentence(call),
+		state: call.state,
+		isOpen: isOpenState(call.state),
+		startedAt: call.started_at,
+		endedAt: call.ended_at,
+		progress: call.progress,
+		checks: null,
+		error: call.error,
 	};
 }
 
-/** One action per call, oldest first, with a run of checks on one job folded into one wait. */
-export function foldedActions(calls: readonly AgentCall[]): ActionView[] {
+/** A run of checks of one job: a wait while the checks keep coming, then the last read. */
+function waitActionOf(checks: readonly AgentCall[], now: number): ActionView {
+	const [first] = checks;
+	const last = checks[checks.length - 1];
+	const isWaiting = endedAgo(last, now) <= CHECKS_STAY_OPEN_MS;
+	return {
+		...singleActionOf(last),
+		key: first.call_id,
+		sentence: isWaiting ? waitingSentence(last) : callSentence(last),
+		state: isWaiting ? "waiting" : last.state,
+		isOpen: isWaiting,
+		startedAt: first.started_at,
+		checks: checks.length,
+	};
+}
+
+/** One action per call, oldest first, with a run of checks of one job folded into one wait. */
+export function foldedActions(
+	calls: readonly AgentCall[],
+	now: number,
+): ActionView[] {
 	const runs: AgentCall[][] = [];
 	for (const call of calls) {
 		const currentRun = runs[runs.length - 1];
@@ -85,7 +116,9 @@ export function foldedActions(calls: readonly AgentCall[]): ActionView[] {
 		if (previous && checksSameJob(previous, call)) currentRun.push(call);
 		else runs.push([call]);
 	}
-	return runs.map(actionOf);
+	return runs.map((run) =>
+		run.length > 1 ? waitActionOf(run, now) : singleActionOf(run[0]),
+	);
 }
 
 const OTHER_HOST = MCP_HOSTS.filter((host) => host.id === OTHER_HOST_ID)[0];
@@ -95,9 +128,9 @@ const hostOf = (clientName: string): McpHost => {
 	return MCP_HOSTS.find((host) => host.id === hostId) ?? OTHER_HOST;
 };
 
-function agentViewOf(work: AgentWork): AgentView {
+function agentViewOf(work: AgentWork, now: number): AgentView {
 	const host = hostOf(work.client_name);
-	const actions = foldedActions(work.calls).reverse();
+	const actions = foldedActions(work.calls, now).reverse();
 	return {
 		clientName: work.client_name,
 		clientVersion: work.client_version,
@@ -123,7 +156,7 @@ export function agentViewsOf(
 	if (activity === null) return [];
 	return activity.agents
 		.filter((work) => work.calls.length > 0)
-		.map(agentViewOf)
+		.map((work) => agentViewOf(work, now))
 		.filter((agent) => isVisible(agent, now));
 }
 

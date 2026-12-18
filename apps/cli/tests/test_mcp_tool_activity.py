@@ -6,7 +6,7 @@ import httpx
 from ragson_cli.api_client import RagsonApi
 from ragson_cli.mcp.activity_reporter import ActivityReporter
 from ragson_cli.mcp.schemas.tool_activity import RecordReference, ToolCallReport
-from ragson_cli.mcp.tool_records import records_of
+from ragson_cli.mcp.tool_records import is_running_job, records_of
 from tests.conftest import FakeRagsonApi
 
 CALLS_PATH = "/mcp/activity/calls"
@@ -107,6 +107,7 @@ async def test_a_stopped_server_fails_no_report(agent_settings):
                 task_id=None,
                 records=(),
                 error=None,
+                checked_running_job=False,
             )
         )
         await reporter.finish()
@@ -156,3 +157,34 @@ async def test_a_task_call_waits_and_its_worker_reports_the_job_until_it_ends(fa
     assert {report["task_id"] for report in reports} == {waiting["task_id"]}
     assert reports[-1]["is_finished"] is True
     assert reports[-1]["records"] == [{"kind": "knowledge_base", "record_id": "docs"}]
+
+
+async def test_a_task_that_fails_in_its_worker_ends_its_job_with_the_error(fake_api, mcp_client):
+    fake_api.answer(
+        "POST",
+        "/knowledge-bases/docs/indexes",
+        {"detail": "the knowledge base is being published"},
+        status_code=409,
+    )
+    chunking = {"chunker": "recursive", "chunk_size": 1000, "chunk_overlap": 200}
+
+    async with mcp_client as client:
+        task = await client.call_tool(
+            "build_index",
+            {"knowledge_base_id": "docs", "chunking": chunking},
+            raise_on_error=False,
+        )
+
+    assert task.is_error
+    waiting = call_reports(fake_api)[-1]
+    ended = job_reports(fake_api)[-1]
+    assert (waiting["state"], ended["task_id"]) == ("waiting", waiting["task_id"])
+    assert ended["is_finished"] is True
+    assert "being published" in str(ended["error"])
+
+
+def test_only_a_job_still_at_work_is_a_running_job():
+    assert is_running_job({"kind": "experiment", "job_id": "e1", "is_finished": False})
+    assert not is_running_job({"kind": "experiment", "job_id": "e1", "is_finished": True})
+    assert not is_running_job({"experiment_id": "e1", "cases": []})
+    assert not is_running_job(None)

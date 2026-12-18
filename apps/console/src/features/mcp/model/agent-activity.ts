@@ -35,6 +35,7 @@ const agentCallSchema = z.object({
 	progress: jobProgressSchema.nullable(),
 	error: z.string().nullable(),
 	waited_on_job: z.boolean(),
+	checked_running_job: z.boolean(),
 });
 
 const agentWorkSchema = z.object({

@@ -3,7 +3,7 @@ from contextlib import suppress
 from typing import Final
 
 from ragson_cli.api_client import RagsonApi
-from ragson_cli.errors import BackendUnreachableError, RagsonApiError
+from ragson_cli.errors import RagsonAgentError
 from ragson_cli.mcp.schemas.tool_activity import (
     ActivityReportModel,
     JobWaitReport,
@@ -29,8 +29,9 @@ class ActivityReporter:
         self._start(JOBS_PATH, report)
 
     async def finish(self) -> None:
-        """Waits for the reports still on their way, before the API client closes."""
-        await asyncio.gather(*self._pending)
+        """Waits for the reports still on their way, before the API client closes. A report never
+        fails the shutdown of the server."""
+        await asyncio.gather(*self._pending, return_exceptions=True)
 
     def _start(self, path: str, report: ActivityReportModel) -> None:
         sending = asyncio.create_task(self._post(path, report))
@@ -38,5 +39,5 @@ class ActivityReporter:
         sending.add_done_callback(self._pending.discard)
 
     async def _post(self, path: str, report: ActivityReportModel) -> None:
-        with suppress(RagsonApiError, BackendUnreachableError):
+        with suppress(RagsonAgentError):
             await self._api.post(path, json=report.model_dump(mode="json"))

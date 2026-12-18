@@ -1,6 +1,9 @@
 import asyncio
 from datetime import UTC, datetime, timedelta
 
+import pytest
+from pydantic import ValidationError
+
 from ragson_server.application.mcp.activity import (
     KEPT_AFTER_END,
     NAME_KEPT_FOR,
@@ -52,6 +55,7 @@ def call(
         progress=None,
         error=None,
         waited_on_job=False,
+        checked_running_job=False,
     )
 
 
@@ -150,6 +154,22 @@ def test_a_job_report_of_no_waiting_call_changes_nothing():
     assert states_of(log.snapshot()) == ["running"]
 
 
+def test_a_job_report_that_lands_before_its_waiting_call_still_ends_it():
+    log = AgentActivityLog()
+
+    assert not log.record_job(job_report(is_finished=True), records=EXPERIMENT)
+    record(log, call("call-1", state="waiting"), task_id="task-1")
+
+    assert states_of(log.snapshot()) == ["done"]
+
+
+def test_a_report_with_a_time_of_no_zone_is_refused():
+    with pytest.raises(ValidationError):
+        ToolCallReport.model_validate(
+            call_report().model_dump() | {"started_at": datetime(2026, 12, 17, 10)}
+        )
+
+
 async def second_snapshot(log: AgentActivityLog) -> AgentActivity:
     async with asyncio.timeout(FOLLOW_TIMEOUT_SECONDS):
         snapshots = log.follow()
@@ -189,6 +209,7 @@ def call_report(*references: RecordReference) -> ToolCallReport:
         task_id=None,
         records=references,
         error=None,
+        checked_running_job=False,
     )
 
 

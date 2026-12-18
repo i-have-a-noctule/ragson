@@ -1036,7 +1036,8 @@ export interface paths {
         };
         /**
          * Stream Agent Activity
-         * @description The agents at work: one snapshot on connect, then one after each change.
+         * @description The agents at work: one snapshot on connect, then one after each change. It reads only
+         *     the log, so an open stream holds no app database client.
          */
         get: operations["stream_agent_activity_mcp_activity_events_get"];
         put?: never;
@@ -6810,6 +6811,11 @@ export interface components {
         ToolCallReport: {
             /** Call Id */
             call_id: string;
+            /**
+             * Checked Running Job
+             * @description True when the call read a job that was still at work.
+             */
+            checked_running_job: boolean;
             /** Client Name */
             client_name: string;
             /** Client Version */

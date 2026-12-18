@@ -40,6 +40,7 @@ const callOf = (overrides: Partial<AgentCall>): AgentCall => ({
 	progress: null,
 	error: null,
 	waited_on_job: false,
+	checked_running_job: false,
 	...overrides,
 });
 

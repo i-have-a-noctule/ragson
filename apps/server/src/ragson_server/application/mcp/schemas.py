@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, Field
+from pydantic import AfterValidator, AwareDatetime, Field
 
 from ragson_sdk.core.schemas import FrozenModel
 from ragson_server.infrastructure.mcp.schemas import McpToolEffect
@@ -78,13 +78,16 @@ class ToolCallReport(FrozenModel):
     client_version: str | None
     tool: ShortName
     state: AgentCallState
-    started_at: datetime
-    ended_at: datetime | None
+    started_at: AwareDatetime
+    ended_at: AwareDatetime | None
     task_id: str | None = Field(
         description="The MCP task that runs the call, when it waits on one."
     )
     records: tuple[RecordReference, ...] = Field(max_length=MAXIMUM_RECORDS_PER_CALL)
     error: CallError
+    checked_running_job: bool = Field(
+        description="True when the call read a job that was still at work."
+    )
 
 
 class JobWaitReport(FrozenModel):
@@ -107,6 +110,7 @@ class AgentCall(FrozenModel):
     progress: JobProgress | None
     error: str | None
     waited_on_job: bool = Field(description="True once the MCP task of the call reported its job.")
+    checked_running_job: bool
 
 
 class StoredCall(FrozenModel):
@@ -115,6 +119,12 @@ class StoredCall(FrozenModel):
     client_version: str | None
     task_id: str | None
     updated_at: datetime
+
+
+class EarlyJobReport(FrozenModel):
+    report: JobWaitReport
+    records: tuple[RecordMention, ...]
+    received_at: datetime
 
 
 class AgentWork(FrozenModel):

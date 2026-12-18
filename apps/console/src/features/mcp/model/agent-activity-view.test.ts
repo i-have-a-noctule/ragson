@@ -27,6 +27,7 @@ const callOf = (overrides: Partial<AgentCall>): AgentCall => ({
 	progress: null,
 	error: null,
 	waited_on_job: false,
+	checked_running_job: false,
 	...overrides,
 });
 
@@ -41,28 +42,50 @@ const activityOf = (
 	sent_at: new Date(STARTED_AT).toISOString(),
 });
 
-test("repeated checks of one job read as one wait with their count", () => {
-	const checks = ["c1", "c2", "c3"].map((callId) =>
-		callOf({ call_id: callId }),
-	);
+const checkAt = (callId: string, endedAfterMs: number): AgentCall =>
+	callOf({
+		call_id: callId,
+		ended_at: new Date(STARTED_AT + endedAfterMs).toISOString(),
+		checked_running_job: true,
+	});
 
-	const [wait] = foldedActions(checks);
+const CHECKS = [checkAt("c1", 0), checkAt("c2", 5000), checkAt("c3", 10_000)];
+
+test("repeated checks of a running job read as one wait with their count", () => {
+	const [wait] = foldedActions(CHECKS, STARTED_AT + 15_000);
 
 	expect(wait.sentence).toBe("Waiting for the results of Rerank vs hybrid");
 	expect(wait.checks).toBe(3);
 	expect(wait.key).toBe("c1");
+	expect(wait.isOpen).toBe(true);
 });
 
-test("a single check and a check of another job stay apart", () => {
-	const actions = foldedActions([
-		callOf({ call_id: "c1" }),
-		callOf({
-			call_id: "c2",
-			records: [{ ...RERANK, record_id: "e2", name: "Sweep" }],
-		}),
-	]);
+test("a wait with no check for a minute reads as the last check", () => {
+	const [wait] = foldedActions(CHECKS, STARTED_AT + 10_000 + 60_001);
 
-	expect(actions.map((action) => action.sentence)).toEqual([
+	expect(wait.sentence).toBe("Read the experiment Rerank vs hybrid");
+	expect(wait.isOpen).toBe(false);
+	expect(wait.checks).toBe(3);
+});
+
+test("reads of a finished job, and checks of another job, stay apart", () => {
+	const audits = foldedActions(
+		[callOf({ call_id: "c1" }), callOf({ call_id: "c2" })],
+		STARTED_AT,
+	);
+	const twoJobs = foldedActions(
+		[
+			checkAt("c1", 0),
+			{
+				...checkAt("c2", 0),
+				records: [{ ...RERANK, record_id: "e2", name: "Sweep" }],
+			},
+		],
+		STARTED_AT,
+	);
+
+	expect(audits.map((action) => action.checks)).toEqual([null, null]);
+	expect(twoJobs.map((action) => action.sentence)).toEqual([
 		"Read the experiment Rerank vs hybrid",
 		"Read the experiment Sweep",
 	]);

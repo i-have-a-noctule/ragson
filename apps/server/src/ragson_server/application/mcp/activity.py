@@ -10,6 +10,7 @@ from ragson_server.application.mcp.schemas import (
     AgentCall,
     AgentCallState,
     AgentWork,
+    EarlyJobReport,
     JobWaitReport,
     RecordMention,
     StoredCall,
@@ -19,6 +20,8 @@ KEPT_AFTER_END: Final = timedelta(minutes=10)
 # A call whose MCP server stopped reporting it is gone; a waiting task reports at each poll.
 OPEN_CALL_LIMIT: Final = timedelta(minutes=30)
 NAME_KEPT_FOR: Final = timedelta(minutes=10)
+# The task worker can report its job before the report of its waiting call has landed.
+EARLY_JOB_KEPT_FOR: Final = timedelta(minutes=1)
 MAXIMUM_CALLS_PER_AGENT: Final = 50
 # Reports travel in the background, so a late one never moves a call back to an earlier state.
 STATE_ORDER: Final[dict[AgentCallState, int]] = {
@@ -39,6 +42,7 @@ class AgentActivityLog:
     def __init__(self, *, clock: Callable[[], datetime] = _utc_now) -> None:
         self._clock = clock
         self._calls: dict[str, StoredCall] = {}
+        self._early_jobs: dict[str, EarlyJobReport] = {}
         self._changed = asyncio.Event()
 
     def record_call(
@@ -53,17 +57,25 @@ class AgentActivityLog:
         is_late_report = kept is not None and _goes_back(kept.call.state, call.state)
         if is_late_report:
             return
-        self._calls[call.call_id] = StoredCall(
+        stored = StoredCall(
             call=call,
             client_name=client_name,
             client_version=client_version,
             task_id=task_id,
             updated_at=self._clock(),
         )
+        self._calls[call.call_id] = stored
+        waits_on_task = call.state == "waiting" and task_id is not None
+        early_job = (
+            self._early_jobs.pop(task_id) if waits_on_task and task_id in self._early_jobs else None
+        )
+        if early_job is not None:
+            self._apply_job(stored, early_job.report, early_job.records)
         self._changed_now()
 
     def record_job(self, report: JobWaitReport, *, records: tuple[RecordMention, ...]) -> bool:
-        """Moves the waiting call of the report's task; False when no call waits on that task."""
+        """Moves the waiting call of the report's task. False when no call waits on that task
+        yet: the report then waits a minute for its call."""
         waiting = next(
             (
                 stored
@@ -73,15 +85,29 @@ class AgentActivityLog:
             None,
         )
         if waiting is None:
+            self._keep_early(report, records)
             return False
+        self._apply_job(waiting, report, records)
+        self._changed_now()
+        return True
+
+    def _apply_job(
+        self, waiting: StoredCall, report: JobWaitReport, records: tuple[RecordMention, ...]
+    ) -> None:
         self._calls[waiting.call.call_id] = waiting.model_copy(
             update={
                 "call": _call_after_job(waiting.call, report, records, now=self._clock()),
                 "updated_at": self._clock(),
             }
         )
-        self._changed_now()
-        return True
+
+    def _keep_early(self, report: JobWaitReport, records: tuple[RecordMention, ...]) -> None:
+        kept = self._early_jobs.get(report.task_id)
+        if kept is not None and kept.report.is_finished and not report.is_finished:
+            return
+        self._early_jobs[report.task_id] = EarlyJobReport(
+            report=report, records=records, received_at=self._clock()
+        )
 
     def snapshot(self) -> AgentActivity:
         self._prune()
@@ -104,6 +130,11 @@ class AgentActivityLog:
             call_id: stored
             for call_id, stored in self._calls.items()
             if now - stored.updated_at <= _kept_for(stored.call)
+        }
+        self._early_jobs = {
+            task_id: early
+            for task_id, early in self._early_jobs.items()
+            if now - early.received_at <= EARLY_JOB_KEPT_FOR
         }
 
     def _changed_now(self) -> None:

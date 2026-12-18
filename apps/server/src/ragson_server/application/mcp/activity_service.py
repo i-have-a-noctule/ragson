@@ -1,7 +1,4 @@
-from collections.abc import AsyncIterator
 from pathlib import PurePath
-
-from pydantic import ValidationError
 
 from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.knowledge.okf_loader import bundle_title
@@ -11,7 +8,6 @@ from ragson_server.application.knowledge_base_drafts.storage import (
 )
 from ragson_server.application.mcp.activity import AgentActivityLog, RecordNames
 from ragson_server.application.mcp.schemas import (
-    AgentActivity,
     AgentCall,
     JobWaitReport,
     RecordMention,
@@ -53,6 +49,7 @@ class AgentActivityService:
             progress=None,
             error=report.error,
             waited_on_job=False,
+            checked_running_job=report.checked_running_job,
         )
         self._log.record_call(
             call,
@@ -64,10 +61,7 @@ class AgentActivityService:
     async def record_job(self, report: JobWaitReport) -> None:
         was_matched = self._log.record_job(report, records=await self._mentions(report.records))
         if not was_matched:
-            logger.info("agent_activity_job_unmatched", task_id=report.task_id)
-
-    def follow(self) -> AsyncIterator[AgentActivity]:
-        return self._log.follow()
+            logger.info("agent_activity_job_before_its_call", task_id=report.task_id)
 
     async def _mentions(self, references: tuple[RecordReference, ...]) -> tuple[RecordMention, ...]:
         return tuple(
@@ -125,7 +119,7 @@ def _knowledge_base_title(knowledge_base_id: str, settings: Settings) -> str | N
         if manifest is not None:
             return manifest.title
         return bundle_title(settings.knowledge_bases_directory / knowledge_base_id)
-    except (OSError, ValidationError):
+    except (OSError, ValueError):
         return None
 
 

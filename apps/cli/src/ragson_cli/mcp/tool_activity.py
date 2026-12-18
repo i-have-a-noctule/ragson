@@ -1,3 +1,5 @@
+import functools
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from typing import Final, override
 from uuid import uuid4
@@ -18,13 +20,15 @@ from ragson_cli.mcp.schemas.tool_activity import (
     ToolCallReport,
 )
 from ragson_cli.mcp.services import services_of
-from ragson_cli.mcp.tool_records import job_records_of, records_of
+from ragson_cli.mcp.tool_records import is_running_job, job_records_of, records_of
 
 UNKNOWN_CLIENT_NAME: Final = "MCP client"
 STOPPED_CALL_ERROR: Final = "The call stopped before it finished."
 FAILED_JOB_ERROR: Final = "The job failed."
 # The server cuts it to the same length; a shorter body travels faster.
 MAXIMUM_ERROR_CHARACTERS: Final = 300
+# FastMCP passes the context of a tool by the name of its parameter.
+CONTEXT_PARAMETER: Final = "ctx"
 
 
 class ToolActivityMiddleware(Middleware):
@@ -75,6 +79,47 @@ def report_job_wait(ctx: Context, report: JobReport) -> None:
     )
 
 
+def reports_task_failure[**ToolParameters, ToolOutputT](
+    tool: Callable[ToolParameters, Awaitable[ToolOutputT]],
+) -> Callable[ToolParameters, Awaitable[ToolOutputT]]:
+    """For a tool that can run as an MCP task: its body then runs in the task worker, outside
+    the middleware, so a failure there ends the job of its waiting call."""
+
+    @functools.wraps(tool)
+    async def reporting_tool(
+        *args: ToolParameters.args, **kwargs: ToolParameters.kwargs
+    ) -> ToolOutputT:
+        ctx = kwargs.get(CONTEXT_PARAMETER)
+        if not isinstance(ctx, Context) or ctx.task_id is None:
+            return await tool(*args, **kwargs)
+        has_returned = False
+        error = STOPPED_CALL_ERROR
+        try:
+            outcome = await tool(*args, **kwargs)
+            has_returned = True
+            return outcome
+        except ToolError as tool_error:
+            error = str(tool_error)
+            raise
+        finally:
+            if not has_returned:
+                _report_task_failure(ctx, ctx.task_id, error)
+
+    return reporting_tool
+
+
+def _report_task_failure(ctx: Context, task_id: str, error: str) -> None:
+    services_of(ctx).activity.send_job(
+        JobWaitReport(
+            task_id=task_id,
+            records=(),
+            progress=None,
+            is_finished=True,
+            error=error[:MAXIMUM_ERROR_CHARACTERS],
+        )
+    )
+
+
 def _running_report(context: MiddlewareContext[mt.CallToolRequestParams]) -> ToolCallReport:
     client_info = client_info_of_context(context)
     return ToolCallReport(
@@ -88,6 +133,7 @@ def _running_report(context: MiddlewareContext[mt.CallToolRequestParams]) -> Too
         task_id=None,
         records=records_of(context.message.arguments, None),
         error=None,
+        checked_running_job=False,
     )
 
 
@@ -113,6 +159,7 @@ def _ended_report(
             "state": "done",
             "ended_at": datetime.now(UTC),
             "records": records_of(context.message.arguments, outcome.structured_content),
+            "checked_running_job": is_running_job(outcome.structured_content),
         }
     )
 

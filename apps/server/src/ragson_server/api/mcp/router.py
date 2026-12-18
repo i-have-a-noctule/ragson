@@ -7,9 +7,11 @@ from ragson_server.api.mcp.dependencies import (
     get_agent_activity_service,
     get_mcp_status_service,
 )
+from ragson_server.application.mcp.activity import AgentActivityLog
 from ragson_server.application.mcp.activity_service import AgentActivityService
 from ragson_server.application.mcp.schemas import JobWaitReport, McpStatus, ToolCallReport
 from ragson_server.application.mcp.service import McpStatusService
+from ragson_server.composition import get_agent_activity_log
 from ragson_server.logging_config import get_logger
 
 router = APIRouter(prefix="/mcp", tags=["mcp"])
@@ -45,8 +47,9 @@ async def record_job_wait(
 
 @router.get("/activity/events", response_class=EventSourceResponse)
 async def stream_agent_activity(
-    service: AgentActivityService = Depends(get_agent_activity_service),
+    log: AgentActivityLog = Depends(get_agent_activity_log),
 ) -> AsyncIterator[ServerSentEvent]:
-    """The agents at work: one snapshot on connect, then one after each change."""
-    async for activity in service.follow():
+    """The agents at work: one snapshot on connect, then one after each change. It reads only
+    the log, so an open stream holds no app database client."""
+    async for activity in log.follow():
         yield ServerSentEvent(event=AGENT_ACTIVITY_EVENT_NAME, raw_data=activity.model_dump_json())

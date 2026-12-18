@@ -19,6 +19,7 @@ const SNAPSHOT = {
 					progress: { done: 3, total: 8, step: "embedding" },
 					error: null,
 					waited_on_job: true,
+					checked_running_job: false,
 				},
 			],
 		},

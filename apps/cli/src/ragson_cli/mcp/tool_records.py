@@ -1,8 +1,9 @@
 from collections.abc import Iterator, Mapping, Sequence
-from typing import Final, TypeGuard
+from typing import Final, TypeGuard, get_args
 
 from pydantic import JsonValue
 
+from ragson_cli.mcp.schemas.jobs import JobKind
 from ragson_cli.mcp.schemas.tool_activity import ActivityRecordKind, RecordReference
 
 ID_FIELDS: Final[dict[str, ActivityRecordKind]] = {
@@ -27,6 +28,7 @@ JOB_KINDS: Final[dict[str, ActivityRecordKind]] = {
     "experiment": "experiment",
     "testset_generation": "testset_generation",
 }
+JOB_REPORT_KINDS: Final = frozenset(get_args(JobKind))
 # The server refuses a report that names more.
 MAXIMUM_REPORTED_RECORDS: Final = 20
 
@@ -45,6 +47,13 @@ def records_of(
         *_job_references(structured),
     ]
     return tuple(dict.fromkeys(references))[:MAXIMUM_REPORTED_RECORDS]
+
+
+def is_running_job(structured: Mapping[str, JsonValue] | None) -> bool:
+    """True for a result that reports a job still at work: an agent then checks it again."""
+    if structured is None:
+        return False
+    return structured.get("kind") in JOB_REPORT_KINDS and structured.get("is_finished") is False
 
 
 def job_records_of(
