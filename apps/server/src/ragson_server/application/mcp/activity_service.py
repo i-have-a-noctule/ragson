@@ -90,8 +90,7 @@ class AgentActivityService:
         try:
             match reference.kind:
                 case "experiment":
-                    stored = await self._app_database.experiments.get(record_id)
-                    return stored.summary.name
+                    return (await self._app_database.experiments.get(record_id)).summary.name
                 case "testset":
                     return (await self._app_database.testsets.get(record_id)).name
                 case "evaluator":

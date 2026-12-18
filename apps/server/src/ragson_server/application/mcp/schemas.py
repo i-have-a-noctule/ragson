@@ -23,7 +23,7 @@ def _cut_error(error: str) -> str:
     return error[:MAXIMUM_ERROR_CHARACTERS]
 
 
-ShortName = Annotated[str, Field(min_length=1, max_length=MAXIMUM_NAME_CHARACTERS)]
+ShortText = Annotated[str, Field(min_length=1, max_length=MAXIMUM_NAME_CHARACTERS)]
 CallError = Annotated[str, AfterValidator(_cut_error)] | None
 
 
@@ -55,7 +55,7 @@ class McpStatus(FrozenModel):
 
 class RecordReference(FrozenModel):
     kind: ActivityRecordKind
-    record_id: ShortName
+    record_id: ShortText
 
 
 class RecordMention(FrozenModel):
@@ -73,10 +73,10 @@ class JobProgress(FrozenModel):
 class ToolCallReport(FrozenModel):
     """Sent by the MCP server when a tool call starts and when it ends."""
 
-    call_id: ShortName
-    client_name: ShortName
+    call_id: ShortText
+    client_name: ShortText
     client_version: str | None
-    tool: ShortName
+    tool: ShortText
     state: AgentCallState
     started_at: AwareDatetime
     ended_at: AwareDatetime | None
@@ -93,7 +93,7 @@ class ToolCallReport(FrozenModel):
 class JobWaitReport(FrozenModel):
     """Sent by the MCP task worker at each progress step of the job its call waits on."""
 
-    task_id: ShortName
+    task_id: ShortText
     records: tuple[RecordReference, ...] = Field(max_length=MAXIMUM_RECORDS_PER_CALL)
     progress: JobProgress | None
     is_finished: bool

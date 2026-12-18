@@ -65,9 +65,10 @@ class AgentActivityLog:
             updated_at=self._clock(),
         )
         self._calls[call.call_id] = stored
-        waits_on_task = call.state == "waiting" and task_id is not None
         early_job = (
-            self._early_jobs.pop(task_id) if waits_on_task and task_id in self._early_jobs else None
+            self._early_jobs.pop(task_id, None)
+            if call.state == "waiting" and task_id is not None
+            else None
         )
         if early_job is not None:
             self._apply_job(stored, early_job.report, early_job.records)
@@ -176,24 +177,18 @@ def _kept_for(call: AgentCall) -> timedelta:
 def _call_after_job(
     call: AgentCall, report: JobWaitReport, records: tuple[RecordMention, ...], *, now: datetime
 ) -> AgentCall:
-    if not report.is_finished:
-        return call.model_copy(
-            update={
-                "progress": report.progress,
-                "records": _merged(call.records, records),
-                "waited_on_job": True,
-            }
-        )
-    finished_state: AgentCallState = "failed" if report.error is not None else "done"
-    return call.model_copy(
+    progressed = call.model_copy(
         update={
-            "state": finished_state,
-            "ended_at": now,
             "progress": report.progress,
             "records": _merged(call.records, records),
-            "error": report.error,
             "waited_on_job": True,
         }
+    )
+    if not report.is_finished:
+        return progressed
+    finished_state: AgentCallState = "failed" if report.error is not None else "done"
+    return progressed.model_copy(
+        update={"state": finished_state, "ended_at": now, "error": report.error}
     )
 
 

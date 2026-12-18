@@ -58,12 +58,12 @@ class ToolActivityMiddleware(Middleware):
             reporter.send_call(_ended_report(running, context, outcome, error=error))
 
 
-def report_job_wait(ctx: Context, report: JobReport) -> None:
+def report_job_wait(context: Context, report: JobReport) -> None:
     """From an MCP task worker: the job its call waits on, its progress, and its end."""
-    task_id = ctx.task_id
+    task_id = context.task_id
     if task_id is None:
         return
-    services_of(ctx).activity.send_job(
+    services_of(context).activity.send_job(
         JobWaitReport(
             task_id=task_id,
             records=job_records_of(
@@ -89,8 +89,8 @@ def reports_task_failure[**ToolParameters, ToolOutputT](
     async def reporting_tool(
         *args: ToolParameters.args, **kwargs: ToolParameters.kwargs
     ) -> ToolOutputT:
-        ctx = kwargs.get(CONTEXT_PARAMETER)
-        if not isinstance(ctx, Context) or ctx.task_id is None:
+        context = kwargs.get(CONTEXT_PARAMETER)
+        if not isinstance(context, Context) or context.task_id is None:
             return await tool(*args, **kwargs)
         has_returned = False
         error = STOPPED_CALL_ERROR
@@ -103,13 +103,13 @@ def reports_task_failure[**ToolParameters, ToolOutputT](
             raise
         finally:
             if not has_returned:
-                _report_task_failure(ctx, ctx.task_id, error)
+                _report_task_failure(context, context.task_id, error)
 
     return reporting_tool
 
 
-def _report_task_failure(ctx: Context, task_id: str, error: str) -> None:
-    services_of(ctx).activity.send_job(
+def _report_task_failure(context: Context, task_id: str, error: str) -> None:
+    services_of(context).activity.send_job(
         JobWaitReport(
             task_id=task_id,
             records=(),

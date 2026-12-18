@@ -12,8 +12,8 @@ interface ToolPhrase {
 	finished?: string;
 }
 
-// {kb} is a name, else "a knowledge base"; {the kb} is "the knowledge base <name>", else
-// "a knowledge base". {records} names what a delete removes.
+// {knowledge_base} is a name, else "a knowledge base"; {the knowledge_base} is "the knowledge
+// base <name>", else "a knowledge base". {records} names what a delete removes.
 export const TOOL_PHRASES: Readonly<Record<string, ToolPhrase>> = {
 	get_status: {
 		running: "Checking that Ragson is ready",
@@ -21,53 +21,53 @@ export const TOOL_PHRASES: Readonly<Record<string, ToolPhrase>> = {
 		failed: "check that Ragson is ready",
 	},
 	upload_documents: {
-		running: "Uploading documents to {kb}",
-		done: "Uploaded documents to {kb}",
-		failed: "upload documents to {kb}",
+		running: "Uploading documents to {knowledge_base}",
+		done: "Uploaded documents to {knowledge_base}",
+		failed: "upload documents to {knowledge_base}",
 	},
 	get_knowledge_base: {
-		running: "Reading {the kb}",
-		done: "Read {the kb}",
-		failed: "read {the kb}",
+		running: "Reading {the knowledge_base}",
+		done: "Read {the knowledge_base}",
+		failed: "read {the knowledge_base}",
 	},
 	preview_chunking: {
-		running: "Previewing the chunks of {kb}",
-		done: "Previewed the chunks of {kb}",
-		failed: "preview the chunks of {kb}",
+		running: "Previewing the chunks of {knowledge_base}",
+		done: "Previewed the chunks of {knowledge_base}",
+		failed: "preview the chunks of {knowledge_base}",
 	},
 	build_index: {
-		running: "Building an index of {kb}",
-		waiting: "Waiting for the index build of {kb}",
-		done: "Started an index build of {kb}",
-		finished: "Built an index of {kb}",
-		failed: "build an index of {kb}",
+		running: "Building an index of {knowledge_base}",
+		waiting: "Waiting for the index build of {knowledge_base}",
+		done: "Started an index build of {knowledge_base}",
+		finished: "Built an index of {knowledge_base}",
+		failed: "build an index of {knowledge_base}",
 	},
 	get_entity_graph_batch: {
-		running: "Taking chunks to read for the entity graph of {kb}",
-		done: "Took chunks for the entity graph of {kb}",
-		failed: "take chunks for the entity graph of {kb}",
+		running: "Taking chunks to read for the entity graph of {knowledge_base}",
+		done: "Took chunks for the entity graph of {knowledge_base}",
+		failed: "take chunks for the entity graph of {knowledge_base}",
 	},
 	save_entity_graph_batch: {
-		running: "Saving the facts found in {kb}",
-		done: "Saved the facts found in {kb}",
-		failed: "save the facts found in {kb}",
+		running: "Saving the facts found in {knowledge_base}",
+		done: "Saved the facts found in {knowledge_base}",
+		failed: "save the facts found in {knowledge_base}",
 	},
 	build_entity_graph: {
-		running: "Building the entity graph of {kb}",
-		waiting: "Waiting for the entity graph of {kb}",
-		done: "Started the entity graph of {kb}",
-		finished: "Built the entity graph of {kb}",
-		failed: "build the entity graph of {kb}",
+		running: "Building the entity graph of {knowledge_base}",
+		waiting: "Waiting for the entity graph of {knowledge_base}",
+		done: "Started the entity graph of {knowledge_base}",
+		finished: "Built the entity graph of {knowledge_base}",
+		failed: "build the entity graph of {knowledge_base}",
 	},
 	create_testset: {
-		running: "Writing a test set for {kb}",
-		waiting: "Waiting for the test set of {kb}",
-		done: "Wrote a test set for {kb}",
-		failed: "write a test set for {kb}",
+		running: "Writing a test set for {knowledge_base}",
+		waiting: "Waiting for the test set of {knowledge_base}",
+		done: "Wrote a test set for {knowledge_base}",
+		failed: "write a test set for {knowledge_base}",
 	},
 	get_testset: {
 		running: "Reading {the testset}",
-		waiting: "Waiting for the test set of {kb}",
+		waiting: "Waiting for the test set of {knowledge_base}",
 		done: "Read {the testset}",
 		failed: "read {the testset}",
 	},
@@ -102,9 +102,9 @@ export const TOOL_PHRASES: Readonly<Record<string, ToolPhrase>> = {
 		failed: "cancel {the experiment}",
 	},
 	ask_question: {
-		running: "Asking {kb} a question",
-		done: "Asked {kb} a question",
-		failed: "ask {kb} a question",
+		running: "Asking {knowledge_base} a question",
+		done: "Asked {knowledge_base} a question",
+		failed: "ask {knowledge_base} a question",
 	},
 	save_evaluator: {
 		running: "Saving {the evaluator}",
@@ -134,13 +134,14 @@ const RECORD_NOUNS: Record<RecordKind, { singular: string; plural: string }> = {
 };
 
 const TOKEN_KINDS: Readonly<Record<string, RecordKind>> = {
-	kb: "knowledge_base",
+	knowledge_base: "knowledge_base",
 	testset: "testset",
 	experiment: "experiment",
 	evaluator: "evaluator",
 };
 
-const RECORD_TOKEN = /\{(the )?(kb|testset|experiment|evaluator)\}/g;
+const RECORD_TOKEN =
+	/\{(the )?(knowledge_base|testset|experiment|evaluator)\}/g;
 const RECORDS_TOKEN = "{records}";
 const NAMED_RECORDS_SHOWN = 2;
 
@@ -185,8 +186,8 @@ function unnamedText(records: readonly RecordMention[]): string {
 /** Up to two names, then "and N more"; with no name, the records count by their kind. */
 export function recordsText(records: readonly RecordMention[]): string {
 	const deleted = deletedRecords(records);
-	const names = deleted.flatMap((record) => (record.name ? [record.name] : []));
 	if (deleted.length === 0) return "records";
+	const names = deleted.flatMap((record) => (record.name ? [record.name] : []));
 	if (names.length === 0) return unnamedText(deleted);
 	const shownNames = names.slice(0, NAMED_RECORDS_SHOWN);
 	const moreCount = deleted.length - shownNames.length;
@@ -197,8 +198,10 @@ export function recordsText(records: readonly RecordMention[]): string {
 function filled(template: string, records: readonly RecordMention[]): string {
 	return template
 		.replace(RECORDS_TOKEN, () => recordsText(records))
-		.replace(RECORD_TOKEN, (_token, the: string | undefined, token: string) =>
-			recordText(records, TOKEN_KINDS[token], the !== undefined),
+		.replace(
+			RECORD_TOKEN,
+			(_token, article: string | undefined, kindToken: string) =>
+				recordText(records, TOKEN_KINDS[kindToken], article !== undefined),
 		);
 }
 

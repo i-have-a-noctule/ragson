@@ -34,26 +34,29 @@ MAXIMUM_REPORTED_RECORDS: Final = 20
 
 
 def records_of(
-    arguments: Mapping[str, JsonValue] | None, structured: Mapping[str, JsonValue] | None
+    arguments: Mapping[str, JsonValue] | None, structured_content: Mapping[str, JsonValue] | None
 ) -> tuple[RecordReference, ...]:
     """The records a tool call names: its arguments first, then its result. Never the values."""
     arguments = arguments or {}
-    structured = structured or {}
+    structured_content = structured_content or {}
     references = [
         *_id_references(arguments),
         *_nested_references(arguments),
         *_deleted_references(arguments),
-        *_id_references(structured),
-        *_job_references(structured),
+        *_id_references(structured_content),
+        *_job_references(structured_content),
     ]
     return tuple(dict.fromkeys(references))[:MAXIMUM_REPORTED_RECORDS]
 
 
-def is_running_job(structured: Mapping[str, JsonValue] | None) -> bool:
+def is_running_job(structured_content: Mapping[str, JsonValue] | None) -> bool:
     """True for a result that reports a job still at work: an agent then checks it again."""
-    if structured is None:
+    if structured_content is None:
         return False
-    return structured.get("kind") in JOB_REPORT_KINDS and structured.get("is_finished") is False
+    return (
+        structured_content.get("kind") in JOB_REPORT_KINDS
+        and structured_content.get("is_finished") is False
+    )
 
 
 def job_records_of(
@@ -96,9 +99,9 @@ def _deleted_references(arguments: Mapping[str, JsonValue]) -> Iterator[RecordRe
         yield from _references_of(kind, record_ids)
 
 
-def _job_references(structured: Mapping[str, JsonValue]) -> Iterator[RecordReference]:
-    kind = JOB_KINDS.get(str(structured.get("kind")))
-    job_id = structured.get("job_id")
+def _job_references(structured_content: Mapping[str, JsonValue]) -> Iterator[RecordReference]:
+    kind = JOB_KINDS.get(str(structured_content.get("kind")))
+    job_id = structured_content.get("job_id")
     if kind is not None and _is_record_id(job_id):
         yield RecordReference(kind=kind, record_id=job_id)
 

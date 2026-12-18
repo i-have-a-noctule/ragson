@@ -23,8 +23,13 @@ const SECONDS_PER_MINUTE = 60;
 const MINUTES_PER_HOUR = 60;
 const MILLISECONDS_PER_SECOND = 1000;
 const PERCENT_MAX = 100;
-const COUNTED_STEP_MINIMUM = 2;
+const MINIMUM_TOTAL_WITH_COUNTS = 2;
 const STEP_WORD_SEPARATOR = /_/g;
+const JOB_RECORD_KINDS: ReadonlySet<RecordKind> = new Set([
+	"experiment",
+	"testset_generation",
+]);
+const OTHER_HOST = MCP_HOSTS.filter((host) => host.id === OTHER_HOST_ID)[0];
 
 export interface ActionView {
 	key: string;
@@ -51,11 +56,6 @@ export interface AgentView {
 
 const isOpenState = (state: AgentCallState) =>
 	state === "running" || state === "waiting";
-
-const JOB_RECORD_KINDS: ReadonlySet<RecordKind> = new Set([
-	"experiment",
-	"testset_generation",
-]);
 
 const checkedJobOf = ({ records }: AgentCall) => {
 	const job = records.find((record) => JOB_RECORD_KINDS.has(record.kind));
@@ -121,8 +121,6 @@ export function foldedActions(
 	);
 }
 
-const OTHER_HOST = MCP_HOSTS.filter((host) => host.id === OTHER_HOST_ID)[0];
-
 const hostOf = (clientName: string): McpHost => {
 	const hostId = hostIdOfClient(clientName);
 	return MCP_HOSTS.find((host) => host.id === hostId) ?? OTHER_HOST;
@@ -136,7 +134,7 @@ function agentViewOf(work: AgentWork, now: number): AgentView {
 		clientVersion: work.client_version,
 		host,
 		label: host.id === OTHER_HOST_ID ? work.client_name : host.label,
-		startedAt: work.calls[0]?.started_at ?? "",
+		startedAt: work.calls[0].started_at,
 		isWorking: actions.some((action) => action.isOpen),
 		actions,
 	};
@@ -191,8 +189,10 @@ export function formatWorkTime(milliseconds: number): string {
 	const minutes = Math.floor(seconds / SECONDS_PER_MINUTE);
 	if (minutes < MINUTES_PER_HOUR) return `${minutes} min`;
 	const hours = Math.floor(minutes / MINUTES_PER_HOUR);
-	const leftMinutes = minutes % MINUTES_PER_HOUR;
-	return leftMinutes === 0 ? `${hours} h` : `${hours} h ${leftMinutes} min`;
+	const remainingMinutes = minutes % MINUTES_PER_HOUR;
+	return remainingMinutes === 0
+		? `${hours} h`
+		: `${hours} h ${remainingMinutes} min`;
 }
 
 export interface JobProgressView {
@@ -208,7 +208,7 @@ export function jobProgressOf(progress: JobProgress): JobProgressView {
 		? Math.min(PERCENT_MAX, (done / total) * PERCENT_MAX)
 		: null;
 	const counts =
-		total !== null && total >= COUNTED_STEP_MINIMUM
+		total !== null && total >= MINIMUM_TOTAL_WITH_COUNTS
 			? `${done} / ${total}`
 			: null;
 	const parts = [step?.replace(STEP_WORD_SEPARATOR, " ") ?? null, counts];
