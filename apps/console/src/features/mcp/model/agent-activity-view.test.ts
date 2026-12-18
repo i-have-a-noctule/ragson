@@ -4,6 +4,7 @@ import {
 	agentViewsOf,
 	foldedActions,
 	formatWorkTime,
+	jobProgressOf,
 	newestAction,
 	PILL_LINGER_MS,
 	pillHeadline,
@@ -118,4 +119,17 @@ test("a work time reads in seconds, minutes, then hours", () => {
 	expect(formatWorkTime(42_000)).toBe("42 s");
 	expect(formatWorkTime(180_000)).toBe("3 min");
 	expect(formatWorkTime(3_900_000)).toBe("1 h 5 min");
+});
+
+test("a job progress reads its step, then its counts", () => {
+	expect(jobProgressOf({ done: 3, total: 8, step: "embedding_batch" })).toEqual(
+		{
+			percent: 37.5,
+			caption: "embedding batch · 3 / 8",
+		},
+	);
+	expect(jobProgressOf({ done: 0, total: null, step: null })).toEqual({
+		percent: null,
+		caption: "Working",
+	});
 });

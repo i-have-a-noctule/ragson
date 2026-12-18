@@ -19,6 +19,9 @@ const JOB_CHECK_TOOLS: ReadonlySet<string> = new Set([
 const SECONDS_PER_MINUTE = 60;
 const MINUTES_PER_HOUR = 60;
 const MILLISECONDS_PER_SECOND = 1000;
+const PERCENT_MAX = 100;
+const COUNTED_STEP_MINIMUM = 2;
+const STEP_WORD_SEPARATOR = /_/g;
 
 export interface ActionView {
 	key: string;
@@ -157,4 +160,27 @@ export function formatWorkTime(milliseconds: number): string {
 	const hours = Math.floor(minutes / MINUTES_PER_HOUR);
 	const leftMinutes = minutes % MINUTES_PER_HOUR;
 	return leftMinutes === 0 ? `${hours} h` : `${hours} h ${leftMinutes} min`;
+}
+
+export interface JobProgressView {
+	percent: number | null;
+	caption: string;
+}
+
+/** The progress of a job as the server reports it: its step, then its counts when it has some. */
+export function jobProgressOf(progress: JobProgress): JobProgressView {
+	const { done, total, step } = progress;
+	const hasTotal = total !== null && total > 0;
+	const percent = hasTotal
+		? Math.min(PERCENT_MAX, (done / total) * PERCENT_MAX)
+		: null;
+	const counts =
+		total !== null && total >= COUNTED_STEP_MINIMUM
+			? `${done} / ${total}`
+			: null;
+	const parts = [step?.replace(STEP_WORD_SEPARATOR, " ") ?? null, counts];
+	return {
+		percent,
+		caption: parts.filter((part) => part !== null).join(" · ") || "Working",
+	};
 }
