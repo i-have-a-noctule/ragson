@@ -18,6 +18,7 @@ ID_LIST_FIELDS: Final[dict[str, ActivityRecordKind]] = {"evaluator_ids": "evalua
 NESTED_FIELDS: Final = ("experiment", "index")
 DELETED_KINDS: Final[dict[str, ActivityRecordKind]] = {
     "knowledge_bases": "knowledge_base",
+    "indexes": "index",
     "testsets": "testset",
     "experiments": "experiment",
     "evaluators": "evaluator",

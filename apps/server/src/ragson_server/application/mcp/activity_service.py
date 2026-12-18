@@ -110,7 +110,7 @@ class AgentActivityService:
                         record_id,
                         self._settings,
                     )
-                case "testset_generation":
+                case "index" | "testset_generation":
                     return None
         except AppDatabaseError:
             return None

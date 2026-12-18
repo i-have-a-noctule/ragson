@@ -11,7 +11,7 @@ McpClientActivity = Literal["active", "seen"]
 AgentStep = Literal["pending", "connected", "skipped"]
 AgentCallState = Literal["running", "waiting", "done", "failed"]
 ActivityRecordKind = Literal[
-    "knowledge_base", "testset", "testset_generation", "experiment", "evaluator"
+    "knowledge_base", "index", "testset", "testset_generation", "experiment", "evaluator"
 ]
 
 MAXIMUM_ERROR_CHARACTERS = 300

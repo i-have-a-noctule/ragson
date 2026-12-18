@@ -5694,7 +5694,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "knowledge_base" | "testset" | "testset_generation" | "experiment" | "evaluator";
+            kind: "knowledge_base" | "index" | "testset" | "testset_generation" | "experiment" | "evaluator";
             /** Record Id */
             record_id: string;
         };

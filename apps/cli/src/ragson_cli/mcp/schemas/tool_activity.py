@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict
 # A copy of the activity reports of ragson_server.application.mcp.schemas: keep them in step.
 AgentCallState = Literal["running", "waiting", "done", "failed"]
 ActivityRecordKind = Literal[
-    "knowledge_base", "testset", "testset_generation", "experiment", "evaluator"
+    "knowledge_base", "index", "testset", "testset_generation", "experiment", "evaluator"
 ]
 
 

@@ -43,6 +43,19 @@ def test_a_delete_names_the_records_it_deletes():
     )
 
 
+def test_an_index_delete_names_its_indexes_apart_from_their_knowledge_base():
+    arguments = {
+        "kind": "indexes",
+        "ids": ["small#semantic@env:chroma"],
+        "knowledge_base_id": "docs",
+    }
+
+    assert records_of(arguments, None) == (
+        RecordReference(kind="knowledge_base", record_id="docs"),
+        RecordReference(kind="index", record_id="small#semantic@env:chroma"),
+    )
+
+
 async def test_a_tool_call_is_reported_when_it_starts_and_when_it_ends(fake_api, legacy_client):
     fake_api.answer("POST", "/experiments/batch-delete", {"deleted": ["e1"], "failures": []})
 
