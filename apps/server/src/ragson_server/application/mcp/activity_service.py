@@ -52,6 +52,7 @@ class AgentActivityService:
             records=await self._mentions(report.records),
             progress=None,
             error=report.error,
+            waited_on_job=False,
         )
         self._log.record_call(
             call,

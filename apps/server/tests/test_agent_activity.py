@@ -51,6 +51,7 @@ def call(
         records=(),
         progress=None,
         error=None,
+        waited_on_job=False,
     )
 
 
@@ -138,6 +139,7 @@ def test_a_job_report_moves_its_waiting_call_and_names_the_job():
     assert failed.state == "failed"
     assert failed.ended_at is not None
     assert failed.error == "The judge failed"
+    assert failed.waited_on_job
 
 
 def test_a_job_report_of_no_waiting_call_changes_nothing():

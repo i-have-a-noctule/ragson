@@ -147,7 +147,11 @@ def _call_after_job(
 ) -> AgentCall:
     if not report.is_finished:
         return call.model_copy(
-            update={"progress": report.progress, "records": _merged(call.records, records)}
+            update={
+                "progress": report.progress,
+                "records": _merged(call.records, records),
+                "waited_on_job": True,
+            }
         )
     finished_state: AgentCallState = "failed" if report.error is not None else "done"
     return call.model_copy(
@@ -157,6 +161,7 @@ def _call_after_job(
             "progress": report.progress,
             "records": _merged(call.records, records),
             "error": report.error,
+            "waited_on_job": True,
         }
     )
 

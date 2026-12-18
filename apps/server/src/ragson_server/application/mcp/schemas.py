@@ -106,6 +106,7 @@ class AgentCall(FrozenModel):
     records: tuple[RecordMention, ...]
     progress: JobProgress | None
     error: str | None
+    waited_on_job: bool = Field(description="True once the MCP task of the call reported its job.")
 
 
 class StoredCall(FrozenModel):
