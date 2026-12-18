@@ -44,6 +44,7 @@ from ragson_cli.mcp.schemas.experiments import (
 )
 from ragson_cli.mcp.schemas.jobs import JobReport
 from ragson_cli.mcp.services import AgentServices, services_of
+from ragson_cli.mcp.tool_activity import reports_task_failure
 from ragson_cli.mcp.tool_errors import api_errors_to_tool_errors
 
 CASE_PAGE_SIZE = 20
@@ -372,7 +373,7 @@ async def _experiment_payload(services: AgentServices, experiment_id: str) -> Ex
 
 
 def register_experiment_tools(mcp: FastMCP) -> None:
-    mcp.tool(create_experiment, annotations=CREATES, task=LONG_JOB_TASK)
+    mcp.tool(reports_task_failure(create_experiment), annotations=CREATES, task=LONG_JOB_TASK)
     mcp.tool(get_experiment, annotations=READ_ONLY)
-    mcp.tool(rescore_experiment, annotations=CHANGES, task=LONG_JOB_TASK)
+    mcp.tool(reports_task_failure(rescore_experiment), annotations=CHANGES, task=LONG_JOB_TASK)
     mcp.tool(cancel_experiment, annotations=CHANGES)

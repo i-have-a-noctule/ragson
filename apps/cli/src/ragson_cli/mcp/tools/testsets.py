@@ -24,6 +24,7 @@ from ragson_cli.mcp.schemas.testsets import (
     TestsetView,
 )
 from ragson_cli.mcp.services import AgentServices, services_of
+from ragson_cli.mcp.tool_activity import reports_task_failure
 from ragson_cli.mcp.tool_errors import api_errors_to_tool_errors
 from ragson_cli.schemas import UploadFile
 
@@ -216,5 +217,5 @@ def _detail_of(services: AgentServices, testset: TestsetView, case_limit: int) -
 
 def register_testset_tools(mcp: FastMCP) -> None:
     mcp.tool(get_testset, annotations=READ_ONLY)
-    mcp.tool(create_testset, annotations=CREATES, task=LONG_JOB_TASK)
+    mcp.tool(reports_task_failure(create_testset), annotations=CREATES, task=LONG_JOB_TASK)
     mcp.tool(edit_testset, annotations=CHANGES)

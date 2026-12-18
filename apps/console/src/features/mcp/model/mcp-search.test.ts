@@ -3,9 +3,13 @@ import { mcpSearchSchema } from "./mcp-search";
 
 test("keeps a known tab and host and drops anything else", () => {
 	expect(
-		mcpSearchSchema.parse({ tab: "tools", agent: "codex", host: "cursor" }),
+		mcpSearchSchema.parse({
+			tab: "capabilities",
+			agent: "codex",
+			host: "cursor",
+		}),
 	).toEqual({
-		tab: "tools",
+		tab: "capabilities",
 		agent: "codex",
 		host: "cursor",
 	});
@@ -13,4 +17,10 @@ test("keeps a known tab and host and drops anything else", () => {
 		tab: undefined,
 		host: undefined,
 	});
+});
+
+test("a link to a retired tab opens Capabilities", () => {
+	expect(mcpSearchSchema.parse({ tab: "tools" }).tab).toBe("capabilities");
+	expect(mcpSearchSchema.parse({ tab: "examples" }).tab).toBe("capabilities");
+	expect(mcpSearchSchema.parse({}).tab).toBeUndefined();
 });

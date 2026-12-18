@@ -142,6 +142,24 @@ def test_an_agent_extracts_every_chunk_and_builds_the_graph(api: Api) -> None:
     assert api.index_status() == "ready"
 
 
+def test_a_build_that_ends_while_its_record_is_read_still_reads_as_building(
+    api: Api, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    api.save(api.batch(size=1))
+    build = EntityGraphBuild(graph_id="graph", knowledge_base_id=DEMO_KNOWLEDGE_BASE_ID)
+    monkeypatch.setattr(EntityGraphRegistry, "build_of", lambda _registry, _graph_id: build)
+    read_record = EntityGraphs._record_of
+
+    async def read_while_the_build_ends(graphs: EntityGraphs, index: IndexLocation):
+        stale_record = await read_record(graphs, index)
+        build.is_running = False
+        return stale_record
+
+    monkeypatch.setattr(EntityGraphs, "_record_of", read_while_the_build_ends)
+
+    assert api.graph()["status"] == "building"
+
+
 def test_a_model_pays_only_for_the_chunks_that_the_agent_left(api: Api) -> None:
     total = int(str(api.graph()["chunks_total"]))
     api.save(api.batch(size=1))
