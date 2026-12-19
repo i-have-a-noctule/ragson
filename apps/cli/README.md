@@ -10,7 +10,13 @@ The `ragson` command: the terminal and MCP interface of Ragson. It talks to the 
 | `ragson providers ...` | Adds model provider connections. It asks for secrets with a hidden prompt |
 | `ragson infrastructure ...` | Adds store and database connections that need a secret |
 
-Run it from the repository root:
+Each stable release is on PyPI as `ragson-cli`, so it runs without a clone:
+
+```bash
+uvx --from ragson-cli ragson mcp
+```
+
+In this repository, run it from the root:
 
 ```bash
 uv run --project apps/cli ragson --help

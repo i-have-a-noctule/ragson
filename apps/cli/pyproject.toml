@@ -2,6 +2,7 @@
 name = "ragson-cli"
 version = "0.1.0"
 description = "MCP server and CLI that let agents and people drive Ragson over its HTTP API"
+readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "fastmcp[tasks]>=4.2.7,<5",
