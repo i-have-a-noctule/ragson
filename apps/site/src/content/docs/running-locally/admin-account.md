@@ -19,7 +19,7 @@ The console and the API require an admin session. Only `/health` and `/auth/*` a
 3. Open the link.
 4. Choose a username and a password, and press **Create admin account**:
    - Username: 3 to 64 letters, digits, dots, hyphens or underscores.
-   - Password: 12 to 72 characters (72 bytes in UTF-8; an accented letter counts as two).
+   - Password: 8 to 72 characters (72 bytes in UTF-8; an accented letter counts as two).
 5. The console creates the admin, signs you in and shows how to connect a coding agent.
 
 About the setup link:

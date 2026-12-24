@@ -3,14 +3,12 @@ import { describe, expect, it } from "vitest";
 import { passwordProblem, usernameProblem } from "./credential-rules";
 
 describe("passwordProblem", () => {
-	it("accepts 12 characters that match", () => {
-		expect(passwordProblem("a".repeat(12), "a".repeat(12))).toBeNull();
+	it("accepts 8 characters that match", () => {
+		expect(passwordProblem("a".repeat(8), "a".repeat(8))).toBeNull();
 	});
 
 	it("refuses a short password", () => {
-		expect(passwordProblem("a".repeat(11), "a".repeat(11))).toMatch(
-			/at least 12/,
-		);
+		expect(passwordProblem("a".repeat(7), "a".repeat(7))).toMatch(/at least 8/);
 	});
 
 	it("counts the maximum in UTF-8 bytes", () => {
@@ -20,7 +18,7 @@ describe("passwordProblem", () => {
 	});
 
 	it("refuses a repeated password that differs", () => {
-		expect(passwordProblem("a".repeat(12), "b".repeat(12))).toMatch(
+		expect(passwordProblem("a".repeat(8), "b".repeat(8))).toMatch(
 			/do not match/,
 		);
 	});
