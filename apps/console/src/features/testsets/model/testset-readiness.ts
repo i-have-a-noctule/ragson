@@ -7,10 +7,7 @@ export interface KnowledgeBaseReadiness {
 }
 
 export type TestsetAttention =
-	| "no-knowledge-base"
-	| "knowledge-base-missing"
-	| "no-index"
-	| "no-cases";
+	"no-knowledge-base" | "knowledge-base-missing" | "no-index" | "no-cases";
 
 export const TESTSET_ATTENTION_MESSAGES: Record<TestsetAttention, string> = {
 	"no-knowledge-base":

@@ -47,8 +47,7 @@ export const TEMPERATURE_STEPS: readonly TemperatureStep[] = [
 ];
 
 export type TemperatureRead =
-	| { ok: true; value: number }
-	| { ok: false; message: string };
+	{ ok: true; value: number } | { ok: false; message: string };
 
 const DECIMAL_PATTERN = /^\d+(\.\d+)?$/;
 

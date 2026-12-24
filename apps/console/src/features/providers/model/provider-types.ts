@@ -41,9 +41,7 @@ export type ProviderSelections = Partial<
 export type CatalogFilter = "all" | ProviderCapability;
 
 export type CatalogModelSource =
-	| "role_default"
-	| "local"
-	| "connection_catalog";
+	"role_default" | "local" | "connection_catalog";
 
 export interface RoleUsage {
 	role: ProviderRole;

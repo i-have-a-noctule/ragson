@@ -5,8 +5,7 @@ const PARALLEL_RUNS_MINIMUM = 1;
 const WHOLE_NUMBER_PATTERN = /^\d+$/;
 
 export type ParallelRunsRead =
-	| { ok: true; value: number }
-	| { ok: false; message: string };
+	{ ok: true; value: number } | { ok: false; message: string };
 
 export const parallelRunsRange = (
 	defaults: ExecutionDefaults,

@@ -21,5 +21,4 @@ export type TestsetDepth = Schemas["TestsetDepth"];
 export type TestPlan = Schemas["TestPlan"];
 
 export type TestsetMutationOutcome =
-	| { ok: true }
-	| { ok: false; message: string };
+	{ ok: true } | { ok: false; message: string };

@@ -136,8 +136,7 @@ export const evaluatorFormSearchSchema = z.object({
 export type EvaluatorFormSearch = z.infer<typeof evaluatorFormSearchSchema>;
 
 export type EvaluatorFormReturn =
-	| { screen: "details"; evaluatorId: string }
-	| { screen: "section" };
+	{ screen: "details"; evaluatorId: string } | { screen: "section" };
 
 export function evaluatorFormReturn(
 	search: EvaluatorFormSearch,

@@ -242,14 +242,7 @@ export interface AuditItem {
 
 /** How one item moves from the input to the output of a step; the threads draw it. */
 export type ThreadKind =
-	| "same"
-	| "up"
-	| "down"
-	| "agreed"
-	| "derived"
-	| "found"
-	| "dropped"
-	| "left";
+	"same" | "up" | "down" | "agreed" | "derived" | "found" | "dropped" | "left";
 
 export interface Thread {
 	key: string;

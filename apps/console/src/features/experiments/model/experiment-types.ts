@@ -103,8 +103,7 @@ export interface ExperimentDraft {
 }
 
 export type ExperimentRequestRead =
-	| { ok: true; request: ExperimentRequest }
-	| { ok: false; message: string };
+	{ ok: true; request: ExperimentRequest } | { ok: false; message: string };
 
 export interface CaseVerdictRow {
 	case: EvaluationCase;
