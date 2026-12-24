@@ -4046,6 +4046,7 @@ version = "0.1.0"
 source = { editable = "apps/server" }
 dependencies = [
     { name = "aiosqlite" },
+    { name = "anyio" },
     { name = "bcrypt" },
     { name = "cryptography" },
     { name = "fastapi" },
@@ -4065,6 +4066,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "aiosqlite", specifier = ">=0.22.1" },
+    { name = "anyio", specifier = ">=4.15.1" },
     { name = "bcrypt", specifier = ">=5.0.0" },
     { name = "cryptography", specifier = "==50.0.2" },
     { name = "fastapi", specifier = ">=0.115.0" },

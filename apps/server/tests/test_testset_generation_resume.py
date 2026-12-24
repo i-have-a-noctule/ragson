@@ -1,4 +1,6 @@
 import asyncio
+from collections.abc import AsyncIterator, Sequence
+from contextlib import asynccontextmanager
 from dataclasses import replace
 from datetime import UTC, datetime
 from typing import override
@@ -46,6 +48,8 @@ INTERRUPTED_GENERATION_ID = "interrupted"
 RUNS_PER_CONNECTION = 4
 SETTLE_TIMEOUT_SECONDS = 10
 POLL_INTERVAL_SECONDS = 0.01
+# Enough event loop turns for a stop to land in every step of the agent run before the model call.
+STOP_POINTS = 30
 
 
 class WaitingLanguageModel(FakeLanguageModel):
@@ -57,8 +61,33 @@ class WaitingLanguageModel(FakeLanguageModel):
         raise AssertionError("a waiting model never answers")
 
 
+class StoppingGates(ConnectionGates):
+    """Stops the server a number of event loop turns after an agent run takes its slot."""
+
+    def __init__(self, *, registry: JobRegistry, turns: int) -> None:
+        super().__init__(runs_per_connection=RUNS_PER_CONNECTION)
+        self._registry = registry
+        self._turns = turns
+        self.stopping: asyncio.Task[None] | None = None
+
+    @override
+    @asynccontextmanager
+    async def hold(self, connection_ids: Sequence[str]) -> AsyncIterator[None]:
+        async with super().hold(connection_ids):
+            self.stopping = asyncio.create_task(self._stop())
+            yield
+
+    async def _stop(self) -> None:
+        for _ in range(self._turns):
+            await asyncio.sleep(0)
+        await self._registry.cancel_running()
+
+
 def generation_service(
-    harness: TestHarness, language_model: FakeLanguageModel, registry: JobRegistry
+    harness: TestHarness,
+    language_model: FakeLanguageModel,
+    registry: JobRegistry,
+    connection_gates: ConnectionGates | None = None,
 ) -> TestsetGenerationService:
     return TestsetGenerationService(
         registry=registry,
@@ -73,7 +102,8 @@ def generation_service(
         settings=harness.settings,
         tracing=harness.tracing,
         open_app_database=harness.open_app_database,
-        connection_gates=ConnectionGates(runs_per_connection=RUNS_PER_CONNECTION),
+        connection_gates=connection_gates
+        or ConnectionGates(runs_per_connection=RUNS_PER_CONNECTION),
     )
 
 
@@ -180,6 +210,25 @@ async def test_a_server_stop_keeps_the_saved_progress_and_a_cancel_forgets_it(tm
     assert "next server start continues" in (stopped.error or "")
     assert cancelled.status is JobStatus.CANCELLED
     assert cancelled.error is None
+
+
+async def test_a_stop_at_any_point_of_an_agent_run_keeps_the_saved_progress(tmp_path):
+    write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
+    harness = build_harness(tmp_path)
+    request = TestsetGenerationRequest(knowledge_base_id=DEMO_KNOWLEDGE_BASE_ID)
+
+    for turns in range(STOP_POINTS):
+        registry: JobRegistry[TestsetGeneration] = JobRegistry()
+        gates = StoppingGates(registry=registry, turns=turns)
+        service = generation_service(harness, WaitingLanguageModel(), registry, gates)
+        generation = await service.start(request)
+        async with asyncio.timeout(SETTLE_TIMEOUT_SECONDS):
+            while gates.stopping is None:
+                await asyncio.sleep(POLL_INTERVAL_SECONDS)
+            await gates.stopping
+
+        assert await saved_progress_of(harness, generation.generation_id) == (True, False), turns
+        assert "next server start continues" in (generation.error or ""), turns
 
 
 async def test_a_generation_that_stays_rate_limited_fails_but_keeps_its_cases(tmp_path):
