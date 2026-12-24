@@ -7,9 +7,7 @@ import type {
 } from "./testset-types";
 
 export type CaseTextField =
-	| "question"
-	| "expected_answer"
-	| "expected_source_paths";
+	"question" | "expected_answer" | "expected_source_paths";
 
 export type CellEdit =
 	| { kind: "unchanged" }

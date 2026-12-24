@@ -11,8 +11,7 @@ const PATH_SEPARATOR = "/";
 const MAXIMUM_INDEX_DEPTH = 2;
 
 export type BundleSelectionCheck =
-	| { ok: true; kind: "archive" | "folder" }
-	| { ok: false; message: string };
+	{ ok: true; kind: "archive" | "folder" } | { ok: false; message: string };
 
 export const relativePathOf = (file: File) =>
 	file.webkitRelativePath || file.name;

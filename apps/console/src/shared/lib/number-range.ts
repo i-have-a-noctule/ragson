@@ -32,8 +32,7 @@ export function steppedValue(
 }
 
 export type WholeNumberRead =
-	| { ok: true; value: number }
-	| { ok: false; message: string };
+	{ ok: true; value: number } | { ok: false; message: string };
 
 const WHOLE_NUMBER_PATTERN = /^\d+$/;
 

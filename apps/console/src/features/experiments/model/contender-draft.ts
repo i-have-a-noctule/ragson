@@ -61,10 +61,7 @@ export interface ContenderVectorStore {
 
 /** The index setting also holds the embedding model, because an index is searched only with its own model. */
 export type ContenderSetting =
-	| "queryEnrichment"
-	| "index"
-	| "languageModel"
-	| "answerApproach";
+	"queryEnrichment" | "index" | "languageModel" | "answerApproach";
 
 const CONTENDER_ID_PREFIX = "contender-";
 
@@ -405,8 +402,7 @@ export const sweepableParameters = (
 	);
 
 export type SweepValuesRead =
-	| { ok: true; values: number[] }
-	| { ok: false; message: string };
+	{ ok: true; values: number[] } | { ok: false; message: string };
 
 /** Comma-separated values for one setting, each a number inside the setting bounds. */
 export function readSweepValues(

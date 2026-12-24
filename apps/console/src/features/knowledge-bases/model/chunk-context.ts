@@ -72,8 +72,7 @@ export const CHUNK_CONTEXT_COPY: Record<ChunkContextMode, ChunkContextCopy> = {
 
 /** The paid calls of a contextual build: null when the server can not count them without paying. */
 export type ContextCalls =
-	| { status: "counting" }
-	| { status: "counted"; calls: number | null };
+	{ status: "counting" } | { status: "counted"; calls: number | null };
 
 const FREE_REPEATS = "Chunks that did not change are free.";
 
