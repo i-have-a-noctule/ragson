@@ -4,12 +4,7 @@ import { Tabs as TabsPrimitive } from "radix-ui";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
-import {
-	AgentIcon,
-	CableIcon,
-	MessageSquareIcon,
-	WrenchIcon,
-} from "@/shared/ui/icons";
+import { AgentIcon, CableIcon, ListChecksIcon } from "@/shared/ui/icons";
 import { Loader } from "@/shared/ui/Loader";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { mcpStatusQueryOptions } from "../api/mcp-queries";
@@ -20,10 +15,9 @@ import {
 	type McpTab,
 } from "../model/mcp-search";
 import type { McpStatus } from "../model/mcp-types";
+import { McpCapabilitiesTab } from "./McpCapabilitiesTab";
 import { McpConnectTab } from "./McpConnectTab";
-import { McpExamplesTab } from "./McpExamplesTab";
 import { McpStatTiles } from "./McpStatTiles";
-import { McpToolsTab } from "./McpToolsTab";
 import { UnreachableServerAlert } from "./UnreachableServerAlert";
 
 const isMcpTab = (value: string): value is McpTab =>
@@ -49,14 +43,9 @@ function McpTabs({ status, search, onSearchChange }: McpTabsProps) {
 					<CableIcon size={14} aria-hidden="true" />
 					Connect
 				</TabsPrimitive.Trigger>
-				<TabsPrimitive.Trigger value="examples" className="view-tab">
-					<MessageSquareIcon size={14} aria-hidden="true" />
-					What to ask
-				</TabsPrimitive.Trigger>
-				<TabsPrimitive.Trigger value="tools" className="view-tab">
-					<WrenchIcon size={14} aria-hidden="true" />
-					Tools
-					<span className="view-tab-count">{status.tools.length}</span>
+				<TabsPrimitive.Trigger value="capabilities" className="view-tab">
+					<ListChecksIcon size={14} aria-hidden="true" />
+					Capabilities
 				</TabsPrimitive.Trigger>
 			</TabsPrimitive.List>
 			<TabsPrimitive.Content value="connect" className="mcp-tab">
@@ -66,11 +55,8 @@ function McpTabs({ status, search, onSearchChange }: McpTabsProps) {
 					onSearchChange={onSearchChange}
 				/>
 			</TabsPrimitive.Content>
-			<TabsPrimitive.Content value="examples" className="mcp-tab">
-				<McpExamplesTab />
-			</TabsPrimitive.Content>
-			<TabsPrimitive.Content value="tools" className="mcp-tab">
-				<McpToolsTab tools={status.tools} />
+			<TabsPrimitive.Content value="capabilities" className="mcp-tab">
+				<McpCapabilitiesTab tools={status.tools} />
 			</TabsPrimitive.Content>
 		</TabsPrimitive.Root>
 	);

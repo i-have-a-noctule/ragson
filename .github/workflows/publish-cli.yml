@@ -1,0 +1,76 @@
+# Publishes ragson-cli (the `ragson` command and the MCP server of apps/cli) to PyPI, so anyone
+# can run the MCP server locally with `uvx --from ragson-cli ragson mcp`.
+# It runs when a stable release is published: release-please publishes it on main when its
+# release pull request merges, with AUTOMATION_PUSH_TOKEN, so this event fires (an event made
+# with GITHUB_TOKEN would not). The release candidates of qa are pre-releases and are skipped.
+# A PyPI version can be uploaded once, so a plain merge into main publishes nothing: only a
+# release bumps the version. Run it by hand with a tag to publish a release that was missed.
+# PyPI trusts this workflow through OIDC (trusted publishing), so there is no PyPI token. Setup,
+# once: on PyPI add a trusted publisher for project ragson-cli with owner i-have-a-noctule,
+# repository ragson, workflow publish-cli.yml and environment pypi; on GitHub create the
+# environment pypi.
+name: Publish ragson-cli
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Stable release tag to publish (v1.2.0)
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-cli
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and check the package
+    if: github.event_name == 'workflow_dispatch' || !github.event.release.prerelease
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.event.release.tag_name }}
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+      - name: The package version matches the tag
+        env:
+          TAG: ${{ inputs.tag || github.event.release.tag_name }}
+        run: |
+          version=$(uv version --project apps/cli --short)
+          if [ "v$version" != "$TAG" ]; then
+            echo "::error::apps/cli/pyproject.toml has version $version, but the tag is $TAG."
+            exit 1
+          fi
+      - name: Build
+        run: uv build apps/cli --out-dir dist
+      - name: The wheel runs on its own
+        run: uvx --isolated --from dist/*.whl ragson --help
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  publish:
+    name: Publish to PyPI
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: pypi
+      url: https://pypi.org/project/ragson-cli/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1

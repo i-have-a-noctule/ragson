@@ -68,8 +68,7 @@ export function uploadedPathOf(conceptPath: string): string {
 }
 
 export type UploadSelectionCheck =
-	| { ok: true }
-	| { ok: false; message: string };
+	{ ok: true } | { ok: false; message: string };
 
 const extensionOf = (fileName: string) =>
 	fileName.includes(".") ? (fileName.split(".").pop() ?? "").toLowerCase() : "";

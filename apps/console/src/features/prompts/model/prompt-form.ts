@@ -51,8 +51,7 @@ const promptFormSchema = z.object({
 export type PromptFormErrors = Partial<Record<keyof PromptFormValues, string>>;
 
 export type PromptFormRead =
-	| { ok: true; write: PromptWrite }
-	| { ok: false; errors: PromptFormErrors };
+	{ ok: true; write: PromptWrite } | { ok: false; errors: PromptFormErrors };
 
 export function readPromptForm(values: PromptFormValues): PromptFormRead {
 	const parsed = promptFormSchema.safeParse(values);

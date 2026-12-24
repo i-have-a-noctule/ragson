@@ -10,6 +10,7 @@ from fastmcp_tasks import TasksExtension
 from ragson_cli.mcp.client_activity import ClientActivity, ClientActivityMiddleware
 from ragson_cli.mcp.services import ServicesLifespan
 from ragson_cli.mcp.status_route import register_status_route
+from ragson_cli.mcp.tool_activity import ToolActivityMiddleware
 from ragson_cli.mcp.tools.entity_graphs import register_entity_graph_tools
 from ragson_cli.mcp.tools.evaluators import register_evaluator_tools
 from ragson_cli.mcp.tools.experiments import register_experiment_tools
@@ -48,6 +49,7 @@ def build_server(
     )
     activity = ClientActivity()
     mcp.add_middleware(ClientActivityMiddleware(activity))
+    mcp.add_middleware(ToolActivityMiddleware())
     mcp.add_extension(TasksExtension(execution_ttl=TASK_RESULT_TTL))
     mcp.add_provider(SkillsDirectoryProvider(SKILLS_DIRECTORY))
     register_status_route(mcp, server_name=SERVER_NAME, settings=settings, activity=activity)

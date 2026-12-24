@@ -3,6 +3,7 @@ from collections.abc import Awaitable, Callable, Sequence
 from contextlib import AbstractAsyncContextManager
 
 from ragson_sdk.core.errors import ProviderRateLimitError
+from ragson_server.agents.cancellation import keep_cancellation
 
 RateLimitWaitListener = Callable[[float, int], None]
 # Holds a slot of the provider connection, shared with every experiment on it.
@@ -33,4 +34,4 @@ async def with_rate_limit_waits[Result](
 async def gated_call[Result](call_gate: CallGate, call: Callable[[], Awaitable[Result]]) -> Result:
     """Runs one call inside the gate, so a wait between two calls never holds a slot."""
     async with call_gate():
-        return await call()
+        return await keep_cancellation(call())

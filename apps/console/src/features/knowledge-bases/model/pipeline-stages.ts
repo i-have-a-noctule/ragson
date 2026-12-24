@@ -4,10 +4,7 @@ import type { IndexInfo, KnowledgeBaseInfo } from "./knowledge-base-types";
 export type PipelineStageId = "sources" | "okf" | "chunks" | "vectors";
 
 export type KnowledgeBaseState =
-	| "ready"
-	| "building"
-	| "needs_attention"
-	| "not_indexed";
+	"ready" | "building" | "needs_attention" | "not_indexed";
 
 export const ORIGIN_LABELS: Record<KnowledgeBaseInfo["origin"], string> = {
 	uploaded: "Uploaded documents",

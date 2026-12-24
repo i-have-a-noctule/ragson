@@ -4,8 +4,7 @@ import type { EvaluatorTrialAnswer } from "./evaluator-types";
 export const SAMPLE_ANSWER_COUNT = 2;
 
 export type TrialTarget =
-	| { kind: "samples" }
-	| { kind: "answer"; answer: EvaluatorTrialAnswer | null };
+	{ kind: "samples" } | { kind: "answer"; answer: EvaluatorTrialAnswer | null };
 
 export type TrialTargetKind = TrialTarget["kind"];
 

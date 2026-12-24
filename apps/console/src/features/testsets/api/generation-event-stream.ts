@@ -15,8 +15,8 @@ const eventsPath = (generationId: string) =>
 	`/api/testsets/generations/${encodeURIComponent(generationId)}/events`;
 
 /**
- * The live activity of a generation, pushed by the server. The one stream of the console: the
- * browser reconnects on its own and sends Last-Event-ID, so a dropped stream misses no event.
+ * The live activity of a generation, pushed by the server. The browser reconnects on its own and
+ * sends Last-Event-ID, so a dropped stream misses no event.
  */
 export function useGenerationEvents(
 	generationId: string,

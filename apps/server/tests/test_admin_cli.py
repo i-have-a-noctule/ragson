@@ -75,7 +75,7 @@ async def test_the_reset_sets_the_password_and_signs_out_every_browser(
     ("answers", "message"),
     [
         ((NEW_PASSWORD, "something else"), "The passwords do not match"),
-        (("short", "short"), "The password must have at least 12 characters"),
+        (("short", "short"), "The password must have at least 8 characters"),
     ],
 )
 async def test_a_failed_reset_prints_one_line_and_changes_nothing(

@@ -18,11 +18,7 @@ import { formatMetricValue, metricLabelOf } from "./metric-displays";
 import { isRightAnswer, qualityOf } from "./run-quality";
 
 export type QuestionVerdict =
-	| "correct"
-	| "wrong"
-	| "not_judged"
-	| "failed"
-	| "pending";
+	"correct" | "wrong" | "not_judged" | "failed" | "pending";
 
 export const QUESTION_VERDICT_LABELS: Record<QuestionVerdict, string> = {
 	correct: "Correct",

@@ -11,8 +11,7 @@ const PARAMETER_DECIMAL_PLACES = 2;
 export type FieldDraft = string | boolean;
 export type FieldDrafts = Record<string, FieldDraft>;
 export type FieldReading =
-	| { ok: true; value: ParameterValue }
-	| { ok: false; message: string };
+	{ ok: true; value: ParameterValue } | { ok: false; message: string };
 export type FieldReadings = Map<string, FieldReading>;
 
 export const optionLabelOf = (spec: ParameterSpec, optionValue: string) =>

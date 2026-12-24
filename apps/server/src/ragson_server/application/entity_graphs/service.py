@@ -97,20 +97,23 @@ class EntityGraphs:
 
     async def summary(self, index: IndexLocation) -> EntityGraphSummary:
         """The state without a read of the chunks, so a listing can ask for every index."""
+        was_building = self._is_building(index)
         record = await self._record_of(index)
         manifest = (
             await index.vector_store.read_manifest(index.collection)
             if record is not None and record.index_version is not None
             else None
         )
-        return self._summary(index, record, manifest)
+        return self._summary(index, record, manifest, was_building=was_building)
 
     async def info(self, index: IndexLocation) -> EntityGraphInfo:
         manifest = await self._ready_manifest(index)
         sources = await self._sources(index, manifest)
         extractors = await self._extractors(sources)
         build = self._registry.build_of(index.names.graph_id)
-        summary = self._summary(index, await self._record_of(index), manifest)
+        was_building = self._is_building(index)
+        record = await self._record_of(index)
+        summary = self._summary(index, record, manifest, was_building=was_building)
         return EntityGraphInfo(
             status=summary.status,
             entities=summary.entities,
@@ -301,16 +304,24 @@ class EntityGraphs:
                 pruned_graph_ids.append(index.names.graph_id)
         return pruned_graph_ids
 
+    def _is_building(self, index: IndexLocation) -> bool:
+        build = self._registry.build_of(index.names.graph_id)
+        return build is not None and build.is_running
+
     def _summary(
         self,
         index: IndexLocation,
         record: EntityGraphRecord | None,
         manifest: CollectionManifest | None,
+        *,
+        was_building: bool,
     ) -> EntityGraphSummary:
+        """`was_building` is read before the record: a build that ends during the read has
+        already replaced the record, so the read record would show the state before the build."""
         build = self._registry.build_of(index.names.graph_id)
         status = self._stored_status(record, manifest)
         has_failed = build is not None and not build.is_running and build.error is not None
-        if build is not None and build.is_running:
+        if was_building:
             status = EntityGraphStatus.BUILDING
         elif has_failed and status is not EntityGraphStatus.READY:
             status = EntityGraphStatus.FAILED

@@ -1,6 +1,6 @@
 # `docker compose up` starts the whole app with the settings of .env, a copy of .env.example.
-# Only `welcome` writes to the terminal (`attach: false` hides the others), so the setup link is
-# easy to find. `docker compose logs <service>` shows the rest. `make infra-up` starts only the stores, for work on the code.
+# Only the post_start hook of `server` writes to the terminal (`attach: false` hides every log), so
+# the setup link is easy to find. `docker compose logs <service>` shows the rest. `make infra-up` starts only the stores, for work on the code.
 #
 # Kept from before the monorepo move so the existing containers and volumes are reused.
 name: rag-backend
@@ -213,6 +213,10 @@ services:
     image: rag-backend-server
     # The shutdown stops the jobs and saves them before it closes the clients.
     stop_grace_period: 45s
+    # Prints the addresses and the setup link once the server answers, on every start of the
+    # server, because each start issues a new setup link. Hooks need Compose 2.30 or later.
+    post_start:
+      - command: ["ragson-welcome"]
     env_file:
       - path: .env
         required: false
@@ -307,24 +311,6 @@ services:
       - ragson_token:/run/ragson:ro
     depends_on:
       server:
-        condition: service_healthy
-
-  # Prints the addresses and the setup link when everything answers.
-  welcome:
-    image: rag-backend-server
-    pull_policy: never
-    container_name: ragson-welcome
-    entrypoint: ["ragson-welcome"]
-    init: true
-    volumes:
-      - ragson_data:/app/data:ro
-    depends_on:
-      server:
-        condition: service_healthy
-        restart: true
-      web:
-        condition: service_started
-      mcp:
         condition: service_healthy
 
 volumes:

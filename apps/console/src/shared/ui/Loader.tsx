@@ -4,12 +4,7 @@
  * fill: long work such as an index build. trace: inline, in buttons and rows. pulse: small slots.
  */
 export type LoaderMotion =
-	| "merge"
-	| "duel"
-	| "swap"
-	| "fill"
-	| "trace"
-	| "pulse";
+	"merge" | "duel" | "swap" | "fill" | "trace" | "pulse";
 
 /** inline: inside a row, a picker or a button. block: a panel or a section. page: a whole screen body. */
 export type LoaderSize = "inline" | "block" | "page";

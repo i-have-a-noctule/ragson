@@ -2,7 +2,7 @@ import re
 
 from ragson_server.application.auth.errors import PasswordPolicyError, UsernamePolicyError
 
-PASSWORD_MINIMUM_CHARACTERS = 12
+PASSWORD_MINIMUM_CHARACTERS = 8
 PASSWORD_MAXIMUM_BYTES = 72
 PASSWORD_ENCODING = "utf-8"
 USERNAME_MINIMUM_CHARACTERS = 3
