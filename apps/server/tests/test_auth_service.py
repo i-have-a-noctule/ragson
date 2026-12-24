@@ -94,10 +94,10 @@ async def test_the_setup_token_matches_only_while_issued():
 
 
 def test_the_credential_policy_limits():
-    check_password("a" * 12)
+    check_password("a" * 8)
     check_username("bryan.duarte-1")
     with pytest.raises(PasswordPolicyError):
-        check_password("a" * 11)
+        check_password("a" * 7)
     with pytest.raises(PasswordPolicyError):
         check_password("é" * 37)
     with pytest.raises(UsernamePolicyError):

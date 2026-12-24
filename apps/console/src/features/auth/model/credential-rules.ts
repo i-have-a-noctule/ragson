@@ -1,5 +1,5 @@
 /** Mirrors ragson_server/application/auth/credential_policy.py, so the form refuses what the server refuses. */
-const PASSWORD_MINIMUM_CHARACTERS = 12;
+const PASSWORD_MINIMUM_CHARACTERS = 8;
 const PASSWORD_MAXIMUM_BYTES = 72;
 const USERNAME_MINIMUM_CHARACTERS = 3;
 const USERNAME_MAXIMUM_CHARACTERS = 64;
