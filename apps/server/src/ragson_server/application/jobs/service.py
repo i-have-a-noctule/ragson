@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from operator import attrgetter
 from pathlib import Path
 from time import monotonic, perf_counter
+from typing import NamedTuple
 from uuid import uuid4
 
 from pydantic import ValidationError
@@ -98,8 +99,9 @@ FINAL_SAVE_ATTEMPTS = 3
 FINAL_SAVE_RETRY_DELAY_SECONDS = 0.25
 
 
-# The position of the case in the experiment, and of the run in its case.
-RunKey = tuple[int, int]
+class RunKey(NamedTuple):
+    case_position: int
+    run_position: int
 
 
 class ExperimentCheckpoint:
@@ -545,7 +547,7 @@ def experiment_summary(experiment: Experiment) -> ExperimentSummary:
 
 def _settled_runs(experiment: Experiment) -> dict[RunKey, StrategyRun]:
     return {
-        (case_position, run_position): run
+        RunKey(case_position, run_position): run
         for case_position, case_result in enumerate(experiment.cases)
         for run_position, run in enumerate(case_result.runs)
         if run.status not in UNFINISHED_RUN_STATUSES

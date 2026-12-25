@@ -38,9 +38,11 @@ def venv_megabytes() -> int:
 
 def main() -> int:
     problems = import_failures()
-    size = venv_megabytes()
-    sys.stdout.write(f"installed size: {size} MB, limit {MAXIMUM_VENV_MEGABYTES} MB\n")
-    if size > MAXIMUM_VENV_MEGABYTES:
+    installed_megabytes = venv_megabytes()
+    sys.stdout.write(
+        f"installed size: {installed_megabytes} MB, limit {MAXIMUM_VENV_MEGABYTES} MB\n"
+    )
+    if installed_megabytes > MAXIMUM_VENV_MEGABYTES:
         problems.append("the installed packages are over the size limit")
     sys.stdout.writelines(f"{problem}\n" for problem in problems)
     return 1 if problems else 0
