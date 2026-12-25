@@ -1,0 +1,60 @@
+# Snyk does not read uv.lock, so this is the only vulnerability check of the Python packages.
+name: Audit
+
+on:
+  pull_request:
+    branches: [develop, qa, main]
+    paths:
+      - "**/uv.lock"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - ".github/workflows/audit.yml"
+  schedule:
+    - cron: "0 12 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: audit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  javascript:
+    name: Audit the JavaScript packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - name: Audit
+        run: pnpm audit
+
+  python:
+    name: Audit the Python packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+      - name: Export the locked versions
+        run: |
+          uv export --frozen --no-hashes --all-packages --all-extras --no-emit-workspace --output-file server.txt
+          uv export --frozen --no-hashes --no-emit-project --project apps/cli --output-file cli.txt
+      # chromadb: the Chroma server, which Ragson does not run. orjson: no fixed version yet.
+      # CVE-2026-145808: the serve command of transformers, which Ragson does not run.
+      - name: Audit the server
+        run: >-
+          uvx pip-audit@2.10.1 --requirement server.txt --no-deps --disable-pip
+          --ignore-vuln PYSEC-2026-311 --ignore-vuln PYSEC-2026-3813
+          --ignore-vuln PYSEC-2026-3814 --ignore-vuln PYSEC-2026-3815
+          --ignore-vuln PYSEC-2026-4403 --ignore-vuln PYSEC-2026-4404
+          --ignore-vuln PYSEC-2026-4405 --ignore-vuln PYSEC-2026-4406
+          --ignore-vuln CVE-2026-145808
+      - name: Audit the CLI
+        if: always()
+        run: uvx pip-audit@2.10.1 --requirement cli.txt --no-deps --disable-pip
