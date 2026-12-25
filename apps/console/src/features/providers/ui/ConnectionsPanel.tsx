@@ -56,7 +56,9 @@ function TestButton({ connection }: { connection: ProviderConnectionView }) {
 			}
 			disabled={isTesting}
 			aria-busy={isTesting || undefined}
-			onClick={() => testConnection.mutate(connection.connection_id)}
+			onClick={() =>
+				testConnection.mutate({ connectionId: connection.connection_id })
+			}
 		/>
 	);
 }

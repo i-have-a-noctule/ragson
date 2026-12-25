@@ -210,16 +210,18 @@ export function ConnectionForm({
 						<Button type="button" variant="quiet" onClick={onCancel}>
 							{cancelLabel}
 						</Button>
-						<Button
-							type="button"
-							variant="secondary"
-							disabled={isTesting || isSaving}
-							aria-busy={isTesting || undefined}
-							onClick={() => void runTest()}
-						>
-							<ActivityIcon size={14} aria-hidden="true" />
-							{isTesting ? "Testing" : "Test connection"}
-						</Button>
+						{connection && (
+							<Button
+								type="button"
+								variant="secondary"
+								disabled={isTesting || isSaving}
+								aria-busy={isTesting || undefined}
+								onClick={() => void runTest()}
+							>
+								<ActivityIcon size={14} aria-hidden="true" />
+								{isTesting ? "Testing" : "Test connection"}
+							</Button>
+						)}
 						<Button
 							type="submit"
 							variant="primary"
