@@ -58,9 +58,18 @@ class ExperimentSummary(FrozenModel):
         return [strategy for strategy in strategies if strategy not in RETIRED_STRATEGY_NAMES]
 
 
+class StoredRun(FrozenModel):
+    case_position: int = Field(ge=0)
+    run_position: int = Field(ge=0)
+    payload_json: str
+
+
 class StoredExperiment(FrozenModel):
+    """The payload names every run; `runs` holds the full text of the runs that have one."""
+
     summary: ExperimentSummary
     payload_json: str
+    runs: tuple[StoredRun, ...] = ()
 
 
 class QueryType(StrEnum):
