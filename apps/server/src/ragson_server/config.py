@@ -101,6 +101,7 @@ class Settings(BaseSettings):
     bootstrap_on_startup: bool = True
     test_connections_on_startup: bool = True
     warm_up_on_startup: bool = False
+    local_model_idle_minutes: int = Field(default=10, ge=0)
     fetch_live_model_benchmarks: bool = True
     fetch_vercel_ai_gateway_catalog: bool = True
     model_catalog_refresh_hours: int = Field(default=24, ge=1)

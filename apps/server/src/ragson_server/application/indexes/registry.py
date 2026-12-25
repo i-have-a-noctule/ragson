@@ -22,6 +22,10 @@ class IndexBuildRegistry:
         self._reserved_keys: set[BuildKey] = set()
         self._running_tasks: set[asyncio.Task[None]] = set()
 
+    @property
+    def has_running(self) -> bool:
+        return bool(self._running_tasks or self._reserved_keys)
+
     def get(self, knowledge_base_id: str, embedding_model: str, index_id: str) -> IndexBuild | None:
         return self._builds.get(build_key(knowledge_base_id, embedding_model, index_id))
 

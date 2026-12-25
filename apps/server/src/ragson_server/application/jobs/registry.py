@@ -31,6 +31,10 @@ class JobRegistry[TrackedJob: (Experiment, TestsetGeneration)]:
             raise UnknownJobError(job_id)
         return job
 
+    @property
+    def has_running(self) -> bool:
+        return bool(self._running_tasks or self._reserved_job_ids)
+
     def is_running(self, job_id: str) -> bool:
         return job_id in self._running_tasks or job_id in self._reserved_job_ids
 
