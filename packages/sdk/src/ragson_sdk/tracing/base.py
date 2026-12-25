@@ -2,7 +2,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Callable, Generator
 from contextlib import AbstractContextManager, contextmanager
 from functools import partial
-from typing import final
+from typing import ClassVar, final
 
 from ragson_sdk.tracing.errors import TracingError
 from ragson_sdk.tracing.handles import (
@@ -21,6 +21,9 @@ ObservationContext = AbstractContextManager[ObservationHandle]
 
 
 class TracingRuntime(ABC):
+    # False skips work whose only output is a score, such as the scoring of a single question.
+    records_scores: ClassVar[bool] = True
+
     @final
     @contextmanager
     def root_observation(
