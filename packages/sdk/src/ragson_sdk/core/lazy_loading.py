@@ -2,6 +2,9 @@ from collections.abc import Callable
 from threading import Lock
 from typing import TypeVar
 
+# Two threads that import torch and transformers at once see half-loaded modules and fail.
+LOCAL_MODEL_IMPORT_LOCK = Lock()
+
 ModelT = TypeVar("ModelT")
 
 
