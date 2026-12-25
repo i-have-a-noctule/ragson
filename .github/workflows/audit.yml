@@ -45,7 +45,8 @@ jobs:
         run: |
           uv export --frozen --no-hashes --all-packages --all-extras --no-emit-workspace --output-file server.txt
           uv export --frozen --no-hashes --no-emit-project --project apps/cli --output-file cli.txt
-      # chromadb: the Chroma server, which Ragson does not run. orjson: no fixed version yet.
+      # PYSEC-2026-311 and 38xx: the Chroma server, which Ragson does not run.
+      # PYSEC-2026-44xx: orjson, which has no fixed version yet.
       # CVE-2026-145808: the serve command of transformers, which Ragson does not run.
       - name: Audit the server
         run: >-
