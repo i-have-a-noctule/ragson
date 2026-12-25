@@ -124,11 +124,9 @@ class ExperimentCheckpoint:
 
     async def _save_holding_lock(self) -> None:
         snapshot = experiment_snapshot(self._experiment)
-        changed_runs = {
-            run_key: run
-            for run_key, run in _settled_runs(snapshot).items()
-            if run != self._saved_runs.get(run_key)
-        }
+        changed_runs = await run_blocking(
+            BlockingPool.FILES_AND_CPU, _changed_runs, snapshot, self._saved_runs
+        )
         if await _save_progress(snapshot, changed_runs, self._store):
             self._saved_runs.update(changed_runs)
         self._last_saved_at = monotonic()
@@ -554,6 +552,16 @@ def _settled_runs(experiment: Experiment) -> dict[RunKey, StrategyRun]:
     }
 
 
+def _changed_runs(
+    experiment: Experiment, saved_runs: Mapping[RunKey, StrategyRun]
+) -> dict[RunKey, StrategyRun]:
+    return {
+        run_key: run
+        for run_key, run in _settled_runs(experiment).items()
+        if run != saved_runs.get(run_key)
+    }
+
+
 def _with_run_outlines(experiment: Experiment) -> Experiment:
     return experiment.model_copy(
         update={
@@ -593,6 +601,14 @@ def stored_experiment(experiment: Experiment) -> StoredExperiment:
     return _stored_with_runs(experiment, _settled_runs(experiment))
 
 
+def _stored_progress(
+    experiment: Experiment, changed_runs: Mapping[RunKey, StrategyRun]
+) -> StoredExperiment:
+    return _stored_with_runs(experiment, changed_runs).model_copy(
+        update={"holds_only_changed_runs": True}
+    )
+
+
 def experiment_snapshot(experiment: Experiment) -> Experiment:
     """The runs replace their result and evaluation, so a copy of each run is enough."""
     return experiment.model_copy(
@@ -611,7 +627,7 @@ async def _save_progress(
     snapshot: Experiment, changed_runs: Mapping[RunKey, StrategyRun], store: ExperimentStore
 ) -> bool:
     record = await run_blocking(
-        BlockingPool.FILES_AND_CPU, _stored_with_runs, snapshot, changed_runs
+        BlockingPool.FILES_AND_CPU, _stored_progress, snapshot, changed_runs
     )
     try:
         await store.save(record)

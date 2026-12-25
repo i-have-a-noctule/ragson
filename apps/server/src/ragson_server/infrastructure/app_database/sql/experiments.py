@@ -2,7 +2,7 @@ import json
 from collections.abc import AsyncGenerator, Sequence
 from typing import override
 
-from sqlalchemy import RowMapping, delete, select
+from sqlalchemy import Delete, RowMapping, delete, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -41,6 +41,10 @@ def _stored_run_from_row(row: RowMapping) -> StoredRun:
     )
 
 
+def _delete_runs_of(experiment_id: str) -> Delete:
+    return delete(EXPERIMENT_RUNS).where(EXPERIMENT_RUNS.c.experiment_id == experiment_id)
+
+
 def _run_rows(experiment: StoredExperiment) -> list[JsonObject]:
     return [
         {
@@ -72,6 +76,8 @@ class SqlExperimentStore(ExperimentStore):
     async def _save(self, experiment: StoredExperiment) -> None:
         async with self._engine.begin() as connection:
             await connection.run_sync(upsert_rows, EXPERIMENTS, [_experiment_row(experiment)])
+            if not experiment.holds_only_changed_runs:
+                await connection.execute(_delete_runs_of(experiment.summary.experiment_id))
             await connection.run_sync(upsert_rows, EXPERIMENT_RUNS, _run_rows(experiment))
 
     @override
@@ -103,11 +109,8 @@ class SqlExperimentStore(ExperimentStore):
     @override
     async def _delete(self, experiment_id: str) -> bool:
         statement = delete(EXPERIMENTS).where(EXPERIMENTS.c.experiment_id == experiment_id)
-        runs_statement = delete(EXPERIMENT_RUNS).where(
-            EXPERIMENT_RUNS.c.experiment_id == experiment_id
-        )
         async with self._engine.begin() as connection:
-            await connection.execute(runs_statement)
+            await connection.execute(_delete_runs_of(experiment_id))
             deleted = await connection.execute(statement)
         return deleted.rowcount > 0
 

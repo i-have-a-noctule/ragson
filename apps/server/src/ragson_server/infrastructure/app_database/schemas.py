@@ -65,11 +65,15 @@ class StoredRun(FrozenModel):
 
 
 class StoredExperiment(FrozenModel):
-    """The payload names every run; `runs` holds the full text of the runs that have one."""
+    """The payload names every run; `runs` holds the full text of the runs that have one.
+
+    A save replaces every stored run, unless `holds_only_changed_runs` keeps the others.
+    """
 
     summary: ExperimentSummary
     payload_json: str
     runs: tuple[StoredRun, ...] = ()
+    holds_only_changed_runs: bool = False
 
 
 class QueryType(StrEnum):

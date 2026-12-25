@@ -1,3 +1,4 @@
+import pytest
 from sqlalchemy import create_engine, inspect, text
 
 from ragson_server.application.connections.client_leases import ClientLeases
@@ -12,7 +13,10 @@ from ragson_server.application.jobs.service import (
     submit_experiment_job,
 )
 from ragson_server.infrastructure.app_database.base import ExperimentStore
-from ragson_server.infrastructure.app_database.errors import AppDatabaseError
+from ragson_server.infrastructure.app_database.errors import (
+    AppDatabaseError,
+    UnknownExperimentError,
+)
 from ragson_server.infrastructure.app_database.schemas import StoredExperiment
 from tests.conftest import TestHarness, build_harness, connected_app_database
 from tests.test_jobs_registry import (
@@ -141,11 +145,26 @@ async def test_a_copy_keeps_the_run_rows_and_a_delete_removes_only_its_own(tmp_p
         await target.save(copied)
 
     await target.delete(experiment.experiment_id)
-    await target.save(with_inline_runs(experiment))
 
-    assert (await target.get(experiment.experiment_id)).runs == ()
+    with pytest.raises(UnknownExperimentError):
+        await target.get(experiment.experiment_id)
     assert await target.get("other") == await source.get("other")
     assert (await target.get("other")).runs
+
+
+async def test_a_full_save_replaces_the_run_rows_and_a_checkpoint_keeps_them(tmp_path):
+    harness = build_harness(tmp_path)
+    store = harness.app_database.experiments
+    experiment = await finished_run_of(harness, SavedRunsStore(store))
+    complete = await store.get(experiment.experiment_id)
+
+    await store.save(complete.model_copy(update={"runs": (), "holds_only_changed_runs": True}))
+    after_checkpoint = await store.get(experiment.experiment_id)
+    await store.save(with_inline_runs(experiment))
+    after_full_save = await store.get(experiment.experiment_id)
+
+    assert after_checkpoint.runs == complete.runs
+    assert after_full_save.runs == ()
 
 
 async def test_a_database_from_before_the_run_rows_gets_the_empty_table(tmp_path):
