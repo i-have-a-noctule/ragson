@@ -125,9 +125,7 @@ function NewTestsetForm({ search }: { search: NewTestsetSearch }) {
 		({ id }) => id === knowledgeBaseId,
 	);
 	const agentPrompt = testsetAgentPrompt(
-		chosenKnowledgeBase
-			? displayNameOf(chosenKnowledgeBase)
-			: (knowledgeBaseId ?? null),
+		chosenKnowledgeBase ? displayNameOf(chosenKnowledgeBase) : null,
 	);
 
 	const chooseFile = async (event: ChangeEvent<HTMLInputElement>) => {
