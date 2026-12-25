@@ -52,6 +52,7 @@ from tests.test_provider_connections import (
 )
 
 DRAFT_TEST_PATH = "/providers/connections/draft-test"
+CONFIGURED_ATTEMPTS = 3
 ZAI_API_BASE = "https://api.z.ai/api/anthropic"
 
 
@@ -62,10 +63,11 @@ class AnsweringProviderFactory(ProviderFactory):
             local_models=LocalModelManager(marker_directory=tmp_path / "local_models"),
             tracing=NoopTracingRuntime(),
             settings=connections._settings,  # pyright: ignore[reportPrivateUsage]
-            call_attempts=CallAttempts.fixed(1),
+            call_attempts=CallAttempts.fixed(CONFIGURED_ATTEMPTS),
             http_client=MagicMock(),
         )
         self.tested_models: list[str] = []
+        self.attempts_of_tests: list[int] = []
 
     @override
     def build_language_model(
@@ -77,6 +79,7 @@ class AnsweringProviderFactory(ProviderFactory):
         generation_options: JsonObject | None = None,
     ) -> LanguageModel:
         self.tested_models.append(model)
+        self.attempts_of_tests.append(CallAttempts.fixed(CONFIGURED_ATTEMPTS).current())
         return FakeLanguageModel(model_name=model)
 
     @override
@@ -178,6 +181,7 @@ def test_draft_test_asks_the_first_model_id_and_returns_its_answer(tmp_path):
     assert check["model"] == "glm-5.4"
     assert check["answer"] == FAKE_ANSWER
     assert factory.tested_models == ["glm-5.4"]
+    assert factory.attempts_of_tests == [1]
     assert all(connection["display_name"] != "Z.ai" for connection in saved)
 
 
