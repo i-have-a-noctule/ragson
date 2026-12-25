@@ -7,8 +7,8 @@ import {
 import type { PipelineStageId } from "./pipeline-stages";
 
 export const KNOWLEDGE_BASE_DETAIL_TABS = [
-	"files",
 	"indexes",
+	"files",
 	"details",
 ] as const;
 
@@ -16,14 +16,14 @@ export type KnowledgeBaseDetailTab =
 	(typeof KNOWLEDGE_BASE_DETAIL_TABS)[number];
 
 export const DEFAULT_KNOWLEDGE_BASE_DETAIL_TAB: KnowledgeBaseDetailTab =
-	"files";
+	"indexes";
 
 export const KNOWLEDGE_BASE_DETAIL_TAB_TITLES: Record<
 	KnowledgeBaseDetailTab,
 	string
 > = {
-	files: "Files",
 	indexes: "Indexes",
+	files: "Files",
 	details: "Details",
 };
 

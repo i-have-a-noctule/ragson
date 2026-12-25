@@ -30,6 +30,16 @@ def test_prices_per_million_tokens_become_prices_per_token():
     assert prices["glm-5.4"].output_cost_per_token == pytest.approx(4.4e-6)
 
 
+def test_a_dash_or_a_missing_price_is_unknown():
+    prices = parse_model_prices("glm-5.4: 1.4 / 4.4 / 0.2 / -\nqwen3:8b: - / 0.6")
+
+    glm, qwen = prices["glm-5.4"], prices["qwen3:8b"]
+    assert glm.cache_read_cost_per_token == pytest.approx(2e-7)
+    assert glm.cache_write_cost_per_token is None
+    assert qwen.input_cost_per_token is None
+    assert qwen.output_cost_per_token == pytest.approx(6e-7)
+
+
 def test_a_malformed_price_entry_names_its_position():
     with pytest.raises(InvalidConnectionConfigurationError, match="entry 2"):
         parse_model_prices("glm-5.4: 1.4 / 4.4\nglm: x")

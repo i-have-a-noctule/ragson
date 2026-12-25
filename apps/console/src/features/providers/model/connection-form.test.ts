@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 
+import { modelRowsOf } from "./compatible-models";
 import {
 	createRequest,
 	draftTestRequest,
@@ -109,6 +110,31 @@ test("builds a create request with a trimmed name", () => {
 	expect(createRequest({ ...values, providerType: null })).toBeNull();
 });
 
+test("sends the rows of the models table, and keeps the saved text of untouched rows", () => {
+	const compatible: ProviderConnectionView = {
+		...connection,
+		settings: { api_base: "https://api", models: "a,b", model_prices: "a:1/2" },
+	};
+	const values = initialValues(compatible, providerTypes);
+	expect(updateRequest(values, compatible).settings).toEqual(
+		compatible.settings,
+	);
+
+	const [first] = values.modelRows;
+	const edited = {
+		...values,
+		modelRows: [{ ...first, use: "embedding" as const }],
+	};
+	expect(updateRequest(edited, compatible).settings).toEqual({
+		api_base: "https://api",
+		embedding_models: "a",
+		model_prices: "a: 1 / 2",
+	});
+	expect(createRequest(edited)?.settings).toEqual(
+		updateRequest(edited, compatible).settings,
+	);
+});
+
 test("a new connection starts on the preselected provider type", () => {
 	expect(initialValues(null, providerTypes, "bedrock").providerType).toBe(
 		"bedrock",
@@ -122,7 +148,8 @@ test("a draft test sends the form as it is and names the connection it edits", (
 	const values = {
 		...initialValues(null, providerTypes, "openai"),
 		displayName: "  ",
-		settings: { models: "glm-5.4", api_base: " " },
+		settings: { api_base: " " },
+		modelRows: modelRowsOf({ models: "glm-5.4" }, ["llm"]),
 		secrets: { api_key: "sk-new" },
 	};
 

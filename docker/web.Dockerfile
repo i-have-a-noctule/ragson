@@ -8,6 +8,8 @@ COPY apps/console apps/console
 RUN pnpm --filter console build
 
 FROM caddy:2-alpine
+# Alpine fixes its packages more often than Caddy publishes an image.
+RUN apk upgrade --no-cache
 COPY docker/Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /app/apps/console/dist /srv
 EXPOSE 8080

@@ -3,7 +3,6 @@ import { CodingAgentOption } from "@/features/mcp";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
 import { ChoiceCard } from "@/shared/ui/ChoiceCard";
-import { CopyPromptButton } from "@/shared/ui/CopyPromptButton";
 import {
 	ArrowRightIcon,
 	DocumentIcon,
@@ -126,9 +125,7 @@ export function SourceStep({
 						{isBlocked && !isBlockedByIdProblem && (
 							<ReadinessHint id={readinessHintId} readiness={readiness} />
 						)}
-						{usesCodingAgent ? (
-							<CopyPromptButton prompt={agentPrompt} variant="primary" />
-						) : (
+						{!usesCodingAgent && (
 							<Button
 								type="submit"
 								variant="primary"
@@ -220,7 +217,6 @@ export function SourceStep({
 						checked={usesCodingAgent}
 						summary="Your agent uploads the files from the inbox folder through MCP, asks you the open choices, and returns the review link before it publishes."
 						prompt={agentPrompt}
-						hasCopyButton={false}
 						onChoose={() => onSetupChange({ ...setup, source: "coding_agent" })}
 					/>
 					<ChoiceCard

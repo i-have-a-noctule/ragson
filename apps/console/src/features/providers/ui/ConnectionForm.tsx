@@ -21,6 +21,7 @@ import {
 	useTestDraftProviderConnection,
 	useUpdateProviderConnection,
 } from "../api/provider-mutations";
+import { isModelField, modelRowsProblem } from "../model/compatible-models";
 import {
 	type ConnectionFormValues,
 	createRequest,
@@ -40,6 +41,7 @@ import type {
 	ProviderType,
 	ProviderTypeView,
 } from "../model/provider-types";
+import { CompatibleModelsEditor } from "./CompatibleModelsEditor";
 import { ConnectionCheckList } from "./ConnectionCheckList";
 import { CredentialInput } from "./CredentialInput";
 import { StatusBadge } from "./StatusBadge";
@@ -122,6 +124,7 @@ export function ConnectionForm({
 		initialValues(connection, providerTypes, initialProviderType),
 	);
 	const [error, setError] = useState<string | null>(null);
+	const [showsModelsProblem, setShowsModelsProblem] = useState(false);
 	const [testStatus, setTestStatus] = useState<ConnectionStatus | null>(null);
 	const isTesting = testDraft.isPending;
 	const setValues = (nextValues: ConnectionFormValues) => {
@@ -137,12 +140,25 @@ export function ConnectionForm({
 			(field) => isSecretField(field) && field.required,
 		) ?? false;
 
-	const submit = async (event: SyntheticEvent) => {
-		event.preventDefault();
+	const inputFields =
+		providerType?.credential_fields.filter((field) => !isModelField(field)) ??
+		[];
+	const modelsProblem = showsModelsProblem
+		? modelRowsProblem(values.modelRows)
+		: null;
+	/** False when a problem stops the save or the test; the form then shows it. */
+	const canSend = () => {
 		if (values.capabilities.size === 0) {
 			setError(NO_CAPABILITY_ERROR);
-			return;
+			return false;
 		}
+		setShowsModelsProblem(true);
+		return modelRowsProblem(values.modelRows) === null;
+	};
+
+	const submit = async (event: SyntheticEvent) => {
+		event.preventDefault();
+		if (!canSend()) return;
 		const creation = connection ? null : createRequest(values);
 		if (!connection && !creation) {
 			setError(NO_PROVIDER_ERROR);
@@ -166,10 +182,7 @@ export function ConnectionForm({
 	};
 
 	const runTest = async () => {
-		if (values.capabilities.size === 0) {
-			setError(NO_CAPABILITY_ERROR);
-			return;
-		}
+		if (!canSend()) return;
 		const request = draftTestRequest(values, connection);
 		if (!request) {
 			setError(NO_PROVIDER_ERROR);
@@ -210,16 +223,18 @@ export function ConnectionForm({
 						<Button type="button" variant="quiet" onClick={onCancel}>
 							{cancelLabel}
 						</Button>
-						<Button
-							type="button"
-							variant="secondary"
-							disabled={isTesting || isSaving}
-							aria-busy={isTesting || undefined}
-							onClick={() => void runTest()}
-						>
-							<ActivityIcon size={14} aria-hidden="true" />
-							{isTesting ? "Testing" : "Test connection"}
-						</Button>
+						{connection && (
+							<Button
+								type="button"
+								variant="secondary"
+								disabled={isTesting || isSaving}
+								aria-busy={isTesting || undefined}
+								onClick={() => void runTest()}
+							>
+								<ActivityIcon size={14} aria-hidden="true" />
+								{isTesting ? "Testing" : "Test connection"}
+							</Button>
+						)}
 						<Button
 							type="submit"
 							variant="primary"
@@ -278,7 +293,7 @@ export function ConnectionForm({
 					PROVIDER_SECRETS_MASTER_KEYS set.
 				</Alert>
 			)}
-			{providerType?.credential_fields.map((field) => (
+			{inputFields.map((field) => (
 				<CredentialInput
 					key={`${values.providerType}-${field.name}`}
 					field={field}
@@ -301,6 +316,14 @@ export function ConnectionForm({
 					}
 				/>
 			))}
+			{values.modelUses.length > 0 && (
+				<CompatibleModelsEditor
+					rows={values.modelRows}
+					uses={values.modelUses}
+					problem={modelsProblem}
+					onChange={(modelRows) => setValues({ ...values, modelRows })}
+				/>
+			)}
 			{providerType && (
 				<CapabilityChecks
 					providerType={providerType}

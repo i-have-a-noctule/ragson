@@ -63,6 +63,10 @@ class EntityGraphRegistry:
         self._running_tasks: set[asyncio.Task[None]] = set()
         self._changing_knowledge_bases: Counter[str] = Counter()
 
+    @property
+    def has_running(self) -> bool:
+        return bool(self._running_tasks)
+
     def build_of(self, graph_id: str) -> EntityGraphBuild | None:
         return self._builds.get(graph_id)
 

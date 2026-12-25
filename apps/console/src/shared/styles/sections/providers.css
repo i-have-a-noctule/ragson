@@ -1089,6 +1089,13 @@
 	justify-self: start;
 }
 
+.setup-role-check {
+	display: grid;
+	gap: var(--spacing-8);
+	justify-items: start;
+	padding-top: var(--spacing-4);
+}
+
 .setup-role-name {
 	display: flex;
 	align-items: center;
@@ -1136,4 +1143,35 @@
 .setup-summary-model {
 	font-family: var(--font-code);
 	font-size: var(--text-label);
+}
+
+/* The models of a compatible endpoint: one row of controls for each model. */
+.compatible-models {
+	min-width: 800px;
+	table-layout: fixed;
+}
+
+.compatible-models td {
+	padding-inline: var(--spacing-4);
+}
+
+.compatible-models .field-input {
+	width: 100%;
+	font-family: var(--font-code);
+}
+
+.compatible-model-type {
+	width: 160px;
+}
+
+.compatible-model-type [data-slot="select-trigger"] {
+	width: 100%;
+}
+
+.compatible-model-price {
+	width: 108px;
+}
+
+.compatible-model-remove {
+	width: 48px;
 }

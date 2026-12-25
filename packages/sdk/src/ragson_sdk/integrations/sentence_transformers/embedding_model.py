@@ -1,15 +1,13 @@
 # pyright: reportUnknownMemberType=false
 from collections.abc import Generator, Sequence
 from contextlib import contextmanager
-from typing import override
-
-from sentence_transformers import SentenceTransformer
+from typing import TYPE_CHECKING, override
 
 from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.device_lock import TORCH_DEVICE_LOCK
 from ragson_sdk.core.errors import ModelUnavailableError
 from ragson_sdk.core.latency import start_measure_here
-from ragson_sdk.core.lazy_loading import LazyLoadedModel
+from ragson_sdk.core.lazy_loading import LOCAL_MODEL_IMPORT_LOCK, LazyLoadedModel
 from ragson_sdk.core.logging import get_logger
 from ragson_sdk.embeddings.base import EmbeddingModel
 from ragson_sdk.embeddings.errors import (
@@ -29,6 +27,9 @@ from ragson_sdk.integrations.sentence_transformers.late_chunking import (
 )
 from ragson_sdk.integrations.sentence_transformers.usage import LOCAL_MODEL_CALL
 from ragson_sdk.tracing.base import TracingRuntime
+
+if TYPE_CHECKING:
+    from sentence_transformers import SentenceTransformer
 
 logger = get_logger(__name__)
 
@@ -77,9 +78,15 @@ class SentenceTransformersEmbeddingModel(EmbeddingModel):
     async def warm_up(self) -> None:
         await run_blocking(BlockingPool.LONG_JOB, self._model.get)
 
+    async def _ensure_loaded(self) -> None:
+        # Loaded before the measure starts, so the load never counts as embedding time.
+        if not self._model.is_loaded:
+            await self.warm_up()
+
     @override
     async def _embed_passages(self, passages: tuple[str, ...]) -> EmbeddingBatch:
         """One pool call per window, so a long build never blocks the other local models."""
+        await self._ensure_loaded()
         windows = await run_blocking(BlockingPool.LOCAL_MODEL, self._passage_windows, passages)
         vectors: list[EmbeddingVector] = []
         for window in windows:
@@ -100,7 +107,7 @@ class SentenceTransformersEmbeddingModel(EmbeddingModel):
             return pooled_passage_vectors(model, window, self._document_prefix or "")
 
     @contextmanager
-    def _encoding(self) -> Generator[SentenceTransformer]:
+    def _encoding(self) -> Generator["SentenceTransformer"]:
         with TORCH_DEVICE_LOCK:
             try:
                 yield self._model.get()
@@ -113,6 +120,7 @@ class SentenceTransformersEmbeddingModel(EmbeddingModel):
     async def _embed_batch(
         self, texts: tuple[str, ...], input_type: EmbeddingInputType
     ) -> EmbeddingBatch:
+        await self._ensure_loaded()
         return await run_blocking(BlockingPool.LOCAL_MODEL, self._encoded, texts, input_type)
 
     def _encoded(self, texts: tuple[str, ...], input_type: EmbeddingInputType) -> EmbeddingBatch:
@@ -136,9 +144,13 @@ class SentenceTransformersEmbeddingModel(EmbeddingModel):
                 usage=LOCAL_MODEL_CALL,
             )
 
-    def _load_model(self) -> SentenceTransformer:
+    def _load_model(self) -> "SentenceTransformer":
         logger.info("local_embedding_model_loading", model_id=self._model_name)
         try:
+            # Deferred so a server that never embeds here does not load torch.
+            with LOCAL_MODEL_IMPORT_LOCK:
+                from sentence_transformers import SentenceTransformer  # noqa: PLC0415
+
             return SentenceTransformer(
                 self._model_name,
                 local_files_only=True,

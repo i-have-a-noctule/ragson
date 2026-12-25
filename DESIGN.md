@@ -162,7 +162,7 @@ Elevation tokens:
 | Models | `PlugIcon` |
 | Storage | `ServerIcon` |
 | Evals | `ScaleIcon` |
-| MCP | `AgentIcon` |
+| MCP | `AgentIcon`. The sidebar item shows the logo of the agent with the latest call when that agent has one (`CodingAgentMark`) |
 
 - Common label icons: `GaugeIcon` (scores), `ClockIcon` (time and latency), `HashIcon` (counts and tokens), `DocumentIcon` (documents, sources), `LayoutGrid` (chunks), `Cpu` (models), `CoinsIcon` (cost), `Activity` (status, live work), `AlertIcon` (failures).
 - Icon-only buttons need an `aria-label` and a tooltip.
@@ -242,7 +242,7 @@ Current map:
 | Section | Level 2 screens | Level 3 overlays |
 |---|---|---|
 | Experiments | New experiment (primary), experiment detail (tabs: Overview, Scoreboard, Latency, Categories, Questions, Setup, Details), the comparison of two experiments, the audit of one answer (Audit on a Questions row or on an answer of the Compare answers drawer) | The cases of one pairing (from a head to head cell), the answers to one question (Compare on a row of the Questions tab), the query enrichment techniques (from an info button in the Query column of New experiment, or its Contenders heading), how a metric works (an info button on a Scoreboard header, the Categories metric or the Head to head heading, or How metrics work and How we pick a winner), Re-score (the scoring switches, the evaluators and the call count, from the header), the answer approaches (Edit approaches on a contender of New experiment: list, create, edit and delete in one drawer, because a navigation would lose the unsaved draft) |
-| Knowledge bases | New knowledge base (primary: Source, Organise, Review and publish, ending on a done state whose Create index opens the index builder), build an index (a Build index action on each ready row, Continue setup on a row without an index, Create index after Publish, or the Indexes tab of the details), knowledge base details (tabs: Files, Indexes, Details), the entity graph of one index (Add, Continue, Update or Open in the Entity graph column of the Indexes tab), install an official benchmark (Install on the row of a benchmark that is not installed, in the Knowledge bases or the Test sets table) | Default index chooser, file handling explainer, chunk strategy explainer and Context for search explainer (See how it works on an option card) |
+| Knowledge bases | New knowledge base (primary: Source, Organise, Review and publish, ending on a done state whose Create index opens the index builder), build an index (a Build index action on each ready row, Continue setup on a row without an index, Create index after Publish, or the Indexes tab of the details), knowledge base details (tabs: Indexes, Files, Details), the entity graph of one index (Add, Continue, Update or Open in the Entity graph column of the Indexes tab), install an official benchmark (Install on the row of a benchmark that is not installed, in the Knowledge bases or the Test sets table) | Default index chooser, file handling explainer, chunk strategy explainer and Context for search explainer (See how it works on an option card) |
 | Testsets | New testset (primary), generate a testset, testset editor (tabs: Cases, How it was made, Experiments, Details) | None (a testset keeps the knowledge base it was written for) |
 | Architectures | None (the selected architecture is a level 1 selection) | None |
 | Models | Add connection (primary: a guided setup of Provider, Connect, optional Default models and Done), edit a connection, role default, connection details | Local model download confirm |
@@ -298,7 +298,7 @@ Keep the actions; rank them by weight. Every action takes the lightest rung that
 | 4 | `text` | Violet text, underline on hover, always with an icon | The usual action on a row, card or table row (View, Manage, Change, Make default), or an action inside a sentence | One per item |
 | 5 | `icon` (`IconButton`) | 36px square icon button, tooltip and `aria-label` | Routine actions repeated on items (Test, Details, Edit, Delete, Remove) | Any, always with a tooltip |
 
-- A row, card or table row never holds a `primary` or `secondary` button. Items use `text` and `icon` only.
+- A row, card or table row never holds a `primary` or `secondary` button. Items use `text` and `icon` only. The one exception is Copy prompt inside the chosen coding agent card (`CodingAgentOption`): it is the `primary` action of the screen while that card is chosen, or `secondary` when the step bar keeps its own primary action.
 - Danger: `tone="danger"` turns any rung Coral. Destructive actions always go through `ConfirmButton`. On an item it rests as a trash icon (`icon={TrashIcon}`) and opens into its Coral confirm label on the first click; in a header it is a `quiet` danger button.
 - Every button that starts work has a leading icon (`PlusIcon`, `PlayIcon`, `CheckIcon`, `RefreshIcon`, `Upload`, `Download`).
 - **A text link that does something always shows an icon**, so it reads as an action and not as plain text. This covers `text` buttons and links inside sentences:

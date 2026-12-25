@@ -91,24 +91,33 @@ export function useTestProviderConnections() {
 export function useTestProviderConnection() {
 	const invalidateProviders = useInvalidateProviders();
 	return useMutation({
-		mutationFn: async (connectionId: string) =>
+		mutationFn: async ({
+			connectionId,
+			models = {},
+		}: {
+			connectionId: string;
+			/** Only these capabilities are tested; with none, every one that has a model is. */
+			models?: Partial<Record<ProviderCapability, string>>;
+		}) =>
 			dataOf(
 				await api.POST("/providers/connections/{connection_id}/test", {
 					params: { path: { connection_id: connectionId } },
-					body: { models: {} },
+					body: { models },
 				}),
 			),
 		onSuccess: invalidateProviders,
 	});
 }
 
-/** Tests the values of a connection form without saving them, so it changes no cached data. */
+/** Tests the values of a connection form. The server stores the result when nothing was edited. */
 export function useTestDraftProviderConnection() {
+	const invalidateProviders = useInvalidateProviders();
 	return useMutation({
 		mutationFn: async (request: DraftConnectionTestRequest) =>
 			dataOf(
 				await api.POST("/providers/connections/draft-test", { body: request }),
 			),
+		onSuccess: invalidateProviders,
 	});
 }
 

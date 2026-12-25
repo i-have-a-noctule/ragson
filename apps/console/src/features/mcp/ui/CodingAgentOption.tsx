@@ -3,50 +3,53 @@ import type { ReactNode } from "react";
 import { Button } from "@/shared/ui/button";
 import { ChoiceCard } from "@/shared/ui/ChoiceCard";
 import { CopyPromptButton } from "@/shared/ui/CopyPromptButton";
-import { AgentIcon, ArrowRightIcon } from "@/shared/ui/icons";
+import {
+	Collapsible,
+	CollapsibleContent,
+	CollapsibleTrigger,
+} from "@/shared/ui/collapsible";
+import { ArrowRightIcon } from "@/shared/ui/icons";
 import { useCodingAgentPresence } from "../api/coding-agent-queries";
+import { CodingAgentMark } from "./CodingAgentMark";
 
 const NO_AGENT_FACT = "No agent connected";
 
+type CopyVariant = "primary" | "secondary";
+
 interface CodingAgentPromptProps {
 	prompt: string;
-	/** Inside a card the tag sits with the card facts, so the body leaves it out. */
-	showsPresenceTag?: boolean;
-	/** False when the step bar of the screen holds Copy prompt as its primary action. */
-	hasCopyButton?: boolean;
+	copyVariant: CopyVariant;
+	hasNoAgent: boolean;
 	/** Shown under the prompt, such as the progress of the work. */
 	children?: ReactNode;
 }
 
 /** The prompt to copy into the coding agent, and the way to connect one when none was seen. It runs nothing. */
-export function CodingAgentPrompt({
+function CodingAgentPrompt({
 	prompt,
-	showsPresenceTag = true,
-	hasCopyButton = true,
+	copyVariant,
+	hasNoAgent,
 	children,
 }: CodingAgentPromptProps) {
-	const hasNoAgent = useCodingAgentPresence() === "none";
 	return (
 		<div className="coding-agent-option">
-			{hasNoAgent && showsPresenceTag && (
-				<span className="tags">
-					<span className="tag">{NO_AGENT_FACT}</span>
-				</span>
-			)}
-			<p className="coding-agent-prompt">{prompt}</p>
-			{(hasCopyButton || hasNoAgent) && (
-				<p className="coding-agent-prompt-actions">
-					{hasCopyButton && <CopyPromptButton prompt={prompt} />}
-					{hasNoAgent && (
-						<Button asChild variant="text">
-							<Link to="/mcp">
-								Connect an agent
-								<ArrowRightIcon size={14} aria-hidden="true" />
-							</Link>
-						</Button>
-					)}
-				</p>
-			)}
+			<div className="coding-agent-prompt-actions">
+				<CopyPromptButton prompt={prompt} variant={copyVariant} />
+				{hasNoAgent && (
+					<Button asChild variant="text">
+						<Link to="/mcp">
+							Connect an agent
+							<ArrowRightIcon size={14} aria-hidden="true" />
+						</Link>
+					</Button>
+				)}
+			</div>
+			<Collapsible className="coding-agent-prompt-disclosure">
+				<CollapsibleTrigger>Show prompt</CollapsibleTrigger>
+				<CollapsibleContent>
+					<p className="coding-agent-prompt">{prompt}</p>
+				</CollapsibleContent>
+			</Collapsible>
 			{children}
 		</div>
 	);
@@ -60,8 +63,9 @@ interface CodingAgentOptionProps {
 	summary: string;
 	prompt: string;
 	facts?: readonly string[];
-	/** False when the step bar of the screen holds Copy prompt as its primary action. */
-	hasCopyButton?: boolean;
+	/** Secondary when the step bar of the screen keeps its own primary action. */
+	copyVariant?: CopyVariant;
+	disabled?: boolean;
 	onChoose: () => void;
 	children?: ReactNode;
 }
@@ -74,7 +78,8 @@ export function CodingAgentOption({
 	summary,
 	prompt,
 	facts = [],
-	hasCopyButton = true,
+	copyVariant = "primary",
+	disabled,
 	onChoose,
 	children,
 }: CodingAgentOptionProps) {
@@ -84,7 +89,8 @@ export function CodingAgentOption({
 			name={name}
 			value={value}
 			checked={checked}
-			icon={<AgentIcon size={16} aria-hidden="true" />}
+			disabled={disabled}
+			icon={<CodingAgentMark />}
 			title="Use your coding agent"
 			summary={summary}
 			facts={hasNoAgent ? [NO_AGENT_FACT, ...facts] : facts}
@@ -93,8 +99,8 @@ export function CodingAgentOption({
 			{checked && (
 				<CodingAgentPrompt
 					prompt={prompt}
-					showsPresenceTag={false}
-					hasCopyButton={hasCopyButton}
+					copyVariant={copyVariant}
+					hasNoAgent={hasNoAgent}
 				>
 					{children}
 				</CodingAgentPrompt>

@@ -64,8 +64,12 @@ from ragson_server.application.entity_graphs.registry import EntityGraphRegistry
 from ragson_server.application.entity_graphs.schemas import EntityGraphModels
 from ragson_server.application.entity_graphs.service import EntityGraphs
 from ragson_server.application.evaluation.factory import AnswerEvaluatorFactory
+from ragson_server.application.execution.idle_models import release_models_while_idle
 from ragson_server.application.execution.tuning import ExecutionTuning
-from ragson_server.application.execution.warm_up import start_heavy_import_warm_up
+from ragson_server.application.execution.warm_up import (
+    import_shared_numeric_package,
+    start_heavy_import_warm_up,
+)
 from ragson_server.application.indexes.checkpoints import AppDatabaseEmbeddingBatchCheckpoints
 from ragson_server.application.indexes.chunk_contexts import AppDatabaseChunkContextCache
 from ragson_server.application.indexes.defaults import DefaultIndexes
@@ -196,6 +200,7 @@ MODEL_CATALOG_TIMEOUT_SECONDS = 10.0
 LOCAL_MODEL_MARKERS_DIRECTORY = "local_models"
 OKFLINT_EXECUTABLE = "okflint"
 BOOTSTRAP_GRACEFUL_STOP_TIMEOUT_SECONDS = 10.0
+SECONDS_PER_MINUTE = 60
 INDEX_BUILD_GRACEFUL_STOP_TIMEOUT_SECONDS = 10.0
 SESSION_SIGNING_KEY_ENCODING = "utf-8"
 
@@ -750,9 +755,7 @@ def get_answer_evaluator_factory() -> AnswerEvaluatorFactory:
 
 
 async def get_answer_evaluator(resolved: ResolvedProviders) -> AnswerEvaluator:
-    # The first call imports torch for the hallucination detector, which takes seconds.
-    evaluator_factory = await run_blocking(BlockingPool.FILES_AND_CPU, get_answer_evaluator_factory)
-    return evaluator_factory.evaluator(
+    return get_answer_evaluator_factory().evaluator(
         embedding_model=await get_provider_factory().embedding_model(resolved.key.embedding),
         judge=await get_answer_judge(resolved.key.decision),
     )
@@ -1233,8 +1236,31 @@ async def _stop_bootstrap(
 def _warm_up(app: FastAPI, settings: Settings) -> None:
     app.state.openrouter_catalog.warm_up()
     app.state.vercel_ai_gateway_catalog.warm_up()
+    import_shared_numeric_package()
     if settings.warm_up_on_startup:
-        start_heavy_import_warm_up(overridden_provider(app, get_hallucination_detector))
+        start_heavy_import_warm_up()
+
+
+def _runs_a_measured_job(app: FastAPI) -> bool:
+    return (
+        app.state.experiments.has_running
+        or app.state.index_builds.has_running
+        or app.state.entity_graphs.has_running
+    )
+
+
+def _start_idle_model_release(
+    app: FastAPI, settings: Settings, stop_requested: asyncio.Event
+) -> asyncio.Task[None] | None:
+    if settings.local_model_idle_minutes == 0:
+        return None
+    return asyncio.create_task(
+        release_models_while_idle(
+            idle_seconds=settings.local_model_idle_minutes * SECONDS_PER_MINUTE,
+            is_busy=partial(_runs_a_measured_job, app),
+            stop_requested=stop_requested,
+        )
+    )
 
 
 def _configure_output(settings: Settings) -> None:
@@ -1307,6 +1333,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         _run_startup_ingestion(app, settings, stop_requested)
     )
     _warm_up(app, settings)
+    idle_model_release = _start_idle_model_release(app, settings, stop_requested)
     stop_connection_tests = asyncio.Event()
     startup_connection_tests = (
         asyncio.create_task(_test_read_only_connections(app, stop_connection_tests))
@@ -1316,6 +1343,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     yield
     try:
         await _stop_bootstrap(startup_ingestion_task, stop_requested)
+        if idle_model_release is not None:
+            await idle_model_release
     finally:
         await _stop_jobs_and_close_clients(app, startup_connection_tests, stop_connection_tests)
 

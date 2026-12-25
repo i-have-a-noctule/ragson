@@ -70,6 +70,15 @@ EXPERIMENTS = Table(
 )
 Index("experiments_by_created_at", EXPERIMENTS.c.created_at.desc())
 
+EXPERIMENT_RUNS = Table(
+    "experiment_runs",
+    METADATA,
+    Column("experiment_id", Text, primary_key=True),
+    Column("case_position", Integer, primary_key=True),
+    Column("run_position", Integer, primary_key=True),
+    Column("payload", Text, nullable=False),
+)
+
 PENDING_INDEX_BUILDS = Table(
     "pending_index_builds",
     METADATA,

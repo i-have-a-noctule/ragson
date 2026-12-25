@@ -126,8 +126,10 @@ function ReadyProviders({
 					/>
 				</TabsPrimitive.Content>
 				<TabsPrimitive.Content value="settings" className="models-tab">
-					<ModelCallsSection />
-					<DefaultTemperaturesSection />
+					<div className="section-stack">
+						<ModelCallsSection />
+						<DefaultTemperaturesSection />
+					</div>
 				</TabsPrimitive.Content>
 			</TabsPrimitive.Root>
 		</>

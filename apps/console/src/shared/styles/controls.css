@@ -355,7 +355,8 @@
 	gap: var(--spacing-8);
 }
 
-.title-icon {
+.title-icon,
+.coding-agent-mark.title-icon {
 	width: 18px;
 	height: 18px;
 	flex: none;

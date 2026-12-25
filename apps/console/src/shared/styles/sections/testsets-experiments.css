@@ -1316,6 +1316,20 @@
 	max-width: 80ch;
 }
 
+/* Nine or ten columns fit the workspace without a side scroll: narrow gaps, two-line headers. */
+.verdict-table th,
+.verdict-table td {
+	padding-inline: var(--spacing-8);
+}
+
+.verdict-table th .th-label {
+	white-space: normal;
+}
+
+.verdict-table .contender-identity {
+	width: 240px;
+}
+
 .verdict-table .num {
 	text-align: right;
 	white-space: nowrap;
@@ -1329,9 +1343,13 @@
 	color: var(--accent-brand);
 }
 
+.verdict-table td.verdict-failed-runs[data-failed] {
+	color: var(--status-error);
+}
+
 .verdict-right-answers {
-	grid-template-columns: minmax(60px, 1fr) 6ch;
-	min-width: 150px;
+	grid-template-columns: minmax(48px, 1fr) 6ch;
+	min-width: 124px;
 }
 
 /* The quiet line of facts under an index or a contender: each fact with its mark, split by dots. It
@@ -1405,17 +1423,20 @@
 }
 
 /* The key holds the whole setup, so its facts wrap instead of cutting. */
+.verdict-table .contender-identity-facts,
 .contender-key .contender-identity-facts {
 	flex-wrap: wrap;
 	gap: var(--spacing-4) var(--spacing-16);
 	white-space: normal;
 }
 
+.verdict-table .contender-identity-facts > *,
 .contender-key .contender-identity-facts > * {
 	flex-shrink: 0;
 }
 
 /* A dot would start a wrapped line, so the key splits facts by space alone. */
+.verdict-table .contender-identity-facts > * + *::before,
 .contender-key .contender-identity-facts > * + *::before {
 	content: none;
 }
