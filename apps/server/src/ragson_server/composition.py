@@ -65,7 +65,10 @@ from ragson_server.application.entity_graphs.schemas import EntityGraphModels
 from ragson_server.application.entity_graphs.service import EntityGraphs
 from ragson_server.application.evaluation.factory import AnswerEvaluatorFactory
 from ragson_server.application.execution.tuning import ExecutionTuning
-from ragson_server.application.execution.warm_up import start_heavy_import_warm_up
+from ragson_server.application.execution.warm_up import (
+    import_shared_numeric_package,
+    start_heavy_import_warm_up,
+)
 from ragson_server.application.indexes.checkpoints import AppDatabaseEmbeddingBatchCheckpoints
 from ragson_server.application.indexes.chunk_contexts import AppDatabaseChunkContextCache
 from ragson_server.application.indexes.defaults import DefaultIndexes
@@ -750,9 +753,7 @@ def get_answer_evaluator_factory() -> AnswerEvaluatorFactory:
 
 
 async def get_answer_evaluator(resolved: ResolvedProviders) -> AnswerEvaluator:
-    # The first call imports torch for the hallucination detector, which takes seconds.
-    evaluator_factory = await run_blocking(BlockingPool.FILES_AND_CPU, get_answer_evaluator_factory)
-    return evaluator_factory.evaluator(
+    return get_answer_evaluator_factory().evaluator(
         embedding_model=await get_provider_factory().embedding_model(resolved.key.embedding),
         judge=await get_answer_judge(resolved.key.decision),
     )
@@ -1233,8 +1234,9 @@ async def _stop_bootstrap(
 def _warm_up(app: FastAPI, settings: Settings) -> None:
     app.state.openrouter_catalog.warm_up()
     app.state.vercel_ai_gateway_catalog.warm_up()
+    import_shared_numeric_package()
     if settings.warm_up_on_startup:
-        start_heavy_import_warm_up(overridden_provider(app, get_hallucination_detector))
+        start_heavy_import_warm_up()
 
 
 def _configure_output(settings: Settings) -> None:
