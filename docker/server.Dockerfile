@@ -11,6 +11,9 @@ COPY packages/sdk packages/sdk
 COPY apps/server apps/server
 RUN --mount=type=cache,target=/root/.cache/uv \
   uv sync --frozen --no-dev --no-editable --package ragson-server
+# In this stage, because a delete after the COPY below does not make the image smaller.
+COPY docker/prune-server-venv.sh docker/prune-server-venv.sh
+RUN sh docker/prune-server-venv.sh /opt/venv
 
 FROM python:3.12-slim
 COPY --from=build /opt/venv /opt/venv
