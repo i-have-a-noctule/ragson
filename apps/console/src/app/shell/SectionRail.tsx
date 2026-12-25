@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { AccountMenu } from "@/features/auth";
 import { useBackendHealth } from "@/features/health";
+import { CodingAgentMark } from "@/features/mcp";
 import { searchShortcutLabel } from "@/shared/lib/platform";
 import {
 	ActivityIcon,
@@ -165,7 +166,11 @@ export function SectionRail({
 									aria-keyshortcuts={candidate.shortcutKey}
 									onClick={() => onSectionChange(candidate)}
 								>
-									<candidate.Icon aria-hidden="true" />
+									{candidate.path === "/mcp" ? (
+										<CodingAgentMark />
+									) : (
+										<candidate.Icon aria-hidden="true" />
+									)}
 									<span className="rail-label rail-text">
 										<span className="rail-name">{candidate.label}</span>
 										{signal?.attention ? (

@@ -162,7 +162,7 @@ Elevation tokens:
 | Models | `PlugIcon` |
 | Storage | `ServerIcon` |
 | Evals | `ScaleIcon` |
-| MCP | `AgentIcon` |
+| MCP | `AgentIcon`. The sidebar item shows the logo of the agent with the latest call when that agent has one (`CodingAgentMark`) |
 
 - Common label icons: `GaugeIcon` (scores), `ClockIcon` (time and latency), `HashIcon` (counts and tokens), `DocumentIcon` (documents, sources), `LayoutGrid` (chunks), `Cpu` (models), `CoinsIcon` (cost), `Activity` (status, live work), `AlertIcon` (failures).
 - Icon-only buttons need an `aria-label` and a tooltip.
