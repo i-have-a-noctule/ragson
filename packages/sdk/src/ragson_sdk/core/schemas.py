@@ -55,15 +55,43 @@ class ModelUsage(FrozenModel):
         )
 
 
-class ModelPrice(FrozenModel):
-    input_cost_per_token: float = Field(ge=0)
-    output_cost_per_token: float = Field(ge=0)
+def _first_known(*rates: float | None) -> float | None:
+    return next((rate for rate in rates if rate is not None), None)
 
-    def cost_usd(self, *, prompt_tokens: int, completion_tokens: int) -> float:
-        return (
-            prompt_tokens * self.input_cost_per_token
-            + completion_tokens * self.output_cost_per_token
-        )
+
+class ModelPrice(FrozenModel):
+    """The rates a user typed. A missing rate is unknown, never free."""
+
+    input_cost_per_token: float | None = Field(default=None, ge=0)
+    output_cost_per_token: float | None = Field(default=None, ge=0)
+    cache_read_cost_per_token: float | None = Field(default=None, ge=0)
+    cache_write_cost_per_token: float | None = Field(default=None, ge=0)
+
+    def cost_usd(
+        self,
+        *,
+        prompt_tokens: int,
+        completion_tokens: int,
+        cache_read_tokens: int = 0,
+        cache_write_tokens: int = 0,
+    ) -> float | None:
+        """None when a needed rate is missing. prompt_tokens includes both kinds of cache tokens."""
+        cache_read_rate = _first_known(self.cache_read_cost_per_token, self.input_cost_per_token)
+        cache_write_rate = _first_known(self.cache_write_cost_per_token, self.input_cost_per_token)
+        uncached_tokens = max(prompt_tokens - cache_read_tokens - cache_write_tokens, 0)
+        total = 0.0
+        for tokens, rate in (
+            (uncached_tokens, self.input_cost_per_token),
+            (cache_read_tokens, cache_read_rate),
+            (cache_write_tokens, cache_write_rate),
+            (completion_tokens, self.output_cost_per_token),
+        ):
+            if tokens == 0:
+                continue
+            if rate is None:
+                return None
+            total += tokens * rate
+        return total
 
 
 class TokenUsage(FrozenModel):
