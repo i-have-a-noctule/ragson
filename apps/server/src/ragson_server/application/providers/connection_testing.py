@@ -38,7 +38,6 @@ from ragson_server.infrastructure.connections.credentials import (
 from ragson_server.infrastructure.connections.errors import ConnectionManagementError
 from ragson_server.infrastructure.connections.schemas import (
     ConnectionCheck,
-    ConnectionFailureCause,
     ConnectionState,
     ConnectionStatus,
 )
@@ -51,7 +50,6 @@ PROBE_TEXT = "ping"
 PROBE_QUESTION = "What is the capital of France? Answer with the name only."
 PROBE_GENERATION_OPTIONS: JsonObject = {"max_tokens": 64}
 PROBE_RERANK_TOP_K = 2
-NO_MODEL_TO_TEST_ERROR = "no model to test; add a model id to the connection or choose one"
 PROBE_DECISION_REQUEST = DecisionRequest(
     context={"text": PROBE_TEXT},
     questions=(
@@ -193,7 +191,8 @@ async def _capability_check(
     credentials: ProviderCredentials,
     capability: ProviderCapability,
     model: str | None,
-) -> ConnectionCheck:
+) -> ConnectionCheck | None:
+    """None when there is no model to test: nothing ran, so nothing failed."""
     if capability is ProviderCapability.DOCUMENT_PARSER:
         return await _document_parser_check(factory, credentials)
     if model:
@@ -201,15 +200,12 @@ async def _capability_check(
     spec = provider_type_spec(credentials.connection.provider_type)
     if spec.supports_live_model_listing:
         return await _live_listing_check(factory, credentials, capability)
-    return ConnectionCheck(
-        check_name=capability.value,
-        succeeded=False,
-        error=NO_MODEL_TO_TEST_ERROR,
-        failure_cause=ConnectionFailureCause.NO_MODEL,
-    )
+    return None
 
 
 def _aggregate_state(checks: tuple[ConnectionCheck, ...]) -> ConnectionState:
+    if not checks:
+        return ConnectionState.UNVERIFIED
     succeeded_checks = [check for check in checks if check.succeeded]
     if len(succeeded_checks) == len(checks):
         return ConnectionState.OK
@@ -234,16 +230,17 @@ async def probe_connection(
     factory: ProviderFactory,
     models: Mapping[ProviderCapability, str],
 ) -> ConnectionStatus:
-    checks = tuple(
-        [
-            await _capability_check(
-                factory, credentials, capability, _model_to_test(credentials, capability, models)
-            )
-            for capability in sorted(credentials.connection.enabled_capabilities)
-        ]
-    )
+    outcomes = [
+        await _capability_check(
+            factory, credentials, capability, _model_to_test(credentials, capability, models)
+        )
+        for capability in sorted(credentials.connection.enabled_capabilities)
+    ]
+    checks = tuple(check for check in outcomes if check is not None)
     return ConnectionStatus(
-        state=_aggregate_state(checks), checked_at=datetime.now(UTC), checks=checks
+        state=_aggregate_state(checks),
+        checked_at=datetime.now(UTC) if checks else None,
+        checks=checks,
     )
 
 

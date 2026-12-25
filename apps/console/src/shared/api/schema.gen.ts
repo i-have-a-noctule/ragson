@@ -2418,7 +2418,7 @@ export interface components {
          * ConnectionFailureCause
          * @enum {string}
          */
-        ConnectionFailureCause: "key_rejected" | "unknown_model" | "wrong_url" | "unreachable" | "timeout" | "rate_limited" | "no_model";
+        ConnectionFailureCause: "key_rejected" | "unknown_model" | "wrong_url" | "unreachable" | "timeout" | "rate_limited";
         /**
          * ConnectionSource
          * @enum {string}

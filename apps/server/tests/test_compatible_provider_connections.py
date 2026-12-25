@@ -29,7 +29,10 @@ from ragson_server.infrastructure.catalogs.schemas import (
     ProviderType,
 )
 from ragson_server.infrastructure.connections.credentials import parse_model_ids
-from ragson_server.infrastructure.connections.schemas import ConnectionFailureCause
+from ragson_server.infrastructure.connections.schemas import (
+    ConnectionFailureCause,
+    ConnectionState,
+)
 from ragson_server.infrastructure.local_models.local_model_manager import LocalModelManager
 from tests.test_provider_connections import (
     ADMIN_HEADERS,
@@ -160,7 +163,7 @@ def test_draft_test_asks_the_first_model_id_and_returns_its_answer(tmp_path):
     assert all(connection["display_name"] != "Z.ai" for connection in saved)
 
 
-def test_draft_test_without_a_model_id_names_the_missing_model(tmp_path):
+def test_draft_test_without_a_model_id_is_not_tested(tmp_path):
     client, connections = make_provider_client(tmp_path)
     factory = AnsweringProviderFactory(connections=connections, tmp_path=tmp_path)
     client.app.dependency_overrides[get_provider_factory] = lambda: factory  # pyright: ignore[reportAttributeAccessIssue]
@@ -169,9 +172,10 @@ def test_draft_test_without_a_model_id_names_the_missing_model(tmp_path):
             DRAFT_TEST_PATH, headers=ADMIN_HEADERS, json=anthropic_compatible_draft("")
         )
 
-    (check,) = response.json()["checks"]
-    assert check["succeeded"] is False
-    assert check["failure_cause"] == ConnectionFailureCause.NO_MODEL.value
+    status = response.json()
+    assert status["state"] == ConnectionState.UNVERIFIED.value
+    assert status["checked_at"] is None
+    assert status["checks"] == []
     assert factory.tested_models == []
 
 

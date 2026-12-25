@@ -105,7 +105,6 @@ class ConnectionFailureCause(StrEnum):
     UNREACHABLE = "unreachable"
     TIMEOUT = "timeout"
     RATE_LIMITED = "rate_limited"
-    NO_MODEL = "no_model"
 
 
 class ConnectionCheck(FrozenModel):
