@@ -1,5 +1,5 @@
 import asyncio
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from datetime import UTC, datetime
 from time import perf_counter
 from typing import assert_never
@@ -30,7 +30,11 @@ from ragson_server.application.providers.service import (
     ProviderConnectionService,
 )
 from ragson_server.infrastructure.catalogs.provider_catalog import provider_type_spec
-from ragson_server.infrastructure.catalogs.schemas import ProviderCapability, ProviderCredentials
+from ragson_server.infrastructure.catalogs.schemas import (
+    ProviderCapability,
+    ProviderConnection,
+    ProviderCredentials,
+)
 from ragson_server.infrastructure.connections.credentials import (
     configured_model_ids,
     secret_values_for_redaction,
@@ -229,14 +233,17 @@ async def probe_connection(
     credentials: ProviderCredentials,
     factory: ProviderFactory,
     models: Mapping[ProviderCapability, str],
+    *,
+    capabilities: Collection[ProviderCapability],
+    kept_checks: tuple[ConnectionCheck, ...] = (),
 ) -> ConnectionStatus:
     outcomes = [
         await _capability_check(
             factory, credentials, capability, _model_to_test(credentials, capability, models)
         )
-        for capability in sorted(credentials.connection.enabled_capabilities)
+        for capability in sorted(capabilities)
     ]
-    checks = tuple(check for check in outcomes if check is not None)
+    checks = (*kept_checks, *(check for check in outcomes if check is not None))
     return ConnectionStatus(
         state=_aggregate_state(checks),
         checked_at=datetime.now(UTC) if checks else None,
@@ -251,12 +258,35 @@ async def run_connection_test(
     connections: ProviderConnectionService,
     factory: ProviderFactory,
 ) -> ConnectionStatus:
+    """A request that names models tests only their capabilities and keeps the other checks."""
     credentials = await connections.get_credentials(connection_id)
+    enabled = credentials.connection.enabled_capabilities
+    tested = enabled & requested_models.keys() if requested_models else enabled
     models = {**await connections.default_models_for_connection(connection_id), **requested_models}
-    status = await probe_connection(credentials, factory, models)
+    stored_status = await connections.connection_status(connection_id)
+    status = await probe_connection(
+        credentials,
+        factory,
+        models,
+        capabilities=tested,
+        kept_checks=tuple(
+            check for check in stored_status.checks if check.check_name in enabled - tested
+        ),
+    )
     await connections.save_status(connection_id, status)
     logger.info("provider_connection_tested", connection_id=connection_id, state=status.state.value)
     return status
+
+
+def _is_saved_as_is(
+    request: DraftConnectionTestRequest, draft: ProviderConnection, saved: ProviderConnection
+) -> bool:
+    return (
+        not request.secrets
+        and draft.provider_type == saved.provider_type
+        and draft.settings == saved.settings
+        and draft.enabled_capabilities == saved.enabled_capabilities
+    )
 
 
 async def run_draft_connection_test(
@@ -269,12 +299,23 @@ async def run_draft_connection_test(
     credentials = await connections.draft_credentials(
         request.draft, edited_connection_id=edited_connection_id
     )
+    if edited_connection_id is not None and _is_saved_as_is(
+        request, credentials.connection, await connections.get_connection(edited_connection_id)
+    ):
+        return await run_connection_test(
+            edited_connection_id, {}, connections=connections, factory=factory
+        )
     models = (
         await connections.default_models_for_connection(edited_connection_id)
         if edited_connection_id is not None
         else {}
     )
-    status = await probe_connection(credentials, factory, models)
+    status = await probe_connection(
+        credentials,
+        factory,
+        models,
+        capabilities=credentials.connection.enabled_capabilities,
+    )
     logger.info(
         "provider_draft_connection_tested",
         provider_type=request.provider_type.value,
