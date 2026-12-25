@@ -1,3 +1,8 @@
+import {
+	type CompatibleModelRow,
+	modelRowsOf,
+	withModelRows,
+} from "./compatible-models";
 import { compareProviderPopularity } from "./provider-popularity";
 import type {
 	CreateProviderConnectionRequest,
@@ -37,6 +42,8 @@ export interface ConnectionFormValues {
 	displayName: string;
 	capabilities: ReadonlySet<ProviderCapability>;
 	settings: Record<string, string>;
+	/** The models and prices of a compatible endpoint, which replace their fields in settings. */
+	modelRows: readonly CompatibleModelRow[];
 	secrets: Record<string, string>;
 	clearedSecrets: ReadonlySet<string>;
 }
@@ -57,6 +64,7 @@ function valuesForType(
 		displayName: providerType?.display_name ?? "",
 		capabilities: new Set(providerType?.capabilities ?? []),
 		settings: {},
+		modelRows: [],
 		secrets: {},
 		clearedSecrets: new Set(),
 	};
@@ -79,6 +87,7 @@ export function initialValues(
 		displayName: connection.display_name,
 		capabilities: new Set(connection.enabled_capabilities),
 		settings: { ...connection.settings },
+		modelRows: modelRowsOf(connection.settings),
 		secrets: {},
 		clearedSecrets: new Set(),
 	};
@@ -103,6 +112,9 @@ export const nonEmptyEntries = (values: Record<string, string>) =>
 	Object.fromEntries(
 		Object.entries(values).filter(([, fieldValue]) => fieldValue.trim() !== ""),
 	);
+
+const savedSettingsOf = (values: ConnectionFormValues) =>
+	nonEmptyEntries(withModelRows(values.settings, values.modelRows));
 
 export function withCapability(
 	values: ConnectionFormValues,
@@ -154,7 +166,7 @@ export function updateRequest(
 				? undefined
 				: trimmedDisplayName,
 		enabled_capabilities: [...values.capabilities],
-		settings: nonEmptyEntries(values.settings),
+		settings: savedSettingsOf(values),
 		secrets: Object.keys(secretChanges).length ? secretChanges : undefined,
 	};
 }
@@ -167,7 +179,7 @@ export function createRequest(
 		provider_type: values.providerType,
 		display_name: values.displayName.trim(),
 		enabled_capabilities: [...values.capabilities],
-		settings: nonEmptyEntries(values.settings),
+		settings: savedSettingsOf(values),
 		secrets: nonEmptyEntries(values.secrets),
 	};
 }
