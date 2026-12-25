@@ -84,8 +84,9 @@ PROBE_CHUNKS = tuple(
     )
     for position, probe_text in enumerate(PROBE_PASSAGES)
 )
-_test_locks_by_connection: dict[str, asyncio.Lock] = {}
 PROBE_FAILURES = (RagSdkError, ConnectionManagementError, LocalModelError, ProviderError)
+
+_test_locks_by_connection: dict[str, asyncio.Lock] = {}
 
 
 async def _run_probe(

@@ -141,13 +141,12 @@ def configured_option(
 ) -> ProviderModelOption:
     """A model id the connection names; the prices it gives win over the LiteLLM catalog."""
     option = live_option(spec, capability, model_id).model_copy(update={"source": "configured"})
-    needs_output_price = capability in LANGUAGE_MODEL_CAPABILITIES
-    is_priced = (
-        connection_price is not None
-        and connection_price.input_cost_per_token is not None
-        and (connection_price.output_cost_per_token is not None or not needs_output_price)
+    if connection_price is None:
+        return option
+    lacks_output_price = (
+        capability in LANGUAGE_MODEL_CAPABILITIES and connection_price.output_cost_per_token is None
     )
-    if connection_price is None or not is_priced:
+    if connection_price.input_cost_per_token is None or lacks_output_price:
         return option
     return option.model_copy(
         update={

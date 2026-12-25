@@ -124,7 +124,7 @@ export function ConnectionForm({
 		initialValues(connection, providerTypes, initialProviderType),
 	);
 	const [error, setError] = useState<string | null>(null);
-	const [checksModels, setChecksModels] = useState(false);
+	const [showsModelsProblem, setShowsModelsProblem] = useState(false);
 	const [testStatus, setTestStatus] = useState<ConnectionStatus | null>(null);
 	const isTesting = testDraft.isPending;
 	const setValues = (nextValues: ConnectionFormValues) => {
@@ -143,7 +143,7 @@ export function ConnectionForm({
 	const inputFields =
 		providerType?.credential_fields.filter((field) => !isModelField(field)) ??
 		[];
-	const modelsProblem = checksModels
+	const modelsProblem = showsModelsProblem
 		? modelRowsProblem(values.modelRows)
 		: null;
 	/** False when a problem stops the save or the test; the form then shows it. */
@@ -152,7 +152,7 @@ export function ConnectionForm({
 			setError(NO_CAPABILITY_ERROR);
 			return false;
 		}
-		setChecksModels(true);
+		setShowsModelsProblem(true);
 		return modelRowsProblem(values.modelRows) === null;
 	};
 

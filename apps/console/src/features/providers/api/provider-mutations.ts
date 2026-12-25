@@ -113,11 +113,11 @@ export function useTestProviderConnection() {
 export function useTestDraftProviderConnection() {
 	const invalidateProviders = useInvalidateProviders();
 	return useMutation({
-		onSuccess: invalidateProviders,
 		mutationFn: async (request: DraftConnectionTestRequest) =>
 			dataOf(
 				await api.POST("/providers/connections/draft-test", { body: request }),
 			),
+		onSuccess: invalidateProviders,
 	});
 }
 
