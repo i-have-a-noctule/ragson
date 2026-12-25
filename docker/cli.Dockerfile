@@ -5,6 +5,7 @@ WORKDIR /app
 COPY apps/cli/pyproject.toml apps/cli/uv.lock apps/cli/.python-version ./
 RUN --mount=type=cache,target=/root/.cache/uv \
   uv sync --frozen --no-dev --no-install-project
+COPY apps/cli/README.md ./
 COPY apps/cli/src src
 RUN --mount=type=cache,target=/root/.cache/uv \
   uv sync --frozen --no-dev --no-editable
