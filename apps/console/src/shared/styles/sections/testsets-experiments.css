@@ -1329,6 +1329,10 @@
 	color: var(--accent-brand);
 }
 
+.verdict-table td.verdict-failed-runs[data-failed] {
+	color: var(--status-error);
+}
+
 .verdict-right-answers {
 	grid-template-columns: minmax(60px, 1fr) 6ch;
 	min-width: 150px;
