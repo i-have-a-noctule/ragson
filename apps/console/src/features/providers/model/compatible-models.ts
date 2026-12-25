@@ -93,8 +93,10 @@ function savedPricesOf(text: string | undefined): Map<string, ModelPrices> {
 	return pricesById;
 }
 
+/** A saved price in no list gets the type of a provider that serves only one. */
 export function modelRowsOf(
 	settings: Record<string, string>,
+	uses: readonly ModelUse[],
 ): CompatibleModelRow[] {
 	const pricesById = savedPricesOf(settings[MODEL_PRICES_FIELD]);
 	const listedRows = MODEL_USES.flatMap((use) =>
@@ -105,13 +107,14 @@ export function modelRowsOf(
 			prices: pricesById.get(modelId) ?? NO_PRICES,
 		})),
 	);
+	const unlistedUse = uses.length === 1 ? uses[0] : null;
 	const listedIds = new Set(listedRows.map((row) => row.modelId));
 	const unlistedRows = [...pricesById]
 		.filter(([modelId]) => !listedIds.has(modelId))
 		.map(([modelId, prices]) => ({
 			rowId: `unlisted:${modelId}`,
 			modelId,
-			use: null,
+			use: unlistedUse,
 			prices,
 		}));
 	return [...listedRows, ...unlistedRows];
@@ -175,9 +178,10 @@ export function settingsOfModelRows(
 export function withModelRows(
 	settings: Record<string, string>,
 	rows: readonly CompatibleModelRow[],
+	uses: readonly ModelUse[],
 ): Record<string, string> {
 	const edited = settingsOfModelRows(rows);
-	const saved = settingsOfModelRows(modelRowsOf(settings));
+	const saved = settingsOfModelRows(modelRowsOf(settings, uses));
 	const isUnchanged = Object.keys(edited).every(
 		(field) => edited[field] === saved[field],
 	);
@@ -204,8 +208,6 @@ function repeatedModelProblem(
 					field: "modelId",
 				};
 			const hasTwoPrices =
-				hasPrice(earlier) &&
-				hasPrice(row) &&
 				priceTextOf(earlier.prices) !== priceTextOf(row.prices);
 			if (hasTwoPrices)
 				return {

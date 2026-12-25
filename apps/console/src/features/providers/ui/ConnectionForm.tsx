@@ -21,11 +21,7 @@ import {
 	useTestDraftProviderConnection,
 	useUpdateProviderConnection,
 } from "../api/provider-mutations";
-import {
-	isModelField,
-	modelRowsProblem,
-	modelUsesOf,
-} from "../model/compatible-models";
+import { isModelField, modelRowsProblem } from "../model/compatible-models";
 import {
 	type ConnectionFormValues,
 	createRequest,
@@ -147,7 +143,6 @@ export function ConnectionForm({
 	const inputFields =
 		providerType?.credential_fields.filter((field) => !isModelField(field)) ??
 		[];
-	const modelUses = modelUsesOf(providerType?.credential_fields ?? []);
 	const modelsProblem = checksModels
 		? modelRowsProblem(values.modelRows)
 		: null;
@@ -321,10 +316,10 @@ export function ConnectionForm({
 					}
 				/>
 			))}
-			{modelUses.length > 0 && (
+			{values.modelUses.length > 0 && (
 				<CompatibleModelsEditor
 					rows={values.modelRows}
-					uses={modelUses}
+					uses={values.modelUses}
 					problem={modelsProblem}
 					onChange={(modelRows) => setValues({ ...values, modelRows })}
 				/>

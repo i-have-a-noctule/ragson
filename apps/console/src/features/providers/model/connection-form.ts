@@ -1,6 +1,8 @@
 import {
 	type CompatibleModelRow,
+	type ModelUse,
 	modelRowsOf,
+	modelUsesOf,
 	withModelRows,
 } from "./compatible-models";
 import { compareProviderPopularity } from "./provider-popularity";
@@ -44,6 +46,7 @@ export interface ConnectionFormValues {
 	settings: Record<string, string>;
 	/** The models and prices of a compatible endpoint, which replace their fields in settings. */
 	modelRows: readonly CompatibleModelRow[];
+	modelUses: readonly ModelUse[];
 	secrets: Record<string, string>;
 	clearedSecrets: ReadonlySet<string>;
 }
@@ -65,6 +68,7 @@ function valuesForType(
 		capabilities: new Set(providerType?.capabilities ?? []),
 		settings: {},
 		modelRows: [],
+		modelUses: modelUsesOf(providerType?.credential_fields ?? []),
 		secrets: {},
 		clearedSecrets: new Set(),
 	};
@@ -82,12 +86,18 @@ export function initialValues(
 		);
 		return valuesForType(preselected ?? offeredTypes[0]);
 	}
+	const modelUses = modelUsesOf(
+		providerTypes.find(
+			(providerType) => providerType.provider_type === connection.provider_type,
+		)?.credential_fields ?? [],
+	);
 	return {
 		providerType: connection.provider_type,
 		displayName: connection.display_name,
 		capabilities: new Set(connection.enabled_capabilities),
 		settings: { ...connection.settings },
-		modelRows: modelRowsOf(connection.settings),
+		modelRows: modelRowsOf(connection.settings, modelUses),
+		modelUses,
 		secrets: {},
 		clearedSecrets: new Set(),
 	};
@@ -114,7 +124,9 @@ export const nonEmptyEntries = (values: Record<string, string>) =>
 	);
 
 const savedSettingsOf = (values: ConnectionFormValues) =>
-	nonEmptyEntries(withModelRows(values.settings, values.modelRows));
+	nonEmptyEntries(
+		withModelRows(values.settings, values.modelRows, values.modelUses),
+	);
 
 export function withCapability(
 	values: ConnectionFormValues,

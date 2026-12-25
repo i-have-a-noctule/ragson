@@ -149,7 +149,7 @@ test("a draft test sends the form as it is and names the connection it edits", (
 		...initialValues(null, providerTypes, "openai"),
 		displayName: "  ",
 		settings: { api_base: " " },
-		modelRows: modelRowsOf({ models: "glm-5.4" }),
+		modelRows: modelRowsOf({ models: "glm-5.4" }, ["llm"]),
 		secrets: { api_key: "sk-new" },
 	};
 
