@@ -2505,6 +2505,8 @@ export interface components {
             right_answers: number;
             /** Unscored */
             unscored: number;
+            /** Wrong Answers */
+            wrong_answers: number;
         };
         /** ContenderPair */
         ContenderPair: {

@@ -48,6 +48,7 @@ class ContenderOutcome(FrozenModel):
     quality_confidence_low: float | None
     quality_confidence_high: float | None
     right_answers: int
+    wrong_answers: int
     question_count: int
     failed_runs: int
     unscored: int

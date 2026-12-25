@@ -37,3 +37,9 @@ def is_right_answer(run: StrategyRun) -> bool:
     if correctness is None:
         return evaluation.passed
     return correctness >= CORRECTNESS_THRESHOLD
+
+
+def is_wrong_answer(run: StrategyRun, rule: ScoringRule) -> bool:
+    """Scored, and not right. A failed run gave no answer, so it is not a wrong one."""
+    is_scored_answer = run.status == RunStatus.DONE and quality_of(run, rule) is not None
+    return is_scored_answer and not is_right_answer(run)

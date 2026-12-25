@@ -15,6 +15,7 @@ const outcome = (
 	quality_confidence_low: quality,
 	quality_confidence_high: quality,
 	right_answers: 2,
+	wrong_answers: 0,
 	question_count: 2,
 	failed_runs: 0,
 	unscored: 0,
