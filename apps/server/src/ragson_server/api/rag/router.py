@@ -131,5 +131,6 @@ async def execute_rag(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
     except (*UPSTREAM_PROVIDER_ERRORS, EnrichmentOutputError) as error:
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(error)) from error
-    background_tasks.add_task(score_single_execution, result, evaluator)
+    if tracing.records_scores:
+        background_tasks.add_task(score_single_execution, result, evaluator)
     return result

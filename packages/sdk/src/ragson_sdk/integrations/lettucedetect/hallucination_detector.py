@@ -1,13 +1,11 @@
 # pyright: reportMissingTypeStubs=false, reportUnknownMemberType=false, reportUnknownVariableType=false, reportUnknownArgumentType=false
 from collections.abc import Sequence
-from typing import override
-
-from lettucedetect.models.inference import HallucinationDetector as LettuceDetectModel
+from typing import TYPE_CHECKING, override
 
 from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.device_lock import TORCH_DEVICE_LOCK
 from ragson_sdk.core.errors import ModelUnavailableError
-from ragson_sdk.core.lazy_loading import LazyLoadedModel
+from ragson_sdk.core.lazy_loading import LOCAL_MODEL_IMPORT_LOCK, LazyLoadedModel
 from ragson_sdk.evaluation.base import HallucinationDetector
 from ragson_sdk.evaluation.errors import HallucinationDetectorError
 from ragson_sdk.evaluation.schemas import (
@@ -16,6 +14,9 @@ from ragson_sdk.evaluation.schemas import (
     HallucinationDetectorName,
 )
 from ragson_sdk.tracing.base import TracingRuntime
+
+if TYPE_CHECKING:
+    from lettucedetect.models.inference import HallucinationDetector as LettuceDetectModel
 
 TRANSFORMER_METHOD = "transformer"
 SPAN_OUTPUT_FORMAT = "spans"
@@ -61,7 +62,13 @@ class LettuceDetectHallucinationDetector(HallucinationDetector):
             ) from error
         return [FlaggedSpan.model_validate(raw_span) for raw_span in raw_spans]
 
-    def _load_model(self) -> LettuceDetectModel:
+    def _load_model(self) -> "LettuceDetectModel":
+        # Deferred so a server that never checks hallucinations does not load torch.
+        with LOCAL_MODEL_IMPORT_LOCK:
+            from lettucedetect.models.inference import (  # noqa: PLC0415
+                HallucinationDetector as LettuceDetectModel,
+            )
+
         try:
             return LettuceDetectModel(method=TRANSFORMER_METHOD, model_path=self._model_name)
         except OSError as error:

@@ -213,6 +213,8 @@ services:
     image: rag-backend-server
     # The shutdown stops the jobs and saves them before it closes the clients.
     stop_grace_period: 45s
+    # 0 is no limit.
+    mem_limit: ${SERVER_MEMORY_LIMIT:-0}
     # Prints the addresses and the setup link once the server answers, on every start of the
     # server, because each start issues a new setup link. Hooks need Compose 2.30 or later.
     post_start:

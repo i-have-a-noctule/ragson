@@ -1,14 +1,11 @@
 # pyright: reportUnknownMemberType=false
-from typing import override
-
-from sentence_transformers import CrossEncoder
-from torch.nn import Sigmoid
+from typing import TYPE_CHECKING, override
 
 from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.device_lock import TORCH_DEVICE_LOCK
 from ragson_sdk.core.errors import ModelUnavailableError
 from ragson_sdk.core.latency import start_measure_here
-from ragson_sdk.core.lazy_loading import LazyLoadedModel
+from ragson_sdk.core.lazy_loading import LOCAL_MODEL_IMPORT_LOCK, LazyLoadedModel
 from ragson_sdk.core.logging import get_logger
 from ragson_sdk.core.ranking import unit_interval
 from ragson_sdk.integrations.sentence_transformers.usage import LOCAL_MODEL_CALL
@@ -21,6 +18,9 @@ from ragson_sdk.reranking.schemas import (
     RerankRequest,
 )
 from ragson_sdk.tracing.base import TracingRuntime
+
+if TYPE_CHECKING:
+    from sentence_transformers import CrossEncoder
 
 logger = get_logger(__name__)
 
@@ -49,6 +49,9 @@ class CrossEncoderReranker(Reranker):
 
     @override
     async def _score(self, request: RerankRequest) -> PassageScoring:
+        # Loaded before the measure starts, so the load never counts as rerank time.
+        if not self._model.is_loaded:
+            await self.warm_up()
         return await run_blocking(BlockingPool.LOCAL_MODEL, self._predicted_scoring, request)
 
     def _predicted_scoring(self, request: RerankRequest) -> PassageScoring:
@@ -70,7 +73,12 @@ class CrossEncoderReranker(Reranker):
             usage=LOCAL_MODEL_CALL,
         )
 
-    def _load_model(self) -> CrossEncoder:
+    def _load_model(self) -> "CrossEncoder":
+        # Deferred so a server that never reranks here does not load torch.
+        with LOCAL_MODEL_IMPORT_LOCK:
+            from sentence_transformers import CrossEncoder  # noqa: PLC0415
+            from torch.nn import Sigmoid  # noqa: PLC0415
+
         logger.info("local_rerank_model_loading", model_id=self._model_name)
         try:
             return CrossEncoder(self._model_name, local_files_only=True, activation_fn=Sigmoid())

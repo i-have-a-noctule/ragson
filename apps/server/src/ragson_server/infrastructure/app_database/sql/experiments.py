@@ -2,7 +2,7 @@ import json
 from collections.abc import AsyncGenerator, Sequence
 from typing import override
 
-from sqlalchemy import RowMapping, delete, select
+from sqlalchemy import Delete, RowMapping, delete, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -11,15 +11,15 @@ from ragson_server.infrastructure.app_database.base import ExperimentStore
 from ragson_server.infrastructure.app_database.schemas import (
     ExperimentSummary,
     StoredExperiment,
+    StoredRun,
 )
-from ragson_server.infrastructure.app_database.sql.tables import EXPERIMENTS
+from ragson_server.infrastructure.app_database.sql.tables import EXPERIMENT_RUNS, EXPERIMENTS
 from ragson_server.infrastructure.app_database.sql.upsert import upsert_rows
 
 JSON_LIST_COLUMNS = ("strategies", "contender_names")
 SUMMARY_COLUMNS = [
     column for column in EXPERIMENTS.columns if column.name in ExperimentSummary.model_fields
 ]
-ITERATION_BATCH_SIZE = 500
 
 
 def _summary_from_row(row: RowMapping) -> ExperimentSummary:
@@ -33,8 +33,28 @@ def _summary_from_row(row: RowMapping) -> ExperimentSummary:
     return ExperimentSummary.model_validate(summary_values)
 
 
-def _stored_experiment_from_row(row: RowMapping) -> StoredExperiment:
-    return StoredExperiment(summary=_summary_from_row(row), payload_json=row["payload"])
+def _stored_run_from_row(row: RowMapping) -> StoredRun:
+    return StoredRun(
+        case_position=row["case_position"],
+        run_position=row["run_position"],
+        payload_json=row["payload"],
+    )
+
+
+def _delete_runs_of(experiment_id: str) -> Delete:
+    return delete(EXPERIMENT_RUNS).where(EXPERIMENT_RUNS.c.experiment_id == experiment_id)
+
+
+def _run_rows(experiment: StoredExperiment) -> list[JsonObject]:
+    return [
+        {
+            "experiment_id": experiment.summary.experiment_id,
+            "case_position": run.case_position,
+            "run_position": run.run_position,
+            "payload": run.payload_json,
+        }
+        for run in experiment.runs
+    ]
 
 
 def _experiment_row(experiment: StoredExperiment) -> JsonObject:
@@ -56,6 +76,9 @@ class SqlExperimentStore(ExperimentStore):
     async def _save(self, experiment: StoredExperiment) -> None:
         async with self._engine.begin() as connection:
             await connection.run_sync(upsert_rows, EXPERIMENTS, [_experiment_row(experiment)])
+            if not experiment.holds_only_changed_runs:
+                await connection.execute(_delete_runs_of(experiment.summary.experiment_id))
+            await connection.run_sync(upsert_rows, EXPERIMENT_RUNS, _run_rows(experiment))
 
     @override
     async def _list_summaries(self, limit: int) -> Sequence[ExperimentSummary]:
@@ -67,21 +90,36 @@ class SqlExperimentStore(ExperimentStore):
     @override
     async def _get(self, experiment_id: str) -> StoredExperiment | None:
         statement = select(EXPERIMENTS).where(EXPERIMENTS.c.experiment_id == experiment_id)
+        runs_statement = (
+            select(EXPERIMENT_RUNS)
+            .where(EXPERIMENT_RUNS.c.experiment_id == experiment_id)
+            .order_by(EXPERIMENT_RUNS.c.case_position, EXPERIMENT_RUNS.c.run_position)
+        )
         async with self._engine.connect() as connection:
             row = (await connection.execute(statement)).mappings().first()
-        return None if row is None else _stored_experiment_from_row(row)
+            if row is None:
+                return None
+            run_rows = (await connection.execute(runs_statement)).mappings().all()
+        return StoredExperiment(
+            summary=_summary_from_row(row),
+            payload_json=row["payload"],
+            runs=tuple(_stored_run_from_row(run_row) for run_row in run_rows),
+        )
 
     @override
     async def _delete(self, experiment_id: str) -> bool:
         statement = delete(EXPERIMENTS).where(EXPERIMENTS.c.experiment_id == experiment_id)
         async with self._engine.begin() as connection:
+            await connection.execute(_delete_runs_of(experiment_id))
             deleted = await connection.execute(statement)
         return deleted.rowcount > 0
 
     @override
     async def _iter_all(self) -> AsyncGenerator[StoredExperiment]:
-        statement = select(EXPERIMENTS).execution_options(yield_per=ITERATION_BATCH_SIZE)
         async with self._engine.connect() as connection:
-            rows = await connection.stream(statement)
-            async for row in rows.mappings():
-                yield _stored_experiment_from_row(row)
+            experiment_ids = (await connection.scalars(select(EXPERIMENTS.c.experiment_id))).all()
+        # One at a time: a single experiment can hold hundreds of megabytes.
+        for experiment_id in experiment_ids:
+            experiment = await self._get(experiment_id)
+            if experiment is not None:
+                yield experiment

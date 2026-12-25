@@ -1,10 +1,11 @@
 import asyncio
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from operator import attrgetter
 from pathlib import Path
 from time import monotonic, perf_counter
+from typing import NamedTuple
 from uuid import uuid4
 
 from pydantic import ValidationError
@@ -76,6 +77,7 @@ from ragson_server.infrastructure.app_database.errors import AppDatabaseError
 from ragson_server.infrastructure.app_database.schemas import (
     ExperimentSummary,
     StoredExperiment,
+    StoredRun,
     Testset,
 )
 from ragson_server.infrastructure.connections.errors import ConnectionManagementError
@@ -97,14 +99,20 @@ FINAL_SAVE_ATTEMPTS = 3
 FINAL_SAVE_RETRY_DELAY_SECONDS = 0.25
 
 
+class RunKey(NamedTuple):
+    case_position: int
+    run_position: int
+
+
 class ExperimentCheckpoint:
-    """Saves a running experiment at most once per interval, so a restart keeps finished cases."""
+    """Saves the new answers at most once per interval, so a restart keeps the finished ones."""
 
     def __init__(self, experiment: Experiment, store: ExperimentStore) -> None:
         self._experiment = experiment
         self._store = store
         self._lock = asyncio.Lock()
         self._last_saved_at = monotonic()
+        self._saved_runs: dict[RunKey, StrategyRun] = {}
 
     async def save_if_due(self) -> None:
         if not self._is_due():
@@ -117,7 +125,12 @@ class ExperimentCheckpoint:
         return monotonic() - self._last_saved_at >= CHECKPOINT_INTERVAL_SECONDS
 
     async def _save_holding_lock(self) -> None:
-        await _save_experiment(self._experiment, self._store)
+        snapshot = experiment_snapshot(self._experiment)
+        changed_runs = await run_blocking(
+            BlockingPool.FILES_AND_CPU, _changed_runs, snapshot, self._saved_runs
+        )
+        if await _save_progress(snapshot, changed_runs, self._store):
+            self._saved_runs.update(changed_runs)
         self._last_saved_at = monotonic()
 
 
@@ -532,9 +545,69 @@ def experiment_summary(experiment: Experiment) -> ExperimentSummary:
     )
 
 
-def stored_experiment(experiment: Experiment) -> StoredExperiment:
+def _settled_runs(experiment: Experiment) -> dict[RunKey, StrategyRun]:
+    return {
+        RunKey(case_position, run_position): run
+        for case_position, case_result in enumerate(experiment.cases)
+        for run_position, run in enumerate(case_result.runs)
+        if run.status not in UNFINISHED_RUN_STATUSES
+    }
+
+
+def _changed_runs(
+    experiment: Experiment, saved_runs: Mapping[RunKey, StrategyRun]
+) -> dict[RunKey, StrategyRun]:
+    return {
+        run_key: run
+        for run_key, run in _settled_runs(experiment).items()
+        if run != saved_runs.get(run_key)
+    }
+
+
+def _with_run_outlines(experiment: Experiment) -> Experiment:
+    return experiment.model_copy(
+        update={
+            "cases": [
+                case_result.model_copy(
+                    update={
+                        "runs": [
+                            run.model_copy(update={"result": None, "evaluation": None})
+                            for run in case_result.runs
+                        ]
+                    }
+                )
+                for case_result in experiment.cases
+            ]
+        }
+    )
+
+
+def _stored_with_runs(
+    experiment: Experiment, runs: Mapping[RunKey, StrategyRun]
+) -> StoredExperiment:
     return StoredExperiment(
-        summary=experiment_summary(experiment), payload_json=experiment.model_dump_json()
+        summary=experiment_summary(experiment),
+        payload_json=_with_run_outlines(experiment).model_dump_json(),
+        runs=tuple(
+            StoredRun(
+                case_position=case_position,
+                run_position=run_position,
+                payload_json=run.model_dump_json(),
+            )
+            for (case_position, run_position), run in runs.items()
+        ),
+    )
+
+
+def stored_experiment(experiment: Experiment) -> StoredExperiment:
+    return _stored_with_runs(experiment, _settled_runs(experiment))
+
+
+def _stored_progress(
+    experiment: Experiment, changed_runs: Mapping[RunKey, StrategyRun]
+) -> StoredExperiment:
+    return _stored_with_runs(experiment, changed_runs).model_copy(
+        update={"holds_only_changed_runs": True}
     )
 
 
@@ -552,14 +625,18 @@ def experiment_snapshot(experiment: Experiment) -> Experiment:
     )
 
 
-async def _save_experiment(experiment: Experiment, store: ExperimentStore) -> None:
+async def _save_progress(
+    snapshot: Experiment, changed_runs: Mapping[RunKey, StrategyRun], store: ExperimentStore
+) -> bool:
     record = await run_blocking(
-        BlockingPool.FILES_AND_CPU, stored_experiment, experiment_snapshot(experiment)
+        BlockingPool.FILES_AND_CPU, _stored_progress, snapshot, changed_runs
     )
     try:
         await store.save(record)
     except AppDatabaseError:
-        logger.exception("experiment_not_saved", experiment_id=experiment.experiment_id)
+        logger.exception("experiment_not_saved", experiment_id=snapshot.experiment_id)
+        return False
+    return True
 
 
 async def _save_strictly(experiment: Experiment, store: ExperimentStore) -> bool:
@@ -650,7 +727,7 @@ async def _run_until_settled(
     final_status = JobStatus.FAILED
     try:
         # Stored before the first checkpoint, so a restart that loses the job still lists it.
-        await _save_experiment(experiment, store)
+        await _save_progress(experiment_snapshot(experiment), {}, store)
         scored_answers = await _run_experiment(experiment, execution, checkpoint)
         if any(answer.evaluation is not None for answer in scored_answers):
             final_status = JobStatus.COMPLETED
@@ -966,8 +1043,13 @@ async def submit_rescore_job(
     return rescoring
 
 
-def _parsed_experiment(payload_json: str) -> Experiment:
-    return Experiment.model_validate_json(payload_json)
+def _parsed_experiment(stored: StoredExperiment) -> Experiment:
+    """A stored run replaces its outline. An experiment saved before run rows holds them inline."""
+    experiment = Experiment.model_validate_json(stored.payload_json)
+    for stored_run in stored.runs:
+        runs = experiment.cases[stored_run.case_position].runs
+        runs[stored_run.run_position] = StrategyRun.model_validate_json(stored_run.payload_json)
+    return experiment
 
 
 def _interrupted_run_as_failed(run: StrategyRun) -> StrategyRun:
@@ -1007,7 +1089,7 @@ async def load_experiment(
         stored_experiment_record = await store.get(experiment_id)
     try:
         parsed_experiment = await run_blocking(
-            BlockingPool.FILES_AND_CPU, _parsed_experiment, stored_experiment_record.payload_json
+            BlockingPool.FILES_AND_CPU, _parsed_experiment, stored_experiment_record
         )
     except ValidationError as error:
         raise UnreadableExperimentError(experiment_id=experiment_id) from error
