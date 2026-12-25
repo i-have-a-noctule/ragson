@@ -121,7 +121,7 @@ function AttentionReasons({
 	);
 }
 
-/** Level 2 of the Knowledge bases section: one knowledge base, in three tabs (Files, Indexes, Details). */
+/** Level 2 of the Knowledge bases section: one knowledge base, in three tabs (Indexes, Files, Details). */
 export function KnowledgeBaseDetailsPage({
 	knowledgeBaseId,
 	search,

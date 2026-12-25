@@ -39,13 +39,15 @@ class ClientActivityMiddleware(Middleware):
         context: MiddlewareContext[mt.Request[Any, Any]],
         call_next: CallNext[mt.Request[Any, Any], Any],
     ) -> Any:
-        client_info = _client_info_of(context)
+        client_info = client_info_of_context(context)
         if client_info is not None:
             self._activity.record(client_name=client_info.name, client_version=client_info.version)
         return await call_next(context)
 
 
-def _client_info_of(context: MiddlewareContext[mt.Request[Any, Any]]) -> mt.Implementation | None:
+def client_info_of_context(
+    context: MiddlewareContext[Any],
+) -> mt.Implementation | None:
     fastmcp_context = context.fastmcp_context
     if fastmcp_context is None or fastmcp_context.request_context is None:
         return None

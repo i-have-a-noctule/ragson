@@ -19,7 +19,7 @@ The console and the API require an admin session. Only `/health` and `/auth/*` a
 3. Open the link.
 4. Choose a username and a password, and press **Create admin account**:
    - Username: 3 to 64 letters, digits, dots, hyphens or underscores.
-   - Password: 12 to 72 characters (72 bytes in UTF-8; an accented letter counts as two).
+   - Password: 8 to 72 characters (72 bytes in UTF-8; an accented letter counts as two).
 5. The console creates the admin, signs you in and shows how to connect a coding agent.
 
 About the setup link:
@@ -30,7 +30,7 @@ About the setup link:
 - It works only once. The server prints the link in its output, and keeps a copy of the token in
   `data/auth/setup-token` (mode 0600) until the admin is created.
 - Every restart of the server prints a new link and invalidates the previous one. If `/setup` says
-  "This setup link no longer works", run `docker compose logs welcome` and open the last link that it shows.
+  "This setup link no longer works", run `docker compose logs server` and open the last link that it shows.
 - If you open the console without the link, `/setup` has a field where you can paste it.
 
 ## Sign in and sign out

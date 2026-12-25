@@ -166,7 +166,7 @@ test("a published knowledge base reads as organised and published", () => {
 
 test("the coding agent keeps a typed name and asks for one otherwise", () => {
 	const named = knowledgeBaseAgentPrompt("  Refund policies ");
-	expect(named).toContain("actions/build-knowledge-base.md");
+	expect(named).toContain("(its build-knowledge-base action)");
 	expect(named).toContain("- Knowledge base name: Refund policies");
 	expect(named).not.toContain("- The knowledge base name");
 	expect(knowledgeBaseAgentPrompt(" ")).toContain("- The knowledge base name");

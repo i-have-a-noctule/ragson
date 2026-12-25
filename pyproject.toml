@@ -9,6 +9,11 @@ members = ["packages/*", "apps/server"]
 # ragson-cli keeps its own lock: fastmcp needs python-dotenv>=1.1 and ragson-sdk[all] pins 1.0.1.
 exclude = ["apps/cli"]
 
+[tool.uv]
+# litellm allows only filelock 3, but imports it only in proxy commands that Ragson never runs.
+# rag-fact-checker pins python-dotenv 1.0.1, which has a known vulnerability.
+override-dependencies = ["filelock>=4.3.0", "python-dotenv>=1.2.2"]
+
 [tool.uv.sources]
 ragson-sdk = { workspace = true }
 ragson-server = { workspace = true }

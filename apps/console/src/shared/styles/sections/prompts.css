@@ -87,6 +87,7 @@
 	white-space: nowrap;
 }
 
+.prompt-form > .step-bar + .choice-grid,
 .prompt-form > .alert + .section-stack {
 	margin-top: var(--spacing-16);
 }

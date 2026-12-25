@@ -355,7 +355,8 @@
 	gap: var(--spacing-8);
 }
 
-.title-icon {
+.title-icon,
+.coding-agent-mark.title-icon {
 	width: 18px;
 	height: 18px;
 	flex: none;
@@ -715,6 +716,17 @@ legend.field-label + * {
 	background: var(--surface-raised);
 	color: var(--text-body);
 	box-shadow: var(--elevation-bevel);
+}
+
+/* A hover card is a floating layer that holds a read-out, so it takes the card radius. */
+.floating-card {
+	z-index: 50;
+	padding: var(--spacing-16);
+	border: 1px solid var(--border-strong);
+	border-radius: var(--radius-cards);
+	background: var(--surface-raised);
+	color: var(--text-body);
+	box-shadow: var(--elevation-decorative);
 }
 
 .select-content {

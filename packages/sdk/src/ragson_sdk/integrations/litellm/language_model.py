@@ -7,7 +7,7 @@ from pydantic import JsonValue
 
 from ragson_sdk.core.call_attempts import CallAttempts
 from ragson_sdk.core.schemas import JsonObject, ModelPrice, ModelUsage
-from ragson_sdk.integrations.litellm.costs import completion_cost_usd
+from ragson_sdk.integrations.litellm.costs import completion_cost_usd, reported_token_count
 from ragson_sdk.integrations.litellm.error_translation import translated_litellm_errors
 from ragson_sdk.integrations.litellm.retries import call_with_retries
 from ragson_sdk.integrations.litellm.runtime import get_litellm
@@ -78,9 +78,11 @@ def to_tool_call(sdk_tool_call: ChatToolCallPayload) -> ToolCall:
 
 
 def cached_prompt_tokens(usage: object) -> int:
-    prompt_tokens_details = getattr(usage, "prompt_tokens_details", None)
-    cached_tokens = getattr(prompt_tokens_details, "cached_tokens", None)
-    return cached_tokens if isinstance(cached_tokens, int) else 0
+    return reported_token_count(getattr(usage, "prompt_tokens_details", None), "cached_tokens")
+
+
+def cache_write_prompt_tokens(usage: object) -> int:
+    return reported_token_count(getattr(usage, "prompt_tokens_details", None), "cache_write_tokens")
 
 
 def to_tool_spec(tool: ToolSpec) -> JsonObject:
@@ -174,6 +176,8 @@ class LiteLLMLanguageModel(LanguageModel):
                     prompt_tokens=prompt_tokens,
                     completion_tokens=completion_tokens,
                     connection_price=self._connection_price,
+                    cache_read_tokens=cached_prompt_tokens(usage),
+                    cache_write_tokens=cache_write_prompt_tokens(usage),
                 ),
                 calls=1,
             ),

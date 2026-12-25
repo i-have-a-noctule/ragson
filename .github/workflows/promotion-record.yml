@@ -62,6 +62,8 @@ jobs:
             echo "$TAG already exists; keeping it."
             exit 0
           fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git tag -a "$TAG" -m "Promotion of $SOURCE into $BASE, pull request #$NUMBER" "$COMMIT"
           git push origin "refs/tags/$TAG"
           echo "$TAG -> $COMMIT"

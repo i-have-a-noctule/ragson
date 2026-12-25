@@ -17,6 +17,7 @@ from ragson_sdk.language_models.base import LanguageModel
 from ragson_sdk.tracing.base import TracingRuntime
 from ragson_server.agents.bundle_authoring.agents import file_catalogue_agent, folder_plan_agent
 from ragson_server.agents.bundle_authoring.prompts import FileCataloguePrompt, FolderPlanPrompt
+from ragson_server.agents.cancellation import keep_cancellation
 from ragson_server.config import Settings
 
 FOLDER_PLAN_STEP = "plan the folders"
@@ -52,8 +53,8 @@ class AgentConceptPlanner(ConceptPlanner):
             output_retries=self._settings.agent_output_retries,
         )
         try:
-            run = await agent.run(
-                self._folder_prompt.data(request), usage_limits=self._usage_limits()
+            run = await keep_cancellation(
+                agent.run(self._folder_prompt.data(request), usage_limits=self._usage_limits())
             )
         except AgentRunError as error:
             raise AgentPlanError(step=FOLDER_PLAN_STEP, reason=str(error)) from error
@@ -72,8 +73,8 @@ class AgentConceptPlanner(ConceptPlanner):
             output_retries=self._settings.agent_output_retries,
         )
         try:
-            run = await agent.run(
-                self._catalogue_prompt.data(request), usage_limits=self._usage_limits()
+            run = await keep_cancellation(
+                agent.run(self._catalogue_prompt.data(request), usage_limits=self._usage_limits())
             )
         except AgentRunError as error:
             raise AgentPlanError(step=CATALOGUE_STEP, reason=str(error)) from error

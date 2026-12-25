@@ -7,7 +7,7 @@ import {
 	unansweringVectorStoresOf,
 	vectorStoreConnectionsOf,
 } from "@/features/infrastructure";
-import { CodingAgentOption } from "@/features/mcp";
+import { CodingAgentMark, CodingAgentOption } from "@/features/mcp";
 import {
 	ModelName,
 	type ProviderSelection,
@@ -20,9 +20,7 @@ import { Alert } from "@/shared/ui/Alert";
 import { BrandLogo } from "@/shared/ui/BrandLogo";
 import { Button } from "@/shared/ui/button";
 import { ChoiceCard } from "@/shared/ui/ChoiceCard";
-import { CopyPromptButton } from "@/shared/ui/CopyPromptButton";
 import {
-	AgentIcon,
 	ArrowLeftIcon,
 	ArrowRightIcon,
 	CpuIcon,
@@ -365,7 +363,7 @@ export function IndexBuildForm({
 				heading={
 					usesCodingAgent ? (
 						<span className="panel-title">
-							<AgentIcon className="title-icon" aria-hidden="true" />
+							<CodingAgentMark className="title-icon" />
 							{HOW_TO_BUILD_TITLE}
 						</span>
 					) : (
@@ -425,9 +423,7 @@ export function IndexBuildForm({
 						{isBlocked && (
 							<ReadinessHint id={readinessHintId} readiness={readiness} />
 						)}
-						{usesCodingAgent ? (
-							<CopyPromptButton prompt={agentPrompt} variant="primary" />
-						) : (
+						{!usesCodingAgent && (
 							/* Both steps submit, so React can reuse this button without a click turning into a build. */
 							<Button
 								type="submit"
@@ -470,7 +466,6 @@ export function IndexBuildForm({
 					checked={usesCodingAgent}
 					summary="Your agent previews the chunks, asks you the chunking, the embedding model and the vector store, then builds the index through MCP."
 					prompt={agentPrompt}
-					hasCopyButton={false}
 					onChoose={() => setBuildMode("coding_agent")}
 				/>
 				<ChoiceCard

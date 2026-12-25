@@ -18,12 +18,8 @@ from ragson_sdk.integrations.sentence_transformers.embedding_model import (
 )
 from ragson_sdk.reranking.schemas import RerankRequest
 
-SENTENCE_TRANSFORMER_CLASS = (
-    "ragson_sdk.integrations.sentence_transformers.embedding_model.SentenceTransformer"
-)
-CROSS_ENCODER_CLASS = (
-    "ragson_sdk.integrations.sentence_transformers.cross_encoder_reranker.CrossEncoder"
-)
+SENTENCE_TRANSFORMER_CLASS = "sentence_transformers.SentenceTransformer"
+CROSS_ENCODER_CLASS = "sentence_transformers.CrossEncoder"
 SECONDS_ON_DEVICE = 0.02
 CALLS_PER_COMPONENT = 4
 

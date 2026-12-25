@@ -202,7 +202,8 @@ svg[data-signal-tone="error"] {
 }
 
 /* The current section: a violet icon and a marker on the rail's left edge. */
-.rail-item[aria-current="page"] > svg {
+.rail-item[aria-current="page"] > svg,
+.rail-item[aria-current="page"] > .coding-agent-mark {
 	color: var(--accent-brand);
 }
 
@@ -224,6 +225,7 @@ svg[data-signal-tone="error"] {
 }
 
 .rail-item svg,
+.rail-item > .coding-agent-mark,
 .rail-group-label svg {
 	width: 18px;
 	height: 18px;

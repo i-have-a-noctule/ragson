@@ -396,6 +396,25 @@ class UnreachableLanguageModel(FakeLanguageModel):
         raise LanguageModelRequestError("upstream unavailable")
 
 
+def test_execute_scores_nothing_when_no_tracing_records_it(tmp_path, mocker):
+    score_single_execution = mocker.patch("ragson_server.api.rag.router.score_single_execution")
+    write_demo_bundle(tmp_path / "demo_kb")
+    client, _ = make_client(tmp_path)
+    with client:
+        client.post("/knowledge-bases/demo_kb/ingest")
+        response = client.post(
+            "/rag/execute",
+            json={
+                "query": DEMO_QUERY,
+                "strategy": "simple",
+                "knowledge_base_ids": ["demo_kb"],
+            },
+        )
+
+    assert response.status_code == 200, response.text
+    score_single_execution.assert_not_called()
+
+
 def test_execute_maps_upstream_llm_failure_to_bad_gateway(tmp_path):
     write_demo_bundle(tmp_path / "demo_kb")
 

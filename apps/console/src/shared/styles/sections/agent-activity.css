@@ -1,0 +1,227 @@
+/* The agent activity pill: a floating status signal above the rail (20) and under drawers and popovers (50). */
+@property --agent-pill-light-angle {
+	syntax: "<angle>";
+	inherits: false;
+	initial-value: 0deg;
+}
+
+.agent-pill {
+	position: fixed;
+	right: var(--spacing-16);
+	bottom: var(--spacing-16);
+	z-index: 40;
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-12);
+	max-width: min(360px, calc(100vw - 2 * var(--spacing-16)));
+	padding: var(--spacing-8) var(--spacing-16) var(--spacing-8) var(--spacing-12);
+	border: 1px solid var(--border-strong);
+	border-radius: var(--radius-cards);
+	background: var(--surface-raised);
+	color: var(--text-body);
+	box-shadow: var(--elevation-decorative);
+	cursor: default;
+}
+
+.agent-pill:focus-visible {
+	outline: 2px solid var(--accent-brand);
+	outline-offset: 2px;
+}
+
+/* While a call is in flight, a violet light runs around the edge. */
+.agent-pill[data-in-flight="true"]::before {
+	position: absolute;
+	inset: -1px;
+	padding: 1px;
+	border-radius: inherit;
+	background: conic-gradient(
+		from var(--agent-pill-light-angle),
+		transparent 0 70%,
+		var(--accent-brand) 90%,
+		transparent 100%
+	);
+	content: "";
+	mask:
+		linear-gradient(#000 0 0) content-box,
+		linear-gradient(#000 0 0);
+	mask-composite: exclude;
+	pointer-events: none;
+	animation: agent-pill-light 2.4s linear infinite;
+}
+
+@keyframes agent-pill-light {
+	to {
+		--agent-pill-light-angle: 360deg;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.agent-pill[data-in-flight="true"]::before {
+		display: none;
+	}
+}
+
+.agent-pill-marks {
+	display: flex;
+	flex: none;
+}
+
+.agent-pill-marks .mcp-host-mark {
+	width: 20px;
+	height: 20px;
+}
+
+.agent-pill-marks .mcp-host-mark + .mcp-host-mark {
+	margin-left: calc(-1 * var(--spacing-4));
+}
+
+.agent-pill-lines {
+	display: grid;
+	min-width: 0;
+}
+
+.agent-pill-headline,
+.agent-pill-action {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.agent-pill-headline {
+	font-size: var(--text-label);
+	line-height: var(--leading-label);
+	font-weight: var(--font-weight-medium);
+	color: var(--text-strong);
+}
+
+.agent-pill-action {
+	font-size: var(--text-label-sm);
+	line-height: var(--leading-label);
+	color: var(--text-muted);
+}
+
+.agent-pill[data-failed="true"] .agent-pill-action {
+	color: var(--status-error);
+}
+
+/* The read-only card: one block per agent, split by a hairline, with no frame inside. */
+.agent-card-layer {
+	width: min(380px, calc(100vw - 2 * var(--spacing-16)));
+}
+
+.agent-card {
+	display: grid;
+	gap: var(--spacing-12);
+}
+
+.agent-card-head {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-8);
+	margin: 0;
+	font-size: var(--text-body-sm);
+	font-weight: var(--font-weight-medium);
+	color: var(--text-strong);
+}
+
+.agent-card-head svg {
+	color: var(--accent-brand);
+}
+
+.agent-card-agent {
+	display: grid;
+	gap: var(--spacing-8);
+	padding-top: var(--spacing-12);
+	border-top: 1px solid var(--border-hairline);
+}
+
+.agent-card-agent-head {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-8);
+	font-size: var(--text-label);
+}
+
+.agent-card-agent-name {
+	font-weight: var(--font-weight-medium);
+	color: var(--text-strong);
+}
+
+.agent-card-agent-version,
+.agent-card-agent-time,
+.agent-action-time {
+	font-size: var(--text-label-sm);
+	color: var(--text-subtle);
+}
+
+.agent-card-agent-time {
+	margin-left: auto;
+}
+
+.agent-actions {
+	display: grid;
+	gap: var(--spacing-8);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.agent-action {
+	display: grid;
+	grid-template-columns: 14px minmax(0, 1fr) auto;
+	align-items: start;
+	gap: var(--spacing-8);
+	font-size: var(--text-label);
+	line-height: var(--leading-label);
+}
+
+.agent-action-icon {
+	margin-top: 2px;
+	color: var(--text-subtle);
+}
+
+.agent-action[data-state="running"] .agent-action-icon,
+.agent-action[data-state="waiting"] .agent-action-icon {
+	color: var(--text-strong);
+	animation: spin 1.6s linear infinite;
+}
+
+.agent-action[data-state="done"] .agent-action-icon {
+	color: var(--accent-brand);
+}
+
+.agent-action[data-state="failed"] .agent-action-icon {
+	color: var(--status-error);
+}
+
+.agent-action-text {
+	display: grid;
+	gap: 2px;
+	min-width: 0;
+}
+
+.agent-action-sentence {
+	color: var(--text-body);
+	overflow-wrap: anywhere;
+}
+
+.agent-action-note {
+	font-size: var(--text-label-sm);
+	color: var(--text-subtle);
+}
+
+.agent-action-error {
+	font-size: var(--text-label-sm);
+	color: var(--text-muted);
+	overflow-wrap: anywhere;
+}
+
+.agent-action-progress {
+	padding-left: calc(14px + var(--spacing-8));
+}
+
+.agent-action-progress .progress-bar-caption {
+	margin: 0;
+	font-size: var(--text-label-sm);
+	color: var(--text-subtle);
+}

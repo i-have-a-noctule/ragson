@@ -4,7 +4,7 @@ import { messageOf } from "@/shared/api/api-error";
 import { readWholeNumber } from "@/shared/lib/number-range";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
-import { CheckIcon, RefreshIcon } from "@/shared/ui/icons";
+import { CheckIcon, Settings2Icon } from "@/shared/ui/icons";
 import { Loader } from "@/shared/ui/Loader";
 import { Section } from "@/shared/ui/Section";
 import { NumberSetting } from "@/shared/ui/SettingRow";
@@ -84,7 +84,14 @@ function AttemptsSetting({ settings }: { settings: ModelCallSettings }) {
 export function ModelCallsSection() {
 	const settings = useQuery(modelCallSettingsQueryOptions());
 	return (
-		<Section icon={RefreshIcon} title="Model calls" titleId="model-calls-title">
+		<Section
+			icon={Settings2Icon}
+			title="General"
+			titleId="general-model-settings-title"
+		>
+			<p className="hint">
+				Applies to every type of model: LLM, embedding, rerank and judge.
+			</p>
 			{settings.isPending && (
 				<Loader size="block" label="Loading the model call settings" />
 			)}

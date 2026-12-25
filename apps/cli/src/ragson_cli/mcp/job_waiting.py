@@ -6,6 +6,7 @@ from fastmcp import Context
 from fastmcp.utilities.tasks import TaskConfig
 
 from ragson_cli.mcp.schemas.jobs import JobReport
+from ragson_cli.mcp.tool_activity import report_job_wait
 
 # A call outside a task runs in the request and returns the job at once; a client that
 # supports MCP tasks can ask for one and get the finished job.
@@ -32,6 +33,7 @@ async def finished_in_task(
 
 
 async def _report_progress(ctx: Context, report: JobReport) -> None:
+    report_job_wait(ctx, report)
     message = f"{report.kind} {report.job_id}: {report.status}"
     if report.progress is None:
         await ctx.report_progress(0, message=message)

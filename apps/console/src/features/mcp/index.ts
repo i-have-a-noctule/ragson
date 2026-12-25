@@ -16,10 +16,9 @@ export {
 export { type McpSummary, mcpSummaryOf } from "./model/host-connection";
 export { type McpSearch, mcpSearchSchema } from "./model/mcp-search";
 export type { McpStatus } from "./model/mcp-types";
-export {
-	CodingAgentOption,
-	CodingAgentPrompt,
-} from "./ui/CodingAgentOption";
+export { AgentActivityPill } from "./ui/AgentActivityPill";
+export { CodingAgentMark } from "./ui/CodingAgentMark";
+export { CodingAgentOption } from "./ui/CodingAgentOption";
 export {
 	ConnectAgentPage,
 	type GateLayoutProps,

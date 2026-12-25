@@ -34,8 +34,4 @@ export const CONNECTION_FAILURE_COPY: Record<
 		title: "The provider limited the requests",
 		fix: "Wait a moment and try again, or check the quota of the account.",
 	},
-	no_model: {
-		title: "No model to test",
-		fix: "Add a language model id to the connection, or pick a default model for a role that uses it.",
-	},
 };

@@ -701,14 +701,16 @@
 	color: var(--text-strong);
 }
 
-.choice-title svg {
+.choice-title svg,
+.choice-title .coding-agent-mark {
 	width: 16px;
 	height: 16px;
 	flex: none;
 	color: var(--text-subtle);
 }
 
-.choice-card:has(input:checked) .choice-title svg {
+.choice-card:has(input:checked) .choice-title svg,
+.choice-card:has(input:checked) .choice-title .coding-agent-mark {
 	color: var(--accent-brand);
 }
 

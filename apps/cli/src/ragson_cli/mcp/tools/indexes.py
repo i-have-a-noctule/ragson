@@ -12,6 +12,7 @@ from ragson_cli.mcp.schemas.common import ApiPayload, ProviderSelection
 from ragson_cli.mcp.schemas.jobs import JobReport
 from ragson_cli.mcp.schemas.knowledge_bases import DEFAULT_INDEX_ID, IndexBuildView, IndexRow
 from ragson_cli.mcp.services import services_of
+from ragson_cli.mcp.tool_activity import reports_task_failure
 from ragson_cli.mcp.tool_errors import api_errors_to_tool_errors
 
 PREVIEW_DOCUMENTS_PER_PAGE = 3
@@ -130,4 +131,4 @@ async def build_index(
 
 def register_index_tools(mcp: FastMCP) -> None:
     mcp.tool(preview_chunking, annotations=READ_ONLY)
-    mcp.tool(build_index, annotations=CREATES, task=LONG_JOB_TASK)
+    mcp.tool(reports_task_failure(build_index), annotations=CREATES, task=LONG_JOB_TASK)

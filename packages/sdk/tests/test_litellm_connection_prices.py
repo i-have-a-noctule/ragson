@@ -36,8 +36,15 @@ def respond_with(response: SimpleNamespace):
     return respond
 
 
-async def test_a_decision_model_without_a_litellm_cost_uses_the_connection_price(
-    monkeypatch: pytest.MonkeyPatch,
+CACHED_COUNTS = {"cached_tokens": 600, "cache_write_tokens": 0}
+
+
+@pytest.mark.parametrize(
+    "cache_usage",
+    [CACHED_COUNTS, {"input_tokens_details": SimpleNamespace(**CACHED_COUNTS)}],
+)
+async def test_a_decision_model_uses_the_connection_price(
+    monkeypatch: pytest.MonkeyPatch, cache_usage: dict[str, object]
 ):
     monkeypatch.setattr(
         get_litellm(),
@@ -45,7 +52,7 @@ async def test_a_decision_model_without_a_litellm_cost_uses_the_connection_price
         respond_with(
             SimpleNamespace(
                 answers={"correct": SimpleNamespace(type="noul", noul=0.7)},
-                usage=SimpleNamespace(input_tokens=1000, output_tokens=10),
+                usage=SimpleNamespace(input_tokens=1000, output_tokens=10, **cache_usage),
                 hidden_params=UNPRICED_COST,
             )
         ),
@@ -54,7 +61,7 @@ async def test_a_decision_model_without_a_litellm_cost_uses_the_connection_price
         call_arguments=CALL_ARGUMENTS,
         display_model_name=UNMAPPED_MODEL,
         call_attempts=CallAttempts.fixed(1),
-        connection_price=PRICE,
+        connection_price=PRICE.model_copy(update={"cache_read_cost_per_token": 1e-7}),
     )
 
     result = await decision_model.decide(
@@ -70,7 +77,7 @@ async def test_a_decision_model_without_a_litellm_cost_uses_the_connection_price
         )
     )
 
-    assert result.usage.cost_usd == pytest.approx(1000 * 1e-6 + 10 * 4e-6)
+    assert result.usage.cost_usd == pytest.approx(400 * 1e-6 + 600 * 1e-7 + 10 * 4e-6)
 
 
 async def test_an_embedding_model_without_a_litellm_cost_uses_the_connection_price(

@@ -24,6 +24,7 @@ from ragson_cli.mcp.schemas.entity_graphs import (
 )
 from ragson_cli.mcp.schemas.jobs import JobReport
 from ragson_cli.mcp.services import services_of
+from ragson_cli.mcp.tool_activity import reports_task_failure
 from ragson_cli.mcp.tool_errors import api_errors_to_tool_errors
 
 DEFAULT_BATCH_CHUNKS = 10
@@ -149,4 +150,4 @@ def _next_step_of(batch: ReservedBatch) -> str:
 def register_entity_graph_tools(mcp: FastMCP) -> None:
     mcp.tool(get_entity_graph_batch, annotations=CREATES)
     mcp.tool(save_entity_graph_batch, annotations=CHANGES)
-    mcp.tool(build_entity_graph, annotations=CREATES, task=LONG_JOB_TASK)
+    mcp.tool(reports_task_failure(build_entity_graph), annotations=CREATES, task=LONG_JOB_TASK)

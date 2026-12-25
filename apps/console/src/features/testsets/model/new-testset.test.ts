@@ -46,7 +46,7 @@ test("the coding agent needs nothing chosen and asks what is open", () => {
 		}),
 	).toBeNull();
 	const chosen = testsetAgentPrompt("Demo KB - Acme Corp");
-	expect(chosen).toContain("actions/make-testset.md");
+	expect(chosen).toContain("(its make-testset action)");
 	expect(chosen).toContain("- Knowledge base: Demo KB - Acme Corp");
 	expect(chosen).not.toContain("- The knowledge base");
 	expect(testsetAgentPrompt(null)).toContain("- The knowledge base");

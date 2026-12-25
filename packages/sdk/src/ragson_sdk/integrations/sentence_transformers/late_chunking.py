@@ -1,13 +1,16 @@
 # pyright: reportUnknownMemberType=false
 from collections.abc import Iterator, Sequence
+from typing import TYPE_CHECKING
 
-import torch
 from pydantic import TypeAdapter
-from sentence_transformers import SentenceTransformer
 
 from ragson_sdk.core.schemas import FrozenModel
 from ragson_sdk.embeddings.errors import EmbeddingRequestError
 from ragson_sdk.embeddings.schemas import EmbeddingVector
+
+if TYPE_CHECKING:
+    import torch
+    from sentence_transformers import SentenceTransformer
 
 PASSAGE_SEPARATOR = "\n\n"
 SEPARATOR_TOKEN_ALLOWANCE = 2
@@ -23,7 +26,7 @@ class CharacterSpan(FrozenModel):
 
 
 def passage_windows(
-    model: SentenceTransformer, passages: Sequence[str], prefix: str
+    model: "SentenceTransformer", passages: Sequence[str], prefix: str
 ) -> list[tuple[str, ...]]:
     """Consecutive passages that fit the model at once; a longer passage is alone in its window."""
     token_budget = _maximum_tokens(model) - _token_count(model, prefix, with_special_tokens=True)
@@ -43,7 +46,7 @@ def passage_windows(
 
 
 def pooled_passage_vectors(
-    model: SentenceTransformer, window: Sequence[str], prefix: str
+    model: "SentenceTransformer", window: Sequence[str], prefix: str
 ) -> tuple[EmbeddingVector, ...]:
     """The normalized mean of the token vectors of each passage, read in one window."""
     window_text = f"{prefix}{PASSAGE_SEPARATOR.join(window)}"
@@ -62,7 +65,9 @@ def pooled_passage_vectors(
     )
 
 
-def _pooled(token_vectors: torch.Tensor, positions: list[int]) -> EmbeddingVector:
+def _pooled(token_vectors: "torch.Tensor", positions: list[int]) -> EmbeddingVector:
+    import torch  # noqa: PLC0415
+
     if not positions:
         raise EmbeddingRequestError("a passage has no token of its own in the document window")
     mean_vector = token_vectors[positions].float().mean(dim=0)
@@ -85,7 +90,7 @@ def _positions_inside(token_spans: Sequence[CharacterSpan], passage: CharacterSp
     ]
 
 
-def _token_spans(model: SentenceTransformer, text: str) -> list[CharacterSpan]:
+def _token_spans(model: "SentenceTransformer", text: str) -> list[CharacterSpan]:
     encoding = model.tokenizer(
         text, return_offsets_mapping=True, truncation=True, max_length=_maximum_tokens(model)
     )
@@ -94,13 +99,13 @@ def _token_spans(model: SentenceTransformer, text: str) -> list[CharacterSpan]:
 
 
 def _token_count(
-    model: SentenceTransformer, text: str, *, with_special_tokens: bool = False
+    model: "SentenceTransformer", text: str, *, with_special_tokens: bool = False
 ) -> int:
     encoding = model.tokenizer(text, add_special_tokens=with_special_tokens, verbose=False)
     return len(token_ids_adapter.validate_python(encoding["input_ids"]))
 
 
-def _maximum_tokens(model: SentenceTransformer) -> int:
+def _maximum_tokens(model: "SentenceTransformer") -> int:
     maximum_tokens = model.max_seq_length
     if maximum_tokens is None:
         raise EmbeddingRequestError("the local embedding model has no token limit")

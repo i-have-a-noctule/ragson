@@ -9,12 +9,7 @@ type Testset = Schemas["TestsetSummary"];
 type Experiment = Schemas["ExperimentSummary"];
 
 export type OnboardingStepId =
-	| "providers"
-	| "agent"
-	| "knowledge-base"
-	| "index"
-	| "testset"
-	| "experiment";
+	"providers" | "agent" | "knowledge-base" | "index" | "testset" | "experiment";
 
 export type OnboardingStepState = "done" | "current" | "upcoming";
 

@@ -10,19 +10,25 @@ from ragson_cli.mcp.server import build_server
 from ragson_cli.settings import AgentSettings
 
 Responder = Callable[[httpx.Request], httpx.Response]
+# The MCP server reports every tool call here; the tests read those reports apart.
+ACTIVITY_PATH_PREFIX = "/mcp/activity/"
 
 
 @dataclass
 class FakeRagsonApi:
     routes: dict[tuple[str, str], Responder] = field(default_factory=dict)
     requests: list[httpx.Request] = field(default_factory=list)
+    activity_reports: list[httpx.Request] = field(default_factory=list)
 
     def answer(self, method: str, path: str, body: object, status_code: int = 200) -> None:
         self.routes[(method, path)] = lambda _: httpx.Response(status_code, json=body)
 
     def handle(self, request: httpx.Request) -> httpx.Response:
-        self.requests.append(request)
         path = request.url.path.removeprefix("/api")
+        if path.startswith(ACTIVITY_PATH_PREFIX):
+            self.activity_reports.append(request)
+            return httpx.Response(204)
+        self.requests.append(request)
         responder = self.routes.get((request.method, path))
         if responder is None:
             return httpx.Response(

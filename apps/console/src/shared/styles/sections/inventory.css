@@ -281,7 +281,8 @@
 }
 
 .inspector-checks .check-error,
-.inspector-checks .check-answer {
+.inspector-checks .check-answer,
+.inspector-checks .check-untested {
 	grid-column: 1 / -1;
 }
 

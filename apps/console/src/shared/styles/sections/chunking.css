@@ -236,8 +236,15 @@
 .coding-agent-prompt-actions {
 	display: flex;
 	flex-wrap: wrap;
+	align-items: center;
 	gap: var(--spacing-16);
-	margin: 0;
+}
+
+/* The radio input covers the whole card, so the controls of its body sit above it. */
+.coding-agent-prompt-actions,
+.coding-agent-prompt-disclosure {
+	position: relative;
+	z-index: 1;
 }
 
 .chunk-explorer-lead {

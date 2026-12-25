@@ -1,6 +1,7 @@
-import { formatSeconds } from "@/shared/lib/format";
+import { formatInt, formatSeconds } from "@/shared/lib/format";
 import { Button } from "@/shared/ui/button";
 import {
+	AlertIcon,
 	CheckCheckIcon,
 	ClockIcon,
 	CoinsIcon,
@@ -11,6 +12,7 @@ import {
 	ScaleIcon,
 	TrophyIcon,
 	UsersIcon,
+	XIcon,
 	ZapIcon,
 } from "@/shared/ui/icons";
 import { Meter, Panel } from "@/shared/ui/Panel";
@@ -141,6 +143,12 @@ export function VerdictPanel({
 						<TableHead scope="col" icon={CheckCheckIcon}>
 							Right answers
 						</TableHead>
+						<TableHead scope="col" icon={XIcon} className="num">
+							Wrong answers
+						</TableHead>
+						<TableHead scope="col" icon={AlertIcon} className="num">
+							Failed runs
+						</TableHead>
 						<TableHead scope="col" icon={GaugeIcon} className="num">
 							{qualityLabel}
 						</TableHead>
@@ -198,6 +206,15 @@ export function VerdictPanel({
 										</span>
 									)}
 								</TableCell>
+								<TableCell className="num mc-mono">
+									{formatInt(outcome.wrong_answers)}
+								</TableCell>
+								<TableCell
+									className="num mc-mono verdict-failed-runs"
+									data-failed={outcome.failed_runs > 0 || undefined}
+								>
+									{formatInt(outcome.failed_runs)}
+								</TableCell>
 								<TableCell
 									className="num mc-mono"
 									data-best={isBest || undefined}
@@ -245,10 +262,12 @@ export function VerdictPanel({
 				{rule === "judge"
 					? "Right answers: a judge correctness of 50% or more."
 					: "Right answers: every check passed."}{" "}
-				A failed run or an answer without a score counts as wrong. Best balance
-				weighs quality {weights.quality * PERCENT}%, speed{" "}
-				{weights.speed * PERCENT}% and cost {weights.cost * PERCENT}%, each
-				scaled from the worst to the best contender.
+				Wrong answers: scored, but not right. Failed runs: the pipeline stopped
+				before it gave an answer. {qualityLabel} counts a failed run and an
+				answer without a score as 0. Best balance weighs quality{" "}
+				{weights.quality * PERCENT}%, speed {weights.speed * PERCENT}% and cost{" "}
+				{weights.cost * PERCENT}%, each scaled from the worst to the best
+				contender.
 			</p>
 		</Panel>
 	);

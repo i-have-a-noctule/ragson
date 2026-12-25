@@ -18,7 +18,7 @@ from ragson_sdk.decisions.schemas import (
     DecisionRequest,
     DecisionResult,
 )
-from ragson_sdk.integrations.litellm.costs import completion_cost_usd
+from ragson_sdk.integrations.litellm.costs import completion_cost_usd, reported_token_count
 from ragson_sdk.integrations.litellm.error_translation import translated_litellm_errors
 from ragson_sdk.integrations.litellm.retries import call_with_retries
 from ragson_sdk.integrations.litellm.runtime import get_litellm
@@ -107,6 +107,8 @@ class LiteLLMDecisionModel(DecisionModel):
         usage = response.usage
         prompt_tokens = usage.input_tokens if usage else 0
         completion_tokens = usage.output_tokens if usage else 0
+        # LiteLLM has two usage shapes: the cache counts sit in the details, or on the usage itself.
+        cache_details = getattr(usage, "input_tokens_details", usage)
         model_usage = ModelUsage(
             prompt_tokens=prompt_tokens,
             completion_tokens=completion_tokens,
@@ -116,6 +118,8 @@ class LiteLLMDecisionModel(DecisionModel):
                 prompt_tokens=prompt_tokens,
                 completion_tokens=completion_tokens,
                 connection_price=self._connection_price,
+                cache_read_tokens=reported_token_count(cache_details, "cached_tokens"),
+                cache_write_tokens=reported_token_count(cache_details, "cache_write_tokens"),
             ),
             calls=1,
         )

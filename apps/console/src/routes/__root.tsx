@@ -43,7 +43,7 @@ function RootComponent() {
 			<Outlet />
 			{import.meta.env.DEV && (
 				<TanStackDevtools
-					config={{ position: "bottom-right" }}
+					config={{ position: "bottom-left" }}
 					plugins={[
 						{
 							name: "TanStack Router",

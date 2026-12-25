@@ -6,6 +6,7 @@ import {
 import { type ReactNode, useCallback, useState } from "react";
 
 import { rendersWithoutShell } from "@/features/auth";
+import { AgentActivityPill } from "@/features/mcp";
 import { useKeyboardShortcuts } from "@/shared/hooks/useKeyboardShortcuts";
 import { SidebarInset, SidebarProvider } from "@/shared/ui/sidebar";
 import { CommandPalette } from "./CommandPalette";
@@ -95,6 +96,7 @@ function ConsoleShell({ children }: { children: ReactNode }) {
 					})
 				}
 			/>
+			<AgentActivityPill />
 		</SidebarProvider>
 	);
 }

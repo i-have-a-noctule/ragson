@@ -1,6 +1,6 @@
 from collections.abc import Generator
 from contextlib import contextmanager
-from typing import override
+from typing import ClassVar, override
 
 from ragson_sdk.tracing.base import ObservationContext, TracingRuntime
 from ragson_sdk.tracing.handles import NoopObservationHandle, ObservationHandle
@@ -18,6 +18,8 @@ def _noop_observation() -> Generator[ObservationHandle, None, None]:
 
 
 class NoopTracingRuntime(TracingRuntime):
+    records_scores: ClassVar[bool] = False
+
     @override
     def _root_observation(self, request: RootObservationRequest) -> ObservationContext:
         return _noop_observation()
