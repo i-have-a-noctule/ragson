@@ -9,7 +9,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "generate-routes": "tsr generate",
-    "generate:api": "cd ../.. && PYTHONPATH=packages/sdk/src:apps/server/src uv run python apps/console/scripts/dump_openapi.py > apps/console/openapi.json && pnpm --filter console exec openapi-typescript openapi.json -o src/shared/api/schema.gen.ts",
+    "generate:api": "cd ../.. && PYTHONPATH=packages/sdk/src:apps/server/src uv run python apps/console/scripts/dump_openapi.py > apps/console/openapi.json && pnpm --package=typescript@5.9.3 --package=openapi-typescript@7.13.0 dlx openapi-typescript apps/console/openapi.json -o apps/console/src/shared/api/schema.gen.ts",
     "format": "biome format --write",
     "lint": "biome lint",
     "check": "biome check"
@@ -50,7 +50,6 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "jsdom": "^31.3.0",
-    "openapi-typescript": "^7.13.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.4",
     "vitest": "^5.1.2"
