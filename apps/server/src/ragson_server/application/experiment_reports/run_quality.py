@@ -29,17 +29,16 @@ def quality_of(run: StrategyRun, rule: ScoringRule) -> float | None:
     return evaluation.reference_metrics.get("correctness_probability")
 
 
-def is_right_answer(run: StrategyRun) -> bool:
-    evaluation = run.evaluation
-    if run.status != RunStatus.DONE or evaluation is None:
-        return False
-    correctness = evaluation.reference_metrics.get("correctness_probability")
-    if correctness is None:
-        return evaluation.passed
-    return correctness >= CORRECTNESS_THRESHOLD
+def _scored_answer_quality(run: StrategyRun, rule: ScoringRule) -> float | None:
+    """None for a failed run too: it gave no answer, so it is neither right nor wrong."""
+    return quality_of(run, rule) if run.status == RunStatus.DONE else None
+
+
+def is_right_answer(run: StrategyRun, rule: ScoringRule) -> bool:
+    quality = _scored_answer_quality(run, rule)
+    return quality is not None and quality >= CORRECTNESS_THRESHOLD
 
 
 def is_wrong_answer(run: StrategyRun, rule: ScoringRule) -> bool:
-    """Scored, and not right. A failed run gave no answer, so it is not a wrong one."""
-    is_scored_answer = run.status == RunStatus.DONE and quality_of(run, rule) is not None
-    return is_scored_answer and not is_right_answer(run)
+    quality = _scored_answer_quality(run, rule)
+    return quality is not None and quality < CORRECTNESS_THRESHOLD

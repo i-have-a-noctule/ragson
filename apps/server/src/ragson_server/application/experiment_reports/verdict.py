@@ -132,7 +132,7 @@ def _outcome_of(
         quality=summary.mean if summary else None,
         quality_confidence_low=summary.confidence_interval_low if summary else None,
         quality_confidence_high=summary.confidence_interval_high if summary else None,
-        right_answers=sum(1 for run in finished_runs if is_right_answer(run)),
+        right_answers=sum(1 for run in finished_runs if is_right_answer(run, rule)),
         wrong_answers=sum(1 for run in finished_runs if is_wrong_answer(run, rule)),
         question_count=len(cases),
         failed_runs=sum(1 for run in finished_runs if run.status == RunStatus.FAILED),
