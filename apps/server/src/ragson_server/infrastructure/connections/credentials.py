@@ -8,7 +8,6 @@ from ragson_sdk.core.schemas import JsonObject, ModelPrice
 from ragson_server.infrastructure.catalogs.infrastructure_catalog import INFRASTRUCTURE_CATALOG
 from ragson_server.infrastructure.catalogs.provider_catalog import PROVIDER_CATALOG
 from ragson_server.infrastructure.catalogs.schemas import (
-    LANGUAGE_MODEL_CAPABILITIES,
     InfrastructureType,
     ProviderCapability,
     ProviderCredentials,
@@ -39,7 +38,12 @@ AWS_PROFILE_VARIABLE = "AWS_PROFILE"
 GOOGLE_APPLICATION_CREDENTIALS_VARIABLE = "GOOGLE_APPLICATION_CREDENTIALS"
 AWS_PROFILE_SETTING = "aws_profile_name"
 VERTEX_CREDENTIALS_PATH_SETTING = "vertex_credentials_path"
-MODEL_IDS_FIELD = "models"
+MODEL_IDS_FIELD_BY_CAPABILITY = {
+    ProviderCapability.LLM: "models",
+    ProviderCapability.DECISION: "models",
+    ProviderCapability.EMBEDDING: "embedding_models",
+    ProviderCapability.RERANK: "rerank_models",
+}
 MODEL_ID_SEPARATORS = re.compile(r"[,\n]")
 MODEL_ID_JOINER = ", "
 MODEL_PRICES_FIELD = "model_prices"
@@ -148,9 +152,8 @@ def configured_model_price(settings: Mapping[str, str], model: str) -> ModelPric
 def configured_model_ids(
     settings: Mapping[str, str], capability: ProviderCapability
 ) -> tuple[str, ...]:
-    if capability not in LANGUAGE_MODEL_CAPABILITIES:
-        return ()
-    return parse_model_ids(settings.get(MODEL_IDS_FIELD, ""))
+    field_name = MODEL_IDS_FIELD_BY_CAPABILITY.get(capability)
+    return parse_model_ids(settings.get(field_name, "")) if field_name else ()
 
 
 def credential_field_arguments(

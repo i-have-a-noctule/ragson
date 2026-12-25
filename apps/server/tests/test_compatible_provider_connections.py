@@ -124,14 +124,18 @@ async def test_saved_model_ids_are_normalized_and_never_sent_to_the_provider(tmp
     assert arguments.model == "openai/glm-5.4"
 
 
-async def test_a_compatible_connection_lists_only_its_model_ids_for_language_roles(tmp_path):
+async def test_a_compatible_connection_lists_each_model_id_only_for_its_type(tmp_path):
     _, connections = make_provider_client(tmp_path)
     view = await connections.create_connection(
         ConnectionDraft(
             connection_type=ProviderType.OPENAI_COMPATIBLE.value,
             display_name="vLLM",
             enabled_capabilities=(ProviderCapability.LLM.value,),
-            settings={"api_base": "http://localhost:8000/v1", "models": "glm-5.4, qwen3"},
+            settings={
+                "api_base": "http://localhost:8000/v1",
+                "models": "glm-5.4, qwen3",
+                "embedding_models": "bge-m3",
+            },
         )
     )
 
@@ -159,7 +163,7 @@ async def test_a_compatible_connection_lists_only_its_model_ids_for_language_rol
         ("glm-5.4", "configured"),
         ("qwen3", "configured"),
     ]
-    assert ("glm-5.4", "configured") not in await listed(ProviderCapability.EMBEDDING)
+    assert await listed(ProviderCapability.EMBEDDING) == [("bge-m3", "configured")]
 
 
 def test_draft_test_asks_the_first_model_id_and_returns_its_answer(tmp_path):

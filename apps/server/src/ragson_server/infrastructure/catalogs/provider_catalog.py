@@ -55,14 +55,20 @@ def api_base_field(
     )
 
 
-def model_ids_field(environment_variable: str) -> CredentialFieldSpec:
+def model_ids_field(
+    environment_variable: str,
+    *,
+    name: str = "models",
+    label: str = "Language model ids",
+    placeholder: str = "glm-5.4, glm-5.3-flash",
+) -> CredentialFieldSpec:
     return CredentialFieldSpec(
-        name="models",
-        label="Language model ids",
+        name=name,
+        label=label,
         kind=CredentialFieldKind.MODEL_LIST,
         required=False,
         environment_variable=environment_variable,
-        placeholder="glm-5.4, glm-5.3-flash",
+        placeholder=placeholder,
     )
 
 
@@ -420,6 +426,18 @@ _PROVIDER_SPECS: tuple[ProviderTypeSpec, ...] = (
             ),
             api_key_field("OPENAI_COMPATIBLE_API_KEY", required=False),
             model_ids_field("OPENAI_COMPATIBLE_MODELS"),
+            model_ids_field(
+                "OPENAI_COMPATIBLE_EMBEDDING_MODELS",
+                name="embedding_models",
+                label="Embedding model ids",
+                placeholder="bge-m3",
+            ),
+            model_ids_field(
+                "OPENAI_COMPATIBLE_RERANK_MODELS",
+                name="rerank_models",
+                label="Rerank model ids",
+                placeholder="bge-reranker-v2-m3",
+            ),
             model_prices_field("OPENAI_COMPATIBLE_MODEL_PRICES"),
         ),
         environment_activation_variable_sets=(("OPENAI_COMPATIBLE_API_BASE",),),
