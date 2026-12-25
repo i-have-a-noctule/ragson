@@ -16,6 +16,8 @@ COPY docker/prune-server-venv.sh docker/prune-server-venv.sh
 RUN sh docker/prune-server-venv.sh /opt/venv
 
 FROM python:3.12-slim
+# The app never runs pip, and the pip of the base image has known vulnerabilities.
+RUN pip uninstall --yes --root-user-action ignore pip
 COPY --from=build /opt/venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
 # The settings read ./data and ./examples/testsets from the working folder.

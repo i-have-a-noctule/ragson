@@ -208,6 +208,7 @@ services:
     build:
       context: .
       dockerfile: docker/server.Dockerfile
+      pull: true
     container_name: ragson-server
     attach: false
     image: rag-backend-server
@@ -283,6 +284,7 @@ services:
     build:
       context: .
       dockerfile: docker/web.Dockerfile
+      pull: true
     container_name: ragson-web
     attach: false
     ports:
@@ -295,6 +297,7 @@ services:
     build:
       context: .
       dockerfile: docker/cli.Dockerfile
+      pull: true
     container_name: ragson-mcp
     attach: false
     env_file:

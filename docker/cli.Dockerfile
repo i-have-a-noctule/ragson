@@ -11,6 +11,8 @@ RUN --mount=type=cache,target=/root/.cache/uv \
   uv sync --frozen --no-dev --no-editable
 
 FROM python:3.12-slim
+# The app never runs pip, and the pip of the base image has known vulnerabilities.
+RUN pip uninstall --yes --root-user-action ignore pip
 COPY --from=build /opt/venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH" RAGSON_MCP_HOST=0.0.0.0
 WORKDIR /app
