@@ -251,6 +251,7 @@ export function KnowledgeBaseCreatePage({
 				<BackLink
 					to="/knowledge-bases/$knowledgeBaseId"
 					params={{ knowledgeBaseId: knowledgeBase.id }}
+					search={{ tab: "files" }}
 					label={displayNameOf(knowledgeBase)}
 				/>
 			) : (

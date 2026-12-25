@@ -15,6 +15,7 @@ const outcome = (
 	quality_confidence_low: quality,
 	quality_confidence_high: quality,
 	right_answers: 2,
+	wrong_answers: 0,
 	question_count: 2,
 	failed_runs: 0,
 	unscored: 0,
@@ -79,7 +80,7 @@ test("a verdict whose leaders overlap names no winner and says it is too close",
 	]);
 });
 
-test("a row names its failed runs, unscored answers and rerank fallbacks", () => {
+test("a row notes its unscored answers and rerank fallbacks, not its failed runs", () => {
 	expect(
 		outcomeNotes({
 			...outcome("hybrid", 3, 0.4, 1500, null),
@@ -87,7 +88,7 @@ test("a row names its failed runs, unscored answers and rerank fallbacks", () =>
 			unscored: 2,
 			fallback_runs: 3,
 		}),
-	).toEqual(["1 failed run", "2 unscored answers", "3 rerank fallbacks"]);
+	).toEqual(["2 unscored answers", "3 rerank fallbacks"]);
 	expect(outcomeNotes(outcome("simple", 1, 0.5, 1000, null))).toEqual([]);
 });
 

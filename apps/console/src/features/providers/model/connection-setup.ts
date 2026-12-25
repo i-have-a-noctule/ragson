@@ -82,11 +82,16 @@ export const rolesServedBy = (connection: ProviderConnectionView): RoleTab[] =>
 		connection.enabled_capabilities.includes(ROLE_CAPABILITY[role]),
 	);
 
+export interface ChosenDefault {
+	role: RoleTab;
+	selection: ProviderSelection;
+}
+
 /** The roles the user gave a model; a role left empty keeps its current default. */
 export function chosenDefaults(
 	connectionId: string,
 	drafts: Partial<Record<RoleTab, string>>,
-): { role: RoleTab; selection: ProviderSelection }[] {
+): ChosenDefault[] {
 	return ROLE_TABS.flatMap((role) => {
 		const model = drafts[role]?.trim();
 		return model

@@ -323,6 +323,7 @@ function EntityGraphBuildForm({
 						checked={extractor === "agent"}
 						summary="Your agent reads the chunks through MCP and saves the facts in batches. It can stop at any batch and continue later."
 						prompt={entityGraphPrompt(index)}
+						copyVariant="secondary"
 						facts={["No API price for the extraction", "Your own subscription"]}
 						onChoose={() => setExtractor("agent")}
 					>

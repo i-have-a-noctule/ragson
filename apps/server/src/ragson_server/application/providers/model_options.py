@@ -9,6 +9,7 @@ from ragson_sdk.integrations.litellm.model_catalog import (
 from ragson_server.application.providers.call_arguments import build_litellm_arguments
 from ragson_server.application.providers.schemas import ProviderModelOption
 from ragson_server.infrastructure.catalogs.schemas import (
+    LANGUAGE_MODEL_CAPABILITIES,
     ProviderCapability,
     ProviderCredentials,
     ProviderTypeSpec,
@@ -141,6 +142,11 @@ def configured_option(
     """A model id the connection names; the prices it gives win over the LiteLLM catalog."""
     option = live_option(spec, capability, model_id).model_copy(update={"source": "configured"})
     if connection_price is None:
+        return option
+    lacks_output_price = (
+        capability in LANGUAGE_MODEL_CAPABILITIES and connection_price.output_cost_per_token is None
+    )
+    if connection_price.input_cost_per_token is None or lacks_output_price:
         return option
     return option.model_copy(
         update={

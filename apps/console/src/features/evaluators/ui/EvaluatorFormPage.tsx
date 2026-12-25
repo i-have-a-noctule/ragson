@@ -1,15 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { useBlocker, useNavigate } from "@tanstack/react-router";
 import { type SyntheticEvent, useLayoutEffect, useRef, useState } from "react";
-import { CodingAgentOption } from "@/features/mcp";
+import { CodingAgentMark, CodingAgentOption } from "@/features/mcp";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
 import { BackLink } from "@/shared/ui/BackLink";
 import { Button } from "@/shared/ui/button";
 import { ChoiceCard } from "@/shared/ui/ChoiceCard";
-import { CopyPromptButton } from "@/shared/ui/CopyPromptButton";
 import {
-	AgentIcon,
 	CheckIcon,
 	DocumentIcon,
 	PencilIcon,
@@ -221,7 +219,7 @@ function EvaluatorForm({
 						heading={
 							<h2 className="panel-title" id="evaluator-form-title">
 								{usesCodingAgent ? (
-									<AgentIcon className="title-icon" aria-hidden="true" />
+									<CodingAgentMark className="title-icon" />
 								) : (
 									<ScaleIcon className="title-icon" aria-hidden="true" />
 								)}
@@ -236,12 +234,7 @@ function EvaluatorForm({
 									<XIcon size={14} aria-hidden="true" />
 									Cancel
 								</Button>
-								{usesCodingAgent ? (
-									<CopyPromptButton
-										prompt={EVALUATOR_AGENT_PROMPT}
-										variant="primary"
-									/>
-								) : (
+								{!usesCodingAgent && (
 									<Button type="submit" variant="primary" disabled={isSaving}>
 										<CheckIcon size={14} aria-hidden="true" />
 										Save evaluator
@@ -268,7 +261,6 @@ function EvaluatorForm({
 								checked={usesCodingAgent}
 								summary="Your agent asks you what to check and when an answer passes or fails, writes the instruction and saves it through MCP."
 								prompt={EVALUATOR_AGENT_PROMPT}
-								hasCopyButton={false}
 								onChoose={() => setWriteMode("coding_agent")}
 							/>
 							<ChoiceCard

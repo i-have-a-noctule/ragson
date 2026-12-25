@@ -8,7 +8,6 @@ from ragson_sdk.core.schemas import JsonObject, ModelPrice
 from ragson_server.infrastructure.catalogs.infrastructure_catalog import INFRASTRUCTURE_CATALOG
 from ragson_server.infrastructure.catalogs.provider_catalog import PROVIDER_CATALOG
 from ragson_server.infrastructure.catalogs.schemas import (
-    LANGUAGE_MODEL_CAPABILITIES,
     InfrastructureType,
     ProviderCapability,
     ProviderCredentials,
@@ -39,17 +38,25 @@ AWS_PROFILE_VARIABLE = "AWS_PROFILE"
 GOOGLE_APPLICATION_CREDENTIALS_VARIABLE = "GOOGLE_APPLICATION_CREDENTIALS"
 AWS_PROFILE_SETTING = "aws_profile_name"
 VERTEX_CREDENTIALS_PATH_SETTING = "vertex_credentials_path"
-MODEL_IDS_FIELD = "models"
+MODEL_IDS_FIELD_BY_CAPABILITY = {
+    ProviderCapability.LLM: "models",
+    ProviderCapability.DECISION: "models",
+    ProviderCapability.EMBEDDING: "embedding_models",
+    ProviderCapability.RERANK: "rerank_models",
+}
 MODEL_ID_SEPARATORS = re.compile(r"[,\n]")
 MODEL_ID_JOINER = ", "
 MODEL_PRICES_FIELD = "model_prices"
+UNKNOWN_PRICE = "-"
+PRICE_PATTERN = r"(?:\d+(?:\.\d+)?|-)"
 MODEL_PRICE_LINE = re.compile(
-    r"^(?P<model>.+?)\s*:\s*(?P<input>\d+(?:\.\d+)?)\s*/\s*(?P<output>\d+(?:\.\d+)?)$"
+    rf"^(?P<model>.+?)\s*:\s*(?P<prices>{PRICE_PATTERN}(?:\s*/\s*{PRICE_PATTERN}){{1,3}})$"
 )
 TOKENS_PER_MILLION = 1_000_000
 MALFORMED_PRICE_ENTRY_MESSAGE = (
-    "model_prices entry {entry_number} must read 'model-id: input / output', "
-    "in USD per million tokens"
+    "model_prices entry {entry_number} must read "
+    "'model-id: input / output / cache read / cache write', in USD per million tokens. "
+    "The cache prices are optional, and - marks an unknown price"
 )
 
 logger = get_logger(__name__)
@@ -103,8 +110,13 @@ def _price_entries(raw_model_prices: str) -> list[str]:
     return [entry for entry in entries if entry]
 
 
+def _rate_per_token(raw_price: str) -> float | None:
+    price = raw_price.strip()
+    return None if price == UNKNOWN_PRICE else float(price) / TOKENS_PER_MILLION
+
+
 def parse_model_prices(raw_model_prices: str) -> dict[str, ModelPrice]:
-    """Entries 'model-id: input / output', in USD per million tokens, split by commas or lines."""
+    """Entries 'model-id: input / output / cache read / cache write', in USD per million tokens."""
     prices: dict[str, ModelPrice] = {}
     for entry_number, entry in enumerate(_price_entries(raw_model_prices), start=1):
         price_match = MODEL_PRICE_LINE.match(entry)
@@ -112,9 +124,13 @@ def parse_model_prices(raw_model_prices: str) -> dict[str, ModelPrice]:
             raise InvalidConnectionConfigurationError(
                 MALFORMED_PRICE_ENTRY_MESSAGE.format(entry_number=entry_number)
             )
+        rates = [_rate_per_token(price) for price in price_match["prices"].split("/")]
+        input_rate, output_rate, cache_read_rate, cache_write_rate = (*rates, None, None)[:4]
         prices[price_match["model"]] = ModelPrice(
-            input_cost_per_token=float(price_match["input"]) / TOKENS_PER_MILLION,
-            output_cost_per_token=float(price_match["output"]) / TOKENS_PER_MILLION,
+            input_cost_per_token=input_rate,
+            output_cost_per_token=output_rate,
+            cache_read_cost_per_token=cache_read_rate,
+            cache_write_cost_per_token=cache_write_rate,
         )
     return prices
 
@@ -136,9 +152,8 @@ def configured_model_price(settings: Mapping[str, str], model: str) -> ModelPric
 def configured_model_ids(
     settings: Mapping[str, str], capability: ProviderCapability
 ) -> tuple[str, ...]:
-    if capability not in LANGUAGE_MODEL_CAPABILITIES:
-        return ()
-    return parse_model_ids(settings.get(MODEL_IDS_FIELD, ""))
+    field_name = MODEL_IDS_FIELD_BY_CAPABILITY.get(capability)
+    return parse_model_ids(settings.get(field_name, "")) if field_name else ()
 
 
 def credential_field_arguments(

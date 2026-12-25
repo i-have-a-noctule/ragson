@@ -110,7 +110,9 @@ export function ConnectionInspector({
 	const runTest = async () => {
 		setError(null);
 		try {
-			await testConnection.mutateAsync(connection.connection_id);
+			await testConnection.mutateAsync({
+				connectionId: connection.connection_id,
+			});
 		} catch (testError) {
 			setError(messageOf(testError, "The test could not run."));
 		}

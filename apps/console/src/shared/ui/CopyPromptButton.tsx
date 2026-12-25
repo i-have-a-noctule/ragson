@@ -4,8 +4,8 @@ import { AlertIcon, CheckIcon, CopyIcon } from "@/shared/ui/icons";
 
 interface CopyPromptButtonProps {
 	prompt: string;
-	/** Primary when copying the prompt is the main action of the screen. */
-	variant?: "text" | "primary";
+	/** Primary when copying the prompt is the main action of the screen, secondary when it is the main action of its region. */
+	variant?: "text" | "secondary" | "primary";
 }
 
 export function CopyPromptButton({

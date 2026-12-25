@@ -13,6 +13,11 @@ def _is_mapped_model(routed_model: str) -> bool:
     return routed_model in model_cost_map or bare_model in model_cost_map
 
 
+def reported_token_count(token_details: object, field_name: str) -> int:
+    token_count = getattr(token_details, field_name, None)
+    return token_count if isinstance(token_count, int) else 0
+
+
 def reported_cost_usd(
     hidden_params: Mapping[str, object] | None, routed_model: str
 ) -> float | None:
@@ -32,14 +37,21 @@ def completion_cost_usd(
     prompt_tokens: int,
     completion_tokens: int,
     connection_price: ModelPrice | None,
+    cache_read_tokens: int = 0,
+    cache_write_tokens: int = 0,
 ) -> float | None:
-    """LiteLLM's cost first, so a mapped model keeps its cached-token rate."""
-    litellm_cost = reported_cost_usd(hidden_params, routed_model)
-    if litellm_cost is not None or connection_price is None:
-        return litellm_cost
-    return connection_price.cost_usd(
-        prompt_tokens=prompt_tokens, completion_tokens=completion_tokens
-    )
+    """The price of the connection first: the user typed it for this endpoint."""
+    has_token_counts = prompt_tokens > 0 or completion_tokens > 0
+    if connection_price is not None and has_token_counts:
+        connection_cost = connection_price.cost_usd(
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+            cache_read_tokens=cache_read_tokens,
+            cache_write_tokens=cache_write_tokens,
+        )
+        if connection_cost is not None:
+            return connection_cost
+    return reported_cost_usd(hidden_params, routed_model)
 
 
 def batch_input_cost_per_token(routed_model: str) -> float | None:

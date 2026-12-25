@@ -3,7 +3,7 @@ import { useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
-import { CheckIcon, ThermometerIcon } from "@/shared/ui/icons";
+import { CheckIcon, MessageSquareTextIcon } from "@/shared/ui/icons";
 import { Loader } from "@/shared/ui/Loader";
 import { Section } from "@/shared/ui/Section";
 import { NumberSetting } from "@/shared/ui/SettingRow";
@@ -93,14 +93,14 @@ export function DefaultTemperaturesSection() {
 	const temperatures = useQuery(defaultTemperaturesQueryOptions());
 	return (
 		<Section
-			icon={ThermometerIcon}
-			title="Default temperatures"
-			titleId="default-temperatures-title"
+			icon={MessageSquareTextIcon}
+			title="LLM"
+			titleId="llm-model-settings-title"
 		>
 			<p className="hint">
-				New contenders start from these values, and each contender can change
-				them under its stages. A model that refuses a temperature uses its own
-				default.
+				Default temperatures of the language models. New contenders start from
+				these values, and each contender can change them under its stages. A
+				model that refuses a temperature uses its own default.
 			</p>
 			{temperatures.isPending && (
 				<Loader size="block" label="Loading the default temperatures" />

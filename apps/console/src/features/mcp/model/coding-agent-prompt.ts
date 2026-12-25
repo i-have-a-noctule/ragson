@@ -40,6 +40,9 @@ export interface CodingAgentRequest {
 	openDecisions: readonly string[];
 }
 
+// One line for each fact, so a name can never add an instruction of its own to the prompt.
+const singleLine = (text: string) => text.replace(/\s+/g, " ").trim();
+
 /** One wording for every create flow: the skill action, the given facts and the open decisions. */
 export function codingAgentPrompt({
 	action,
@@ -51,7 +54,7 @@ export function codingAgentPrompt({
 		lines.push(
 			"",
 			"I already chose these in the console. Confirm them with me, do not change them:",
-			...facts.map((fact) => `- ${fact.label}: ${fact.value}`),
+			...facts.map((fact) => `- ${fact.label}: ${singleLine(fact.value)}`),
 		);
 	}
 	if (openDecisions.length > 0) {

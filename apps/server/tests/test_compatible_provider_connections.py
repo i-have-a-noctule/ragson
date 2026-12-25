@@ -1,3 +1,4 @@
+import asyncio
 from pathlib import Path
 from typing import override
 from unittest.mock import MagicMock
@@ -7,17 +8,27 @@ import pytest
 from ragson_sdk.core.call_attempts import CallAttempts
 from ragson_sdk.core.errors import ProviderAuthenticationError
 from ragson_sdk.core.schemas import JsonObject
+from ragson_sdk.embeddings.base import EmbeddingModel
 from ragson_sdk.language_models.base import LanguageModel
 from ragson_sdk.language_models.errors import LanguageModelRequestError
+from ragson_sdk.testing.embeddings import FakeEmbeddingModel
 from ragson_sdk.testing.language_models import FAKE_ANSWER, FakeLanguageModel
 from ragson_sdk.tracing.base import TracingRuntime
 from ragson_sdk.tracing.noop import NoopTracingRuntime
 from ragson_server.application.connections.schemas import ConnectionDraft
 from ragson_server.application.providers.call_arguments import build_litellm_arguments
 from ragson_server.application.providers.connection_failures import failure_cause_of
+from ragson_server.application.providers.connection_testing import (
+    run_connection_test,
+    run_draft_connection_test,
+)
 from ragson_server.application.providers.factory import ProviderFactory
 from ragson_server.application.providers.model_listing import list_connection_models
 from ragson_server.application.providers.openrouter_catalog import OpenRouterCatalog
+from ragson_server.application.providers.schemas import (
+    DraftConnectionTestRequest,
+    ProviderConnectionView,
+)
 from ragson_server.application.providers.service import ProviderConnectionService
 from ragson_server.application.providers.vercel_ai_gateway_catalog import (
     VercelAIGatewayCatalogCache,
@@ -29,7 +40,11 @@ from ragson_server.infrastructure.catalogs.schemas import (
     ProviderType,
 )
 from ragson_server.infrastructure.connections.credentials import parse_model_ids
-from ragson_server.infrastructure.connections.schemas import ConnectionFailureCause
+from ragson_server.infrastructure.connections.schemas import (
+    ConnectionFailureCause,
+    ConnectionState,
+    ConnectionStatus,
+)
 from ragson_server.infrastructure.local_models.local_model_manager import LocalModelManager
 from tests.test_provider_connections import (
     ADMIN_HEADERS,
@@ -38,6 +53,7 @@ from tests.test_provider_connections import (
 )
 
 DRAFT_TEST_PATH = "/providers/connections/draft-test"
+CONFIGURED_ATTEMPTS = 3
 ZAI_API_BASE = "https://api.z.ai/api/anthropic"
 
 
@@ -48,10 +64,11 @@ class AnsweringProviderFactory(ProviderFactory):
             local_models=LocalModelManager(marker_directory=tmp_path / "local_models"),
             tracing=NoopTracingRuntime(),
             settings=connections._settings,  # pyright: ignore[reportPrivateUsage]
-            call_attempts=CallAttempts.fixed(1),
+            call_attempts=CallAttempts.fixed(CONFIGURED_ATTEMPTS),
             http_client=MagicMock(),
         )
         self.tested_models: list[str] = []
+        self.attempts_of_tests: list[int] = []
 
     @override
     def build_language_model(
@@ -63,7 +80,15 @@ class AnsweringProviderFactory(ProviderFactory):
         generation_options: JsonObject | None = None,
     ) -> LanguageModel:
         self.tested_models.append(model)
+        self.attempts_of_tests.append(CallAttempts.fixed(CONFIGURED_ATTEMPTS).current())
         return FakeLanguageModel(model_name=model)
+
+    @override
+    def build_embedding_model(
+        self, credentials: ProviderCredentials, model: str, *, tracing: TracingRuntime | None
+    ) -> EmbeddingModel:
+        self.tested_models.append(model)
+        return FakeEmbeddingModel(model_name=model)
 
 
 def anthropic_compatible_draft(models: str) -> JsonObject:
@@ -100,14 +125,18 @@ async def test_saved_model_ids_are_normalized_and_never_sent_to_the_provider(tmp
     assert arguments.model == "openai/glm-5.4"
 
 
-async def test_a_compatible_connection_lists_only_its_model_ids_for_language_roles(tmp_path):
+async def test_a_compatible_connection_lists_each_model_id_only_for_its_type(tmp_path):
     _, connections = make_provider_client(tmp_path)
     view = await connections.create_connection(
         ConnectionDraft(
             connection_type=ProviderType.OPENAI_COMPATIBLE.value,
             display_name="vLLM",
             enabled_capabilities=(ProviderCapability.LLM.value,),
-            settings={"api_base": "http://localhost:8000/v1", "models": "glm-5.4, qwen3"},
+            settings={
+                "api_base": "http://localhost:8000/v1",
+                "models": "glm-5.4, qwen3",
+                "embedding_models": "bge-m3",
+            },
         )
     )
 
@@ -135,7 +164,7 @@ async def test_a_compatible_connection_lists_only_its_model_ids_for_language_rol
         ("glm-5.4", "configured"),
         ("qwen3", "configured"),
     ]
-    assert ("glm-5.4", "configured") not in await listed(ProviderCapability.EMBEDDING)
+    assert await listed(ProviderCapability.EMBEDDING) == [("bge-m3", "configured")]
 
 
 def test_draft_test_asks_the_first_model_id_and_returns_its_answer(tmp_path):
@@ -157,10 +186,11 @@ def test_draft_test_asks_the_first_model_id_and_returns_its_answer(tmp_path):
     assert check["model"] == "glm-5.4"
     assert check["answer"] == FAKE_ANSWER
     assert factory.tested_models == ["glm-5.4"]
+    assert factory.attempts_of_tests == [1]
     assert all(connection["display_name"] != "Z.ai" for connection in saved)
 
 
-def test_draft_test_without_a_model_id_names_the_missing_model(tmp_path):
+def test_draft_test_without_a_model_id_is_not_tested(tmp_path):
     client, connections = make_provider_client(tmp_path)
     factory = AnsweringProviderFactory(connections=connections, tmp_path=tmp_path)
     client.app.dependency_overrides[get_provider_factory] = lambda: factory  # pyright: ignore[reportAttributeAccessIssue]
@@ -169,10 +199,97 @@ def test_draft_test_without_a_model_id_names_the_missing_model(tmp_path):
             DRAFT_TEST_PATH, headers=ADMIN_HEADERS, json=anthropic_compatible_draft("")
         )
 
-    (check,) = response.json()["checks"]
-    assert check["succeeded"] is False
-    assert check["failure_cause"] == ConnectionFailureCause.NO_MODEL.value
+    status = response.json()
+    assert status["state"] == ConnectionState.UNVERIFIED.value
+    assert status["checked_at"] is None
+    assert status["checks"] == []
     assert factory.tested_models == []
+
+
+async def saved_openai_compatible(
+    connections: ProviderConnectionService, *capabilities: ProviderCapability
+) -> ProviderConnectionView:
+    return await connections.create_connection(
+        ConnectionDraft(
+            connection_type=ProviderType.OPENAI_COMPATIBLE.value,
+            display_name="vLLM",
+            enabled_capabilities=tuple(capability.value for capability in capabilities),
+            settings={"api_base": "http://localhost:8000/v1", "models": "glm-5.4"},
+        )
+    )
+
+
+async def test_a_test_of_one_model_keeps_the_other_stored_checks(tmp_path):
+    _, connections = make_provider_client(tmp_path)
+    factory = AnsweringProviderFactory(connections=connections, tmp_path=tmp_path)
+    saved = await saved_openai_compatible(
+        connections, ProviderCapability.LLM, ProviderCapability.EMBEDDING
+    )
+    connection_id = saved.connection_id
+    await run_connection_test(
+        connection_id,
+        {ProviderCapability.EMBEDDING: "bge-m3"},
+        connections=connections,
+        factory=factory,
+    )
+
+    await run_connection_test(
+        connection_id, {ProviderCapability.LLM: "qwen3"}, connections=connections, factory=factory
+    )
+
+    stored = await connections.connection_status(connection_id)
+    assert {check.check_name: check.model for check in stored.checks} == {
+        "embedding": "bge-m3",
+        "llm": "qwen3",
+    }
+    assert factory.tested_models == ["bge-m3", "qwen3"]
+
+
+async def test_a_later_test_waits_for_the_running_one_and_keeps_its_result(tmp_path):
+    _, connections = make_provider_client(tmp_path)
+    factory = AnsweringProviderFactory(connections=connections, tmp_path=tmp_path)
+    saved = await saved_openai_compatible(connections, ProviderCapability.LLM)
+
+    await asyncio.gather(
+        *(
+            run_connection_test(
+                saved.connection_id, requested_models, connections=connections, factory=factory
+            )
+            for requested_models in ({}, {ProviderCapability.LLM: "qwen3"})
+        )
+    )
+
+    assert factory.tested_models == ["glm-5.4", "qwen3"]
+    stored = await connections.connection_status(saved.connection_id)
+    assert [check.model for check in stored.checks] == ["qwen3"]
+
+
+@pytest.mark.parametrize(
+    ("models", "stored_state"),
+    [("glm-5.4", ConnectionState.OK), ("glm-5.3-flash", ConnectionState.FAILING)],
+)
+async def test_only_a_draft_test_without_edits_is_stored(tmp_path, models, stored_state):
+    _, connections = make_provider_client(tmp_path)
+    factory = AnsweringProviderFactory(connections=connections, tmp_path=tmp_path)
+    saved = await saved_openai_compatible(connections, ProviderCapability.LLM)
+    await connections.save_status(
+        saved.connection_id, ConnectionStatus(state=ConnectionState.FAILING)
+    )
+
+    status = await run_draft_connection_test(
+        DraftConnectionTestRequest(
+            provider_type=ProviderType.OPENAI_COMPATIBLE,
+            display_name=saved.display_name,
+            enabled_capabilities=saved.enabled_capabilities,
+            settings={**saved.settings, "models": models},
+            edited_connection_id=saved.connection_id,
+        ),
+        connections=connections,
+        factory=factory,
+    )
+
+    assert status.state is ConnectionState.OK
+    assert (await connections.connection_status(saved.connection_id)).state is stored_state
 
 
 def test_draft_test_refuses_a_draft_without_its_required_api_base(tmp_path):

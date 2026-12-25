@@ -294,8 +294,9 @@ def test_the_quality_of_a_run_reads_the_judge_or_the_checks_without_a_judge() ->
     assert quality_of(_judged("a", None), JUDGE) is None
     assert quality_of(_judged("a", None, passed=False), ScoringRule.GATES) == 0
     assert quality_of(_judged("a", None, passed=True), ScoringRule.GATES) == 1
-    assert not is_right_answer(_run("a", "failed"))
-    assert is_right_answer(_run("a", True))
+    assert not is_right_answer(_run("a", "failed"), JUDGE)
+    assert is_right_answer(_run("a", True), JUDGE)
+    assert not is_right_answer(_judged("a", None), JUDGE)
 
 
 def test_standings_rank_by_opponents_beaten_then_the_average_win_rate() -> None:
@@ -378,7 +379,22 @@ def test_a_failed_run_and_an_unscored_answer_count_as_wrong_in_the_verdict() -> 
     second = next(row for row in verdict.rows if row.contender_id == "b")
     assert second.quality == pytest.approx(0.3)
     assert (second.failed_runs, second.unscored) == (1, 1)
+    assert (second.right_answers, second.wrong_answers) == (1, 0)
     assert verdict.rows[0].contender_id == "a"
+
+
+@pytest.mark.parametrize("rule", list(ScoringRule))
+def test_each_question_counts_once_as_right_wrong_failed_or_unscored(rule: ScoringRule) -> None:
+    cases = [
+        _case("1", [_run("a", True)]),
+        _case("2", [_run("a", False)]),
+        _case("3", [_run("a", False)]),
+        _case("4", [_run("a", "failed")]),
+    ]
+
+    (row,) = verdict_of(_experiment(["a"], cases), rule=rule).rows
+
+    assert (row.right_answers, row.wrong_answers, row.failed_runs, row.unscored) == (1, 2, 1, 0)
 
 
 def test_a_contender_whose_every_rerank_fell_back_has_no_quality() -> None:

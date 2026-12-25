@@ -31,12 +31,9 @@ const shareOf = (part: number, whole: number) =>
 const counted = (count: number, singular: string, plural: string) =>
 	`${formatInt(count)} ${count === 1 ? singular : plural}`;
 
-/** Why a row's quality may read low: failed runs and unscored answers count as wrong. */
+/** What the count columns leave out: answers without a score and rerank fallbacks. */
 export function outcomeNotes(outcome: ContenderOutcome): string[] {
 	return [
-		outcome.failed_runs > 0
-			? counted(outcome.failed_runs, "failed run", "failed runs")
-			: null,
 		outcome.unscored > 0
 			? counted(outcome.unscored, "unscored answer", "unscored answers")
 			: null,
