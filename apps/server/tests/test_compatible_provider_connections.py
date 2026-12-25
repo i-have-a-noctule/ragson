@@ -1,3 +1,4 @@
+import asyncio
 from pathlib import Path
 from typing import override
 from unittest.mock import MagicMock
@@ -242,6 +243,25 @@ async def test_a_test_of_one_model_keeps_the_other_stored_checks(tmp_path):
         "llm": "qwen3",
     }
     assert factory.tested_models == ["bge-m3", "qwen3"]
+
+
+async def test_a_later_test_waits_for_the_running_one_and_keeps_its_result(tmp_path):
+    _, connections = make_provider_client(tmp_path)
+    factory = AnsweringProviderFactory(connections=connections, tmp_path=tmp_path)
+    saved = await saved_openai_compatible(connections, ProviderCapability.LLM)
+
+    await asyncio.gather(
+        *(
+            run_connection_test(
+                saved.connection_id, requested_models, connections=connections, factory=factory
+            )
+            for requested_models in ({}, {ProviderCapability.LLM: "qwen3"})
+        )
+    )
+
+    assert factory.tested_models == ["glm-5.4", "qwen3"]
+    stored = await connections.connection_status(saved.connection_id)
+    assert [check.model for check in stored.checks] == ["qwen3"]
 
 
 @pytest.mark.parametrize(

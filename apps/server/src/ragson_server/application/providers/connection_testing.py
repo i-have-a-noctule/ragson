@@ -84,6 +84,7 @@ PROBE_CHUNKS = tuple(
     )
     for position, probe_text in enumerate(PROBE_PASSAGES)
 )
+_test_locks_by_connection: dict[str, asyncio.Lock] = {}
 PROBE_FAILURES = (RagSdkError, ConnectionManagementError, LocalModelError, ProviderError)
 
 
@@ -269,22 +270,29 @@ async def run_connection_test(
     connections: ProviderConnectionService,
     factory: ProviderFactory,
 ) -> ConnectionStatus:
-    """A request that names models tests only their capabilities and keeps the other checks."""
-    credentials = await connections.get_credentials(connection_id)
-    enabled = credentials.connection.enabled_capabilities
-    tested = enabled & requested_models.keys() if requested_models else enabled
-    models = {**await connections.default_models_for_connection(connection_id), **requested_models}
-    stored_status = await connections.connection_status(connection_id)
-    status = await probe_connection(
-        credentials,
-        factory,
-        models,
-        capabilities=tested,
-        kept_checks=tuple(
-            check for check in stored_status.checks if check.check_name in enabled - tested
-        ),
-    )
-    await connections.save_status(connection_id, status)
+    """A request that names models tests only their capabilities and keeps the other checks.
+
+    Tests of one connection run one at a time, because each one saves the whole status.
+    """
+    async with _test_locks_by_connection.setdefault(connection_id, asyncio.Lock()):
+        credentials = await connections.get_credentials(connection_id)
+        enabled = credentials.connection.enabled_capabilities
+        tested = enabled & requested_models.keys() if requested_models else enabled
+        models = {
+            **await connections.default_models_for_connection(connection_id),
+            **requested_models,
+        }
+        stored_status = await connections.connection_status(connection_id)
+        status = await probe_connection(
+            credentials,
+            factory,
+            models,
+            capabilities=tested,
+            kept_checks=tuple(
+                check for check in stored_status.checks if check.check_name in enabled - tested
+            ),
+        )
+        await connections.save_status(connection_id, status)
     logger.info("provider_connection_tested", connection_id=connection_id, state=status.state.value)
     return status
 
