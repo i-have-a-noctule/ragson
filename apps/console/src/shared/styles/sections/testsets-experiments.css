@@ -1423,17 +1423,20 @@
 }
 
 /* The key holds the whole setup, so its facts wrap instead of cutting. */
+.verdict-table .contender-identity-facts,
 .contender-key .contender-identity-facts {
 	flex-wrap: wrap;
 	gap: var(--spacing-4) var(--spacing-16);
 	white-space: normal;
 }
 
+.verdict-table .contender-identity-facts > *,
 .contender-key .contender-identity-facts > * {
 	flex-shrink: 0;
 }
 
 /* A dot would start a wrapped line, so the key splits facts by space alone. */
+.verdict-table .contender-identity-facts > * + *::before,
 .contender-key .contender-identity-facts > * + *::before {
 	content: none;
 }

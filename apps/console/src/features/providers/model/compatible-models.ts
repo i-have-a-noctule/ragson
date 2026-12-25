@@ -184,49 +184,74 @@ export function withModelRows(
 	return isUnchanged ? settings : { ...settings, ...edited };
 }
 
+export interface ModelRowProblem {
+	message: string;
+	rowId: string;
+	/** The cell to fix. */
+	field: "modelId" | "use" | PriceKind;
+}
+
 function repeatedModelProblem(
 	rows: readonly CompatibleModelRow[],
-): string | null {
+): ModelRowProblem | null {
 	for (const [position, row] of rows.entries()) {
 		for (const earlier of rows.slice(0, position)) {
 			if (earlier.modelId !== row.modelId) continue;
 			if (earlier.use === row.use)
-				return `${row.modelId} is in the list twice. Remove one of its rows.`;
+				return {
+					message: `${row.modelId} is in the list twice. Remove one of its rows.`,
+					rowId: row.rowId,
+					field: "modelId",
+				};
 			const hasTwoPrices =
 				hasPrice(earlier) &&
 				hasPrice(row) &&
 				priceTextOf(earlier.prices) !== priceTextOf(row.prices);
 			if (hasTwoPrices)
-				return `${row.modelId} has two different prices. Type the same prices in both rows.`;
+				return {
+					message: `${row.modelId} has two different prices. Type the same prices in both rows.`,
+					rowId: row.rowId,
+					field:
+						PRICE_KINDS.find(
+							(kind) => earlier.prices[kind] !== row.prices[kind],
+						) ?? "input",
+				};
 		}
 	}
 	return null;
 }
 
-/** The first problem as one sentence, or null. Blank rows are ignored. */
+/** The first problem and its cell, or null. Blank rows are ignored. */
 export function modelRowsProblem(
 	rows: readonly CompatibleModelRow[],
-): string | null {
+): ModelRowProblem | null {
 	const trimmedRows = rows.map(trimmedRow);
-	const unnamedPosition = trimmedRows.findIndex(
-		(row) => row.modelId === "" && hasPrice(row),
-	);
-	if (unnamedPosition >= 0)
-		return `Model ${unnamedPosition + 1} has a price but no model id. Type its id or remove the row.`;
-	const filledRows = trimmedRows.filter((row) => !isBlank(row));
-	const joined = filledRows.find((row) => ENTRY_SEPARATOR.test(row.modelId));
-	if (joined)
-		return `The model id "${joined.modelId}" holds a comma. Add one row for each model.`;
-	const untyped = filledRows.find((row) => row.use === null && !hasPrice(row));
-	if (untyped) return `Choose the type of ${untyped.modelId}.`;
-	const repeated = repeatedModelProblem(filledRows);
-	if (repeated) return repeated;
-	for (const { modelId, prices } of filledRows) {
+	for (const [position, row] of trimmedRows.entries()) {
+		const { rowId, modelId, prices } = row;
+		if (isBlank(row)) continue;
+		if (modelId === "")
+			return {
+				message: `Model ${position + 1} has a price but no model id. Type its id or remove the row.`,
+				rowId,
+				field: "modelId",
+			};
+		if (ENTRY_SEPARATOR.test(modelId))
+			return {
+				message: `The model id "${modelId}" holds a comma. Add one row for each model.`,
+				rowId,
+				field: "modelId",
+			};
+		if (row.use === null && !hasPrice(row))
+			return { message: `Choose the type of ${modelId}.`, rowId, field: "use" };
 		const invalidKind = PRICE_KINDS.find(
 			(kind) => prices[kind] !== "" && !PRICE_PATTERN.test(prices[kind]),
 		);
 		if (invalidKind)
-			return `The ${PRICE_LABELS[invalidKind].toLowerCase()} price of ${modelId} must be a number such as 0.15.`;
+			return {
+				message: `The ${PRICE_LABELS[invalidKind].toLowerCase()} price of ${modelId} must be a number such as 0.15.`,
+				rowId,
+				field: invalidKind,
+			};
 	}
-	return null;
+	return repeatedModelProblem(trimmedRows.filter((row) => !isBlank(row)));
 }

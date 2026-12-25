@@ -152,7 +152,7 @@ function VerdictTiles({
 			)}
 			<StatTile
 				icon={ActivityIcon}
-				label="Answers scored"
+				label="Runs finished"
 				value={`${formatInt(progress.finished_runs)} / ${formatInt(progress.total_runs)}`}
 				note={
 					isExperimentActive(experiment.status)

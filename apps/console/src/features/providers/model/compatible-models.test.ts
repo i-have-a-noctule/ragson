@@ -85,7 +85,15 @@ test.each([
 	],
 	[[row("a", { cacheRead: "0,2" })], "The cache read price of a"],
 ])("names the first problem of the rows", (rows, message) => {
-	expect(modelRowsProblem(rows)).toContain(message);
+	expect(modelRowsProblem(rows)?.message).toContain(message);
+});
+
+test("a problem names the cell to fix", () => {
+	const invalid = row("a", { output: "2,20" });
+	expect(modelRowsProblem([row("b"), invalid])).toMatchObject({
+		rowId: invalid.rowId,
+		field: "output",
+	});
 });
 
 test("one id can serve two types with one price", () => {

@@ -30,6 +30,7 @@ import {
 	type CompatibleModelRow,
 	emptyModelRow,
 	MODEL_USE_LABELS,
+	type ModelRowProblem,
 	type ModelUse,
 	PRICE_KINDS,
 	PRICE_LABELS,
@@ -40,7 +41,7 @@ interface CompatibleModelsEditorProps {
 	/** The types this provider serves; with one, the type column is left out. */
 	uses: readonly ModelUse[];
 	/** Why the rows cannot be saved, or null. */
-	problem: string | null;
+	problem: ModelRowProblem | null;
 	onChange: (rows: CompatibleModelRow[]) => void;
 }
 
@@ -98,10 +99,11 @@ export function CompatibleModelsEditor({
 				{hasTypeChoice
 					? "The first one of each type answers the connection test."
 					: "The first one answers the connection test."}{" "}
-				Prices are in USD per million tokens, and every price is optional: an
-				unknown price leaves the cost unknown.
+				Prices are in USD per million tokens and optional. An empty cache price
+				uses the input price; without an input or output price, the cost can
+				stay unknown.
 			</p>
-			{problem && <Alert>{problem}</Alert>}
+			{problem && <Alert>{problem.message}</Alert>}
 			{rows.length > 0 && (
 				<Table
 					className="compatible-models"
@@ -132,6 +134,8 @@ export function CompatibleModelsEditor({
 					</TableHeader>
 					<TableBody>
 						{rows.map((row, position) => {
+							const invalidField =
+								problem?.rowId === row.rowId ? problem.field : null;
 							const rowName = row.modelId.trim() || `model ${position + 1}`;
 							return (
 								<TableRow key={row.rowId}>
@@ -142,6 +146,7 @@ export function CompatibleModelsEditor({
 											placeholder="glm-5.4"
 											spellCheck={false}
 											autoComplete="off"
+											aria-invalid={invalidField === "modelId" || undefined}
 											aria-label={`Id of model ${position + 1}`}
 											onChange={(event) =>
 												changeRow({ ...row, modelId: event.target.value })
@@ -159,7 +164,10 @@ export function CompatibleModelsEditor({
 													})
 												}
 											>
-												<SelectTrigger aria-label={`Type of ${rowName}`}>
+												<SelectTrigger
+													aria-invalid={invalidField === "use" || undefined}
+													aria-label={`Type of ${rowName}`}
+												>
 													<SelectValue placeholder="Choose a type" />
 												</SelectTrigger>
 												<SelectContent>
@@ -178,6 +186,7 @@ export function CompatibleModelsEditor({
 												value={row.prices[kind]}
 												inputMode="decimal"
 												autoComplete="off"
+												aria-invalid={invalidField === kind || undefined}
 												aria-label={`${PRICE_LABELS[kind]} price of ${rowName}`}
 												onChange={(event) =>
 													changeRow({
