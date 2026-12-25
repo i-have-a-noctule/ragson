@@ -1,22 +1,24 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { type ChangeEvent, type SyntheticEvent, useState } from "react";
 import { displayNameOf, useKnowledgeBases } from "@/features/knowledge-bases";
-import { CodingAgentPrompt } from "@/features/mcp";
+import { CodingAgentOption } from "@/features/mcp";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
 import { BackLink } from "@/shared/ui/BackLink";
 import { Button } from "@/shared/ui/button";
-import { CopyPromptButton } from "@/shared/ui/CopyPromptButton";
+import { ChoiceCard } from "@/shared/ui/ChoiceCard";
 import {
 	AlignLeftIcon,
 	ArrowRightIcon,
-	CheckIcon,
 	DatabaseIcon,
 	DownloadIcon,
 	FileUpIcon,
+	type IconComponent,
 	LayersIcon,
 	ListChecksIcon,
+	PencilIcon,
 	PlusIcon,
+	SparklesIcon,
 	TagIcon,
 	UploadIcon,
 } from "@/shared/ui/icons";
@@ -41,7 +43,6 @@ import {
 } from "../model/case-template";
 import {
 	DEFAULT_NEW_TESTSET_METHOD,
-	NEW_TESTSET_METHODS,
 	type NewTestsetMethod,
 	type NewTestsetSearch,
 	newTestsetProblem,
@@ -62,27 +63,42 @@ import { CaseFieldsGuide } from "./CaseFieldsGuide";
 import { KnowledgeBaseSelect } from "./KnowledgeBaseSelect";
 import { TestsetFileCheckSummary } from "./TestsetFileCheckSummary";
 
-const METHOD_CHOICES: Record<
-	NewTestsetMethod,
-	{ title: string; meta: string }
-> = {
-	coding_agent: {
-		title: "Use your coding agent",
-		meta: "Copy a prompt into Claude Code or another agent. It asks you the open choices, then writes the cases through MCP.",
-	},
-	generate: {
+const METHOD_GROUP_NAME = "new-testset-method";
+
+interface MethodCard {
+	value: Exclude<NewTestsetMethod, "coding_agent">;
+	icon: IconComponent;
+	title: string;
+	summary: string;
+	facts: readonly string[];
+}
+
+const METHOD_CARDS: readonly MethodCard[] = [
+	{
+		value: "generate",
+		icon: SparklesIcon,
 		title: "Generate with Ragson's agent",
-		meta: "Uses your default language model: reads the knowledge base, plans a mix of question types and keeps only the cases it can quote. Paid calls, shown on the next step.",
+		summary:
+			"Uses your default language model: reads the knowledge base, plans a mix of question types and keeps only the cases it can quote.",
+		facts: ["Paid calls, shown on the next step"],
 	},
-	import: {
+	{
+		value: "import",
+		icon: UploadIcon,
 		title: "Import a file",
-		meta: "A CSV file with one case per row, from the template, or a JSON file from Export JSON.",
+		summary:
+			"A CSV file with one case per row, from the template, or a JSON file from Export JSON.",
+		facts: ["CSV or JSON"],
 	},
-	empty: {
+	{
+		value: "empty",
+		icon: PencilIcon,
 		title: "Write cases by hand",
-		meta: "Type the cases here, one at a time, with the same fields as the case grid.",
+		summary:
+			"Type the cases here, one at a time, with the same fields as the case grid.",
+		facts: ["No model calls"],
 	},
-};
+];
 
 function NewTestsetForm({ search }: { search: NewTestsetSearch }) {
 	const navigate = useNavigate();
@@ -135,6 +151,7 @@ function NewTestsetForm({ search }: { search: NewTestsetSearch }) {
 
 	const submit = async (event: SyntheticEvent<HTMLFormElement>) => {
 		event.preventDefault();
+		if (method === "coding_agent") return;
 		const problem = newTestsetProblem({
 			method,
 			knowledgeBaseId,
@@ -213,9 +230,7 @@ function NewTestsetForm({ search }: { search: NewTestsetSearch }) {
 						<Button asChild variant="quiet">
 							<Link to="/testsets">Cancel</Link>
 						</Button>
-						{method === "coding_agent" ? (
-							<CopyPromptButton prompt={agentPrompt} variant="primary" />
-						) : (
+						{method !== "coding_agent" && (
 							<Button
 								type="submit"
 								variant="primary"
@@ -270,35 +285,32 @@ function NewTestsetForm({ search }: { search: NewTestsetSearch }) {
 					<ListChecksIcon className="field-label-icon" aria-hidden="true" />
 					How do you want to fill it?
 				</legend>
-				<div className="options">
-					{NEW_TESTSET_METHODS.map((choice) => (
-						<label key={choice} className="option">
-							<input
-								type="radio"
-								name="new-testset-method"
-								value={choice}
-								checked={method === choice}
-								disabled={isWorking}
-								onChange={() => setMethod(choice)}
-							/>
-							<span className="option-box" aria-hidden="true">
-								<CheckIcon />
-							</span>
-							<span className="option-text">
-								<span className="option-title">
-									{METHOD_CHOICES[choice].title}
-								</span>
-								<span className="option-meta">
-									{METHOD_CHOICES[choice].meta}
-								</span>
-							</span>
-						</label>
+				<div className="choice-grid">
+					<CodingAgentOption
+						name={METHOD_GROUP_NAME}
+						value="coding_agent"
+						checked={method === "coding_agent"}
+						disabled={isWorking}
+						summary="Your agent asks you the open choices, then writes the cases through MCP."
+						prompt={agentPrompt}
+						onChoose={() => setMethod("coding_agent")}
+					/>
+					{METHOD_CARDS.map(({ value, icon: Icon, title, summary, facts }) => (
+						<ChoiceCard
+							key={value}
+							name={METHOD_GROUP_NAME}
+							value={value}
+							checked={method === value}
+							disabled={isWorking}
+							icon={<Icon aria-hidden="true" />}
+							title={title}
+							summary={summary}
+							facts={facts}
+							onChoose={() => setMethod(value)}
+						/>
 					))}
 				</div>
 			</fieldset>
-			{method === "coding_agent" && (
-				<CodingAgentPrompt prompt={agentPrompt} hasCopyButton={false} />
-			)}
 			{method === "generate" && (
 				<p className="hint">
 					Next you pick the language model and the depth: Quick, Balanced or

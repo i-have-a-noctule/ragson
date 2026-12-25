@@ -298,7 +298,7 @@ Keep the actions; rank them by weight. Every action takes the lightest rung that
 | 4 | `text` | Violet text, underline on hover, always with an icon | The usual action on a row, card or table row (View, Manage, Change, Make default), or an action inside a sentence | One per item |
 | 5 | `icon` (`IconButton`) | 36px square icon button, tooltip and `aria-label` | Routine actions repeated on items (Test, Details, Edit, Delete, Remove) | Any, always with a tooltip |
 
-- A row, card or table row never holds a `primary` or `secondary` button. Items use `text` and `icon` only.
+- A row, card or table row never holds a `primary` or `secondary` button. Items use `text` and `icon` only. The one exception is Copy prompt inside the chosen coding agent card (`CodingAgentOption`): it is the `primary` action of the screen while that card is chosen, or `secondary` when the step bar keeps its own primary action.
 - Danger: `tone="danger"` turns any rung Coral. Destructive actions always go through `ConfirmButton`. On an item it rests as a trash icon (`icon={TrashIcon}`) and opens into its Coral confirm label on the first click; in a header it is a `quiet` danger button.
 - Every button that starts work has a leading icon (`PlusIcon`, `PlayIcon`, `CheckIcon`, `RefreshIcon`, `Upload`, `Download`).
 - **A text link that does something always shows an icon**, so it reads as an action and not as plain text. This covers `text` buttons and links inside sentences:
