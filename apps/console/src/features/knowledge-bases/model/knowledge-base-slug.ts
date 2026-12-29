@@ -108,6 +108,6 @@ export function knowledgeBaseNamingFor(
 		name,
 		knowledgeBaseId,
 		takenById,
-		problem: "Every numbered copy of this name is taken. Choose another name.",
+		problem: `This name would share storage with the knowledge base ${takenById}. Choose a name that starts with other words.`,
 	};
 }
