@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { METRIC_CATALOG } from "./metric-catalog";
 import { METRICS_OUTSIDE_THE_SCOREBOARD_ORDER } from "./metric-displays";
+import { isExplainedTopic } from "./metric-explainers";
 import { MEAN_COLUMNS } from "./scoreboard-columns";
 
 const metricsFrom = (source: string) =>
@@ -12,7 +13,7 @@ test("the catalogue holds every metric once, each with its explanation", () => {
 	expect(metrics).toHaveLength(
 		MEAN_COLUMNS.length + METRICS_OUTSIDE_THE_SCOREBOARD_ORDER.length,
 	);
-	expect(METRIC_CATALOG.filter((row) => row.summary === "")).toEqual([]);
+	expect(metrics.filter((metric) => !isExplainedTopic(metric))).toEqual([]);
 });
 
 test("only the metrics behind a scoring switch cost calls", () => {

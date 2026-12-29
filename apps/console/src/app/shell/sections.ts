@@ -83,7 +83,7 @@ export const SECTIONS: SectionInfo[] = [
 	{
 		path: "/evals",
 		label: "Evals",
-		description: "Judge, evaluators & metrics",
+		description: "Metrics that score answers",
 		group: "Configure",
 		shortcutKey: "8",
 		Icon: ScaleIcon,

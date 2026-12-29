@@ -153,6 +153,7 @@ export function KnowledgeBaseDetailsPage({
 				tab: tab === DEFAULT_KNOWLEDGE_BASE_DETAIL_TAB ? undefined : tab,
 			},
 			replace: true,
+			resetScroll: false,
 		});
 
 	// A partial failure reaches the Indexes tab as an error, which shows it in its notice.

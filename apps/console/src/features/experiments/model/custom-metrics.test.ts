@@ -23,7 +23,7 @@ test("a custom key is named by its evaluator, or by its raw id", () => {
 	expect(customMetricLabel("custom:evl_gone", [CONCISE])).toBe("evl_gone");
 });
 
-test("the Evaluators group has one percent column per evaluator", () => {
+test("the group of your metrics has one percent column per evaluator", () => {
 	const group = customScoreboardGroup([CONCISE], ["custom:evl_gone"]);
 
 	expect(group?.columns.map((column) => [column.label, column.format])).toEqual(

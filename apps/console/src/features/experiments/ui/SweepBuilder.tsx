@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { StrategyParameterCatalog } from "@/features/strategies";
 import { Button } from "@/shared/ui/button";
+import { LoopLabel } from "@/shared/ui/explainer/LoopCard";
 import {
 	HashIcon,
 	ListPlusIcon,
@@ -23,6 +24,7 @@ import {
 	sweepableParameters,
 	sweepContenders,
 } from "../model/contender-draft";
+import { SWEEP_LOOP } from "./metric-loops";
 
 /**
  * The fast way to a single-variable sweep: one base contender, one setting, its values; one new
@@ -94,9 +96,11 @@ export function SweepBuilder({
 				</Select>
 			</div>
 			<div className="field">
-				<Label htmlFor="sweep-setting" icon={SlidersIcon}>
-					Setting
-				</Label>
+				<LoopLabel loop={SWEEP_LOOP}>
+					<Label htmlFor="sweep-setting" icon={SlidersIcon}>
+						Setting
+					</Label>
+				</LoopLabel>
 				<Select
 					value={spec?.name ?? ""}
 					onValueChange={setParameterName}

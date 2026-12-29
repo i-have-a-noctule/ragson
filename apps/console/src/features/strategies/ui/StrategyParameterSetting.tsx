@@ -19,6 +19,7 @@ import type {
 	ParameterValue,
 	StrategyName,
 } from "../model/strategy-types";
+import { parameterLoopOf } from "./parameter-loops";
 
 interface StrategyParameterSettingProps {
 	strategy: StrategyName;
@@ -75,6 +76,7 @@ export function StrategyParameterSetting({
 		isChanged,
 		error,
 		details: spec.description ? <ParameterGuidance spec={spec} /> : undefined,
+		loop: parameterLoopOf(spec),
 		onRestore,
 	};
 	if (spec.type === "boolean") {

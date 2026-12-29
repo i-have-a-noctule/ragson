@@ -5,6 +5,8 @@ import {
 	steppedValue,
 } from "@/shared/lib/number-range";
 import { Button } from "@/shared/ui/button";
+import type { ConceptLoop } from "@/shared/ui/explainer/concept-loop";
+import { LoopLabel } from "@/shared/ui/explainer/LoopCard";
 import { type IconComponent, MinusIcon, PlusIcon } from "@/shared/ui/icons";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
@@ -24,6 +26,10 @@ interface CompactFrameProps {
 	guidance: string;
 	isChanged: boolean;
 	error?: string;
+	/** The loop that the label plays; the control keeps the guidance as its tooltip. */
+	loop?: ConceptLoop;
+	/** The default and the band, under the loop. */
+	loopNote?: string;
 }
 
 function CompactFrame({
@@ -33,6 +39,8 @@ function CompactFrame({
 	guidance,
 	isChanged,
 	error,
+	loop,
+	loopNote,
 	labelFor,
 	children,
 }: CompactFrameProps & { labelFor?: string; children: ReactNode }) {
@@ -41,12 +49,20 @@ function CompactFrame({
 			className="compact-setting"
 			data-changed={isChanged || undefined}
 			data-invalid={error ? true : undefined}
-			title={guidance}
+			title={loop ? undefined : guidance}
 		>
-			<Label htmlFor={labelFor} id={`${id}-label`} icon={icon}>
-				{label}
-			</Label>
-			{children}
+			<LoopLabel loop={loop} note={loopNote}>
+				<Label htmlFor={labelFor} id={`${id}-label`} icon={icon}>
+					{label}
+				</Label>
+			</LoopLabel>
+			{loop ? (
+				<span className="guided-control" title={guidance}>
+					{children}
+				</span>
+			) : (
+				children
+			)}
 			{error && (
 				<p className="compact-setting-error" id={`${id}-error`} role="alert">
 					{error}

@@ -336,7 +336,7 @@
 	gap: var(--spacing-8) var(--spacing-12);
 }
 
-/* The view tabs, with the control that changes the numbers of the view at the right. */
+/* The view tabs of a result. */
 .result-tabs-row {
 	display: flex;
 	flex-wrap: wrap;
@@ -351,10 +351,6 @@
 	width: auto;
 	min-width: 0;
 	box-shadow: none;
-}
-
-.result-tabs-row > .segmented {
-	margin-bottom: var(--spacing-8);
 }
 
 .page-head-actions .compare-with-trigger {
@@ -1088,9 +1084,6 @@
 }
 
 .win-rate-row-label {
-	display: flex;
-	align-items: center;
-	gap: var(--spacing-8);
 	max-width: 240px;
 	font-size: var(--text-label);
 	font-weight: var(--font-weight-regular);
@@ -1098,7 +1091,7 @@
 }
 
 .win-rate-row-name {
-	min-width: 0;
+	display: block;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -1296,27 +1289,12 @@
 	color: var(--accent-brand);
 }
 
-/* Overview: the verdict sentences, then every contender ranked by quality. */
-.verdict-text {
-	display: grid;
-	gap: var(--spacing-4);
-	max-width: 80ch;
-}
-
-.verdict-headline {
-	margin: 0;
-	font-size: var(--text-body-md);
-	line-height: var(--leading-body-sm);
-	color: var(--text-strong);
-}
-
 .verdict-details {
 	margin: 0;
 	color: var(--text-muted);
 	max-width: 80ch;
 }
 
-/* Nine or ten columns fit the workspace without a side scroll: narrow gaps, two-line headers. */
 .verdict-table th,
 .verdict-table td {
 	padding-inline: var(--spacing-8);
@@ -1324,10 +1302,6 @@
 
 .verdict-table th .th-label {
 	white-space: normal;
-}
-
-.verdict-table .contender-identity {
-	width: 240px;
 }
 
 .verdict-table .num {
@@ -1341,15 +1315,6 @@
 
 .verdict-table td[data-best] {
 	color: var(--accent-brand);
-}
-
-.verdict-table td.verdict-failed-runs[data-failed] {
-	color: var(--status-error);
-}
-
-.verdict-right-answers {
-	grid-template-columns: minmax(48px, 1fr) 6ch;
-	min-width: 124px;
 }
 
 /* The quiet line of facts under an index or a contender: each fact with its mark, split by dots. It
@@ -1423,20 +1388,17 @@
 }
 
 /* The key holds the whole setup, so its facts wrap instead of cutting. */
-.verdict-table .contender-identity-facts,
 .contender-key .contender-identity-facts {
 	flex-wrap: wrap;
 	gap: var(--spacing-4) var(--spacing-16);
 	white-space: normal;
 }
 
-.verdict-table .contender-identity-facts > *,
 .contender-key .contender-identity-facts > * {
 	flex-shrink: 0;
 }
 
 /* A dot would start a wrapped line, so the key splits facts by space alone. */
-.verdict-table .contender-identity-facts > * + *::before,
 .contender-key .contender-identity-facts > * + *::before {
 	content: none;
 }
@@ -1493,23 +1455,11 @@
 	white-space: nowrap;
 }
 
-.verdict-tags {
-	display: flex;
-	flex-wrap: wrap;
-	gap: var(--spacing-4);
-}
-
-.verdict-tags .tag {
-	display: inline-flex;
-	align-items: center;
-	gap: var(--spacing-4);
-}
-
 .price-steps-table {
 	min-width: 0;
 }
 
-/* Overview: quality against cost or latency, one point per contender, the frontier dashed. */
+/* Scoreboard: quality against cost or latency, one point per contender, the frontier dashed. */
 .quality-chart {
 	display: block;
 	width: 100%;
@@ -1572,6 +1522,10 @@
 	display: flex;
 	align-items: center;
 	gap: var(--spacing-8);
+}
+
+.category-metric-picker > label {
+	white-space: nowrap;
 }
 
 /* Questions tab: one row per question, the score of each contender, Compare at the end. */
@@ -2025,8 +1979,7 @@
 }
 
 .metric-explainer-picker,
-.metric-explainer-aside,
-.metric-head {
+.metric-explainer-aside {
 	display: inline-flex;
 	align-items: center;
 	gap: var(--spacing-8);

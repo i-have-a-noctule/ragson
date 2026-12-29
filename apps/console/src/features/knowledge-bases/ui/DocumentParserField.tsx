@@ -3,6 +3,7 @@ import { useId } from "react";
 import { PROVIDER_LOGOS, type ProviderType } from "@/features/providers";
 import { Alert } from "@/shared/ui/Alert";
 import { BrandLogo } from "@/shared/ui/BrandLogo";
+import { LoopLabel } from "@/shared/ui/explainer/LoopCard";
 import {
 	ArrowRightIcon,
 	CheckIcon,
@@ -32,6 +33,7 @@ import type {
 	DocumentParserName,
 	ParserChoice,
 } from "../model/index-options";
+import { INDEX_LOOPS } from "./index-loops";
 import { PickCard } from "./PickCard";
 
 const PARSER_PROVIDERS: Partial<Record<DocumentParserName, ProviderType>> = {
@@ -79,6 +81,7 @@ export function DocumentParserField({
 	onChange,
 }: DocumentParserFieldProps) {
 	const groupName = useId();
+	const titleId = useId();
 	const shownParsers = parsers.filter(
 		(parser) => parser.parser !== hiddenParser,
 	);
@@ -86,10 +89,16 @@ export function DocumentParserField({
 		(parser) => parser.parser === value.parser,
 	);
 	return (
-		<fieldset className="form-step" disabled={disabled}>
+		<fieldset
+			className="form-step"
+			disabled={disabled}
+			aria-labelledby={titleId}
+		>
 			<legend className="form-step-title">
 				<DocumentIcon aria-hidden="true" />
-				Document parser
+				<LoopLabel loop={INDEX_LOOPS.documentParser} id={titleId}>
+					Document parser
+				</LoopLabel>
 			</legend>
 			<div className="pick-grid pick-grid-thirds">
 				<PickCard

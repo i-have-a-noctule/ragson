@@ -24,6 +24,8 @@
 
 /* Nav pills for the result views, in a Carbon well with an inset hairline. */
 .view-tabs {
+	/* Holds the screen reader labels of its tabs, which would else widen the page. */
+	position: relative;
 	display: flex;
 	gap: var(--spacing-4);
 	width: fit-content;

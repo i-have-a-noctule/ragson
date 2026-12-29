@@ -78,7 +78,7 @@ export const scoringCallsPerAnswer = (
 	evaluatorCount: number,
 ): number => (isJudged ? 1 : 0) + evaluatorCount;
 
-/** The scoring calls the estimate includes, said after it: "one judge call and 2 evaluator calls per answer included". */
+/** The scoring calls the estimate includes, said after it: "one judge call and 2 calls of your metrics per answer included". */
 export function describeScoringCalls(
 	isJudged: boolean,
 	evaluatorCount: number,
@@ -86,7 +86,13 @@ export function describeScoringCalls(
 	const parts = [
 		...(isJudged ? ["one judge call"] : []),
 		...(evaluatorCount > 0
-			? [counted(evaluatorCount, "evaluator call", "evaluator calls")]
+			? [
+					counted(
+						evaluatorCount,
+						"call of your metrics",
+						"calls of your metrics",
+					),
+				]
 			: []),
 	];
 	return parts.length === 0

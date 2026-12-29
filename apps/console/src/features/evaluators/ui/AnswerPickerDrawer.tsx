@@ -48,7 +48,7 @@ export function AnswerPickerDrawer({
 		<SideDrawer
 			isOpen={isOpen}
 			title="Pick an answer"
-			description="One stored answer of a saved experiment. The trial scores it with the evaluator as you wrote it."
+			description="One stored answer of a saved experiment. The trial scores it with the metric as you wrote it."
 			onClose={onClose}
 		>
 			{isOpen && <AnswerPickerBody onPick={onPick} />}
@@ -92,7 +92,7 @@ function AnswerPickerBody({ onPick }: Pick<AnswerPickerDrawerProps, "onPick">) {
 	if (experiments.data.length === 0)
 		return (
 			<p className="hint">
-				No saved experiment yet. Run one to try an evaluator on a real answer.
+				No saved experiment yet. Run one to try a metric on a real answer.
 			</p>
 		);
 

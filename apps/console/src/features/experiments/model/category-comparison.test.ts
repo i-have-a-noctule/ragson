@@ -1,12 +1,8 @@
 import { expect, test } from "vitest";
 import {
-	bestInRow,
 	type CategoryExperiment,
-	categoryEvaluatorColumns,
 	categoryMatrix,
-	categoryMetricColumn,
 	categoryWinRates,
-	defaultCategoryMetricOf,
 } from "./category-comparison";
 import type {
 	Contender,
@@ -115,49 +111,4 @@ test("the win rate per category is the row of the report for that category", () 
 		{ category: "factual", cells: { b: 1, a: 0 } },
 		{ category: "multi_hop", cells: { a: 1, b: null } },
 	]);
-});
-
-test("the best cell follows the direction of the metric, and an unknown metric falls back", () => {
-	const row = { category: "x", cells: { a: 1200, b: 800, c: null } };
-	expect(bestInRow(row, "lower")).toBe("b");
-	expect(bestInRow(row, "higher")).toBe("a");
-	expect(
-		categoryMetricColumn("nonsense", "correctness_probability").metric,
-	).toBe("correctness_probability");
-	expect(
-		categoryMetricColumn("latency_ms", "correctness_probability").metric,
-	).toBe("latency_ms");
-});
-
-test("a custom metric is offered and kept when the experiment has its evaluator", () => {
-	const columns = categoryEvaluatorColumns([
-		{
-			source: "built_in",
-			evaluator_id: "concise",
-			name: "Concise",
-			description: "",
-			instruction: "{{answer}}",
-			pass_criterion: "Short.",
-			fail_criterion: "Long.",
-			version: "0123456789ab",
-		},
-	]);
-
-	expect(
-		categoryMetricColumn("custom:concise", "correctness_probability", columns)
-			.label,
-	).toBe("Concise");
-	expect(
-		categoryMetricColumn("custom:concise", "correctness_probability").metric,
-	).toBe("correctness_probability");
-});
-
-test("without a judge the categories open on Passed checks", () => {
-	const metricOf = (isJudged: boolean) =>
-		categoryMetricColumn(
-			undefined,
-			defaultCategoryMetricOf({ correctness_judge_configured: isJudged }),
-		).label;
-	expect(metricOf(true)).toBe("Correct");
-	expect(metricOf(false)).toBe("Passed checks");
 });

@@ -1,75 +1,113 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Tabs as TabsPrimitive } from "radix-ui";
 import type { ReactNode } from "react";
+import { messageOf } from "@/shared/api/api-error";
+import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
-import { GaugeIcon, PlusIcon, ScaleIcon } from "@/shared/ui/icons";
+import { PlusIcon, RotateCcwIcon, ScaleIcon } from "@/shared/ui/icons";
+import { Loader } from "@/shared/ui/Loader";
 import { PageHeader } from "@/shared/ui/PageHeader";
+import { useEvaluators } from "../api/evaluator-queries";
+import { useJudgePrompts } from "../api/judge-prompt-queries";
+import type { EvalsSearch } from "../model/evals-search";
 import {
-	DEFAULT_EVALS_TAB,
-	EVALS_TAB_TITLES,
-	type EvalsSearch,
-	type EvalsTab,
-	isEvalsTab,
-} from "../model/evals-tabs";
-import { EvaluatorsTab } from "./EvaluatorsTab";
+	chosenMetricOf,
+	type Metric,
+	metricGroupsOf,
+	metricOfEvaluator,
+} from "../model/metrics";
+import { MetricDetail } from "./MetricDetail";
+import { MetricList } from "./MetricList";
 
 interface EvalsPageProps {
 	search: EvalsSearch;
-	/** The Metrics tab, passed in by the route because the experiments feature depends on this one. */
-	metrics: ReactNode;
+	/** The metrics that Ragson measures by itself; the route passes them in because experiments depends on this feature. */
+	measuredMetrics: readonly Metric[];
+	/** The drawer that explains one measured metric in full. */
+	explainer: ReactNode;
 }
 
-/** Level 1: everything that scores an answer, the evaluators and the metrics each in its own tab. */
-export function EvalsPage({ search, metrics }: EvalsPageProps) {
+/** Level 1: every metric in one list by who gives the score, beside how the chosen one works. */
+export function EvalsPage({
+	search,
+	measuredMetrics,
+	explainer,
+}: EvalsPageProps) {
 	const navigate = useNavigate();
-	const showTab = (tab: EvalsTab) =>
-		void navigate({
-			to: "/evals",
-			search: tab === DEFAULT_EVALS_TAB ? {} : { tab },
-		});
+	const evaluators = useEvaluators();
+	const judgePrompts = useJudgePrompts();
+	const isPending = evaluators.isPending || judgePrompts.isPending;
+	const loadError = evaluators.error ?? judgePrompts.error;
+	const metrics = [
+		...measuredMetrics,
+		...(evaluators.data?.evaluators ?? []).map(metricOfEvaluator),
+	];
+	const groups = metricGroupsOf(metrics).filter(
+		(group) =>
+			group.metrics.length > 0 ||
+			(group.scorer === "written_by_you" && evaluators.isSuccess),
+	);
+	const chosen = chosenMetricOf(metrics, search.metric ?? search.explain);
+	const isReworded =
+		judgePrompts.data?.some(
+			(prompt) => prompt.criterion === chosen?.id && prompt.is_edited,
+		) ?? false;
+
 	return (
 		<div className="workspace-section">
 			<PageHeader
 				icon={ScaleIcon}
 				title="Evals"
 				titleId="evals-title"
-				description="Everything that scores an answer of an experiment, and what each score costs."
+				description="A metric is one score that Ragson gives to an answer. Choose one to see how it works."
 				actions={
 					<Button asChild variant="primary">
 						<Link to="/evals/new">
 							<PlusIcon size={14} aria-hidden="true" />
-							New evaluator
+							New metric
 						</Link>
 					</Button>
 				}
 			/>
-			<TabsPrimitive.Root
-				value={search.tab ?? DEFAULT_EVALS_TAB}
-				onValueChange={(value) => {
-					if (isEvalsTab(value)) showTab(value);
-				}}
-				className="mcp-tabs"
-			>
-				<TabsPrimitive.List
-					className="view-tabs view-tabs-line"
-					aria-label="Evals"
-				>
-					<TabsPrimitive.Trigger value="evaluators" className="view-tab">
-						<ScaleIcon size={14} aria-hidden="true" />
-						{EVALS_TAB_TITLES.evaluators}
-					</TabsPrimitive.Trigger>
-					<TabsPrimitive.Trigger value="metrics" className="view-tab">
-						<GaugeIcon size={14} aria-hidden="true" />
-						{EVALS_TAB_TITLES.metrics}
-					</TabsPrimitive.Trigger>
-				</TabsPrimitive.List>
-				<TabsPrimitive.Content value="evaluators" className="mcp-tab">
-					<EvaluatorsTab />
-				</TabsPrimitive.Content>
-				<TabsPrimitive.Content value="metrics" className="mcp-tab">
-					{metrics}
-				</TabsPrimitive.Content>
-			</TabsPrimitive.Root>
+			{loadError && (
+				<Alert>
+					<span>
+						{`Some metrics did not load. ${messageOf(loadError, "The server gave no reason.")}`}
+					</span>
+					<Button
+						type="button"
+						variant="quiet"
+						onClick={() => {
+							void evaluators.refetch();
+							void judgePrompts.refetch();
+						}}
+					>
+						<RotateCcwIcon size={14} aria-hidden="true" />
+						Try again
+					</Button>
+				</Alert>
+			)}
+			{isPending && (
+				<Loader size="page" motion="pulse" label="Loading the metrics" />
+			)}
+			{!isPending && chosen && (
+				<div className="evals-metrics">
+					<MetricList
+						groups={groups}
+						count={metrics.length}
+						chosenId={chosen.id}
+						onChoose={(metric) =>
+							void navigate({
+								to: "/evals",
+								search: { metric },
+								replace: true,
+								resetScroll: false,
+							})
+						}
+					/>
+					<MetricDetail metric={chosen} isReworded={isReworded} />
+				</div>
+			)}
+			{explainer}
 		</div>
 	);
 }

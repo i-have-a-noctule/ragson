@@ -53,6 +53,7 @@ export type {
 	StrategyParameterOverrides,
 	UnavailableStrategies,
 } from "./model/strategy-types";
+export { parameterLoopOf } from "./ui/parameter-loops";
 export { QueryEnrichmentExplainer } from "./ui/QueryEnrichmentExplainer";
 export { StrategiesPage } from "./ui/StrategiesPage";
 export { useStrategyDirectory } from "./ui/useStrategyDirectory";

@@ -42,19 +42,17 @@ export function EvaluatorDetailPage({ evaluatorId }: { evaluatorId: string }) {
 			if (failure) setFailureMessage(failure);
 			else void navigate({ to: "/evals" });
 		} catch (error) {
-			setFailureMessage(
-				messageOf(error, "The evaluator could not be deleted."),
-			);
+			setFailureMessage(messageOf(error, "The metric could not be deleted."));
 		}
 	};
 
 	return (
 		<div className="workspace-section">
 			<div className="history-detail">
-				<BackLink to="/evals" label="Evals" />
+				<BackLink to="/evals" search={{ metric: evaluatorId }} label="Evals" />
 				<PageHeader
 					icon={ScaleIcon}
-					title={evaluator?.name ?? "Evaluator"}
+					title={evaluator?.name ?? "Metric"}
 					titleId="evaluator-detail-title"
 					description={evaluator?.description || undefined}
 					actions={
@@ -86,12 +84,12 @@ export function EvaluatorDetailPage({ evaluatorId }: { evaluatorId: string }) {
 				/>
 				{failureMessage && <Alert>{failureMessage}</Alert>}
 				{detail.isPending && (
-					<Loader size="page" motion="pulse" label="Loading the evaluator" />
+					<Loader size="page" motion="pulse" label="Loading the metric" />
 				)}
 				{detail.isError && (
 					<Alert>
 						<span>
-							{messageOf(detail.error, "Could not load this evaluator.")}
+							{messageOf(detail.error, "Could not load this metric.")}
 						</span>
 						{isRetryable(detail.error) && (
 							<Button

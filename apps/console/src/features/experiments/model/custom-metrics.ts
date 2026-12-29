@@ -44,7 +44,7 @@ const customColumn = (
 		description:
 			evaluator?.description ||
 			evaluator?.pass_criterion ||
-			"A custom evaluator of this experiment.",
+			"A metric that you added to this experiment.",
 		direction: "higher",
 		format: "percent",
 		statistic: "mean",
@@ -65,7 +65,7 @@ export function customScoreboardGroup(
 	if (metrics.length === 0) return null;
 	return {
 		id: CUSTOM_GROUP_ID,
-		label: "Evaluators",
+		label: "Your metrics",
 		icon: ScaleIcon,
 		columns: metrics.map((metric) => customColumn(metric, evaluators)),
 	};

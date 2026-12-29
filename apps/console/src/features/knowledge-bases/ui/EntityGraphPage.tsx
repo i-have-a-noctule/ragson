@@ -12,6 +12,7 @@ import { BackLink } from "@/shared/ui/BackLink";
 import { Button } from "@/shared/ui/button";
 import { ChoiceCard } from "@/shared/ui/ChoiceCard";
 import { ConfirmButton } from "@/shared/ui/ConfirmButton";
+import { LoopLabel } from "@/shared/ui/explainer/LoopCard";
 import {
 	ArrowRightIcon,
 	CheckIcon,
@@ -54,6 +55,7 @@ import { indexLabelText } from "../model/index-label";
 import { displayNameOf } from "../model/knowledge-base-details";
 import { knowledgeBaseProgressCaption } from "../model/progress-steps";
 import { EntityGraphStatusPill } from "./EntityGraphStatus";
+import { INDEX_LOOPS } from "./index-loops";
 
 /** The entity graph of one index: who finds its facts, what that costs, and the build. */
 export function EntityGraphPage({ index }: { index: EntityGraphSearch }) {
@@ -191,7 +193,7 @@ function ReadyEntityGraph({
 	return (
 		<Section
 			icon={NetworkIcon}
-			title="Entity graph"
+			title={<LoopLabel loop={INDEX_LOOPS.entityGraph}>Entity graph</LoopLabel>}
 			aside={<EntityGraphStatusPill status="ready" />}
 		>
 			<p className="hint">
@@ -259,7 +261,11 @@ function EntityGraphBuildForm({
 			<StepBar
 				heading={
 					<div>
-						<h2 className="block-title">Find the facts</h2>
+						<h2 className="block-title">
+							<LoopLabel loop={INDEX_LOOPS.entityGraph}>
+								Find the facts
+							</LoopLabel>
+						</h2>
 						<p className="hint">
 							{problem ??
 								`Ready to build. It embeds every name and every fact${index.embeddingModel ? ` with ${index.embeddingModel}` : ""}.`}

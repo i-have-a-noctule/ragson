@@ -62,7 +62,14 @@ test("save returns to the screen that opened the form", () => {
 		screen: "details",
 		evaluatorId: "evl_1",
 	});
-	expect(evaluatorFormReturn({}, "evl_1")).toEqual({ screen: "section" });
+	expect(evaluatorFormReturn({}, "evl_1")).toEqual({
+		screen: "section",
+		metric: "evl_1",
+	});
+	expect(evaluatorFormReturn({ copyOf: "concise" }, null)).toEqual({
+		screen: "section",
+		metric: "concise",
+	});
 });
 
 test("a form is changed only when a value differs", () => {

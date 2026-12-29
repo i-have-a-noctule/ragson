@@ -1,12 +1,9 @@
-import { TanStackDevtools } from "@tanstack/react-devtools";
 import type { QueryClient } from "@tanstack/react-query";
-import { ReactQueryDevtoolsPanel } from "@tanstack/react-query-devtools";
 import {
 	createRootRouteWithContext,
 	Outlet,
 	redirect,
 } from "@tanstack/react-router";
-import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 
 import { authQueries, authRedirectFor } from "@/features/auth";
 import { Loader } from "@/shared/ui/Loader";
@@ -25,7 +22,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 		const target = session ? authRedirectFor(session, location) : null;
 		if (target) throw redirect(target);
 	},
-	component: RootComponent,
+	component: Outlet,
 	// Shown from the first frame of a full page load until the session is known, so the app start
 	// is never a blank screen. Later navigations keep the root match, so they never show it.
 	pendingMs: 0,
@@ -36,23 +33,3 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 		</div>
 	),
 });
-
-function RootComponent() {
-	return (
-		<>
-			<Outlet />
-			{import.meta.env.DEV && (
-				<TanStackDevtools
-					config={{ position: "bottom-left" }}
-					plugins={[
-						{
-							name: "TanStack Router",
-							render: <TanStackRouterDevtoolsPanel />,
-						},
-						{ name: "TanStack Query", render: <ReactQueryDevtoolsPanel /> },
-					]}
-				/>
-			)}
-		</>
-	);
-}

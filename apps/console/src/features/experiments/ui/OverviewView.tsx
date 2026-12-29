@@ -1,184 +1,253 @@
 import type { UseQueryResult } from "@tanstack/react-query";
-import { formatPercent } from "@/shared/lib/format";
-import { IconButton } from "@/shared/ui/IconButton";
-import { Grid3x3Icon, InfoIcon } from "@/shared/ui/icons";
-import { Panel, PanelGrid } from "@/shared/ui/Panel";
-import type { ContenderIdentity } from "../model/contender-identity";
+import { Button } from "@/shared/ui/button";
+import { EmptyState } from "@/shared/ui/EmptyState";
 import {
-	duelKey,
-	duelPair,
-	type ExperimentDetailSearch,
-} from "../model/experiment-detail-search";
+	ArrowRightIcon,
+	CheckIcon,
+	ClockIcon,
+	CoinsIcon,
+	type IconComponent,
+	PlayIcon,
+	ScaleIcon,
+	TrophyIcon,
+	ZapIcon,
+} from "@/shared/ui/icons";
+import { Meter } from "@/shared/ui/Panel";
+import {
+	Table,
+	TableBody,
+	TableCell,
+	TableHead,
+	TableHeader,
+	TableRow,
+} from "@/shared/ui/table";
+import type { ExperimentDetailSearch } from "../model/experiment-detail-search";
 import type {
-	Experiment,
+	ContenderOutcome,
 	ExperimentReport,
-	ScoringRule,
-	TieBreak,
+	Verdict,
 } from "../model/experiment-types";
-import { QUALITY_MARGIN } from "../model/win-rate-matrix";
-import { DuelDrawer } from "./DuelDrawer";
-import { PriceOfQualityPanel } from "./PriceOfQualityPanel";
+import {
+	type OverviewColumn,
+	overviewColumnsOf,
+	reasonOf,
+	recommendationOf,
+	type Standout,
+	type StandoutId,
+	standoutsOf,
+} from "../model/overview-summary";
+import { outcomeNotes } from "../model/verdict";
 import { ReportGate } from "./ReportGate";
-import { WinRateMatrix } from "./TournamentPanels";
-import { VerdictPanel, WINNER_EXPLAINER_LABEL } from "./VerdictPanel";
+import { VerdictLoopLabel } from "./VerdictLoopLabel";
 
-const PERCENT = 100;
+export const OVERVIEW_TITLE_ID = "overview-title";
 const WINNER_TOPIC = "winner";
+export const WINNER_EXPLAINER_LABEL = "How we pick a winner";
 
-function HeadToHeadNote({
-	report,
-	tieBreak,
-	rule,
+const STANDOUT_ICONS: Record<StandoutId, IconComponent> = {
+	pick: ScaleIcon,
+	most_right: TrophyIcon,
+	fast_cheap: ZapIcon,
+	fast: ZapIcon,
+	cheap: CoinsIcon,
+};
+
+const COLUMN_ICONS: Record<OverviewColumn["id"], IconComponent> = {
+	right: CheckIcon,
+	wait: ClockIcon,
+	price: CoinsIcon,
+};
+
+type NameOf = (contenderId: string) => string;
+
+function Standouts({
+	standouts,
+	nameOf,
 }: {
-	report: ExperimentReport;
-	tieBreak: TieBreak;
-	rule: ScoringRule;
+	standouts: readonly Standout[];
+	nameOf: NameOf;
 }) {
-	const tieWinner = tieBreak === "cost" ? "cheaper" : "faster";
-	const evenBand = report.rivalries[0]?.even_band;
 	return (
-		<p className="hint">
-			{rule === "judge"
-				? `A case goes to the higher score when the gap is ${Math.round(QUALITY_MARGIN * PERCENT)} points or more; otherwise the ${tieWinner} answer takes it.`
-				: `Without a judge, a case goes to the answer that passed every check; otherwise the ${tieWinner} answer takes it.`}{" "}
-			{report.share_decided_by_answer !== null &&
-				`Quality decided ${formatPercent(report.share_decided_by_answer)} of the cases. `}
-			{evenBand &&
-				`Between ${formatPercent(evenBand.low)} and ${formatPercent(evenBand.high)} the pairing is even. `}
-			Violet: the row wins clearly. Select a cell for its cases.
-		</p>
+		<ul className="overview-standouts">
+			{standouts.map(({ id, label, outcome, text }) => {
+				const Icon = STANDOUT_ICONS[id];
+				return (
+					<li key={id} data-pick={id === "pick" || undefined}>
+						<Icon size={24} aria-hidden="true" />
+						<span className="overview-standout-label">{label}</span>
+						<strong>{nameOf(outcome.contender_id)}</strong>
+						<span className="overview-standout-text">{text}</span>
+					</li>
+				);
+			})}
+		</ul>
 	);
 }
 
-function ReportPanels({
-	experiment,
-	report,
-	tieBreak,
-	rule,
-	names,
-	identities,
-	search,
-	onSearch,
-	onExplainWinner,
+const failureNote = ({ failed_runs: count }: ContenderOutcome) =>
+	count > 0 ? [`${count} failed ${count === 1 ? "run" : "runs"}`] : [];
+
+/** Every contender by three numbers. Violet is the best of a column, never a second verdict. */
+function OutcomeTable({
+	verdict,
+	pickId,
+	nameOf,
 }: {
-	experiment: Experiment;
-	report: ExperimentReport;
-	tieBreak: TieBreak;
-	rule: ScoringRule;
-	names: ReadonlyMap<string, string>;
-	identities: ReadonlyMap<string, ContenderIdentity>;
-	search: ExperimentDetailSearch;
-	onSearch: (next: Partial<ExperimentDetailSearch>) => void;
-	onExplainWinner: () => void;
+	verdict: Verdict;
+	pickId: string | null;
+	nameOf: NameOf;
 }) {
-	const { contenders } = experiment;
-	const axis = search.axis ?? report.default_price_axis;
+	const columns = overviewColumnsOf(verdict);
 	return (
-		<>
-			<VerdictPanel
-				verdict={report.verdict}
-				names={names}
-				identities={identities}
-				rule={rule}
-				onExplainWinner={onExplainWinner}
-			/>
-			<PriceOfQualityPanel
-				verdict={report.verdict}
-				frontier={report.frontiers[axis]}
-				names={names}
-				rule={rule}
-				axis={axis}
-				onAxisChange={(nextAxis) => onSearch({ axis: nextAxis })}
-			/>
-			{contenders.length > 1 && (
-				<Panel
-					icon={Grid3x3Icon}
-					title="Head to head: share of cases the row wins"
-					titleId="experiment-head-to-head-title"
-					aside={
-						<IconButton
-							icon={InfoIcon}
-							label={WINNER_EXPLAINER_LABEL}
-							onClick={onExplainWinner}
-						/>
-					}
-				>
-					<WinRateMatrix
-						contenders={contenders}
-						rivalries={report.rivalries}
-						names={names}
-						onOpenDuel={(firstId, secondId) =>
-							onSearch({ duel: duelKey(firstId, secondId) })
-						}
-					/>
-					<HeadToHeadNote report={report} tieBreak={tieBreak} rule={rule} />
-				</Panel>
-			)}
-		</>
+		<Table className="overview-table">
+			<caption className="sr-only">
+				Right answers, wait and price of each contender
+			</caption>
+			<TableHeader>
+				<TableRow>
+					<TableHead scope="col">Contender</TableHead>
+					{columns.map((column) => (
+						<TableHead
+							key={column.id}
+							scope="col"
+							icon={COLUMN_ICONS[column.id]}
+						>
+							{column.label}
+						</TableHead>
+					))}
+				</TableRow>
+			</TableHeader>
+			<TableBody>
+				{verdict.rows.map((outcome) => {
+					const contenderId = outcome.contender_id;
+					const notes = [...failureNote(outcome), ...outcomeNotes(outcome)];
+					return (
+						<TableRow key={contenderId}>
+							<TableHead scope="row">
+								<span className="overview-table-name">
+									{nameOf(contenderId)}
+									{contenderId === verdict.baseline_contender_id && (
+										<span className="tag">Baseline</span>
+									)}
+									{contenderId === pickId && (
+										<span className="tag tag-changed">Our pick</span>
+									)}
+								</span>
+								{notes.length > 0 && (
+									<span className="overview-table-notes">
+										{notes.join(" · ")}
+									</span>
+								)}
+							</TableHead>
+							{columns.map((column) => {
+								const isBest = column.bestIds.has(contenderId);
+								const text = column.textOf(outcome);
+								return (
+									<TableCell key={column.id} data-best={isBest || undefined}>
+										<span className="mc-mono overview-table-value">{text}</span>
+										<Meter
+											fraction={
+												(column.valueOf(outcome) ?? 0) / (column.full || 1)
+											}
+											label={text}
+											isBest={isBest}
+										/>
+									</TableCell>
+								);
+							})}
+						</TableRow>
+					);
+				})}
+			</TableBody>
+		</Table>
 	);
 }
 
 interface OverviewViewProps {
-	experiment: Experiment;
 	reportQuery: UseQueryResult<ExperimentReport>;
-	tieBreak: TieBreak;
-	rule: ScoringRule;
 	names: ReadonlyMap<string, string>;
-	identities: ReadonlyMap<string, ContenderIdentity>;
-	search: ExperimentDetailSearch;
 	onSearch: (next: Partial<ExperimentDetailSearch>) => void;
 	onExplain: (metric: string) => void;
 }
 
-/** The answer first: the verdict and the price of quality, then the head to head evidence. */
+/** The big picture: who is best at what, then the three numbers behind it. Nothing to set. */
 export function OverviewView({
-	experiment,
 	reportQuery,
-	tieBreak,
-	rule,
 	names,
-	identities,
-	search,
 	onSearch,
 	onExplain,
 }: OverviewViewProps) {
-	const { contenders } = experiment;
-	const openPair = duelPair(
-		search.duel,
-		contenders.map((contender) => contender.contender_id),
-	);
-	const [duelFirst, duelSecond] = openPair
-		? openPair.map((contenderId) =>
-				contenders.find((contender) => contender.contender_id === contenderId),
-			)
-		: [];
+	const nameOf: NameOf = (contenderId) => names.get(contenderId) ?? contenderId;
 	return (
-		<>
-			<PanelGrid label="Overview">
-				<ReportGate query={reportQuery} label="Loading the verdict">
-					{(report) => (
-						<ReportPanels
-							experiment={experiment}
-							report={report}
-							tieBreak={tieBreak}
-							rule={rule}
-							names={names}
-							identities={identities}
-							search={search}
-							onSearch={onSearch}
-							onExplainWinner={() => onExplain(WINNER_TOPIC)}
-						/>
-					)}
-				</ReportGate>
-			</PanelGrid>
-			<DuelDrawer
-				experiment={experiment}
-				pair={duelFirst && duelSecond ? [duelFirst, duelSecond] : null}
-				names={names}
-				tieBreak={tieBreak}
-				rule={rule}
-				onClose={() => onSearch({ duel: undefined })}
-			/>
-		</>
+		<ReportGate query={reportQuery} label="Loading the verdict">
+			{({ verdict }) => {
+				const recommendation = recommendationOf(verdict);
+				if (!recommendation)
+					return (
+						<EmptyState icon={ScaleIcon} title="No result yet">
+							The result shows here when the first answers are scored.
+						</EmptyState>
+					);
+				const isComparison = verdict.rows.length > 1;
+				const reason = reasonOf(recommendation, nameOf);
+				return (
+					<section className="overview" aria-labelledby={OVERVIEW_TITLE_ID}>
+						<header className="overview-head">
+							<h2 id={OVERVIEW_TITLE_ID} tabIndex={-1}>
+								{isComparison ? (
+									<VerdictLoopLabel
+										concept={recommendation.isClear ? "winner" : "too_close"}
+									>
+										Who is best at what
+									</VerdictLoopLabel>
+								) : (
+									"The result"
+								)}
+							</h2>
+							{reason && <p>{reason}</p>}
+						</header>
+						{isComparison && (
+							<Standouts
+								standouts={standoutsOf(verdict, recommendation)}
+								nameOf={nameOf}
+							/>
+						)}
+						<div className="overview-numbers">
+							<OutcomeTable
+								verdict={verdict}
+								pickId={
+									isComparison && recommendation.isPick
+										? recommendation.pick.contender_id
+										: null
+								}
+								nameOf={nameOf}
+							/>
+							<p className="hint">
+								Violet is the best of its column. For the wait and the price, a
+								shorter bar is better.
+							</p>
+						</div>
+						<footer className="overview-foot">
+							<Button
+								type="button"
+								variant="text"
+								onClick={() => onSearch({ view: "scoreboard" })}
+							>
+								See all the numbers
+								<ArrowRightIcon size={14} aria-hidden="true" />
+							</Button>
+							<Button
+								type="button"
+								variant="text"
+								onClick={() => onExplain(WINNER_TOPIC)}
+							>
+								<PlayIcon size={14} aria-hidden="true" />
+								{WINNER_EXPLAINER_LABEL}
+							</Button>
+						</footer>
+					</section>
+				);
+			}}
+		</ReportGate>
 	);
 }

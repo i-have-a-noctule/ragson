@@ -1,5 +1,9 @@
 import { expect, test } from "vitest";
-import { CAPABILITY_GROUPS, FIRST_PROMPTS } from "./example-prompts";
+import {
+	FIRST_PROMPTS,
+	MAIN_CAPABILITIES,
+	MORE_CAPABILITIES,
+} from "./example-prompts";
 
 // The tool list of ragson_cli; update it when the MCP server adds or renames a tool.
 const RAGSON_TOOL_NAMES = [
@@ -23,7 +27,7 @@ const RAGSON_TOOL_NAMES = [
 	"upload_documents",
 ];
 
-const PROMPTS = CAPABILITY_GROUPS.flatMap((group) => group.prompts);
+const PROMPTS = [...MAIN_CAPABILITIES, ...MORE_CAPABILITIES];
 
 test("the capabilities cover every tool of the MCP server, and only those", () => {
 	const namedTools = new Set(PROMPTS.flatMap((prompt) => prompt.tools));
@@ -40,11 +44,10 @@ test("a prompt names the ragson skill, and its action when it has one", () => {
 	}
 });
 
-const firstPromptOf = (groupId: string) =>
-	CAPABILITY_GROUPS.filter((group) => group.id === groupId)[0]?.prompts[0].text;
-
-test("the onboarding offers the first prompt of setup, knowledge bases and experiments", () => {
+test("the onboarding offers the setup, the knowledge base and the experiment prompts", () => {
 	expect(FIRST_PROMPTS.map((prompt) => prompt.text)).toEqual(
-		["setup", "knowledge-bases", "experiments"].map(firstPromptOf),
+		["setup", "knowledge-bases", "experiments"].map(
+			(id) => PROMPTS.find((capability) => capability.id === id)?.text,
+		),
 	);
 });
