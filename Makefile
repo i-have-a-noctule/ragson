@@ -58,6 +58,7 @@ build-web:
 test-unit:
 	uv run pytest -m "not integration"
 	$(AGENT_TOOLS) pytest -m "not integration"
+	$(WEB) test
 
 test-up:
 	scripts/test-stack.sh up
