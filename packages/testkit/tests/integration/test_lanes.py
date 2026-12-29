@@ -3,6 +3,7 @@
 Catches:
 - a test that sees the requests or the fault of another test
 - a one-time fault that works only on the first run of a container
+- queued answers that arrive in another order
 - a fault mapping that answers like a healthy provider
 """
 
@@ -41,6 +42,15 @@ def test_a_one_time_fault_hits_one_request_of_one_lane(lane: Lane, stack: TestSt
     statuses = [embed(neighbor).status_code, embed(lane).status_code, embed(lane).status_code]
 
     assert statuses == [200, 429, 200]
+
+
+def test_queued_answers_arrive_in_order_before_the_usual_one(lane: Lane) -> None:
+    lane.answer_next("embeddings", {"page": 1})
+    lane.answer_next("embeddings", {"page": 2})
+
+    answers = [embed(lane).json(), embed(lane).json(), embed(lane).json()["object"]]
+
+    assert answers == [{"page": 1}, {"page": 2}, "list"]
 
 
 def test_the_vector_of_a_text_is_its_topic(lane: Lane) -> None:

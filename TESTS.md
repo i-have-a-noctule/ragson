@@ -63,8 +63,7 @@ Catches:
 """
 
 
-async def test_a_filter_applies_before_the_cut_to_top_k(store, collection):
-    ...
+async def test_a_filter_applies_before_the_cut_to_top_k(store, collection): ...
 ```
 
 ## The provider lanes
@@ -76,6 +75,8 @@ A lane is a private path of the WireMock container: `/lanes/<lane id>/<scenario>
 | `lane.base_url()` | A healthy provider. The model `careful` answers from the passages, and `careless` gives a wrong answer |
 | `lane.base_url("unauthorized")` | Each request gets a 401 that repeats the key, so a test can prove that the message hides it |
 | `lane.fail_once("embeddings", status=429)` | The next request fails and the ones after it work |
+| `lane.answer_next("embeddings", {...})` | The next request gets this answer. Several calls queue up in their order |
+| `lane.drop_next("batches")` | The provider receives the next request and closes the connection |
 | `lane.requests_to("batches")` | The requests that arrived, the oldest first |
 
 The scenarios are `ok`, `unauthorized`, `rate-limited`, `server-error`, `connection-reset`, `slow`, `malformed` and `empty`. The vector of a text is its topic (`refund` or `shipping`), so a test knows which passage a search must return. The answers are in `testing/wiremock/mappings/`. Do not add a WireMock scenario with a fixed name to these files: its state belongs to the whole container.

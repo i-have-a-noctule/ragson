@@ -1,14 +1,17 @@
 import re
+from collections import Counter
 from collections.abc import Mapping
 
 import httpx
-from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
+from pydantic import BaseModel, ConfigDict, Field, JsonValue, TypeAdapter
 
 LANES_PATH = "/lanes"
 API_VERSION_PATH = "/v1"
-# The fixed mappings use 2 and higher, so a one-time fault always answers first.
-ONE_TIME_FAULT_PRIORITY = 1
+# The fixed mappings use 2 and higher, so a one-time answer always comes first.
+ONE_TIME_ANSWER_PRIORITY = 1
+FIRST_STATE = "Started"
 RETRY_AT_ONCE = {"Retry-After": "0"}
+NO_HEADERS: Mapping[str, str] = {}
 
 
 class RecordedRequest(BaseModel):
@@ -33,6 +36,7 @@ class Lane:
     def __init__(self, *, server_url: str, lane_id: str) -> None:
         self.lane_id = lane_id
         self._server_url = server_url
+        self._queued_answers: Counter[str] = Counter()
 
     def root_url(self, scenario: str = "ok") -> str:
         """The address for a client that adds its own version path, as the document parsers do."""
@@ -53,20 +57,48 @@ class Lane:
         self, route: str, *, status: int, headers: Mapping[str, str] = RETRY_AT_ONCE
     ) -> None:
         """The next request to the route fails, and the ones after it get their usual answer."""
+        self.answer_next(
+            route,
+            {"error": {"message": "one-time fault", "code": str(status)}},
+            status=status,
+            headers=headers,
+        )
+
+    def answer_next(
+        self,
+        route: str,
+        body: JsonValue,
+        *,
+        status: int = 200,
+        headers: Mapping[str, str] = NO_HEADERS,
+    ) -> None:
+        """One request to the route gets this answer. Several calls queue up in their order."""
+        self._queue(
+            route,
+            {
+                "status": status,
+                "headers": {"Content-Type": "application/json", **headers},
+                "jsonBody": body,
+            },
+        )
+
+    def drop_next(self, route: str) -> None:
+        """The provider receives one request to the route and closes the connection."""
+        self._queue(route, {"fault": "CONNECTION_RESET_BY_PEER"})
+
+    def _queue(self, route: str, response: JsonValue) -> None:
+        position = self._queued_answers[route]
+        self._queued_answers[route] += 1
         self._admin(
             "/mappings",
             {
-                "priority": ONE_TIME_FAULT_PRIORITY,
+                "priority": ONE_TIME_ANSWER_PRIORITY,
                 # WireMock keeps scenarios for the whole container, so the name holds the lane.
                 "scenarioName": f"{self.lane_id}:{route}",
-                "requiredScenarioState": "Started",
-                "newScenarioState": "failed",
+                "requiredScenarioState": str(position) if position else FIRST_STATE,
+                "newScenarioState": str(position + 1),
                 "request": {"method": "ANY", "urlPathPattern": self._path_pattern(route)},
-                "response": {
-                    "status": status,
-                    "headers": {"Content-Type": "application/json", **headers},
-                    "jsonBody": {"error": {"message": "one-time fault", "code": str(status)}},
-                },
+                "response": response,
             },
         )
 
