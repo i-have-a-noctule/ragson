@@ -1,4 +1,5 @@
 import os
+import re
 import secrets
 import signal
 import socket
@@ -30,6 +31,8 @@ DEFAULT_CHUNKING: JsonValue = {"chunker": "recursive"}
 OPEN_DRAFT_STATES = frozenset({"pending", "converting", "composing", "validating", "publishing"})
 OPEN_ENTITY_GRAPH_STATES = frozenset({"extracting", "building"})
 OPEN_EXPERIMENT_STATES = frozenset({"pending", "running"})
+
+SETUP_LINK_TOKEN = re.compile(r"/setup#token=(\w+)")
 
 JsonObject = dict[str, JsonValue]
 NO_OPTIONS: Mapping[str, JsonObject] = {}
@@ -91,6 +94,23 @@ class RunningServer:
     def close(self) -> None:
         self.stop()
         self.client.close()
+
+    @property
+    def setup_token(self) -> str:
+        """The token of the last setup link that the terminal shows."""
+        return SETUP_LINK_TOKEN.findall(self.log)[-1]
+
+    def create_admin(self, *, username: str, password: str) -> None:
+        self._json(
+            self.client.post(
+                "/auth/setup",
+                json={
+                    "setup_token": self.setup_token,
+                    "username": username,
+                    "password": password,
+                },
+            )
+        )
 
     def publish_documents(self, knowledge_base_id: str, files: Mapping[str, str]) -> None:
         """Uploads the files as a new knowledge base and publishes it, with no index."""
@@ -304,6 +324,8 @@ def server_environment(*, stack: TestStack, lane: Lane) -> dict[str, str]:
         "FETCH_LIVE_MODEL_BENCHMARKS": "false",
         "FETCH_VERCEL_AI_GATEWAY_CATALOG": "false",
         "STARTUP_BANNER": "false",
+        # An experiment of an MCP tool always checks hallucinations, and its model is a download.
+        "HF_HUB_OFFLINE": "1",
         "LITELLM_MODE": "PRODUCTION",
         "VECTOR_STORE_CONNECTION_ID": "env:qdrant",
         "QDRANT_URL": f"http://{stack.address('qdrant', 6333)}",

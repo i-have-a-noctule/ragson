@@ -4,6 +4,7 @@ Catches:
 - a cancel that throws away the answers that the user already paid for
 - a winner in an experiment whose contenders answered different questions
 - one failed run that stops the other runs, or that shows no cause
+- a local model that can not be downloaded and that takes the scores of the judge with it
 - a re-score that asks the answer models again
 - a re-score that fails and damages the scores that existed
 - an experiment that says "running" for ever after the server dies
@@ -117,6 +118,20 @@ async def test_one_failed_run_shows_its_cause_and_the_others_finish(
     assert [run["status"] for run in runs].count("failed") == 1
     assert "one-time fault" in next(run["error"] for run in runs if run["status"] == "failed")
     assert report_of(server, experiment["experiment_id"])["progress"]["failed_runs"] == 1
+
+
+def test_the_judge_still_picks_a_winner_when_the_hallucination_model_is_not_available(
+    server: RunningServer, comparison: dict[str, Any]
+):
+    experiment: dict[str, Any] = server.run_experiment(
+        **comparison, scoring={"hallucination_check": True}
+    )
+
+    first_run = experiment["cases"][0]["runs"][0]
+    report = report_of(server, experiment["experiment_id"])
+    assert experiment["status"] == "completed"
+    assert report["verdict"]["best_contender_id"] == "challenger"
+    assert "is not available locally" in first_run["evaluation"]["evaluation_errors"][0]
 
 
 def test_a_re_score_reads_the_stored_answers_and_follows_the_new_switches(

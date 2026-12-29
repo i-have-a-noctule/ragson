@@ -38,10 +38,6 @@ def new_browser(server: RunningServer) -> Iterator[Callable[[], httpx.Client]]:
         browser.close()
 
 
-def setup_token_of(server: RunningServer) -> str:
-    return re.findall(r"/setup#token=(\w+)", server.log)[-1]
-
-
 def set_up(browser: httpx.Client, token: str) -> httpx.Response:
     return browser.post(
         "/auth/setup", json={"setup_token": token, "username": "admin", "password": PASSWORD}
@@ -78,7 +74,7 @@ def test_every_route_needs_a_session_except_the_health_and_the_sign_in(
 def test_the_setup_link_creates_one_admin_and_then_stops(
     server: RunningServer, new_browser: Callable[[], httpx.Client]
 ):
-    token = setup_token_of(server)
+    token = server.setup_token
     admin = new_browser()
 
     guessed = set_up(new_browser(), "0" * 32)
@@ -94,7 +90,7 @@ def test_a_sign_out_ends_the_session_in_every_browser(
     server: RunningServer, new_browser: Callable[[], httpx.Client]
 ):
     first, second = new_browser(), new_browser()
-    set_up(first, setup_token_of(server))
+    set_up(first, server.setup_token)
     assert sign_in(second, "a wrong password") == 401
     assert sign_in(second, PASSWORD) == 200
 
@@ -107,7 +103,7 @@ def test_a_new_password_ends_the_other_sessions_and_the_old_password(
     server: RunningServer, new_browser: Callable[[], httpx.Client]
 ):
     admin, other = new_browser(), new_browser()
-    set_up(admin, setup_token_of(server))
+    set_up(admin, server.setup_token)
     sign_in(other, PASSWORD)
 
     admin.put(
@@ -123,7 +119,7 @@ def test_another_site_can_not_write_with_the_cookie_of_the_admin(
     server: RunningServer, new_browser: Callable[[], httpx.Client]
 ):
     admin = new_browser()
-    set_up(admin, setup_token_of(server))
+    set_up(admin, server.setup_token)
 
     forged = admin.post(
         "/testsets",
