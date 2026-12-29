@@ -3,11 +3,12 @@ import secrets
 import signal
 import socket
 import subprocess
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from time import monotonic, sleep
 
 import httpx
+from pydantic import JsonValue, TypeAdapter
 
 from ragson_testkit.stack import REPOSITORY_ROOT, TestStack
 from ragson_testkit.wiremock import Lane
@@ -23,11 +24,24 @@ STOP_DEADLINE_SECONDS = 30.0
 POLL_SECONDS = 0.1
 REQUEST_TIMEOUT_SECONDS = 30.0
 SHOWN_LOG_CHARACTERS = 4_000
+JOB_DEADLINE_SECONDS = 60.0
+PROVIDER_CONNECTION_ID = "env:openai_compatible"
+DEFAULT_CHUNKING: JsonValue = {"chunker": "recursive"}
+OPEN_DRAFT_STATES = frozenset({"pending", "converting", "composing", "validating", "publishing"})
+OPEN_EXPERIMENT_STATES = frozenset({"pending", "running"})
+
+JsonObject = dict[str, JsonValue]
+JSON_OBJECT = TypeAdapter(JsonObject)
+JSON_OBJECTS = TypeAdapter(list[JsonObject])
 
 
 class ServerDidNotStartError(RuntimeError):
     def __init__(self, log: str) -> None:
         super().__init__(f"the server did not start:\n{log[-SHOWN_LOG_CHARACTERS:]}")
+
+
+class JobFailedError(RuntimeError):
+    pass
 
 
 class RunningServer:
@@ -71,6 +85,147 @@ class RunningServer:
         self.stop()
         self.client.close()
 
+    def publish_documents(self, knowledge_base_id: str, files: Mapping[str, str]) -> None:
+        """Uploads the files as a new knowledge base and publishes it, with no index."""
+        path = f"/knowledge-bases/{knowledge_base_id}/draft"
+        uploads = [("files", (name, text.encode())) for name, text in files.items()]
+        self._json(self.client.post(path, files=uploads))
+        draft = self._settled(
+            lambda: self._json(self.client.get(path)),
+            is_open=lambda draft: draft["status"] in OPEN_DRAFT_STATES,
+        )
+        if draft["status"] != "ready":
+            raise JobFailedError(f"the draft is {draft['status']}: {draft.get('error')}")
+        self._json(self.client.post(f"{path}/publish"))
+
+    def build_index(
+        self,
+        knowledge_base_id: str,
+        *,
+        chunking: JsonValue = DEFAULT_CHUNKING,
+        **options: JsonValue,
+    ) -> JsonObject:
+        """Builds one index and returns it. `replace_default` builds the default one."""
+        index_id = self.start_index_build(knowledge_base_id, chunking=chunking, **options)
+        index = self.settled_index(knowledge_base_id, index_id)
+        if index["status"] != "ready":
+            raise JobFailedError(f"the index is {index['status']}: {index.get('error')}")
+        return index
+
+    def start_index_build(
+        self,
+        knowledge_base_id: str,
+        *,
+        chunking: JsonValue = DEFAULT_CHUNKING,
+        **options: JsonValue,
+    ) -> str:
+        submission = self._json(
+            self.client.post(
+                f"/knowledge-bases/{knowledge_base_id}/indexes",
+                json={"chunking": chunking, **options},
+            )
+        )
+        return str(submission["index_id"])
+
+    def settled_index(self, knowledge_base_id: str, index_id: str) -> JsonObject:
+        """Waits until the build of the index ends, ready or failed."""
+        return self._settled(
+            lambda: self._index(knowledge_base_id, index_id),
+            is_open=lambda index: index["status"] == "building",
+        )
+
+    def indexes(self, knowledge_base_id: str) -> list[JsonObject]:
+        """Every index of the knowledge base, of every embedding model."""
+        response = self.client.get(
+            f"/knowledge-bases/{knowledge_base_id}/indexes",
+            params={"every_embedding_model": True},
+        )
+        return JSON_OBJECTS.validate_python(_succeeded(response).json())
+
+    def _index(self, knowledge_base_id: str, index_id: str) -> JsonObject:
+        return next(
+            index for index in self.indexes(knowledge_base_id) if index["index_id"] == index_id
+        )
+
+    def create_testset(self, knowledge_base_id: str, cases: Sequence[JsonObject]) -> str:
+        testset = self._json(
+            self.client.post(
+                "/testsets",
+                json={
+                    "name": f"Questions of {knowledge_base_id}",
+                    "knowledge_base_ids": [knowledge_base_id],
+                    "cases": list(cases),
+                },
+            )
+        )
+        return str(testset["testset_id"])
+
+    def run_experiment(
+        self,
+        *,
+        knowledge_base: str,
+        testset: str,
+        contenders: Mapping[str, str],
+        **options: JsonValue,
+    ) -> JsonObject:
+        """Compares one Simple contender for each answer model and waits for the end."""
+        experiment_id = self.start_experiment(
+            knowledge_base=knowledge_base, testset=testset, contenders=contenders, **options
+        )
+        return self.settled_experiment(experiment_id)
+
+    def start_experiment(
+        self,
+        *,
+        knowledge_base: str,
+        testset: str,
+        contenders: Mapping[str, str],
+        **options: JsonValue,
+    ) -> str:
+        submission = self._json(
+            self.client.post(
+                "/experiments",
+                json={
+                    "name": f"Comparison on {knowledge_base}",
+                    "knowledge_base_id": knowledge_base,
+                    "testset_id": testset,
+                    "contenders": [
+                        {
+                            "contender_id": contender_id,
+                            "strategy": "simple",
+                            "providers": {
+                                "llm": {"connection_id": PROVIDER_CONNECTION_ID, "model": model}
+                            },
+                        }
+                        for contender_id, model in contenders.items()
+                    ],
+                    # The hallucination check downloads a local model.
+                    "scoring": {"hallucination_check": False},
+                    **options,
+                },
+            )
+        )
+        return str(submission["experiment_id"])
+
+    def settled_experiment(self, experiment_id: str) -> JsonObject:
+        return self._settled(
+            lambda: self._json(self.client.get(f"/experiments/{experiment_id}")),
+            is_open=lambda experiment: experiment["status"] in OPEN_EXPERIMENT_STATES,
+        )
+
+    def _settled(
+        self, read: Callable[[], JsonObject], *, is_open: Callable[[JsonObject], bool]
+    ) -> JsonObject:
+        deadline = monotonic() + JOB_DEADLINE_SECONDS
+        while is_open(job := read()):
+            if monotonic() > deadline:
+                raise JobFailedError(f"the job did not end in {JOB_DEADLINE_SECONDS} s: {job}")
+            sleep(POLL_SECONDS)
+        return job
+
+    def _json(self, response: httpx.Response) -> JsonObject:
+        return JSON_OBJECT.validate_python(_succeeded(response).json())
+
     def _end(self, stop_signal: signal.Signals) -> None:
         if self._process.poll() is None:
             self._process.send_signal(stop_signal)
@@ -107,9 +262,14 @@ class RunningServer:
         raise ServerDidNotStartError(self._log_path.read_text(encoding="utf-8"))
 
 
+def _succeeded(response: httpx.Response) -> httpx.Response:
+    if response.is_error:
+        raise JobFailedError(f"{response.request.url.path}: {response.status_code} {response.text}")
+    return response
+
+
 def server_environment(*, stack: TestStack, lane: Lane) -> dict[str, str]:
     """The settings of a server that uses the test stores and one lane as its only provider."""
-    provider = "env:openai_compatible"
     return {
         # The bootstrap deletes every collection whose knowledge base is not on its own disk, so
         # it would delete the data of the other tests.
@@ -128,8 +288,8 @@ def server_environment(*, stack: TestStack, lane: Lane) -> dict[str, str]:
         "OPENAI_COMPATIBLE_MODELS": "careful, careless",
         "OPENAI_COMPATIBLE_EMBEDDING_MODELS": "topic-embedding",
         "OPENAI_COMPATIBLE_RERANK_MODELS": "topic-rerank",
-        "DEFAULT_CONNECTION_ID": provider,
-        "RERANK_CONNECTION_ID": provider,
+        "DEFAULT_CONNECTION_ID": PROVIDER_CONNECTION_ID,
+        "RERANK_CONNECTION_ID": PROVIDER_CONNECTION_ID,
         "CHAT_MODEL": "careful",
         "EMBEDDING_MODEL": "topic-embedding",
         "DECISION_MODEL": "topic-judge",

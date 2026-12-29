@@ -255,6 +255,10 @@ async def _stored_indexes_by_id(
         described_collection = await target.store.describe_collection(collection)
         if described_collection is None:
             continue
+        manifest = described_collection.manifest
+        # The prefix can be cut inside the digest of the model, so it can match another model.
+        if manifest is not None and manifest.embedding_model != embedding_model:
+            continue
         stored = _stored_index_info(
             knowledge_base_id,
             target,

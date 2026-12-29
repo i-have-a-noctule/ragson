@@ -49,8 +49,20 @@ def collection_name_for(
     default_collection = f"{collection_name_prefix_for(knowledge_base_id)}_{model_digest}"
     if index_id == DEFAULT_INDEX_ID:
         return default_collection
-    index_digest = short_digest(index_id, INDEX_DIGEST_LENGTH)
-    return f"{index_collections_prefix_for(default_collection)}_{index_digest}"
+    base = index_collections_prefix_for(default_collection)
+    # A cut base loses part of the model digest, so the index digest then covers the whole name.
+    # A base that is not cut keeps the digest it always had: existing collections keep their name.
+    digest_source = index_id if base == default_collection else f"{default_collection}/{index_id}"
+    return f"{base}_{short_digest(digest_source, INDEX_DIGEST_LENGTH)}"
+
+
+def entity_graph_names_for(graph_id: str) -> EntityGraphNames:
+    """Other prefixes than an index, so the listing of the indexes never shows them."""
+    return EntityGraphNames(
+        graph_id=graph_id,
+        facts_collection=f"{ENTITY_FACTS_PREFIX}{graph_id}",
+        names_collection=f"{ENTITY_NAMES_PREFIX}{graph_id}",
+    )
 
 
 # The cut can drop the index digest of a long vector name, so the digest covers the whole name too.
@@ -84,12 +96,8 @@ class CollectionNamer:
     def entity_graph_for(
         self, knowledge_base_id: str, index_id: str = DEFAULT_INDEX_ID
     ) -> EntityGraphNames:
-        """Other prefixes than an index, so the listing of the indexes never shows them."""
-        graph_id = short_digest(
-            self.lexical_collection_for(knowledge_base_id, index_id), ENTITY_GRAPH_DIGEST_LENGTH
-        )
-        return EntityGraphNames(
-            graph_id=graph_id,
-            facts_collection=f"{ENTITY_FACTS_PREFIX}{graph_id}",
-            names_collection=f"{ENTITY_NAMES_PREFIX}{graph_id}",
+        return entity_graph_names_for(
+            short_digest(
+                self.lexical_collection_for(knowledge_base_id, index_id), ENTITY_GRAPH_DIGEST_LENGTH
+            )
         )

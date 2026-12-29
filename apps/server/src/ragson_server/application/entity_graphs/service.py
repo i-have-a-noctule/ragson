@@ -21,6 +21,8 @@ from ragson_sdk.graph_stores.base import GraphStore
 from ragson_sdk.graph_stores.schemas import EntityGraphCopyRequest
 from ragson_sdk.language_models.base import LanguageModel
 from ragson_sdk.tracing.base import TracingRuntime
+from ragson_sdk.vector_stores.base import VectorStore
+from ragson_sdk.vector_stores.naming import EntityGraphNames, entity_graph_names_for
 from ragson_sdk.vector_stores.schemas import (
     ChunkFetchRequest,
     CollectionCopyRequest,
@@ -289,6 +291,14 @@ class EntityGraphs:
             if index.knowledge_base_id == knowledge_base_id:
                 await self.follow_delete(index)
 
+    async def delete_renamed(self, targets: Sequence[VectorStoreTarget]) -> None:
+        """Deletes each graph whose index has another name now, because nothing finds it again."""
+        for record, index in await self._recorded_graphs(targets):
+            if record.graph_id != index.names.graph_id:
+                await self._delete_stored_graph(
+                    index.vector_store, entity_graph_names_for(record.graph_id)
+                )
+
     async def prune(
         self, knowledge_base_ids: Collection[str], targets: Sequence[VectorStoreTarget]
     ) -> list[str]:
@@ -469,16 +479,19 @@ class EntityGraphs:
         )
 
     async def _delete_graph(self, index: IndexLocation) -> None:
-        if await self._record_of(index) is None:
-            self._registry.forget(index.names.graph_id)
-            return
-        await index.vector_store.delete_collection(index.names.facts_collection)
-        await index.vector_store.delete_collection(index.names.names_collection)
-        if self._graph_store is not None:
-            await self._graph_store.delete_entity_graph(index.names.graph_id)
-        async with self._open_app_database() as app_database:
-            await app_database.entity_graphs.delete_graph(index.names.graph_id)
+        if await self._record_of(index) is not None:
+            await self._delete_stored_graph(index.vector_store, index.names)
         self._registry.forget(index.names.graph_id)
+
+    async def _delete_stored_graph(
+        self, vector_store: VectorStore, names: EntityGraphNames
+    ) -> None:
+        await vector_store.delete_collection(names.facts_collection)
+        await vector_store.delete_collection(names.names_collection)
+        if self._graph_store is not None:
+            await self._graph_store.delete_entity_graph(names.graph_id)
+        async with self._open_app_database() as app_database:
+            await app_database.entity_graphs.delete_graph(names.graph_id)
 
     async def _ready_manifest(self, index: IndexLocation) -> CollectionManifest:
         manifest = await index.vector_store.read_manifest(index.collection)
@@ -511,15 +524,23 @@ class EntityGraphs:
             return await app_database.entity_graphs.find_graph(index.names.graph_id)
 
     async def _recorded_indexes(self, targets: Sequence[VectorStoreTarget]) -> list[IndexLocation]:
+        return [index for _, index in await self._recorded_graphs(targets)]
+
+    async def _recorded_graphs(
+        self, targets: Sequence[VectorStoreTarget]
+    ) -> list[tuple[EntityGraphRecord, IndexLocation]]:
         target_by_connection_id = {target.connection_id: target for target in targets}
         async with self._open_app_database() as app_database:
             records = await app_database.entity_graphs.list_graphs()
         return [
-            IndexLocation.in_target(
-                target_by_connection_id[record.vector_store_connection_id],
-                knowledge_base_id=record.knowledge_base_id,
-                index_id=record.index_id,
-                embedding_model=record.embedding_model,
+            (
+                record,
+                IndexLocation.in_target(
+                    target_by_connection_id[record.vector_store_connection_id],
+                    knowledge_base_id=record.knowledge_base_id,
+                    index_id=record.index_id,
+                    embedding_model=record.embedding_model,
+                ),
             )
             for record in records
             if record.vector_store_connection_id in target_by_connection_id
