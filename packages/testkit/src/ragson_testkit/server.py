@@ -28,9 +28,11 @@ JOB_DEADLINE_SECONDS = 60.0
 PROVIDER_CONNECTION_ID = "env:openai_compatible"
 DEFAULT_CHUNKING: JsonValue = {"chunker": "recursive"}
 OPEN_DRAFT_STATES = frozenset({"pending", "converting", "composing", "validating", "publishing"})
+OPEN_ENTITY_GRAPH_STATES = frozenset({"extracting", "building"})
 OPEN_EXPERIMENT_STATES = frozenset({"pending", "running"})
 
 JsonObject = dict[str, JsonValue]
+NO_OPTIONS: Mapping[str, JsonObject] = {}
 JSON_OBJECT = TypeAdapter(JsonObject)
 JSON_OBJECTS = TypeAdapter(list[JsonObject])
 
@@ -147,6 +149,18 @@ class RunningServer:
             index for index in self.indexes(knowledge_base_id) if index["index_id"] == index_id
         )
 
+    def build_entity_graph(self, knowledge_base_id: str, index_id: str) -> JsonObject:
+        """Reads the facts with the chat model and waits for the graph of the index."""
+        path = f"/knowledge-bases/{knowledge_base_id}/indexes/{index_id}/entity-graph"
+        self._json(self.client.post(path, json={"extractor": "model"}))
+        graph = self._settled(
+            lambda: self._json(self.client.get(path)),
+            is_open=lambda graph: graph["status"] in OPEN_ENTITY_GRAPH_STATES,
+        )
+        if graph["status"] != "ready":
+            raise JobFailedError(f"the entity graph is {graph['status']}: {graph.get('error')}")
+        return graph
+
     def create_testset(self, knowledge_base_id: str, cases: Sequence[JsonObject]) -> str:
         testset = self._json(
             self.client.post(
@@ -166,11 +180,16 @@ class RunningServer:
         knowledge_base: str,
         testset: str,
         contenders: Mapping[str, str],
+        contender_options: Mapping[str, JsonObject] = NO_OPTIONS,
         **options: JsonValue,
     ) -> JsonObject:
         """Compares one Simple contender for each answer model and waits for the end."""
         experiment_id = self.start_experiment(
-            knowledge_base=knowledge_base, testset=testset, contenders=contenders, **options
+            knowledge_base=knowledge_base,
+            testset=testset,
+            contenders=contenders,
+            contender_options=contender_options,
+            **options,
         )
         return self.settled_experiment(experiment_id)
 
@@ -180,6 +199,7 @@ class RunningServer:
         knowledge_base: str,
         testset: str,
         contenders: Mapping[str, str],
+        contender_options: Mapping[str, JsonObject] = NO_OPTIONS,
         **options: JsonValue,
     ) -> str:
         submission = self._json(
@@ -196,6 +216,7 @@ class RunningServer:
                             "providers": {
                                 "llm": {"connection_id": PROVIDER_CONNECTION_ID, "model": model}
                             },
+                            **contender_options.get(contender_id, {}),
                         }
                         for contender_id, model in contenders.items()
                     ],
