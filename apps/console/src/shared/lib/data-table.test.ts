@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import {
+	groupAtTop,
 	keysBetween,
 	nextSort,
 	selectionState,
@@ -74,4 +75,13 @@ test("selects a range in the order shown, in either direction", () => {
 test("checks or clears several keys together", () => {
 	expect(withKeys(["a"], ["b", "c"], true)).toEqual(["a", "b", "c"]);
 	expect(withKeys(["a", "b", "c"], ["a", "c"], false)).toEqual(["b"]);
+});
+
+test("the group at the top is the last one whose heading reached the line", () => {
+	const tops = [40, 600, 1000];
+	expect(groupAtTop(tops, 0)).toBe(0);
+	expect(groupAtTop(tops, 598)).toBe(0);
+	expect(groupAtTop(tops, 599.5)).toBe(1);
+	expect(groupAtTop(tops, 5000)).toBe(2);
+	expect(groupAtTop([], 0)).toBe(0);
 });

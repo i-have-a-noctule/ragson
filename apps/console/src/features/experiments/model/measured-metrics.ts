@@ -1,8 +1,10 @@
 import {
 	type Metric,
 	type MetricInput,
+	type MetricRun,
 	type MetricScore,
 	type MetricScorer,
+	type MetricStage,
 	SAMPLE_ANSWERS,
 	SAMPLE_EXPECTED_ANSWER,
 	SAMPLE_EXPECTED_SOURCES,
@@ -22,7 +24,6 @@ import {
 	rankedSourcesOf,
 	reciprocalRank,
 	rougeL,
-	SAMPLE_JUDGE_PROBABILITIES,
 	sourceRecall,
 } from "./metric-explainer-sample";
 
@@ -33,7 +34,79 @@ const SCORER_OF_SOURCE: Record<MetricSource, MetricScorer> = {
 	"Local model": "small_model",
 };
 
-/** What Evals says about one metric, with the score that each sample answer gets. */
+/** The metrics of each step of the pipeline, the most relevant first. */
+const METRICS_OF_STAGE: Record<MetricStage, readonly string[]> = {
+	answer: [
+		"correctness_probability",
+		"answer_completeness",
+		"question_relevance",
+		"token_recall",
+		"rouge_l_f1",
+		"over_refusal",
+		"cross_strategy_agreement",
+	],
+	grounding: [
+		"context_faithfulness",
+		"hallucinated_character_fraction",
+		"unsupported_figure_count",
+		"gate_pass_rate",
+		"sentence_support",
+		"citations_outside_context_count",
+	],
+	retrieval: [
+		"source_recall",
+		"hit_rate_at_k",
+		"mean_reciprocal_rank",
+		"precision_at_k",
+		"normalized_discounted_cumulative_gain",
+		"question_context_similarity",
+	],
+	agent: ["tool_call_count", "duplicate_search_count", "evidence_path_score"],
+	cost: ["latency_ms", "cost_usd", "total_tokens"],
+};
+
+const STAGES: readonly MetricStage[] = [
+	"answer",
+	"grounding",
+	"retrieval",
+	"agent",
+	"cost",
+];
+
+/** What a judge metric asks, and what is wrong when it scores low. Its prompt holds the exact rules. */
+const JUDGE_FACTS: Record<string, { question: string; bad: string }> = {
+	correctness_probability: {
+		question: "Is the answer right?",
+		bad: "The answer has a wrong fact, or it gives no answer when there is one.",
+	},
+	answer_completeness: {
+		question: "Does it say everything?",
+		bad: "A key fact of the expected answer is missing.",
+	},
+	context_faithfulness: {
+		question: "Do the passages support it?",
+		bad: "The answer says something that the passages do not.",
+	},
+	question_relevance: {
+		question: "Does it stay on the question?",
+		bad: "The answer talks about something else.",
+	},
+};
+
+/** The cost in the words of the table; every judge metric shares one call. */
+const COST_OF_SOURCE: Record<MetricSource, string> = {
+	Judge: `1 AI call for ${Object.keys(JUDGE_FACTS).length} metrics`,
+	Code: "Free",
+	Embeddings: "2 small AI calls per answer",
+	"Local model": "Free, runs on your server",
+};
+
+const runOf = (stage: MetricStage, source: MetricSource): MetricRun => {
+	if (stage === "agent") return "agentic";
+	return source === "Code" ? "always" : "by_default";
+};
+
+/** What Evals says about one measured metric, with the score that each sample answer gets. */
 interface MetricFacts {
 	question: string;
 	reads: readonly MetricInput[];
@@ -55,9 +128,6 @@ const share = (count: number, total: number, reason: string): MetricScore => ({
 	value: count / total,
 	reason,
 });
-
-const judged = (value: number, reason: string): MetricScore =>
-	score(value, `How sure the AI is of a yes. ${reason}`);
 
 /** Scores the sources of each sample answer with the formula that the server uses. */
 function sourceScores(
@@ -95,58 +165,6 @@ const NO_EXPECTED_SOURCE = "None of the expected sources is there";
 const MADE_UP_TEXT = "60 euros";
 
 const METRIC_FACTS: Record<string, MetricFacts> = {
-	correctness_probability: {
-		question: "Is the answer right?",
-		reads: ["question", "answer", "expected_answer"],
-		bad: "The answer is wrong, or it misses the main point.",
-		good: "The answer says the same as the expected answer.",
-		scores: {
-			good: judged(
-				SAMPLE_JUDGE_PROBABILITIES.correctness_probability,
-				"The amount is right.",
-			),
-			weak: judged(0.03, "The amount is wrong."),
-		},
-	},
-	answer_completeness: {
-		question: "Does it say everything?",
-		reads: ["question", "answer", "expected_answer"],
-		bad: "A fact that the question asks for is missing.",
-		good: "Every fact that the question asks for is there.",
-		scores: {
-			good: judged(
-				SAMPLE_JUDGE_PROBABILITIES.answer_completeness,
-				"It does not say that only days of travel count.",
-			),
-			weak: judged(0.04, "The right amount is missing."),
-		},
-	},
-	context_faithfulness: {
-		question: "Do the passages support it?",
-		reads: ["question", "answer", "passages"],
-		bad: "The answer says things that the passages do not say.",
-		good: "Every claim is in the passages that the AI read.",
-		scores: {
-			good: judged(
-				SAMPLE_JUDGE_PROBABILITIES.context_faithfulness,
-				"The passage gives the same amount.",
-			),
-			weak: judged(0.05, "The passage gives no amount."),
-		},
-	},
-	question_relevance: {
-		question: "Does it stay on the question?",
-		reads: ["question", "answer"],
-		bad: "The answer talks about something else.",
-		good: "The answer talks about what was asked, and nothing else.",
-		scores: {
-			good: judged(
-				SAMPLE_JUDGE_PROBABILITIES.question_relevance,
-				"It is about the meal allowance.",
-			),
-			weak: judged(0.93, "It is wrong, but it is about the meal allowance."),
-		},
-	},
 	rouge_l_f1: {
 		question: "Is it worded the same way?",
 		reads: ["answer", "expected_answer"],
@@ -374,11 +392,28 @@ const METRIC_FACTS: Record<string, MetricFacts> = {
 	},
 };
 
-const JUDGE_COUNT = METRIC_CATALOG.filter(
-	(row) => row.source === "Judge",
-).length;
+const MEASURED_ROWS = new Map(METRIC_CATALOG.map((row) => [row.metric, row]));
 
-function measuredMetricsOf(row: MetricCatalogRow): Metric[] {
+function metricOfRow(stage: MetricStage, row: MetricCatalogRow): Metric[] {
+	const base = {
+		id: row.metric,
+		label: row.label,
+		stage,
+		scorer: SCORER_OF_SOURCE[row.source],
+		cost: COST_OF_SOURCE[row.source],
+		runs: runOf(stage, row.source),
+	};
+	const judgeFacts = JUDGE_FACTS[row.metric];
+	if (judgeFacts)
+		return [
+			{
+				...base,
+				question: judgeFacts.question,
+				badMeaning: judgeFacts.bad,
+				better: "higher",
+				measurement: null,
+			},
+		];
 	const facts = METRIC_FACTS[row.metric];
 	if (!facts) return [];
 	const [good, weak] = SAMPLE_IDS.map((sampleId) => ({
@@ -387,23 +422,23 @@ function measuredMetricsOf(row: MetricCatalogRow): Metric[] {
 	}));
 	return [
 		{
-			id: row.metric,
-			label: row.label,
+			...base,
 			question: facts.question,
-			scorer: SCORER_OF_SOURCE[row.source],
-			cost:
-				row.source === "Judge"
-					? `${row.cost}, shared by these ${JUDGE_COUNT} metrics`
-					: row.cost,
-			better: facts.better ?? "higher",
 			badMeaning: facts.bad,
-			goodMeaning: facts.good,
-			examples: { good, weak },
-			formatValue: (value) => formatMetricValue(row.metric, value),
+			better: facts.better ?? "higher",
+			measurement: {
+				goodMeaning: facts.good,
+				examples: { good, weak },
+				formatValue: (value) => formatMetricValue(row.metric, value),
+			},
 		},
 	];
 }
 
 /** The metrics that Ragson measures by itself, for the Evals screen: the judge, the formulas and the small models. */
-export const MEASURED_METRICS: readonly Metric[] =
-	METRIC_CATALOG.flatMap(measuredMetricsOf);
+export const MEASURED_METRICS: readonly Metric[] = STAGES.flatMap((stage) =>
+	METRICS_OF_STAGE[stage].flatMap((metric) => {
+		const row = MEASURED_ROWS.get(metric);
+		return row ? metricOfRow(stage, row) : [];
+	}),
+);

@@ -8,19 +8,22 @@ interface CopyPromptButtonProps {
 	variant?: "text" | "secondary" | "primary";
 	/** Names the prompt for screen readers when a screen holds several copy buttons. */
 	subject?: string;
+	/** Replaces "Copy prompt" on a screen where the user also writes a prompt. */
+	label?: string;
 }
 
 export function CopyPromptButton({
 	prompt,
 	variant = "text",
 	subject,
+	label = "Copy prompt",
 }: CopyPromptButtonProps) {
 	const { outcome, copy } = useCopyText();
 	const Icon = { idle: CopyIcon, copied: CheckIcon, failed: AlertIcon }[
 		outcome
 	];
 	const buttonText = {
-		idle: "Copy prompt",
+		idle: label,
 		copied: "Copied",
 		failed: "Copy failed, select the text",
 	}[outcome];
