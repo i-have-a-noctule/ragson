@@ -9,6 +9,7 @@ Catches:
 
 from collections.abc import Callable
 from typing import Any
+from uuid import uuid4
 
 import httpx
 import pytest
@@ -32,10 +33,12 @@ FILES = {
 
 @pytest.fixture(scope="module")
 def knowledge_base_id(running_server: RunningServer) -> str:
-    running_server.publish_documents("architectures", FILES)
-    running_server.build_index("architectures")
-    running_server.build_entity_graph("architectures", "default")
-    return "architectures"
+    # Each worker has its own server, and all of them write to one Qdrant.
+    knowledge_base_id = f"architectures_{uuid4().hex[:8]}"
+    running_server.publish_documents(knowledge_base_id, FILES)
+    running_server.build_index(knowledge_base_id)
+    running_server.build_entity_graph(knowledge_base_id, "default")
+    return knowledge_base_id
 
 
 def ask(
