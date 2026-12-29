@@ -121,7 +121,7 @@ function SettingRow({
 							type="button"
 							variant="text"
 							className="setting-row-restore"
-							aria-label={`Restore ${title} to ${defaultText}`}
+							aria-label={`Restore ${defaultText} for ${title}`}
 							onClick={onRestore}
 						>
 							<RotateCcwIcon size={12} aria-hidden="true" />
