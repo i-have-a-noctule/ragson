@@ -71,12 +71,14 @@ class Lane:
         *,
         status: int = 200,
         headers: Mapping[str, str] = NO_HEADERS,
+        delay_seconds: float = 0,
     ) -> None:
         """One request to the route gets this answer. Several calls queue up in their order."""
         self._queue(
             route,
             {
                 "status": status,
+                "fixedDelayMilliseconds": round(delay_seconds * 1000),
                 "headers": {"Content-Type": "application/json", **headers},
                 "jsonBody": body,
             },
