@@ -1,7 +1,11 @@
 {
   "include": [
     "packages/sdk/src",
-    "apps/server/src"
+    "packages/sdk/tests",
+    "packages/testkit/src",
+    "packages/testkit/tests",
+    "apps/server/src",
+    "apps/server/tests"
   ],
   "exclude": [
     "**/__pycache__"
@@ -9,7 +13,8 @@
   "pythonVersion": "3.12",
   "typeCheckingMode": "standard",
   "strict": [
-    "packages/sdk/src/ragson_sdk"
+    "packages/sdk/src/ragson_sdk",
+    "packages/testkit/src/ragson_testkit"
   ],
   "reportImplicitOverride": "error",
   "reportMissingTypeStubs": "none",
@@ -18,9 +23,30 @@
       "root": "packages/sdk/src"
     },
     {
+      "root": "packages/sdk/tests",
+      "extraPaths": [
+        "packages/sdk/src",
+        "packages/testkit/src"
+      ]
+    },
+    {
+      "root": "packages/testkit",
+      "extraPaths": [
+        "packages/testkit/src"
+      ]
+    },
+    {
       "root": "apps/server/src",
       "extraPaths": [
         "packages/sdk/src"
+      ]
+    },
+    {
+      "root": "apps/server/tests",
+      "extraPaths": [
+        "apps/server/src",
+        "packages/sdk/src",
+        "packages/testkit/src"
       ]
     }
   ]

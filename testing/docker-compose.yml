@@ -1,0 +1,90 @@
+# The stores of the tests, started by scripts/test-stack.sh. Images and health checks come from the
+# root file, so they never drift. Docker picks each port, so several worktrees run side by side.
+x-fast-healthcheck: &fast
+  interval: 1s
+  retries: 120
+
+services:
+  # The stores of every pull request.
+  qdrant:
+    extends: { file: ../docker-compose.yml, service: qdrant }
+    container_name: !reset null
+    ports: !override ["127.0.0.1::6333"]
+    volumes: !reset []
+    healthcheck: *fast
+  postgres-app:
+    extends: { file: ../docker-compose.yml, service: postgres-app }
+    container_name: !reset null
+    ports: !override ["127.0.0.1::5432"]
+    volumes: !reset []
+    # Data that nobody keeps needs no flush to the disk, and each test opens its own database.
+    command: ["postgres", "-c", "fsync=off", "-c", "max_connections=400"]
+    healthcheck: *fast
+  memgraph:
+    extends: { file: ../docker-compose.yml, service: memgraph }
+    container_name: !reset null
+    ports: !override ["127.0.0.1::7687"]
+    volumes: !reset []
+    healthcheck: *fast
+  # The paid providers. A lane is a path prefix, so tests never share a request journal or a fault.
+  wiremock:
+    image: wiremock/wiremock:3.13.2
+    command: ["--global-response-templating", "--disable-banner"]
+    ports: ["127.0.0.1::8080"]
+    volumes: ["./wiremock:/home/wiremock:ro"]
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8080/__admin/health"]
+      <<: *fast
+
+  # The optional stores: scripts/test-stack.sh up <service>, or `nightly` for all of them.
+  chroma:
+    extends: { file: ../docker-compose.yml, service: chroma }
+    container_name: !reset null
+    profiles: !override ["chroma", "nightly"]
+    ports: !override ["127.0.0.1::8000"]
+    volumes: !reset []
+    healthcheck: *fast
+  weaviate:
+    extends: { file: ../docker-compose.yml, service: weaviate }
+    container_name: !reset null
+    profiles: !override ["weaviate", "nightly"]
+    ports: !override ["127.0.0.1::8080", "127.0.0.1::50051"]
+    volumes: !reset []
+    healthcheck: *fast
+  milvus:
+    extends: { file: ../docker-compose.yml, service: milvus }
+    container_name: !reset null
+    profiles: !override ["milvus", "nightly"]
+    ports: !override ["127.0.0.1::19530"]
+    volumes: !reset []
+    healthcheck: *fast
+  elasticsearch:
+    extends: { file: ../docker-compose.yml, service: elasticsearch }
+    container_name: !reset null
+    profiles: !override ["elasticsearch", "nightly"]
+    ports: !override ["127.0.0.1::9200"]
+    volumes: !reset []
+    healthcheck: *fast
+  opensearch:
+    extends: { file: ../docker-compose.yml, service: opensearch }
+    container_name: !reset null
+    profiles: !override ["opensearch", "nightly"]
+    ports: !override ["127.0.0.1::9200"]
+    volumes: !reset []
+    healthcheck: *fast
+  falkordb:
+    extends: { file: ../docker-compose.yml, service: falkordb }
+    container_name: !reset null
+    profiles: !override ["falkordb", "nightly"]
+    ports: !override ["127.0.0.1::6379"]
+    volumes: !reset []
+    healthcheck: *fast
+  # Not in the root file, because users of Ragson bring their own Neo4j.
+  neo4j:
+    image: neo4j:5.26-community
+    profiles: ["neo4j", "nightly"]
+    environment: { NEO4J_AUTH: neo4j/ragson-test }
+    ports: ["127.0.0.1::7687"]
+    healthcheck:
+      test: ["CMD", "cypher-shell", "-u", "neo4j", "-p", "ragson-test", "RETURN 1"]
+      <<: *fast

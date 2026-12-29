@@ -17,6 +17,7 @@ override-dependencies = ["filelock>=4.3.0", "python-dotenv>=1.2.2"]
 [tool.uv.sources]
 ragson-sdk = { workspace = true }
 ragson-server = { workspace = true }
+ragson-testkit = { workspace = true }
 
 [dependency-groups]
 dev = [
@@ -27,11 +28,13 @@ dev = [
     "pyright>=1.1.414",
     "import-linter>=2.15",
     "okflint>=0.5.0",
+    "pytest-xdist>=3.8.0",
+    "ragson-testkit",
 ]
 
 [tool.pytest.ini_options]
-testpaths = ["packages/sdk/tests", "apps/server/tests"]
-addopts = "--import-mode=importlib"
+testpaths = ["packages/sdk/tests", "packages/testkit/tests", "apps/server/tests"]
+addopts = "--import-mode=importlib --strict-markers"
 # "Testset" starts like a test name: only test_ functions are tests, and classes never are.
 python_functions = ["test_*"]
 python_classes = []
@@ -44,7 +47,9 @@ src = [
     "packages/sdk/src",
     "apps/server/src",
     "apps/cli/src",
+    "packages/testkit/src",
     "packages/sdk/tests",
+    "packages/testkit/tests",
     "apps/server/tests",
     "apps/cli/tests",
 ]
@@ -83,6 +88,15 @@ ignore = [
 [tool.ruff.lint.flake8-tidy-imports]
 ban-relative-imports = "all"
 
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"mock".msg = "TESTS.md rule 7: use the real dependency or a WireMock lane."
+"unittest.mock".msg = "TESTS.md rule 7: use the real dependency or a WireMock lane."
+"httpx.MockTransport".msg = "TESTS.md rule 7: use a WireMock lane, so the wire format is tested too."
+"pytest.skip".msg = "TESTS.md rule 14: fix the test or delete it."
+"pytest.mark.skip".msg = "TESTS.md rule 14: fix the test or delete it."
+"pytest.mark.skipif".msg = "TESTS.md rule 14: fix the test or delete it."
+"pytest.mark.xfail".msg = "TESTS.md rule 14: fix the test or delete it."
+
 [tool.ruff.lint.per-file-ignores]
 "**/tests/*" = [
     "PLR2004", # comparisons against literals are the point of assertions
@@ -119,7 +133,7 @@ ban-relative-imports = "all"
 ]
 
 [tool.ruff.lint.isort]
-known-first-party = ["ragson_sdk", "ragson_server", "ragson_cli"]
+known-first-party = ["ragson_sdk", "ragson_server", "ragson_cli", "ragson_testkit"]
 
 [tool.ruff.lint.mccabe]
 max-complexity = 10

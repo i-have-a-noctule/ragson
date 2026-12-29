@@ -1,4 +1,4 @@
-export PYTHONPATH := packages/sdk/src:apps/server/src
+export PYTHONPATH := packages/sdk/src:apps/server/src:packages/testkit/src
 
 WEB := pnpm --filter console
 # ragson-cli has its own lock and venv; PYTHONPATH is cleared so it never sees ragson_server.
@@ -6,7 +6,7 @@ AGENT_DIRECTORY := apps/cli
 AGENT := PYTHONPATH= uv run --project $(AGENT_DIRECTORY)
 AGENT_TOOLS := cd $(AGENT_DIRECTORY) && PYTHONPATH= uv run
 
-.PHONY: install logo infra-up infra-down dev dev-server dev-web dev-mcp dev-ready build-web admin-reset-password lint format check-api-contract check-judge refresh-model-benchmarks build-benchmarks check
+.PHONY: install logo infra-up infra-down dev dev-server dev-web dev-mcp dev-ready build-web admin-reset-password test test-unit test-up test-down test-integration test-stores lint format check-api-contract check-judge refresh-model-benchmarks build-benchmarks check
 
 install:
 	uv sync
@@ -54,6 +54,27 @@ dev-web:
 build-web:
 	$(WEB) build
 
+# Fast: no container and no socket.
+test-unit:
+	uv run pytest -m "not integration"
+	$(AGENT_TOOLS) pytest -m "not integration"
+
+test-up:
+	scripts/test-stack.sh up
+
+test-down:
+	scripts/test-stack.sh down
+
+test-integration: test-up
+	uv run pytest -m "integration and not nightly" -n 4
+
+# One optional store: make test-stores STORE=chroma
+test-stores:
+	scripts/test-stack.sh up $(STORE)
+	uv run pytest -m nightly -k $(STORE) -n 4
+
+test: test-unit test-integration
+
 lint:
 	uv run ruff check packages apps/server $(AGENT_DIRECTORY)
 	uv run ruff format --check packages apps/server $(AGENT_DIRECTORY)
@@ -81,4 +102,4 @@ refresh-model-benchmarks:
 build-benchmarks:
 	uv run python apps/server/scripts/build_benchmark_bundles.py $(ARGS)
 
-check: lint build-web
+check: lint test-unit build-web
