@@ -30,7 +30,7 @@ INTEGRATION_FILE = Path("packages/sdk/tests/integration/test_refunds.py")
 def test_the_guard_reads_the_test_files_of_every_package() -> None:
     packages = {path.parts[1] for path in TEST_FILES}
 
-    assert packages == {"testkit", "server", "cli"}
+    assert packages == {"sdk", "testkit", "server", "cli"}
 
 
 @pytest.mark.parametrize("path", TEST_FILES, ids=str)
