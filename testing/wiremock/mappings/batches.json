@@ -1,0 +1,64 @@
+{
+  "mappings": [
+    {
+      "name": "batch: upload the input file",
+      "priority": 5,
+      "request": {
+        "method": "POST",
+        "urlPathPattern": "/lanes/[^/]+/ok/v1/files"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"id\": \"file-input\", \"object\": \"file\", \"bytes\": 120, \"created_at\": 1767000000, \"filename\": \"embedding-batch.jsonl\", \"purpose\": \"batch\", \"status\": \"processed\"}"
+      }
+    },
+    {
+      "name": "batch: submit",
+      "priority": 5,
+      "request": {
+        "method": "POST",
+        "urlPathPattern": "/lanes/[^/]+/ok/v1/batches"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"id\": \"batch-1\", \"object\": \"batch\", \"endpoint\": \"/v1/embeddings\", \"input_file_id\": \"file-input\", \"completion_window\": \"24h\", \"status\": \"validating\", \"output_file_id\": null, \"created_at\": 1767000000, \"request_counts\": {\"total\": 1, \"completed\": 0, \"failed\": 0}}"
+      }
+    },
+    {
+      "name": "batch: status",
+      "priority": 5,
+      "request": {
+        "method": "GET",
+        "urlPathPattern": "/lanes/[^/]+/ok/v1/batches/[^/]+"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"id\": \"batch-1\", \"object\": \"batch\", \"endpoint\": \"/v1/embeddings\", \"input_file_id\": \"file-input\", \"completion_window\": \"24h\", \"status\": \"completed\", \"output_file_id\": \"file-output\", \"created_at\": 1767000000, \"request_counts\": {\"total\": 1, \"completed\": 1, \"failed\": 0}}"
+      }
+    },
+    {
+      "name": "batch: the vector of one text about refunds",
+      "priority": 5,
+      "request": {
+        "method": "GET",
+        "urlPathPattern": "/lanes/[^/]+/ok/v1/files/[^/]+/content"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/jsonl"
+        },
+        "body": "{\"custom_id\": \"0\", \"response\": {\"status_code\": 200, \"body\": {\"data\": [{\"index\": 0, \"embedding\": [1, 0, 0.1]}], \"usage\": {\"prompt_tokens\": 3}}}}\n"
+      }
+    }
+  ]
+}

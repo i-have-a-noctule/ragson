@@ -1,0 +1,18 @@
+{
+  "mappings": [
+    {
+      "name": "model list, whose address holds no lane",
+      "request": {
+        "method": "GET",
+        "urlPath": "/v1/models"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"object\": \"list\", \"data\": [{\"id\": \"careful\", \"object\": \"model\", \"owned_by\": \"ragson-test\"}, {\"id\": \"careless\", \"object\": \"model\", \"owned_by\": \"ragson-test\"}, {\"id\": \"topic-embedding\", \"object\": \"model\", \"owned_by\": \"ragson-test\"}, {\"id\": \"topic-rerank\", \"object\": \"model\", \"owned_by\": \"ragson-test\"}, {\"id\": \"topic-judge\", \"object\": \"model\", \"owned_by\": \"ragson-test\"}]}"
+      }
+    }
+  ]
+}

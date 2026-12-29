@@ -1,0 +1,139 @@
+{
+  "mappings": [
+    {
+      "name": "docling: submit",
+      "priority": 5,
+      "request": {
+        "method": "POST",
+        "urlPathPattern": "/lanes/[^/]+/ok/v1/convert/file/async"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"task_id\": \"task-1\", \"task_status\": \"pending\"}"
+      }
+    },
+    {
+      "name": "docling: status",
+      "priority": 5,
+      "request": {
+        "method": "GET",
+        "urlPathPattern": "/lanes/[^/]+/ok/v1/status/poll/[^/]+"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"task_id\": \"task-1\", \"task_status\": \"success\"}"
+      }
+    },
+    {
+      "name": "docling: result",
+      "priority": 5,
+      "request": {
+        "method": "GET",
+        "urlPathPattern": "/lanes/[^/]+/ok/v1/result/[^/]+"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"document\": {\"md_content\": \"# Refund policy\\n\\nRefunds take five days.\"}, \"status\": \"success\", \"errors\": []}"
+      }
+    },
+    {
+      "name": "llamaparse: upload",
+      "priority": 5,
+      "request": {
+        "method": "POST",
+        "urlPathPattern": "/lanes/[^/]+/ok/api/v1/beta/files"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"id\": \"file-1\"}"
+      }
+    },
+    {
+      "name": "llamaparse: submit",
+      "priority": 5,
+      "request": {
+        "method": "POST",
+        "urlPathPattern": "/lanes/[^/]+/ok/api/v2/parse"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"id\": \"job-1\", \"status\": \"PENDING\"}"
+      }
+    },
+    {
+      "name": "llamaparse: result",
+      "priority": 5,
+      "request": {
+        "method": "GET",
+        "urlPathPattern": "/lanes/[^/]+/ok/api/v2/parse/[^/]+"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"job\": {\"id\": \"job-1\", \"status\": \"COMPLETED\"}, \"markdown\": {\"pages\": [{\"page_number\": 1, \"markdown\": \"# Refund policy\\n\\nRefunds take five days.\", \"success\": true}]}}"
+      }
+    },
+    {
+      "name": "azure: submit",
+      "priority": 5,
+      "request": {
+        "method": "POST",
+        "urlPathPattern": "/lanes/[^/]+/ok/documentintelligence/documentModels/[^/]+:analyze"
+      },
+      "response": {
+        "status": 202,
+        "headers": {
+          "Content-Type": "application/json",
+          "Operation-Location": "{{request.baseUrl}}/lanes/{{request.pathSegments.[1]}}/ok/documentintelligence/operations/1"
+        }
+      }
+    },
+    {
+      "name": "azure: result",
+      "priority": 5,
+      "request": {
+        "method": "GET",
+        "urlPathPattern": "/lanes/[^/]+/ok/documentintelligence/operations/1"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"status\": \"succeeded\", \"analyzeResult\": {\"content\": \"# Refund policy\\n\\nRefunds take five days.\", \"pages\": [{\"pageNumber\": 1}]}}"
+      }
+    },
+    {
+      "name": "mistral ocr",
+      "priority": 5,
+      "request": {
+        "method": "POST",
+        "urlPathPattern": "/lanes/[^/]+/ok/v1/ocr"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"pages\": [{\"index\": 0, \"markdown\": \"# Refund policy\\n\\nRefunds take five days.\"}], \"usage_info\": {\"pages_processed\": 1}}"
+      }
+    }
+  ]
+}
