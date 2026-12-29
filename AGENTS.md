@@ -18,6 +18,7 @@ Monorepo: a uv workspace (root `pyproject.toml`) for Python and a pnpm workspace
 | Path | Package | Import name | Role |
 |---|---|---|---|
 | `packages/sdk` | `ragson-sdk` | `ragson_sdk` | Open-source, framework-free RAG primitives: contracts (ABCs), schemas, vendor integrations behind optional extras |
+| `packages/testkit` | `ragson-testkit` | `ragson_testkit` | The pytest plugin of the tests: the containers, the WireMock lanes and a real server process. It never imports `ragson_sdk` or `ragson_server` |
 | `apps/server` | `ragson-server` | `ragson_server` | FastAPI app: HTTP API, composition root, orchestration, persistence, connection management |
 | `apps/console` | `console` | — | Vite + TanStack Router/Query UI; see `apps/console/project-architecture.md` and the root `DESIGN.md` (tokens and roles in `apps/console/src/shared/styles/tokens.css`). Brand assets (logos, icons, favicon, social card, loaders) live in `apps/console/public/brand/`, described in its `README.md` |
 | `apps/cli` | `ragson-cli` | `ragson_cli` | The `ragson` CLI (`setup`, `providers`, `infrastructure`) and the MCP server (`ragson mcp`). It reaches the server only over HTTP (its own `.importlinter`) and keeps its own `uv.lock`, because `fastmcp` needs a newer `python-dotenv` than `ragson-sdk[all]` pins |
@@ -29,7 +30,7 @@ Monorepo: a uv workspace (root `pyproject.toml`) for Python and a pnpm workspace
 
 `ragson_server` layers, top to bottom: `main` → `api` → `composition` → `application` → `agents` → `infrastructure` → `config`. A layer imports only the layers below it.
 
-Tests live next to their package: `packages/sdk/tests` (never import `ragson_server`), `apps/server/tests` and `apps/cli/tests`. They use no mock and no fake.
+Tests live next to their package: `packages/sdk/tests` (never import `ragson_server`), `apps/server/tests` and `apps/cli/tests`. `TESTS.md` holds the rules of every test: each file names the defects that it catches, and a test uses the real stores and WireMock, never a mock or a fake.
 
 ## Dependency rules (enforced by `uv run lint-imports`)
 
@@ -147,7 +148,7 @@ The SDK and the server run on coroutines. Network I/O is always awaited on an as
 4. New vendor dependency: `uv add --package ragson-sdk --optional <extra> <dependency>`, then add it to the `all` extra.
 5. Wire it in the matching server factory (`ragson_server/application/providers/factory.py` or `ragson_server/application/infrastructure/factory.py`), plus the catalog entry in `ragson_server/infrastructure/catalogs/`.
 6. New vendor SDK: add it to the forbidden modules of the "vendor SDKs only inside their integration" contract in `.importlinter`.
-7. Add a test under the owning package's `tests/`; run `make check`.
+7. Add a test under the owning package's `tests/`, as `TESTS.md` says; run `make check` and `make test-integration`.
 
 ## Where things go
 
@@ -172,7 +173,11 @@ make dev-server         # uvicorn ragson_server.main:app --reload
 make dev-web            # vite dev
 make lint               # ruff, ruff format --check, pyright (strict on ragson_sdk), lint-imports
 make format
-make check              # lint + build-web
+make test-unit          # no container; part of `make check`
+make test-integration   # starts the test containers of this checkout, then runs the tests on them
+make test-stores STORE=chroma   # the store contracts on one optional store
+make test-down          # removes the test containers and their data
+make check              # lint + test-unit + build-web
 ```
 
 - Ragson runs in Docker: `git clone`, `cp .env.example .env` and `docker compose up` are the whole setup on Windows, macOS and Linux, and users have no other mode. It needs no `make` and no script on the host, so a new setup step goes into `docker-compose.yml` or `docker/`. The app keeps its files in the `ragson_data` volume; only `data/inbox` is a folder of the host. `make dev` and `make infra-up` are tools to work on the code, so only `CONTRIBUTING.md` and this file name them; the READMEs, the site, the console and the CLI never do.
@@ -181,7 +186,7 @@ make check              # lint + build-web
 
 ## Settings and `.env`
 
-`.env.example` is the one list of everything that the environment can configure, and each user copies it to `.env`. `apps/server/tests/test_env_example.py` and `apps/cli/tests/test_env_example.py` enforce these rules:
+`.env.example` is the one list of everything that the environment can configure, and each user copies it to `.env`. `apps/server/tests/unit/test_env_example.py` and `apps/cli/tests/unit/test_env_example_of_the_cli.py` enforce these rules:
 
 - **Complete.** A new setting, provider, store or parser variable goes into `.env.example` in the same change, and a removed one leaves it. A variable that the code does not read never stays there.
 - **Empty.** Every value is empty. A default goes in the comment above the variable (`# Default: 1200`), never in the value, and it must be the default of the code.

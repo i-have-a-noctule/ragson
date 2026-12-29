@@ -205,6 +205,8 @@ puntúa su traza en segundo plano.
 ## Tests
 
 ```bash
+make test-unit          # sin contenedores
+make test-integration   # con los almacenes reales, en Docker
 make lint
 ```
 

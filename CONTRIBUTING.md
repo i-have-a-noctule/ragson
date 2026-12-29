@@ -32,6 +32,7 @@ If you forget the admin password while `make dev` runs, use `PYTHONPATH=packages
 | Path | What it is |
 | --- | --- |
 | `packages/sdk` | `ragson-sdk`: the RAG primitives (retrievers, rerankers, chunkers, stores, strategies, evaluation) |
+| `packages/testkit` | The pytest plugin of the tests |
 | `apps/server` | `ragson-server`: the FastAPI server, which runs experiments and stores the data |
 | `apps/console` | The web console (Vite, React, TanStack) |
 | `apps/cli` | The `ragson` CLI and the MCP server |
@@ -44,6 +45,7 @@ If you forget the admin password while `make dev` runs, use `PYTHONPATH=packages
 The rules of the project are in these files. A pull request must follow them:
 
 - [`AGENTS.md`](AGENTS.md): the architecture, the layers, the contracts of each SDK family and the conventions.
+- [`TESTS.md`](TESTS.md): the rules of every test.
 - [`DESIGN.md`](DESIGN.md) and [`ICONS.md`](ICONS.md): the design system of the console and the site.
 - [`apps/console/project-architecture.md`](apps/console/project-architecture.md): the rules for every change in the console.
 
@@ -52,12 +54,13 @@ The rules of the project are in these files. A pull request must follow them:
 ## Check your change
 
 ```bash
-make check                      # lint, type checks, import contracts and the console build
+make check                      # lint, type checks, import contracts, unit tests and the console build
+make test-integration           # the tests on real stores, in Docker
 pnpm --filter console check     # Biome
 make format                     # fix the lint and the format of the Python code
 ```
 
-A new setting also goes into its group in `.env.example`, with an empty value and its default in the comment; a test fails without it. CI runs the same checks on every pull request. A new behavior needs a test next to it.
+A new setting also goes into its group in `.env.example`, with an empty value and its default in the comment; a test fails without it. CI runs the same checks on every pull request. A new behavior needs a test, and [`TESTS.md`](TESTS.md) says how to write one.
 
 ## Pull requests
 

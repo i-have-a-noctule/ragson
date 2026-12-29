@@ -34,7 +34,9 @@ jobs:
           cache: pnpm
       - name: Install
         run: make install
-      - name: Lint, type checks, import contracts and the console build
+      - name: Lint, type checks, import contracts, unit tests and the console build
         run: make check
+      - name: Integration tests, on real stores in Docker
+        run: make test-integration
       - name: Biome
         run: pnpm --filter console check
