@@ -1,6 +1,7 @@
 import { Tabs as TabsPrimitive } from "radix-ui";
 import type { ReactNode } from "react";
 import { Button } from "@/shared/ui/button";
+import { CodeSnippet } from "@/shared/ui/CodeSnippet";
 import {
 	Collapsible,
 	CollapsibleContent,
@@ -20,7 +21,6 @@ import {
 } from "../model/agent-install";
 import { INSTALL_WAYS, type InstallWay } from "../model/connect-agent-search";
 import type { McpHost, McpSetupStep } from "../model/mcp-hosts";
-import { CodeSnippet } from "./CodeSnippet";
 import { CopyButton } from "./CopyButton";
 import { ExistingEntryHint } from "./ExistingEntryHint";
 

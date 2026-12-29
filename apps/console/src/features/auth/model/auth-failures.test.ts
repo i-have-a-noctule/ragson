@@ -37,6 +37,6 @@ describe("auth failures", () => {
 			title: "The sign-in failed",
 			detail: "Could not reach",
 		});
-		expect(setupFailure(new Error("boom")).detail).toMatch(/rag-backend/);
+		expect(setupFailure(new Error("boom")).detail).toMatch(/Ragson is running/);
 	});
 });

@@ -239,28 +239,6 @@
 }
 
 /* A code block is a data canvas; its Copy icon button is the only control inside it. */
-.code-snippet {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) auto;
-	align-items: start;
-	gap: var(--spacing-8);
-	width: 100%;
-	padding: var(--spacing-4) var(--spacing-4) var(--spacing-4) var(--spacing-16);
-	border-radius: var(--radius-buttons);
-	background: var(--surface-card);
-	box-shadow: var(--elevation-hairline);
-}
-
-.code-snippet pre {
-	margin: 0;
-	padding: var(--spacing-8) 0;
-	overflow-x: auto;
-	font-size: var(--text-label);
-	line-height: 1.6;
-	color: var(--text-body);
-	white-space: pre;
-}
-
 .mcp-capabilities {
 	display: grid;
 	gap: var(--spacing-24);

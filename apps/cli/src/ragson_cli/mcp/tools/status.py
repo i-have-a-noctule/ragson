@@ -57,8 +57,9 @@ async def _current_status(
             inbox_files=inbox_files or [],
             web_url=services.settings.web_url,
             next_steps=[
-                "Ask the user to open the setup link and create the first admin. "
-                "`docker compose logs welcome` shows the link, in the Ragson folder."
+                "Ask the user to open the setup link that the terminal of Ragson shows, and to "
+                "create the admin. If they do not see it, `docker compose logs server` in the "
+                "Ragson folder shows it: the last link is the one that works."
             ],
         )
     with api_errors_to_tool_errors():
