@@ -1,0 +1,188 @@
+"""An experiment while it runs and after it ends.
+
+Catches:
+- a cancel that throws away the answers that the user already paid for
+- a winner in an experiment whose contenders answered different questions
+- one failed run that stops the other runs, or that shows no cause
+- a re-score that asks the answer models again
+- a re-score that fails and damages the scores that existed
+- an experiment that says "running" for ever after the server dies
+"""
+
+from collections.abc import Callable
+from typing import Any
+
+import pytest
+
+from ragson_testkit.server import JsonObject, RunningServer
+from ragson_testkit.waiting import wait_until
+from ragson_testkit.wiremock import Lane
+
+QUESTIONS: list[JsonObject] = [
+    {"question": "How long does a refund take?", "expected_answer": "Five days."},
+    {"question": "When does a refund arrive?", "expected_answer": "After five days."},
+]
+
+
+def completion(text: str) -> JsonObject:
+    return {
+        "id": "chat-1",
+        "object": "chat.completion",
+        "created": 1767000000,
+        "model": "careful",
+        "choices": [
+            {
+                "index": 0,
+                "finish_reason": "stop",
+                "message": {"role": "assistant", "content": text},
+            }
+        ],
+        "usage": {"prompt_tokens": 20, "completion_tokens": 5, "total_tokens": 25},
+    }
+
+
+WRONG_ANSWER = completion("It takes two weeks.")
+ANSWER = completion("It takes five days.")
+
+
+@pytest.fixture
+def server(start_server: Callable[..., RunningServer]) -> RunningServer:
+    return start_server({})
+
+
+@pytest.fixture
+def comparison(server: RunningServer, unique_name: Callable[[str], str]) -> dict[str, Any]:
+    """Two contenders and two questions, one run after the other."""
+    knowledge_base_id = unique_name("refunds")
+    server.publish_documents(knowledge_base_id, {"refunds.md": "A refund takes five days."})
+    server.build_index(knowledge_base_id)
+    return {
+        "knowledge_base": knowledge_base_id,
+        "testset": server.create_testset(knowledge_base_id, QUESTIONS),
+        "contenders": {"baseline": "careless", "challenger": "careful"},
+        "max_concurrent_runs": 1,
+    }
+
+
+async def wait_for_answers(lane: Lane, count: int) -> None:
+    async def are_asked() -> bool:
+        return len(lane.requests_to("chat/completions")) >= count
+
+    await wait_until(are_asked, waits_for=f"answer {count}")
+
+
+def report_of(server: RunningServer, experiment_id: str) -> dict[str, Any]:
+    return server.client.get(f"/experiments/{experiment_id}/report").raise_for_status().json()
+
+
+def run_statuses(experiment: dict[str, Any]) -> list[str]:
+    return [run["status"] for case in experiment["cases"] for run in case["runs"]]
+
+
+async def test_a_cancelled_experiment_keeps_its_answers_and_has_no_winner_until_a_re_score(
+    server: RunningServer, lane: Lane, comparison: dict[str, Any]
+):
+    lane.answer_next("chat/completions", WRONG_ANSWER)
+    lane.answer_next("chat/completions", ANSWER)
+    lane.answer_next("chat/completions", ANSWER, delay_seconds=25)
+    experiment_id = server.start_experiment(**comparison)
+    await wait_for_answers(lane, 3)
+
+    server.client.post(f"/experiments/{experiment_id}/cancel").raise_for_status()
+
+    cancelled: dict[str, Any] = server.settled_experiment(experiment_id)
+    assert cancelled["status"] == "cancelled"
+    assert run_statuses(cancelled) == ["done", "done", "cancelled", "cancelled"]
+    assert report_of(server, experiment_id)["verdict"]["best_contender_id"] is None
+    assert cancelled["scorecards"] == []
+
+    server.client.post(f"/experiments/{experiment_id}/rescore").raise_for_status()
+
+    rescored: dict[str, Any] = server.settled_experiment(experiment_id)
+    assert len(rescored["scorecards"]) == 2
+    assert report_of(server, experiment_id)["verdict"]["best_contender_id"] == "challenger"
+    assert len(lane.requests_to("chat/completions")) == 3
+
+
+async def test_one_failed_run_shows_its_cause_and_the_others_finish(
+    server: RunningServer, lane: Lane, comparison: dict[str, Any]
+):
+    lane.fail_once("chat/completions", status=500)
+    lane.fail_once("chat/completions", status=500)
+
+    experiment: dict[str, Any] = server.run_experiment(**comparison)
+
+    runs = [run for case in experiment["cases"] for run in case["runs"]]
+    assert experiment["status"] == "completed"
+    assert [run["status"] for run in runs].count("failed") == 1
+    assert "one-time fault" in next(run["error"] for run in runs if run["status"] == "failed")
+    assert report_of(server, experiment["experiment_id"])["progress"]["failed_runs"] == 1
+
+
+def test_a_re_score_reads_the_stored_answers_and_follows_the_new_switches(
+    server: RunningServer, lane: Lane, comparison: dict[str, Any]
+):
+    experiment: dict[str, Any] = server.run_experiment(**comparison)
+    experiment_id = experiment["experiment_id"]
+    asked = len(lane.requests_to("chat/completions"))
+
+    server.client.post(
+        f"/experiments/{experiment_id}/rescore",
+        json={"scoring": {"judge": False, "hallucination_check": False}},
+    ).raise_for_status()
+
+    rescored: dict[str, Any] = server.settled_experiment(experiment_id)
+    assert rescored["scoring"]["judge"] is False
+    assert report_of(server, experiment_id)["scoring_rule"] == "gates"
+    assert len(lane.requests_to("chat/completions")) == asked
+
+
+def test_a_failed_re_score_keeps_the_old_scores(
+    server: RunningServer, lane: Lane, comparison: dict[str, Any]
+):
+    before: dict[str, Any] = server.run_experiment(**comparison)
+    lane.fail_once("systemone", status=500)
+    lane.fail_once("systemone", status=500)
+
+    server.client.post(f"/experiments/{before['experiment_id']}/rescore").raise_for_status()
+
+    after = server.settled_experiment(before["experiment_id"])
+    assert after["status"] == "completed"
+    assert after["rescore_error"]
+    assert after["scorecards"] == before["scorecards"]
+    assert report_of(server, before["experiment_id"])["verdict"]["best_contender_id"] == (
+        "challenger"
+    )
+
+
+def test_a_new_name_shows_in_the_list_and_a_deleted_experiment_leaves_it(
+    server: RunningServer, comparison: dict[str, Any]
+):
+    kept = server.run_experiment(**comparison)["experiment_id"]
+    deleted = server.run_experiment(**comparison)["experiment_id"]
+
+    server.client.patch(f"/experiments/{kept}", json={"name": "Refunds, round 2"})
+    server.client.delete(f"/experiments/{deleted}").raise_for_status()
+
+    listed = server.client.get("/experiments").json()
+    assert [(row["experiment_id"], row["name"]) for row in listed] == [(kept, "Refunds, round 2")]
+    assert server.client.get(f"/experiments/{deleted}").status_code == 404
+
+
+async def test_an_experiment_reads_as_failed_and_keeps_its_saved_answers_after_a_kill(
+    server: RunningServer, lane: Lane, comparison: dict[str, Any]
+):
+    # The server saves the finished answers every five seconds.
+    lane.answer_next("chat/completions", ANSWER)
+    lane.answer_next("chat/completions", ANSWER, delay_seconds=6)
+    lane.answer_next("chat/completions", ANSWER, delay_seconds=25)
+    experiment_id = server.start_experiment(**comparison)
+    await wait_for_answers(lane, 3)
+
+    server.kill()
+    server.restart()
+
+    interrupted = server.client.get(f"/experiments/{experiment_id}").json()
+    assert interrupted["status"] == "failed"
+    assert run_statuses(interrupted) == ["done", "done", "failed", "failed"]
+    assert interrupted["cases"][0]["runs"][0]["result"]["answer"] == "It takes five days."
