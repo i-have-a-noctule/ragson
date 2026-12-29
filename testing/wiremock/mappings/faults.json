@@ -11,7 +11,7 @@
         "headers": {
           "Content-Type": "application/json"
         },
-        "body": "{\"error\": {\"message\": \"Incorrect API key provided: {{request.headers.Authorization}}\", \"type\": \"invalid_api_key\", \"code\": \"invalid_api_key\"}}"
+        "body": "{\"error\": {\"message\": \"Incorrect API key provided: {{request.headers.Authorization}} {{request.headers.[X-Api-Key]}} {{request.headers.[Ocp-Apim-Subscription-Key]}}\", \"type\": \"invalid_api_key\", \"code\": \"invalid_api_key\"}}"
       }
     },
     {

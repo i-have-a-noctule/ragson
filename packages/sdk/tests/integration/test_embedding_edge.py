@@ -9,9 +9,13 @@ Catches:
 """
 
 import pytest
+from pydantic import JsonValue
 
 from ragson_sdk.core.call_attempts import CallAttempts
 from ragson_sdk.embeddings.errors import (
+    EmbeddingAuthenticationError,
+    EmbeddingCountMismatchError,
+    EmbeddingDimensionsMismatchError,
     EmbeddingRateLimitError,
     EmbeddingRequestError,
 )
@@ -42,6 +46,29 @@ def embedding_model(
     )
 
 
+def answer_with(*vectors: tuple[int, list[float]]) -> JsonValue:
+    data: list[JsonValue] = [
+        {"object": "embedding", "index": index, "embedding": list(vector)}
+        for index, vector in vectors
+    ]
+    return {"object": "list", "model": "topic-embedding", "data": data}
+
+
+async def test_each_text_gets_its_own_vector_when_the_answer_has_another_order(lane: Lane):
+    lane.answer_next("embeddings", answer_with((1, [0, 1]), (0, [1, 0])))
+
+    result = await embedding_model(lane).embed(REFUND_AND_SHIPPING)
+
+    assert result.vectors == ((1.0, 0.0), (0.0, 1.0))
+
+
+async def test_texts_over_the_batch_size_keep_their_order_and_add_up_their_tokens(lane: Lane):
+    result = await embedding_model(lane, batch_size=1).embed(REFUND_AND_SHIPPING)
+
+    assert result.vectors == ((1.0, 0.0, 0.1), (0.0, 1.0, 0.1))
+    assert (result.usage.calls, result.usage.prompt_tokens) == (2, 6)
+
+
 async def test_a_rate_limited_embedding_waits_as_asked_and_sends_one_more_request(lane: Lane):
     lane.fail_once("embeddings", status=429, headers={"Retry-After": "0"})
 
@@ -65,6 +92,34 @@ async def test_an_embedding_sends_one_request_for_each_attempt(
     assert len(lane.requests_to("embeddings")) == 2
 
 
+async def test_a_rejected_key_is_an_authentication_error_that_hides_the_key(lane: Lane):
+    with pytest.raises(EmbeddingAuthenticationError) as raised:
+        await embedding_model(lane, scenario="unauthorized", attempts=2).embed(REFUND)
+
+    assert API_KEY not in str(raised.value)
+    assert len(lane.requests_to("embeddings")) == 1
+
+
 async def test_an_answer_with_no_vectors_is_an_embedding_error(lane: Lane):
     with pytest.raises(EmbeddingRequestError, match="unreadable"):
         await embedding_model(lane, scenario="empty").embed(REFUND)
+
+
+@pytest.mark.parametrize(
+    ("answer", "error"),
+    [
+        pytest.param(answer_with((0, [1, 0])), EmbeddingCountMismatchError, id="one too few"),
+        pytest.param(
+            answer_with((0, [1, 0]), (1, [0, 1, 0])),
+            EmbeddingDimensionsMismatchError,
+            id="two sizes",
+        ),
+    ],
+)
+async def test_an_incomplete_answer_is_refused(
+    lane: Lane, answer: JsonValue, error: type[Exception]
+):
+    lane.answer_next("embeddings", answer)
+
+    with pytest.raises(error):
+        await embedding_model(lane).embed(REFUND_AND_SHIPPING)
