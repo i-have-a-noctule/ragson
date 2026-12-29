@@ -38,9 +38,11 @@ VERSION_PART_SEPARATOR = "."
 CONNECT_OPERATION = "connect"
 
 
-def _enable_write_ahead_logging(
+def _prepare_sqlite_connection(
     database_connection: DBAPIConnection, _connection_record: object
 ) -> None:
+    # The function of SQLite changes only ASCII letters, so ÁREA and área were two names.
+    database_connection.create_function("lower", 1, str.lower, deterministic=True)
     cursor = database_connection.cursor()
     cursor.execute(ENABLE_WRITE_AHEAD_LOGGING)
     cursor.close()
@@ -94,7 +96,7 @@ class SqlAppDatabase(AppDatabase):
             f"sqlite+aiosqlite:///{database_path}",
             connect_args={"timeout": SQLITE_CONNECT_TIMEOUT_SECONDS},
         )
-        event.listen(engine.sync_engine, "connect", _enable_write_ahead_logging)
+        event.listen(engine.sync_engine, "connect", _prepare_sqlite_connection)
         return cls(engine=engine, tracing=tracing)
 
     @classmethod

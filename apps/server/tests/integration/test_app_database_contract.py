@@ -2,7 +2,7 @@
 
 Catches:
 - a testset that loses the order of its cases, so two experiments cannot be compared by question
-- a name search that treats a capital as another name, so one name exists twice
+- a name search that treats an accented capital as another name, so one name exists twice
 - a saved experiment that comes back changed, or that keeps the runs of an earlier save
 - a paid embedding batch that a restart forgets
 - an upgrade that loses the testsets of an older version, or that refuses the new sources
@@ -232,7 +232,7 @@ def prompt(prompt_id: str, name: str) -> SavedPromptRecord:
     )
 
 
-@pytest.mark.parametrize(("saved_name", "searched_name"), [("Short", "SHORT")])
+@pytest.mark.parametrize(("saved_name", "searched_name"), [("Short", "SHORT"), ("ÁREA", "área")])
 async def test_a_name_search_ignores_the_case_of_each_letter(
     database: AppDatabase, saved_name: str, searched_name: str
 ) -> None:
