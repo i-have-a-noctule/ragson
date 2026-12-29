@@ -70,6 +70,11 @@ class RunningServer:
         )
         self._process = self._started_process()
 
+    @property
+    def log(self) -> str:
+        """What the terminal of this server shows, of every start."""
+        return self._log_path.read_text(encoding="utf-8")
+
     def stop(self) -> None:
         """Asks the server to stop, as Docker does, and waits until its jobs are saved."""
         self._end(signal.SIGTERM)
@@ -280,7 +285,7 @@ class RunningServer:
                 return
         process.kill()
         process.wait()
-        raise ServerDidNotStartError(self._log_path.read_text(encoding="utf-8"))
+        raise ServerDidNotStartError(self.log)
 
 
 def _succeeded(response: httpx.Response) -> httpx.Response:
