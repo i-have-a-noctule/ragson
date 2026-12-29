@@ -56,10 +56,10 @@ test("each evaluator adds one decision call per answer", () => {
 	);
 	expect(estimate.total).toBe(60);
 	expect(describeScoringCalls(true, 2)).toBe(
-		", one judge call and 2 evaluator calls per answer included",
+		", one judge call and 2 calls of your metrics per answer included",
 	);
 	expect(describeScoringCalls(false, 1)).toBe(
-		", 1 evaluator call per answer included",
+		", 1 call of your metrics per answer included",
 	);
 	expect(describeScoringCalls(false, 0)).toBe("");
 });

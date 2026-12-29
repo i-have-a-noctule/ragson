@@ -21,11 +21,11 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/shared/ui/table";
-import { evaluatorsOf } from "../model/custom-metrics";
 import type {
 	ExperimentDetailSearch,
 	RunAuditSearch,
 } from "../model/experiment-detail-search";
+import { isExperimentActive } from "../model/experiment-status";
 import type { Experiment, ScoringRule } from "../model/experiment-types";
 import {
 	filterQuestionRows,
@@ -38,7 +38,6 @@ import {
 	type QuestionRow,
 	questionRows,
 } from "../model/question-inspector";
-import { CompareAnswersDrawer } from "./CompareAnswersDrawer";
 
 const DEFAULT_FILTER: QuestionFilter = "all";
 const DEFAULT_ORDER: QuestionOrder = "testset";
@@ -104,7 +103,7 @@ export function QuestionsView({
 	onSearch,
 }: QuestionsViewProps) {
 	const navigate = useNavigate();
-	const { contenders, cases } = experiment;
+	const { contenders } = experiment;
 	const openAudit = (caseId: string) =>
 		void navigate({
 			to: "/experiments/$experimentId/cases/$caseId",
@@ -140,10 +139,6 @@ export function QuestionsView({
 		"nobody_right",
 		baselineId,
 	).length;
-	const comparedCase =
-		cases.find(
-			(caseResult) => caseResult.case.case_id === comparedQuestionId,
-		) ?? null;
 	const showsCategories = order === "testset";
 	const cellText = (row: QuestionRow, contenderId: string) => {
 		const score = row.scores[contenderId] ?? null;
@@ -153,156 +148,145 @@ export function QuestionsView({
 		return QUESTION_VERDICT_LABELS[verdict];
 	};
 	return (
-		<>
-			<PanelGrid label="Questions">
-				<Panel
-					icon={ListChecksIcon}
-					title={`Questions (${rows.length} of ${allRows.length})`}
-					titleId="experiment-questions-title"
-					aside={
-						<div className="question-grid-tools">
-							<Switch
-								name="experiment_question_filter"
-								label="Show questions"
-								options={QUESTION_FILTERS}
-								value={filter}
-								onChange={(questions) => onSearch({ questions })}
-							/>
-							<Switch
-								name="experiment_question_order"
-								label="Order"
-								options={QUESTION_ORDERS}
-								value={order}
-								onChange={(nextOrder) => onSearch({ order: nextOrder })}
-							/>
-						</div>
-					}
-				>
-					<p className="verdict-details">
-						{`Contenders disagree on ${countText(disagreeCount, "question", "questions")}, and nobody is right on ${nobodyRightCount}.`}
-					</p>
-					{rows.length === 0 ? (
-						<EmptyState icon={ListFilterIcon} title="No question matches">
-							No question matches this filter. Show all questions to see every
-							answer.
-						</EmptyState>
-					) : (
-						<Table
-							className="question-grid"
-							containerClassName="table-scroll-capped question-grid-scroll"
-						>
-							<caption className="sr-only">
-								Questions with the score of each contender
-							</caption>
-							<TableHeader>
-								<TableRow>
-									<TableHead scope="col" icon={DocumentIcon}>
-										Question
+		<PanelGrid label="Questions">
+			<Panel
+				icon={ListChecksIcon}
+				title={`Questions (${rows.length} of ${allRows.length})`}
+				titleId="experiment-questions-title"
+				aside={
+					<div className="question-grid-tools">
+						<Switch
+							name="experiment_question_filter"
+							label="Show questions"
+							options={QUESTION_FILTERS}
+							value={filter}
+							onChange={(questions) => onSearch({ questions })}
+						/>
+						<Switch
+							name="experiment_question_order"
+							label="Order"
+							options={QUESTION_ORDERS}
+							value={order}
+							onChange={(nextOrder) => onSearch({ order: nextOrder })}
+						/>
+					</div>
+				}
+			>
+				<p className="verdict-details">
+					{isExperimentActive(experiment.status)
+						? "The experiment still runs, so some answers are not here yet."
+						: `Contenders disagree on ${countText(disagreeCount, "question", "questions")}, and nobody is right on ${nobodyRightCount}.`}
+				</p>
+				{rows.length === 0 ? (
+					<EmptyState icon={ListFilterIcon} title="No question matches">
+						No question matches this filter. Show all questions to see every
+						answer.
+					</EmptyState>
+				) : (
+					<Table
+						className="question-grid"
+						containerClassName="table-scroll-capped question-grid-scroll"
+					>
+						<caption className="sr-only">
+							Questions with the score of each contender
+						</caption>
+						<TableHeader>
+							<TableRow>
+								<TableHead scope="col" icon={DocumentIcon}>
+									Question
+								</TableHead>
+								{contenders.map((contender) => (
+									<TableHead
+										key={contender.contender_id}
+										scope="col"
+										className="question-grid-score"
+										title={nameOf(contender.contender_id)}
+									>
+										{nameOf(contender.contender_id)}
 									</TableHead>
-									{contenders.map((contender) => (
-										<TableHead
-											key={contender.contender_id}
-											scope="col"
-											className="question-grid-score"
-											title={nameOf(contender.contender_id)}
-										>
-											{nameOf(contender.contender_id)}
-										</TableHead>
-									))}
-									<TableHead scope="col" className="question-grid-action">
-										<span className="sr-only">Actions</span>
-									</TableHead>
-								</TableRow>
-							</TableHeader>
-							<TableBody>
-								{rows.map((row, position) => {
-									const startsCategory =
-										showsCategories &&
-										row.category !== null &&
-										row.category !== rows[position - 1]?.category;
-									return (
-										<Fragment key={row.caseId}>
-											{startsCategory && row.category && (
-												<TableRow className="category-row">
-													<TableHead
-														scope="colgroup"
-														colSpan={contenders.length + 2}
-													>
-														{categoryLabel(row.category)}
-													</TableHead>
-												</TableRow>
-											)}
-											<TableRow
-												data-selected={
-													row.caseId === comparedCase?.case.case_id || undefined
-												}
-											>
-												<TableCell className="question-grid-question">
-													{row.question}
-												</TableCell>
-												{contenders.map((contender) => {
-													const verdict =
-														row.verdicts[contender.contender_id] ?? "pending";
-													return (
-														<TableCell
-															key={contender.contender_id}
-															className="question-grid-score mc-mono"
-															data-verdict={verdict}
-															title={`${nameOf(contender.contender_id)}: ${QUESTION_VERDICT_LABELS[verdict]}`}
-														>
-															{cellText(row, contender.contender_id)}
-														</TableCell>
-													);
-												})}
-												<TableCell className="question-grid-action">
-													<div className="question-grid-actions">
-														<Button
-															type="button"
-															variant="text"
-															onClick={() => onSearch({ question: row.caseId })}
-														>
-															<Columns2Icon size={14} aria-hidden="true" />
-															Compare
-														</Button>
-														<Button
-															type="button"
-															variant="text"
-															title="Audit the baseline answer stage by stage"
-															onClick={() => openAudit(row.caseId)}
-														>
-															<ListTreeIcon size={14} aria-hidden="true" />
-															Audit
-															<ArrowRightIcon size={14} aria-hidden="true" />
-														</Button>
-													</div>
-												</TableCell>
+								))}
+								<TableHead scope="col" className="question-grid-action">
+									<span className="sr-only">Actions</span>
+								</TableHead>
+							</TableRow>
+						</TableHeader>
+						<TableBody>
+							{rows.map((row, position) => {
+								const startsCategory =
+									showsCategories &&
+									row.category !== null &&
+									row.category !== rows[position - 1]?.category;
+								return (
+									<Fragment key={row.caseId}>
+										{startsCategory && row.category && (
+											<TableRow className="category-row">
+												<TableHead
+													scope="colgroup"
+													colSpan={contenders.length + 2}
+												>
+													{categoryLabel(row.category)}
+												</TableHead>
 											</TableRow>
-										</Fragment>
-									);
-								})}
-							</TableBody>
-						</Table>
-					)}
-					<p className="hint">
-						{rule === "judge"
-							? "Each cell is Correct, the judge score of that answer. Violet: right, grey: wrong, coral: the run failed, hatched: not judged."
-							: "Violet: every check passed, grey: a check failed, coral: the run failed."}{" "}
-						Compare opens the expected answer above every answer, and Audit
-						shows each stage of the baseline answer.
-					</p>
-				</Panel>
-			</PanelGrid>
-			<CompareAnswersDrawer
-				experimentId={experiment.experiment_id}
-				auditSearch={auditSearch}
-				caseResult={comparedCase}
-				contenders={contenders}
-				baselineContenderId={baselineId}
-				names={names}
-				rule={rule}
-				evaluators={evaluatorsOf(experiment)}
-				onClose={() => onSearch({ question: undefined })}
-			/>
-		</>
+										)}
+										<TableRow
+											data-selected={
+												row.caseId === comparedQuestionId || undefined
+											}
+										>
+											<TableCell className="question-grid-question">
+												{row.question}
+											</TableCell>
+											{contenders.map((contender) => {
+												const verdict =
+													row.verdicts[contender.contender_id] ?? "pending";
+												return (
+													<TableCell
+														key={contender.contender_id}
+														className="question-grid-score mc-mono"
+														data-verdict={verdict}
+														title={`${nameOf(contender.contender_id)}: ${QUESTION_VERDICT_LABELS[verdict]}`}
+													>
+														{cellText(row, contender.contender_id)}
+													</TableCell>
+												);
+											})}
+											<TableCell className="question-grid-action">
+												<div className="question-grid-actions">
+													<Button
+														type="button"
+														variant="text"
+														onClick={() => onSearch({ question: row.caseId })}
+													>
+														<Columns2Icon size={14} aria-hidden="true" />
+														Compare
+													</Button>
+													<Button
+														type="button"
+														variant="text"
+														title="Audit the baseline answer stage by stage"
+														onClick={() => openAudit(row.caseId)}
+													>
+														<ListTreeIcon size={14} aria-hidden="true" />
+														Audit
+														<ArrowRightIcon size={14} aria-hidden="true" />
+													</Button>
+												</div>
+											</TableCell>
+										</TableRow>
+									</Fragment>
+								);
+							})}
+						</TableBody>
+					</Table>
+				)}
+				<p className="hint">
+					{rule === "judge"
+						? "Each cell is Correct, the judge score of that answer. Violet: right, grey: wrong, coral: the run failed, hatched: not judged."
+						: "Violet: every check passed, grey: a check failed, coral: the run failed."}{" "}
+					Compare opens the expected answer above every answer, and Audit shows
+					each stage of the baseline answer.
+				</p>
+			</Panel>
+		</PanelGrid>
 	);
 }

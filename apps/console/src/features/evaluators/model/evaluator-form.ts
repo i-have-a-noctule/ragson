@@ -13,8 +13,8 @@ export const BUILT_IN_EVALUATOR_SOURCE = "built_in";
 
 export const EVALUATOR_SOURCE_LABELS: Record<EvaluatorEntry["source"], string> =
 	{
-		built_in: "Built in",
-		saved: "Saved",
+		built_in: "Ready-made",
+		saved: "Written by you",
 	};
 
 export interface EvaluatorFormValues {
@@ -56,7 +56,7 @@ const evaluatorFormSchema = (variableNames: readonly string[]) =>
 		name: z
 			.string()
 			.trim()
-			.min(1, "Name the evaluator.")
+			.min(1, "Name the metric.")
 			.max(
 				EVALUATOR_NAME_MAXIMUM_LENGTH,
 				`Keep the name under ${EVALUATOR_NAME_MAXIMUM_LENGTH} characters.`,
@@ -123,6 +123,14 @@ export const formValuesOf = (
 	fail_criterion: evaluator.fail_criterion,
 });
 
+/** A new form filled with the text of another evaluator. */
+export const copyValuesOf = (
+	evaluator: EvaluatorEntry,
+): EvaluatorFormValues => ({
+	...formValuesOf(evaluator),
+	name: `${evaluator.name} copy`,
+});
+
 export const isFormChanged = (
 	initial: EvaluatorFormValues,
 	current: EvaluatorFormValues,
@@ -131,12 +139,15 @@ export const isFormChanged = (
 /** The new and edit screens remember the screen that opened them, so Back, Cancel and Save return there. */
 export const evaluatorFormSearchSchema = z.object({
 	from: z.enum(["details"]).optional().catch(undefined),
+	/** The evaluator whose text fills a new form. */
+	copyOf: z.string().min(1).optional().catch(undefined),
 });
 
 export type EvaluatorFormSearch = z.infer<typeof evaluatorFormSearchSchema>;
 
 export type EvaluatorFormReturn =
-	{ screen: "details"; evaluatorId: string } | { screen: "section" };
+	| { screen: "details"; evaluatorId: string }
+	| { screen: "section"; metric: string | undefined };
 
 export function evaluatorFormReturn(
 	search: EvaluatorFormSearch,
@@ -144,7 +155,7 @@ export function evaluatorFormReturn(
 ): EvaluatorFormReturn {
 	return search.from === "details" && evaluatorId
 		? { screen: "details", evaluatorId }
-		: { screen: "section" };
+		: { screen: "section", metric: evaluatorId ?? search.copyOf };
 }
 
 export const isSavedEvaluator = (evaluator: EvaluatorEntry): boolean =>
@@ -161,9 +172,9 @@ export const EVALUATOR_AGENT_PROMPT = codingAgentPrompt({
 	action: "write-evaluator",
 	facts: [],
 	openDecisions: [
-		"What the evaluator checks in every answer",
+		"What the metric checks in every answer",
 		"When an answer passes",
 		"When an answer fails",
-		"The evaluator name",
+		"The metric name",
 	],
 });

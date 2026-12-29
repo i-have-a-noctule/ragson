@@ -1,0 +1,170 @@
+/* The loop card: the short animation that a label or a column header plays (shared/ui/explainer/LoopCard). */
+.loop-text {
+	font-family: var(--font-ui);
+}
+
+.loop-mono {
+	font-family: var(--font-code);
+	font-variant-numeric: tabular-nums;
+}
+
+.loop-line {
+	fill: none;
+	stroke-linecap: round;
+}
+
+.loop-scene {
+	display: block;
+	width: 100%;
+	height: auto;
+}
+
+/* The card follows its label only: it takes no pointer, so it never holds itself open. */
+.loop-card {
+	display: grid;
+	gap: var(--spacing-8);
+	width: min(352px, calc(100vw - 24px));
+	pointer-events: none;
+	animation: loop-card-in 140ms ease-out;
+}
+
+@keyframes loop-card-in {
+	from {
+		opacity: 0;
+	}
+}
+
+.loop-card-head {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: var(--spacing-12);
+	font-size: var(--text-body-sm);
+	line-height: var(--leading-body-sm);
+}
+
+.loop-card-head strong {
+	font-weight: var(--font-weight-medium);
+	color: var(--text-strong);
+}
+
+.loop-card-head span {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	gap: var(--spacing-4);
+	font-size: var(--text-label-sm);
+	color: var(--text-muted);
+}
+
+.loop-card-question,
+.loop-card-note {
+	margin: 0;
+	font-size: var(--text-label);
+	line-height: var(--leading-label);
+	color: var(--text-body);
+}
+
+.loop-card-note {
+	font-size: var(--text-label-sm);
+	color: var(--text-muted);
+}
+
+/* A data canvas. It keeps its size while the drawing loads, so the card never jumps. */
+.loop-stage {
+	aspect-ratio: 320 / 150;
+	border-radius: var(--radius-inputs);
+	background: var(--surface-card);
+	overflow: hidden;
+}
+
+.loop-label {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-4);
+	min-width: 0;
+}
+
+.loop-label-text {
+	min-width: 0;
+}
+
+.btn-icon.loop-play {
+	position: relative;
+	flex: none;
+	width: 20px;
+	height: 20px;
+	min-height: 20px;
+	border-radius: var(--radius-badges);
+	color: var(--text-subtle);
+}
+
+.btn-icon.loop-play svg {
+	width: 12px;
+	height: 12px;
+}
+
+.loop-label:hover .loop-play {
+	color: var(--accent-brand);
+}
+
+/* A finger needs more room than the drawn button. */
+@media (pointer: coarse) {
+	.btn-icon.loop-play::after {
+		position: absolute;
+		inset: -10px;
+		content: "";
+	}
+}
+
+/* A column header that plays: the dotted line says that there is more behind the word. */
+.score-head {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-8);
+}
+
+.score-head-label {
+	text-decoration: underline dotted var(--border-strong);
+	text-underline-offset: 4px;
+}
+
+th[data-slot="hover-card-trigger"][data-state="open"] .score-head-label {
+	color: var(--text-strong);
+	text-decoration-color: var(--accent-brand);
+}
+
+.guided-control {
+	display: contents;
+}
+
+/* On a phone the pinned contender column keeps only the name, so the scores have room beside it. */
+@media (max-width: 599px) {
+	.scoreboard .score-contender,
+	.scoreboard .score-contender .contender-identity {
+		width: 128px;
+		min-width: 0;
+		max-width: 128px;
+	}
+
+	.scoreboard .score-contender .contender-identity {
+		width: 112px;
+	}
+
+	.scoreboard :is(th, td).score-contender {
+		padding-inline: var(--spacing-8);
+	}
+
+	.scoreboard .score-contender .contender-identity-name {
+		flex-wrap: wrap;
+	}
+
+	.scoreboard .score-contender .contender-identity-title {
+		font-size: var(--text-label);
+		white-space: normal;
+	}
+
+	.scoreboard .score-contender .contender-identity-facts {
+		display: none;
+	}
+}

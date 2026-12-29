@@ -1,29 +1,12 @@
 import type { StoredEvaluator } from "@/features/evaluators";
 import { customScoreboardGroup } from "./custom-metrics";
-import type {
-	Experiment,
-	ExperimentReport,
-	ScorecardMetric,
-} from "./experiment-types";
-import { scoringRuleOf } from "./run-quality";
-import {
-	MEAN_COLUMNS,
-	type ScoreboardColumn,
-	soleBestOf,
-} from "./scoreboard-columns";
+import type { Experiment, ExperimentReport } from "./experiment-types";
+import { MEAN_COLUMNS, type ScoreboardColumn } from "./scoreboard-columns";
 
 export type CategoryExperiment = Pick<
 	Experiment,
 	"contenders" | "cases" | "scorecards"
 >;
-
-/** The metric that decides the verdict: Correct, or Passed checks when no judge scored the answers. */
-export const defaultCategoryMetricOf = (
-	experiment: Pick<Experiment, "correctness_judge_configured">,
-): ScorecardMetric =>
-	scoringRuleOf(experiment) === "judge"
-		? "correctness_probability"
-		: "gate_pass_rate";
 
 export const CATEGORY_METRIC_COLUMNS = MEAN_COLUMNS;
 
@@ -32,19 +15,6 @@ export const categoryEvaluatorColumns = (
 	evaluators: readonly StoredEvaluator[],
 ): readonly ScoreboardColumn[] =>
 	customScoreboardGroup(evaluators, [])?.columns ?? [];
-
-export const categoryMetricColumn = (
-	metric: string | undefined,
-	defaultMetric: ScorecardMetric,
-	evaluatorColumns: readonly ScoreboardColumn[] = [],
-): ScoreboardColumn => {
-	const offeredColumns = [...CATEGORY_METRIC_COLUMNS, ...evaluatorColumns];
-	const columnFor = (wanted: string | undefined) =>
-		offeredColumns.find((scoreColumn) => scoreColumn.metric === wanted);
-	return (
-		columnFor(metric) ?? columnFor(defaultMetric) ?? CATEGORY_METRIC_COLUMNS[0]
-	);
-};
 
 export interface CategoryRow {
 	category: string;
@@ -85,14 +55,3 @@ export const categoryWinRates = (
 		category,
 		cells: win_rates,
 	}));
-
-export const bestInRow = (
-	row: CategoryRow,
-	direction: ScoreboardColumn["direction"],
-) =>
-	soleBestOf(
-		Object.entries(row.cells).flatMap(([contenderId, value]) =>
-			value === null ? [] : [{ contenderId, value }],
-		),
-		direction,
-	);

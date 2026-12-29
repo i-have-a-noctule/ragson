@@ -21,9 +21,7 @@ export function JudgeCriterionGate({
 }: JudgeCriterionGateProps) {
 	const judgePrompts = useJudgePrompts();
 	if (judgePrompts.isPending)
-		return (
-			<Loader size="page" motion="pulse" label="Loading the judge criterion" />
-		);
+		return <Loader size="page" motion="pulse" label="Loading the metric" />;
 	const entry = judgePrompts.data?.find(
 		(candidate) => candidate.criterion === criterion,
 	);
@@ -35,7 +33,7 @@ export function JudgeCriterionGate({
 				<span>
 					{judgePrompts.isError
 						? messageOf(judgePrompts.error, "Could not load the judge.")
-						: `The judge has no criterion named ${criterion}.`}
+						: `The judge has no metric named ${criterion}.`}
 				</span>
 				{judgePrompts.isError && isRetryable(judgePrompts.error) && (
 					<Button

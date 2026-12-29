@@ -32,7 +32,11 @@ function JudgeCriterionDetails({ entry }: { entry: JudgePromptEntry }) {
 	return (
 		<div className="workspace-section">
 			<div className="history-detail">
-				<BackLink to="/evals" label="Evals" />
+				<BackLink
+					to="/evals"
+					search={{ metric: entry.criterion }}
+					label="Evals"
+				/>
 				<PageHeader
 					icon={ScaleIcon}
 					title={JUDGE_CRITERION_LABELS[entry.criterion]}
@@ -65,7 +69,7 @@ function JudgeCriterionDetails({ entry }: { entry: JudgePromptEntry }) {
 						}
 					>
 						<p className="hint">
-							The judge reads the four criteria in one decision call per answer.
+							The judge scores its four metrics in one decision call per answer.
 							This score is the probability that the answer passes.
 						</p>
 						<pre className="prompt-text scroll-visible">

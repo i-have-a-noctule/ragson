@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { LoopLabel } from "@/shared/ui/explainer/LoopCard";
 import { Table2Icon } from "@/shared/ui/icons";
 import { Label } from "@/shared/ui/label";
 import {
@@ -13,6 +14,7 @@ import {
 	TABULAR_STRATEGY_COPY,
 	TABULAR_STRATEGY_ORDER,
 } from "../model/tabular-strategy";
+import { INDEX_LOOPS } from "./index-loops";
 
 interface TabularStrategyFieldProps {
 	value: TabularStrategy;
@@ -27,9 +29,11 @@ export function TabularStrategyField({
 	const fieldId = useId();
 	return (
 		<div className="field">
-			<Label htmlFor={fieldId} icon={Table2Icon}>
-				Tables
-			</Label>
+			<LoopLabel loop={INDEX_LOOPS.tables}>
+				<Label htmlFor={fieldId} icon={Table2Icon}>
+					Tables
+				</Label>
+			</LoopLabel>
 			<Select
 				value={value}
 				onValueChange={(chosen) =>

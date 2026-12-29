@@ -155,15 +155,16 @@ export function architecturesSignal(architectureCount: number): SectionSignal {
 
 export function evalsSignal(
 	evaluators: readonly { source: "built_in" | "saved" }[],
+	measuredMetricCount: number,
 ): SectionSignal {
-	const saved = countOf(
+	const written = countOf(
 		evaluators,
 		(evaluator) => evaluator.source === "saved",
 	);
 	return {
-		line: `${saved} saved`,
-		level: saved > 0 ? "ok" : "idle",
-		count: String(evaluators.length),
+		line: `${written} written by you`,
+		level: written > 0 ? "ok" : "idle",
+		count: String(measuredMetricCount + evaluators.length),
 		attention: false,
 	};
 }

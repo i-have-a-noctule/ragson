@@ -50,3 +50,7 @@ const isQueryType = (category: string): category is QueryType =>
 
 export const categoryLabel = (category: string) =>
 	isQueryType(category) ? QUERY_TYPES[category].label : category;
+
+/** What a category of generated questions tests; null for a category that the user named. */
+export const categoryHint = (category: string) =>
+	isQueryType(category) ? QUERY_TYPES[category].tests : null;

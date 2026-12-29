@@ -3,12 +3,11 @@ import {
 	METRICS_OUTSIDE_THE_SCOREBOARD_ORDER,
 	metricLabelOf,
 } from "./metric-displays";
-import { isExplainedTopic, METRIC_EXPLAINERS } from "./metric-explainers";
 import { JUDGE_CRITERIA } from "./question-inspector";
 import { MEAN_COLUMNS } from "./scoreboard-columns";
 import { SCORING_SWITCHES } from "./scoring-switches";
 
-type MetricSource = "Code" | "Judge" | "Embeddings" | "Local model";
+export type MetricSource = "Code" | "Judge" | "Embeddings" | "Local model";
 
 const SWITCH_SOURCES: Record<keyof ScoringSwitches, MetricSource> = {
 	judge: "Judge",
@@ -27,7 +26,6 @@ const SWITCH_OF_METRIC = new Map<string, keyof ScoringSwitches>([
 export interface MetricCatalogRow {
 	metric: string;
 	label: string;
-	summary: string;
 	source: MetricSource;
 	/** The calls that the metric needs; metrics of one source share them. */
 	cost: string;
@@ -41,7 +39,6 @@ function catalogRow(metric: string): MetricCatalogRow {
 	return {
 		metric,
 		label: metricLabelOf(metric),
-		summary: isExplainedTopic(metric) ? METRIC_EXPLAINERS[metric].summary : "",
 		source: switchInfo ? SWITCH_SOURCES[switchInfo.key] : "Code",
 		cost: switchInfo?.cost ?? FREE,
 	};
@@ -51,6 +48,3 @@ export const METRIC_CATALOG: readonly MetricCatalogRow[] = [
 	...MEAN_COLUMNS.map((scoreColumn) => scoreColumn.metric),
 	...METRICS_OUTSIDE_THE_SCOREBOARD_ORDER,
 ].map(catalogRow);
-
-export const isFreeMetric = (row: MetricCatalogRow): boolean =>
-	row.cost === FREE;

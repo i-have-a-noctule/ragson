@@ -159,15 +159,19 @@ test("the MCP LED counts the active agents and stays hollow without one", () => 
 	);
 });
 
-test("the evals line counts the saved evaluators beside the built-in ones", () => {
+test("the evals line counts the metrics of the user, and the count holds every metric", () => {
 	expect(
-		evalsSignal([
-			{ source: "built_in" },
-			{ source: "built_in" },
-			{ source: "saved" },
-		]),
-	).toEqual({ line: "1 saved", level: "ok", count: "3", attention: false });
-	expect(evalsSignal([{ source: "built_in" }]).level).toBe("idle");
+		evalsSignal(
+			[{ source: "built_in" }, { source: "built_in" }, { source: "saved" }],
+			25,
+		),
+	).toEqual({
+		line: "1 written by you",
+		level: "ok",
+		count: "28",
+		attention: false,
+	});
+	expect(evalsSignal([{ source: "built_in" }], 25).level).toBe("idle");
 });
 
 const experimentSummary = (

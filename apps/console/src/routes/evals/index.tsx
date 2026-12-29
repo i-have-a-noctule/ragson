@@ -5,7 +5,7 @@ import {
 	evaluatorsQueryOptions,
 	judgePromptsQueryOptions,
 } from "@/features/evaluators";
-import { MetricCatalog } from "@/features/experiments";
+import { EvalsMetricExplainer, MEASURED_METRICS } from "@/features/experiments";
 
 export const Route = createFileRoute("/evals/")({
 	validateSearch: evalsSearchSchema,
@@ -21,7 +21,13 @@ function EvalsRoute() {
 	return (
 		<EvalsPage
 			search={search}
-			metrics={<MetricCatalog explained={search.explain ?? null} />}
+			measuredMetrics={MEASURED_METRICS}
+			explainer={
+				<EvalsMetricExplainer
+					metric={search.metric}
+					explained={search.explain}
+				/>
+			}
 		/>
 	);
 }

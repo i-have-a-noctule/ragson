@@ -130,7 +130,7 @@ const RECORD_NOUNS: Record<RecordKind, { singular: string; plural: string }> = {
 	testset: { singular: "test set", plural: "test sets" },
 	testset_generation: { singular: "test set", plural: "test sets" },
 	experiment: { singular: "experiment", plural: "experiments" },
-	evaluator: { singular: "evaluator", plural: "evaluators" },
+	evaluator: { singular: "metric", plural: "metrics" },
 };
 
 const TOKEN_KINDS: Readonly<Record<string, RecordKind>> = {

@@ -1,0 +1,466 @@
+/* Evals: the list of metrics beside the metric on show. */
+.evals-metrics {
+	display: grid;
+	grid-template-columns: 300px minmax(0, 1fr);
+	gap: var(--spacing-40);
+	align-items: start;
+}
+
+.metric-list {
+	position: sticky;
+	top: calc(var(--workspace-bar-height) + var(--spacing-24));
+	display: grid;
+	gap: var(--spacing-12);
+	min-width: 0;
+	padding-right: var(--spacing-20);
+	border-right: 1px solid var(--border-hairline);
+}
+
+.metric-list-title {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-8);
+	margin: 0;
+	padding: 0 var(--spacing-12);
+	font-size: var(--text-body-md);
+	font-weight: 500;
+	line-height: 1.4;
+	color: var(--text-strong);
+}
+
+.metric-list-title span {
+	padding: 1px 6px;
+	border-radius: var(--radius-badges);
+	background: var(--surface-raised);
+	font-family: var(--font-code);
+	font-size: var(--text-label-sm);
+	font-weight: 400;
+	color: var(--text-muted);
+}
+
+.metric-list-rows {
+	display: grid;
+	align-content: start;
+	gap: var(--spacing-16);
+	min-height: 280px;
+	max-height: calc(100dvh - 258px);
+	padding-right: var(--spacing-4);
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+
+.metric-list-rows h3 {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin: 0;
+	padding: var(--spacing-4) var(--spacing-12);
+	font-size: var(--text-label-sm);
+	font-weight: 500;
+	line-height: 1.4;
+	color: var(--text-subtle);
+}
+
+.metric-list-rows h3 svg {
+	flex: none;
+}
+
+.metric-list-rows h3 span {
+	margin-left: auto;
+	font-weight: 400;
+	white-space: nowrap;
+}
+
+.metric-list-rows ul,
+.metric-facts,
+.metric-flow,
+.metric-flow ul {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.metric-list-rows ul {
+	display: grid;
+	gap: 2px;
+}
+
+.metric-list-empty {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0 var(--spacing-8);
+	margin: 0;
+	padding: 0 var(--spacing-12);
+	font-size: var(--text-label);
+	color: var(--text-muted);
+}
+
+.metric-row {
+	display: grid;
+	gap: 1px;
+	width: 100%;
+	min-height: 36px;
+	padding: 7px var(--spacing-12);
+	border: 0;
+	border-radius: var(--radius-buttons);
+	background: none;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+	transition: background-color 150ms ease;
+}
+
+.metric-row:hover {
+	background: var(--surface-nested);
+}
+
+.metric-row[aria-current] {
+	background: var(--surface-raised);
+}
+
+/* The list clips anything outside a row, so the ring sits inside it. */
+.metric-row:focus-visible {
+	outline: var(--focus-ring);
+	outline-offset: -2px;
+}
+
+.metric-row b,
+.metric-row span {
+	overflow-wrap: anywhere;
+}
+
+.metric-row b {
+	font-size: var(--text-body-sm);
+	font-weight: 500;
+	line-height: 1.4;
+	color: var(--text-body);
+}
+
+.metric-row:hover b,
+.metric-row[aria-current] b {
+	color: var(--text-strong);
+}
+
+.metric-row span {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	font-size: var(--text-label-sm);
+	line-height: 1.4;
+	color: var(--text-subtle);
+}
+
+.metric-row[aria-current] span {
+	color: var(--text-muted);
+}
+
+.metric-detail {
+	display: grid;
+	gap: var(--spacing-32);
+	min-width: 0;
+	max-width: 960px;
+}
+
+.metric-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: var(--spacing-12) var(--spacing-24);
+}
+
+.metric-head > div:first-child {
+	display: grid;
+	flex: 1 1 380px;
+	gap: var(--spacing-8);
+	min-width: 0;
+}
+
+.metric-eyebrow {
+	margin: 0;
+	font-size: var(--text-label-sm);
+	font-weight: 500;
+	line-height: 1.4;
+	color: var(--accent-brand);
+}
+
+.metric-head h2 {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-8) var(--spacing-12);
+	margin: -6px 0 0;
+	font-size: var(--text-page-title);
+	font-weight: 500;
+	line-height: var(--leading-page-title);
+	letter-spacing: -0.02em;
+	color: var(--text-strong);
+	overflow-wrap: anywhere;
+}
+
+.metric-head .tag {
+	letter-spacing: 0;
+}
+
+.metric-winner-tag {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-4);
+}
+
+.metric-question {
+	max-width: 70ch;
+	margin: 0;
+	font-size: var(--text-body-md);
+	line-height: 1.5;
+	color: var(--text-body);
+	overflow-wrap: anywhere;
+}
+
+.metric-facts {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px var(--spacing-20);
+	margin-top: var(--spacing-4);
+}
+
+.metric-facts li {
+	display: inline-flex;
+	align-items: flex-start;
+	gap: 6px;
+	font-size: var(--text-label);
+	line-height: var(--leading-label);
+	color: var(--text-muted);
+}
+
+.metric-facts svg {
+	flex: none;
+	margin-top: 2px;
+	color: var(--text-subtle);
+}
+
+.metric-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-4) var(--spacing-16);
+	min-height: 32px;
+}
+
+.metric-flow-section {
+	display: grid;
+	gap: var(--spacing-12);
+	min-width: 0;
+}
+
+.metric-flow-section > header {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--spacing-8) var(--spacing-12);
+}
+
+.metric-flow-section > header h3,
+.metric-meanings h3 {
+	margin: 0;
+	font-size: var(--text-body-sm);
+	font-weight: 500;
+	line-height: var(--leading-body-sm);
+	color: var(--text-strong);
+}
+
+/* The way from the texts to the score: a diagram on one canvas, joined by teal lines. */
+.metric-flow {
+	display: grid;
+	grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 0.9fr);
+	gap: var(--spacing-40);
+	padding: var(--spacing-24);
+	border-radius: var(--radius-cards);
+	background: var(--surface-card);
+}
+
+.metric-flow > li {
+	position: relative;
+	display: grid;
+	grid-template-rows: auto 1fr;
+	gap: var(--spacing-12);
+	min-width: 0;
+}
+
+.metric-flow > li + li::before {
+	content: "";
+	position: absolute;
+	top: 50%;
+	left: -32px;
+	width: 24px;
+	height: 2px;
+	background:
+		linear-gradient(90deg, var(--accent-diagram) 50%, transparent 0) 0 0 / 8px
+		2px;
+	animation: metric-flow-march 700ms linear 6;
+}
+
+@keyframes metric-flow-march {
+	to {
+		background-position: 8px 0;
+	}
+}
+
+@keyframes metric-flow-in {
+	from {
+		opacity: 0;
+		transform: translateY(6px);
+	}
+}
+
+.metric-flow h4 {
+	margin: 0;
+	font-size: var(--text-label-sm);
+	font-weight: 500;
+	color: var(--text-subtle);
+}
+
+.metric-flow ul {
+	display: grid;
+	align-content: center;
+	gap: var(--spacing-12);
+}
+
+.metric-flow ul li {
+	display: grid;
+	gap: 2px;
+	animation: metric-flow-in 320ms ease-out backwards;
+}
+
+.metric-flow ul span {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-size: var(--text-label-sm);
+	color: var(--text-subtle);
+}
+
+.metric-flow p {
+	margin: 0;
+	font-size: var(--text-label);
+	line-height: 1.45;
+	color: var(--text-muted);
+	overflow-wrap: anywhere;
+}
+
+/* A list of sources has one source on each line. */
+.metric-flow ul p {
+	color: var(--text-strong);
+	white-space: pre-line;
+}
+
+.metric-flow > li > div {
+	display: grid;
+	align-content: center;
+	justify-items: center;
+	gap: var(--spacing-8);
+	text-align: center;
+	animation: metric-flow-in 320ms ease-out 420ms backwards;
+}
+
+.metric-flow > .metric-flow-score > div {
+	animation-delay: 760ms;
+}
+
+.metric-flow-scorer svg {
+	color: var(--accent-brand);
+}
+
+.metric-flow-scorer b {
+	font-size: var(--text-body-sm);
+	font-weight: 500;
+	color: var(--text-strong);
+}
+
+.metric-flow-score b {
+	font-family: var(--font-code);
+	font-size: 32px;
+	font-variant-numeric: tabular-nums;
+	font-weight: 500;
+	line-height: 1.1;
+	color: var(--text-strong);
+	white-space: nowrap;
+}
+
+.metric-flow-score .metric-flow-range {
+	font-size: 20px;
+}
+
+.metric-meanings {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--spacing-32);
+}
+
+.metric-meanings section {
+	display: grid;
+	align-content: start;
+	gap: 6px;
+}
+
+.metric-meanings p {
+	margin: 0;
+	font-size: var(--text-body-sm);
+	line-height: 1.55;
+	color: var(--text-muted);
+	overflow-wrap: anywhere;
+}
+
+@media (max-width: 1240px) {
+	.evals-metrics {
+		grid-template-columns: 260px minmax(0, 1fr);
+		gap: var(--spacing-24);
+	}
+
+	.metric-flow {
+		gap: var(--spacing-32);
+		padding: var(--spacing-16);
+	}
+
+	.metric-flow > li + li::before {
+		left: -26px;
+		width: 20px;
+	}
+}
+
+@media (max-width: 900px) {
+	.evals-metrics {
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--spacing-32);
+	}
+
+	.metric-list {
+		position: static;
+		padding: 0 0 var(--spacing-20);
+		border-right: 0;
+		border-bottom: 1px solid var(--border-hairline);
+	}
+
+	.metric-list-rows {
+		min-height: 0;
+		max-height: 300px;
+	}
+
+	.metric-flow,
+	.metric-meanings {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.metric-meanings {
+		gap: var(--spacing-20);
+	}
+
+	.metric-flow > li + li::before {
+		top: -18px;
+		left: calc(50% - 10px);
+		rotate: 90deg;
+	}
+}

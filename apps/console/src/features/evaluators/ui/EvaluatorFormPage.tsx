@@ -7,6 +7,7 @@ import { Alert } from "@/shared/ui/Alert";
 import { BackLink } from "@/shared/ui/BackLink";
 import { Button } from "@/shared/ui/button";
 import { ChoiceCard } from "@/shared/ui/ChoiceCard";
+import { LoopLabel } from "@/shared/ui/explainer/LoopCard";
 import {
 	CheckIcon,
 	DocumentIcon,
@@ -30,6 +31,7 @@ import {
 } from "../api/evaluator-mutations";
 import { evaluatorQueryOptions, useEvaluators } from "../api/evaluator-queries";
 import {
+	copyValuesOf,
 	EMPTY_EVALUATOR_FORM,
 	EVALUATOR_AGENT_PROMPT,
 	EVALUATOR_CRITERION_MAXIMUM_LENGTH,
@@ -56,7 +58,8 @@ interface EvaluatorFormPageProps {
 	search: EvaluatorFormSearch;
 }
 
-/** Level 2: write a new evaluator or edit a saved one, and try it before save. */
+/** Level 2: write a new evaluator or edit a saved one, and try it before save. */ import { customMetricLoop } from "./custom-metric-loop";
+
 export function EvaluatorFormPage({
 	evaluatorId,
 	search,
@@ -67,23 +70,26 @@ export function EvaluatorFormPage({
 	});
 	const list = useEvaluators();
 	if (list.isPending || (evaluatorId !== null && existing.isPending))
-		return <Loader size="page" motion="pulse" label="Loading the evaluator" />;
+		return <Loader size="page" motion="pulse" label="Loading the metric" />;
 	if (list.isError)
 		return (
-			<Alert>{messageOf(list.error, "Could not load the evaluators.")}</Alert>
+			<Alert>{messageOf(list.error, "Could not load the metrics.")}</Alert>
 		);
 	if (evaluatorId !== null && existing.isError)
 		return (
-			<Alert>
-				{messageOf(existing.error, "Could not load this evaluator.")}
-			</Alert>
+			<Alert>{messageOf(existing.error, "Could not load this metric.")}</Alert>
 		);
+	const copied = list.data.evaluators.find(
+		(evaluator) => evaluator.evaluator_id === search.copyOf,
+	);
 	const initial = existing.data
 		? formValuesOf(existing.data)
-		: EMPTY_EVALUATOR_FORM;
+		: copied
+			? copyValuesOf(copied)
+			: EMPTY_EVALUATOR_FORM;
 	return (
 		<EvaluatorForm
-			key={evaluatorId ?? "new"}
+			key={evaluatorId ?? copied?.evaluator_id ?? "new"}
 			evaluatorId={evaluatorId}
 			initial={initial}
 			search={search}
@@ -107,9 +113,9 @@ function EvaluatorForm({
 	const create = useCreateEvaluator();
 	const update = useUpdateEvaluator(evaluatorId ?? "");
 	const [values, setValues] = useState(initial);
-	// Only a new evaluator offers the coding agent; an edit always opens on the form.
+	// Only a new metric offers the coding agent; an edit or a copy opens on the form.
 	const [writeMode, setWriteMode] = useState<EvaluatorWriteMode>(
-		evaluatorId ? "here" : "coding_agent",
+		evaluatorId || search.copyOf ? "here" : "coding_agent",
 	);
 	const usesCodingAgent = writeMode === "coding_agent";
 	const [errors, setErrors] = useState<EvaluatorFormErrors>({});
@@ -130,10 +136,14 @@ function EvaluatorForm({
 			<BackLink
 				to="/evals/$evaluatorId"
 				params={{ evaluatorId: formReturn.evaluatorId }}
-				label="Evaluator"
+				label="Metric"
 			/>
 		) : (
-			<BackLink to="/evals" label="Evals" />
+			<BackLink
+				to="/evals"
+				search={{ metric: formReturn.metric }}
+				label="Evals"
+			/>
 		);
 	const goBack = () => {
 		if (formReturn.screen === "details")
@@ -141,7 +151,7 @@ function EvaluatorForm({
 				to: "/evals/$evaluatorId",
 				params: { evaluatorId: formReturn.evaluatorId },
 			});
-		else void navigate({ to: "/evals" });
+		else void navigate({ to: "/evals", search: { metric: formReturn.metric } });
 	};
 	const isSaving = create.isPending || update.isPending;
 	const change =
@@ -192,11 +202,11 @@ function EvaluatorForm({
 			const created = await create.mutateAsync(read.write);
 			hasSaved.current = true;
 			void navigate({
-				to: "/evals/$evaluatorId",
-				params: { evaluatorId: created.evaluator_id },
+				to: "/evals",
+				search: { metric: created.evaluator_id },
 			});
 		} catch (error) {
-			setFailureMessage(messageOf(error, "The evaluator could not be saved."));
+			setFailureMessage(messageOf(error, "The metric could not be saved."));
 		}
 	};
 
@@ -206,7 +216,7 @@ function EvaluatorForm({
 				{back}
 				<PageHeader
 					icon={ScaleIcon}
-					title={evaluatorId ? `Edit ${initial.name}` : "New evaluator"}
+					title={evaluatorId ? `Edit ${initial.name}` : "New metric"}
 					titleId="evaluator-form-page-title"
 					description="Write what the decision model checks in every answer, and when the answer passes or fails."
 				/>
@@ -237,7 +247,7 @@ function EvaluatorForm({
 								{!usesCodingAgent && (
 									<Button type="submit" variant="primary" disabled={isSaving}>
 										<CheckIcon size={14} aria-hidden="true" />
-										Save evaluator
+										Save metric
 									</Button>
 								)}
 							</>
@@ -248,7 +258,7 @@ function EvaluatorForm({
 							onStay={() => leaveBlocker.reset()}
 							onLeave={() => leaveBlocker.proceed()}
 						>
-							This evaluator is not saved. Leave and lose your changes?
+							This metric is not saved. Leave and lose your changes?
 						</UnsavedWorkAlert>
 					)}
 					{failureMessage && <Alert>{failureMessage}</Alert>}
@@ -280,7 +290,7 @@ function EvaluatorForm({
 							<div className="prompt-fields">
 								<div className="field">
 									<Label htmlFor="evaluator-name" icon={TagIcon}>
-										Evaluator name
+										Metric name
 									</Label>
 									<Input
 										id="evaluator-name"
@@ -290,14 +300,14 @@ function EvaluatorForm({
 										aria-describedby="evaluator-name-hint"
 									/>
 									<p className="hint" id="evaluator-name-hint">
-										Shows on Evals, in the evaluator list of New experiment and
-										as a Scoreboard column.
+										Shows on Evals, in New experiment and as a Scoreboard
+										column.
 									</p>
 									{errors.name && <p className="field-error">{errors.name}</p>}
 								</div>
 								<div className="field">
 									<Label htmlFor="evaluator-description" icon={DocumentIcon}>
-										Evaluator description
+										Metric description
 									</Label>
 									<Input
 										id="evaluator-description"
@@ -310,9 +320,14 @@ function EvaluatorForm({
 									)}
 								</div>
 								<div className="field">
-									<Label htmlFor="evaluator-instruction" icon={ScrollTextIcon}>
-										Instruction
-									</Label>
+									<LoopLabel loop={customMetricLoop}>
+										<Label
+											htmlFor="evaluator-instruction"
+											icon={ScrollTextIcon}
+										>
+											Instruction
+										</Label>
+									</LoopLabel>
 									<Textarea
 										id="evaluator-instruction"
 										ref={instructionRef}

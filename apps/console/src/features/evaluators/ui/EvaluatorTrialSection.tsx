@@ -56,7 +56,7 @@ export function EvaluatorTrialSection({
 		const read = readEvaluatorForm(values, variableNames);
 		if (!read.ok) {
 			setFormError(
-				Object.values(read.errors)[0] ?? "Fix the evaluator before you try it.",
+				Object.values(read.errors)[0] ?? "Fix the metric before you try it.",
 			);
 			return;
 		}

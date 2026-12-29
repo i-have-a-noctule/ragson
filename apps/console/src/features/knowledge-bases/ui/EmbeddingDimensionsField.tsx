@@ -1,5 +1,6 @@
 import { useId } from "react";
 import { formatInt } from "@/shared/lib/format";
+import { LoopLabel } from "@/shared/ui/explainer/LoopCard";
 import { RulerIcon } from "@/shared/ui/icons";
 import { Label } from "@/shared/ui/label";
 import {
@@ -13,6 +14,7 @@ import {
 	embeddingSizesOf,
 	type IndexOptionCatalog,
 } from "../model/index-options";
+import { INDEX_LOOPS } from "./index-loops";
 
 const FULL_SIZE_VALUE = "full";
 
@@ -38,9 +40,11 @@ export function EmbeddingDimensionsField({
 		: "Full size";
 	return (
 		<div className="field">
-			<Label htmlFor={fieldId} icon={RulerIcon}>
-				Vector size
-			</Label>
+			<LoopLabel loop={INDEX_LOOPS.vectorSize}>
+				<Label htmlFor={fieldId} icon={RulerIcon}>
+					Vector size
+				</Label>
+			</LoopLabel>
 			<Select
 				value={value === null ? FULL_SIZE_VALUE : String(value)}
 				disabled={!choices}

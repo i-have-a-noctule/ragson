@@ -94,6 +94,7 @@ export function KnowledgeBasesPage({
 		void navigate({
 			to: "/knowledge-bases",
 			search: { status: search.status, origin: search.origin, ...next },
+			resetScroll: false,
 		});
 	// Until the indexes load, every knowledge base would read as not indexed, so the table waits.
 	const tableStatus =

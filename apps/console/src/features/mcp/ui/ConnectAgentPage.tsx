@@ -69,7 +69,7 @@ export function ConnectAgentPage({
 	if (!host) return null;
 
 	const showSearch = (nextSearch: ConnectAgentSearch) =>
-		void navigate({ to: "/welcome", search: nextSearch });
+		void navigate({ to: "/welcome", search: nextSearch, resetScroll: false });
 	// A skip that the server could not save must not hold the user on this screen.
 	const skip = () =>
 		skipAgentStep.mutate(undefined, {

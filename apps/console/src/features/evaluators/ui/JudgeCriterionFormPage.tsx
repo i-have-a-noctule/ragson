@@ -128,7 +128,7 @@ function JudgeCriterionForm({
 	const goBack = () =>
 		void (cameFromDetails
 			? navigate({ to: "/evals/judge/$criterion", params: { criterion } })
-			: navigate({ to: "/evals" }));
+			: navigate({ to: "/evals", search: { metric: criterion } }));
 
 	const save = async (event: SyntheticEvent<HTMLFormElement>) => {
 		event.preventDefault();
@@ -142,7 +142,7 @@ function JudgeCriterionForm({
 			goBack();
 		} catch (error) {
 			hasSaved.current = false;
-			setFailureMessage(messageOf(error, "The criterion could not be saved."));
+			setFailureMessage(messageOf(error, "The metric could not be saved."));
 		}
 	};
 	const restore = async () => {
@@ -164,13 +164,13 @@ function JudgeCriterionForm({
 						label={label}
 					/>
 				) : (
-					<BackLink to="/evals" label="Evals" />
+					<BackLink to="/evals" search={{ metric: criterion }} label="Evals" />
 				)}
 				<PageHeader
 					icon={ScaleIcon}
 					title={`Edit ${label}`}
 					titleId="judge-form-page-title"
-					description="Write what the judge checks for this criterion, and when the answer passes or fails."
+					description="Write what the judge checks for this metric, and when the answer passes or fails."
 				/>
 				<form
 					className="prompt-form"
@@ -208,7 +208,7 @@ function JudgeCriterionForm({
 									aria-busy={savePrompt.isPending || undefined}
 								>
 									<CheckIcon size={14} aria-hidden="true" />
-									Save criterion
+									Save metric
 								</Button>
 							</>
 						}
@@ -218,7 +218,7 @@ function JudgeCriterionForm({
 							onStay={() => leaveBlocker.reset()}
 							onLeave={() => leaveBlocker.proceed()}
 						>
-							This criterion is not saved. Leave and lose your changes?
+							This metric is not saved. Leave and lose your changes?
 						</UnsavedWorkAlert>
 					)}
 					{failureMessage && <Alert>{failureMessage}</Alert>}

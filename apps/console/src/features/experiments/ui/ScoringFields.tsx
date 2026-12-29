@@ -4,10 +4,18 @@ import {
 } from "@/features/evaluators";
 import { ROLE_LABELS } from "@/features/providers";
 import { Alert } from "@/shared/ui/Alert";
+import type { ConceptLoop } from "@/shared/ui/explainer/concept-loop";
 import { ScaleIcon } from "@/shared/ui/icons";
 import { BooleanSetting } from "@/shared/ui/SettingRow";
 import type { ScoringSwitches } from "../model/experiment-types";
 import { decidingChecks, SCORING_SWITCHES } from "../model/scoring-switches";
+import { metricTopicLoop } from "./metric-loops";
+
+const SCORING_LOOPS = {
+	judge: metricTopicLoop("correctness_probability"),
+	context_similarity: metricTopicLoop("question_context_similarity"),
+	hallucination_check: metricTopicLoop("hallucinated_character_fraction"),
+} as const satisfies Record<keyof ScoringSwitches, ConceptLoop>;
 
 const listFormat = new Intl.ListFormat("en", { type: "conjunction" });
 
@@ -40,6 +48,7 @@ export function ScoringFields({
 						id={`scoring-${key}`}
 						title={title}
 						hint={hint}
+						loop={{ ...SCORING_LOOPS[key], name: title }}
 						recommendation={cost}
 						defaultText="On"
 						isChanged={!scoring[key]}
@@ -60,11 +69,11 @@ export function ScoringFields({
 			<fieldset className="field">
 				<legend className="field-label">
 					<ScaleIcon className="field-label-icon" aria-hidden="true" />
-					Other evaluators
+					Your metrics
 				</legend>
 				<p className="hint">
-					Each evaluator scores every answer with one decision call. Its scores
-					are evidence, never the verdict.
+					Each one scores every answer with one decision call. Its scores are
+					evidence, never the verdict.
 				</p>
 				<EvaluatorChecklist
 					chosen={evaluators}
@@ -72,7 +81,7 @@ export function ScoringFields({
 					disabledReason={
 						hasDecisionModel
 							? null
-							: `The judge and the evaluators need a decision model. Choose one for ${ROLE_LABELS.decision} in Models.`
+							: `The judge and your metrics need a decision model. Choose one for ${ROLE_LABELS.decision} in Models.`
 					}
 				/>
 			</fieldset>

@@ -6,6 +6,7 @@ import { Section } from "@/shared/ui/Section";
 import { SideDrawer } from "@/shared/ui/SideDrawer";
 import type { ExplainedTopic } from "../model/metric-explainers";
 import { MetricExplainer } from "./MetricExplainer";
+import { MetricScene } from "./MetricScene";
 
 export const METRIC_EXPLAINER_TITLE = "How metrics work";
 
@@ -62,13 +63,14 @@ function CustomMetricExplainer({
 		return (
 			<Section icon={ScaleIcon} title={label} titleId="custom-metric-title">
 				<p className="hint">
-					This experiment did not store the evaluator of this score, so its
-					instruction is not known.
+					This experiment did not store this metric, so its instruction is not
+					known.
 				</p>
 			</Section>
 		);
 	return (
 		<div className="section-stack">
+			<MetricScene topic={null} title="how your own metric is measured" />
 			<Section
 				icon={ScaleIcon}
 				title={evaluator.name}
@@ -78,7 +80,7 @@ function CustomMetricExplainer({
 				}
 			>
 				<p className="hint">
-					A custom evaluator. The decision model reads this instruction with the
+					A custom metric. The decision model reads this instruction with the
 					values of each case, and the score is the probability that the answer
 					passes. It is evidence next to Correct and never picks the winner.
 				</p>

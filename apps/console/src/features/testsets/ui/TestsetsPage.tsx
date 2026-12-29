@@ -157,7 +157,11 @@ export function TestsetsPage({ search }: { search: TestsetsSearch }) {
 							knowledgeBases={knowledgeBases.data}
 							search={search}
 							onSearchChange={(next) =>
-								void navigate({ to: "/testsets", search: next })
+								void navigate({
+									to: "/testsets",
+									search: next,
+									resetScroll: false,
+								})
 							}
 						/>
 					)}

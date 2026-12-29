@@ -126,10 +126,16 @@ export function filterQuestionRows(
 		return rows.filter(
 			(row) =>
 				baselineContenderId !== null &&
+				row.verdicts[baselineContenderId] !== "pending" &&
 				!isRight(row.verdicts[baselineContenderId]),
 		);
 	if (filter === "nobody_right")
-		return rows.filter((row) => !Object.values(row.verdicts).some(isRight));
+		return rows.filter(
+			(row) =>
+				!Object.values(row.verdicts).some(
+					(verdict) => isRight(verdict) || verdict === "pending",
+				),
+		);
 	return [...rows];
 }
 

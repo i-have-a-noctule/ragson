@@ -18,6 +18,7 @@ import type { ChunkerName } from "../model/knowledge-base-types";
 import { ChunkerExplainer } from "./ChunkerExplainer";
 import { ChunkerGlyph } from "./ChunkerGlyph";
 import { ExplainButton } from "./ExplainButton";
+import { chunkingLoopOf, INDEX_LOOPS } from "./index-loops";
 import { PickCard } from "./PickCard";
 
 const PARAMETERS_FAILURE_FALLBACK =
@@ -134,6 +135,7 @@ export function ChunkingStrategyFields({
 								id={`parameter-${spec.name}`}
 								title={spec.title}
 								name={spec.name}
+								loop={chunkingLoopOf(spec)}
 								hint={spec.description}
 								recommendation={`${formatInt(minimum)} to ${formatInt(maximum)}`}
 								defaultText={defaultText}
@@ -154,6 +156,7 @@ export function ChunkingStrategyFields({
 						id="parameter-include_breadcrumb"
 						title="Add a breadcrumb to each chunk"
 						name="include_breadcrumb"
+						loop={INDEX_LOOPS.breadcrumb}
 						hint={BREADCRUMB_HINT}
 						defaultText="Off"
 						isChanged={includeBreadcrumb}
