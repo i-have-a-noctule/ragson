@@ -4,6 +4,7 @@ Catches:
 - a tool that sends a request which the server refuses
 - a result that names the wrong winner, or hides why a contender lost
 - an entity graph of the agent that still pays a language model
+- a metric that the agent pays for and can not read
 - a job that the agent can not follow to its end
 """
 
@@ -133,6 +134,35 @@ async def test_a_sweep_makes_one_contender_for_each_value(agent: Any, comparison
     assert result["status"] == "completed"
     assert len(result["contenders"]) == 2
     assert result["report"]["progress"]["finished_runs"] == 2
+
+
+async def test_a_metric_of_the_agent_scores_the_stored_answers_again(
+    agent: Any, lane: Lane, comparison: dict[str, Any]
+):
+    job = await agent.call("create_experiment", experiment=comparison)
+    await agent.finished("get_experiment", experiment_id=job["job_id"])
+    answers_paid = len(lane.requests_to("chat/completions"))
+    metric = await agent.call(
+        "save_evaluator",
+        evaluator={
+            "name": "Names a time",
+            "instruction": "Does {{answer}} name a time?",
+            "pass_criterion": "It names a time.",
+            "fail_criterion": "It names no time.",
+        },
+    )
+
+    await agent.call(
+        "rescore_experiment", experiment_id=job["job_id"], evaluator_ids=[metric["evaluator_id"]]
+    )
+    await agent.finished("get_experiment", experiment_id=job["job_id"])
+
+    page = await agent.call("get_experiment", experiment_id=job["job_id"], case_filter="all")
+    case = await agent.call(
+        "get_experiment", experiment_id=job["job_id"], case_id=page["rows"][0]["case_id"]
+    )
+    assert case["answers"][1]["evaluator_scores"] == {f"custom:{metric['evaluator_id']}": 0.95}
+    assert len(lane.requests_to("chat/completions")) == answers_paid
 
 
 async def test_an_agent_stops_an_experiment_that_it_started(
