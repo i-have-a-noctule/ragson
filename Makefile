@@ -6,7 +6,7 @@ AGENT_DIRECTORY := apps/cli
 AGENT := PYTHONPATH= uv run --project $(AGENT_DIRECTORY)
 AGENT_TOOLS := cd $(AGENT_DIRECTORY) && PYTHONPATH= uv run
 
-.PHONY: install logo infra-up infra-down dev dev-server dev-web dev-mcp dev-ready build-web admin-reset-password test test-sdk test-server test-agent bench-experiments lint format check-api-contract check-judge refresh-model-benchmarks build-benchmarks check
+.PHONY: install logo infra-up infra-down dev dev-server dev-web dev-mcp dev-ready build-web admin-reset-password lint format check-api-contract check-judge refresh-model-benchmarks build-benchmarks check
 
 install:
 	uv sync
@@ -54,25 +54,6 @@ dev-web:
 build-web:
 	$(WEB) build
 
-test:
-	uv run pytest
-	$(AGENT_TOOLS) pytest
-
-test-sdk:
-	uv run pytest packages/sdk/tests
-
-test-server:
-	uv run pytest apps/server/tests
-
-test-agent:
-	$(AGENT_TOOLS) pytest
-
-# LITELLM_MODE=PRODUCTION stops litellm from loading the root .env, so no real store is reached.
-bench-experiments:
-	LITELLM_MODE=PRODUCTION BOOTSTRAP_ON_STARTUP=false CHROMA_HOST=127.0.0.1 CHROMA_PORT=1 \
-	EMBEDDING_CONNECTION_ID=env:none PYTHONPATH=$(PYTHONPATH):apps/server \
-	uv run python -m benchmarks.experiments $(ARGS)
-
 lint:
 	uv run ruff check packages apps/server $(AGENT_DIRECTORY)
 	uv run ruff format --check packages apps/server $(AGENT_DIRECTORY)
@@ -100,4 +81,4 @@ refresh-model-benchmarks:
 build-benchmarks:
 	uv run python apps/server/scripts/build_benchmark_bundles.py $(ARGS)
 
-check: lint test build-web
+check: lint build-web

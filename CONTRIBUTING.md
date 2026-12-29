@@ -52,8 +52,7 @@ The rules of the project are in these files. A pull request must follow them:
 ## Check your change
 
 ```bash
-make check                      # lint, type checks, import contracts, tests and the console build
-pnpm --filter console test      # the console tests
+make check                      # lint, type checks, import contracts and the console build
 pnpm --filter console check     # Biome
 make format                     # fix the lint and the format of the Python code
 ```

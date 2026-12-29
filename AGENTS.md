@@ -17,7 +17,7 @@ Monorepo: a uv workspace (root `pyproject.toml`) for Python and a pnpm workspace
 
 | Path | Package | Import name | Role |
 |---|---|---|---|
-| `packages/sdk` | `ragson-sdk` | `ragson_sdk` | Open-source, framework-free RAG primitives: contracts (ABCs), schemas, vendor integrations behind optional extras, and test fakes |
+| `packages/sdk` | `ragson-sdk` | `ragson_sdk` | Open-source, framework-free RAG primitives: contracts (ABCs), schemas, vendor integrations behind optional extras |
 | `apps/server` | `ragson-server` | `ragson_server` | FastAPI app: HTTP API, composition root, orchestration, persistence, connection management |
 | `apps/console` | `console` | — | Vite + TanStack Router/Query UI; see `apps/console/project-architecture.md` and the root `DESIGN.md` (tokens and roles in `apps/console/src/shared/styles/tokens.css`). Brand assets (logos, icons, favicon, social card, loaders) live in `apps/console/public/brand/`, described in its `README.md` |
 | `apps/cli` | `ragson-cli` | `ragson_cli` | The `ragson` CLI (`setup`, `providers`, `infrastructure`) and the MCP server (`ragson mcp`). It reaches the server only over HTTP (its own `.importlinter`) and keeps its own `uv.lock`, because `fastmcp` needs a newer `python-dotenv` than `ragson-sdk[all]` pins |
@@ -25,11 +25,11 @@ Monorepo: a uv workspace (root `pyproject.toml`) for Python and a pnpm workspace
 
 **Every change in `apps/console` must follow @apps/console/project-architecture.md** (layers, feature folders, backend connection, rules, and the change checklist). Check a change against it before calling it done. If a change needs to break a rule, update that document in the same change and explain why.
 
-`ragson_sdk` families: `core`, `tracing`, `knowledge`, `chunks`, `chunking`, `language_models`, `prompts`, `embeddings`, `embedding_batches`, `decisions`, `vector_stores`, `graph_stores`, `entity_graphs`, `lexical_stores`, `conversion`, `retrieval`, `reranking`, `strategies`, `evaluation`, `ingestion`, `testing`, `integrations/<vendor>` (`chroma`, `qdrant`, `pgvector`, `pinecone`, `weaviate`, `neo4j`, `sqlite_fts5`, `litellm`, `sentence_transformers`, `lettucedetect`, `pydantic_ai`).
+`ragson_sdk` families: `core`, `tracing`, `knowledge`, `chunks`, `chunking`, `language_models`, `prompts`, `embeddings`, `embedding_batches`, `decisions`, `vector_stores`, `graph_stores`, `entity_graphs`, `lexical_stores`, `conversion`, `retrieval`, `reranking`, `strategies`, `evaluation`, `ingestion`, `integrations/<vendor>` (`chroma`, `qdrant`, `pgvector`, `pinecone`, `weaviate`, `neo4j`, `sqlite_fts5`, `litellm`, `sentence_transformers`, `lettucedetect`, `pydantic_ai`).
 
 `ragson_server` layers, top to bottom: `main` → `api` → `composition` → `application` → `agents` → `infrastructure` → `config`. A layer imports only the layers below it.
 
-Tests live next to their package: `packages/sdk/tests` (never import `ragson_server`) and `apps/server/tests`. Fakes that subclass the SDK ABCs live in `ragson_sdk.testing` (one module per family); the server test harness (`TestHarness`, `build_harness`, dependency overrides) lives in `apps/server/tests/conftest.py`.
+Tests live next to their package: `packages/sdk/tests` (never import `ragson_server`), `apps/server/tests` and `apps/cli/tests`. They use no mock and no fake.
 
 ## Dependency rules (enforced by `uv run lint-imports`)
 
@@ -147,7 +147,7 @@ The SDK and the server run on coroutines. Network I/O is always awaited on an as
 4. New vendor dependency: `uv add --package ragson-sdk --optional <extra> <dependency>`, then add it to the `all` extra.
 5. Wire it in the matching server factory (`ragson_server/application/providers/factory.py` or `ragson_server/application/infrastructure/factory.py`), plus the catalog entry in `ragson_server/infrastructure/catalogs/`.
 6. New vendor SDK: add it to the forbidden modules of the "vendor SDKs only inside their integration" contract in `.importlinter`.
-7. Add a fake to `ragson_sdk/testing/<family>.py` or a test under the owning package's `tests/`; run `make check`.
+7. Add a test under the owning package's `tests/`; run `make check`.
 
 ## Where things go
 
@@ -170,10 +170,9 @@ make install            # uv sync + pnpm install
 make dev                # dev-server + dev-web in one terminal; Ctrl+C stops both
 make dev-server         # uvicorn ragson_server.main:app --reload
 make dev-web            # vite dev
-make test               # or test-sdk / test-server
 make lint               # ruff, ruff format --check, pyright (strict on ragson_sdk), lint-imports
 make format
-make check              # lint + test + build-web
+make check              # lint + build-web
 ```
 
 - Ragson runs in Docker: `git clone`, `cp .env.example .env` and `docker compose up` are the whole setup on Windows, macOS and Linux, and users have no other mode. It needs no `make` and no script on the host, so a new setup step goes into `docker-compose.yml` or `docker/`. The app keeps its files in the `ragson_data` volume; only `data/inbox` is a folder of the host. `make dev` and `make infra-up` are tools to work on the code, so only `CONTRIBUTING.md` and this file name them; the READMEs, the site, the console and the CLI never do.
