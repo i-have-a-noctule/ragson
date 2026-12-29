@@ -1,4 +1,5 @@
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncIterator, Callable, Mapping
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from pathlib import Path
 from typing import Any
 
@@ -11,6 +12,9 @@ from ragson_testkit.server import RunningServer
 from ragson_testkit.waiting import wait_until
 
 WEB_URL = "http://ragson.test"
+# Most coding agents have no support for MCP tasks, and this mode never asks for one.
+PLAIN_CLIENT = "legacy"
+AgentFactory = Callable[..., AbstractAsyncContextManager["Agent"]]
 
 
 class Agent:
@@ -77,26 +81,35 @@ def server(running_server: RunningServer) -> RunningServer:
 
 
 @pytest.fixture
-def agent_settings(server: RunningServer, tmp_path: Path) -> AgentSettings:
-    return AgentSettings.model_validate(
-        {
-            "ADMIN_API_TOKEN": server.admin_token,
-            "RAGSON_API_URL": server.base_url,
-            "web_url": WEB_URL,
-            "inbox_directory": tmp_path,
-            "job_poll_seconds": 0.2,
-        }
-    )
+def agent_of(tmp_path: Path) -> AgentFactory:
+    """Opens an agent on one server. Its inbox is `tmp_path`."""
+
+    @asynccontextmanager
+    async def open_agent(
+        server: RunningServer, *, mode: str = PLAIN_CLIENT
+    ) -> AsyncIterator[Agent]:
+        settings = AgentSettings.model_validate(
+            {
+                "ADMIN_API_TOKEN": server.admin_token,
+                "RAGSON_API_URL": server.base_url,
+                "web_url": WEB_URL,
+                "inbox_directory": tmp_path,
+                "job_poll_seconds": 0.2,
+            }
+        )
+        async with Client(build_server(settings), mode=mode) as client:
+            yield Agent(client, inbox=tmp_path)
+
+    return open_agent
 
 
 @pytest.fixture
-async def agent(agent_settings: AgentSettings, tmp_path: Path) -> AsyncIterator[Agent]:
-    """A client with no support for MCP tasks, as most coding agents are."""
-    async with Client(build_server(agent_settings), mode="legacy") as client:
-        yield Agent(client, inbox=tmp_path)
+async def agent(agent_of: AgentFactory, server: RunningServer) -> AsyncIterator[Agent]:
+    async with agent_of(server) as opened:
+        yield opened
 
 
 @pytest.fixture
-async def agent_with_tasks(agent_settings: AgentSettings, tmp_path: Path) -> AsyncIterator[Agent]:
-    async with Client(build_server(agent_settings)) as client:
-        yield Agent(client, inbox=tmp_path)
+async def agent_with_tasks(agent_of: AgentFactory, server: RunningServer) -> AsyncIterator[Agent]:
+    async with agent_of(server, mode="auto") as opened:
+        yield opened
