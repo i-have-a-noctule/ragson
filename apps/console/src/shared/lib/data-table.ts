@@ -92,3 +92,7 @@ export function withKeys(
 	}
 	return [...next];
 }
+
+/** The last group whose heading reached the line; the first one until then. A pixel of slack absorbs rounding. */
+export const groupAtTop = (tops: readonly number[], line: number): number =>
+	Math.max(0, tops.filter((top) => top <= line + 1).length - 1);

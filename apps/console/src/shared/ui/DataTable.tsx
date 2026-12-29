@@ -1,5 +1,11 @@
 import { Link, type LinkProps } from "@tanstack/react-router";
-import { type ChangeEvent, type ReactNode, useState } from "react";
+import {
+	type ChangeEvent,
+	Fragment,
+	type ReactNode,
+	useRef,
+	useState,
+} from "react";
 import {
 	keysBetween,
 	nextSort,
@@ -13,6 +19,10 @@ import {
 import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import {
+	type DataTableGroupInfo,
+	DataTableGroupMenu,
+} from "@/shared/ui/DataTableGroupMenu";
 import {
 	ArrowDownIcon,
 	ArrowUpIcon,
@@ -66,8 +76,13 @@ interface DataTableProps<Row> {
 	summary?: ReactNode;
 	/** The actions of one row, as text buttons and icon buttons only. */
 	rowActions?: (row: Row) => ReactNode;
+	/** Shows a name over the row actions; without it only a screen reader gets one. */
+	actionsHeader?: string;
 	selection?: DataTableSelection<Row>;
 	initialSort?: TableSort;
+	/** Rows with the same group follow each other under one band, and the toolbar gets a menu of the groups. A grouped table keeps the order of its rows, so its columns do not sort. */
+	groupOf?: (row: Row) => string;
+	groupInfo?: (group: string) => DataTableGroupInfo;
 }
 
 function SelectBox({
@@ -176,12 +191,16 @@ export function DataTable<Row>({
 	toolbar,
 	summary,
 	rowActions,
+	actionsHeader,
 	selection,
 	initialSort,
+	groupOf,
+	groupInfo,
 }: DataTableProps<Row>) {
 	const [sort, setSort] = useState<TableSort | null>(initialSort ?? null);
 	const [chosenKeys, setChosenKeys] = useState<string[]>([]);
 	const [anchorKey, setAnchorKey] = useState<string | null>(null);
+	const scrollerRef = useRef<HTMLDivElement>(null);
 
 	const sortColumn = columns.find((column) => column.id === sort?.columnId);
 	const shownRows =
@@ -200,6 +219,14 @@ export function DataTable<Row>({
 	const columnCount =
 		columns.length + (selection ? 1 : 0) + (rowActions ? 1 : 0);
 	const isReady = status === "success" && shownRows.length > 0;
+	const rowGroups = isReady && groupOf ? shownRows.map(groupOf) : [];
+	const groups = groupInfo
+		? [...new Set(rowGroups)].map((id) => ({
+				...groupInfo(id),
+				id,
+				count: rowGroups.filter((group) => group === id).length,
+			}))
+		: [];
 
 	const toggleRow = (key: string, checked: boolean, isRange: boolean) => {
 		const keys =
@@ -230,8 +257,15 @@ export function DataTable<Row>({
 					{selection.actions(selectedRows, clear)}
 				</div>
 			</div>
-		) : toolbar || summary ? (
+		) : toolbar || summary || groups.length > 0 ? (
 			<div className="data-table-bar">
+				{groups.length > 0 && (
+					<DataTableGroupMenu
+						label={label.toLowerCase()}
+						groups={groups}
+						scrollerRef={scrollerRef}
+					/>
+				)}
 				{toolbar}
 				{summary && <span className="data-table-summary">{summary}</span>}
 			</div>
@@ -240,7 +274,11 @@ export function DataTable<Row>({
 	return (
 		<div className="data-table">
 			{bar}
-			<div className="data-table-scroll scroll-visible">
+			<div
+				ref={scrollerRef}
+				className="data-table-scroll scroll-visible"
+				data-grouped={groupOf ? "" : undefined}
+			>
 				<table aria-label={label} aria-busy={status === "pending" || undefined}>
 					<thead>
 						<tr>
@@ -276,7 +314,7 @@ export function DataTable<Row>({
 							))}
 							{rowActions && (
 								<th scope="col" className="data-table-actions">
-									<span className="sr-only">Actions</span>
+									{actionsHeader ?? <span className="sr-only">Actions</span>}
 								</th>
 							)}
 						</tr>
@@ -310,43 +348,63 @@ export function DataTable<Row>({
 							</tr>
 						)}
 						{isReady &&
-							shownRows.map((row) => {
+							shownRows.map((row, position) => {
 								const key = rowKey(row);
 								const isSelected = selectedKeys.includes(key);
 								const canSelect = isSelectable(row);
+								const opensGroup =
+									rowGroups[position] !== rowGroups[position - 1];
+								const group = opensGroup
+									? groups.find(({ id }) => id === rowGroups[position])
+									: undefined;
 								return (
-									<tr
-										key={key}
-										aria-selected={selection ? isSelected : undefined}
-									>
-										{selection && (
-											<td className="data-table-select">
-												<SelectBox
-													label={`Select ${rowLabel(row)}`}
-													checked={isSelected}
-													disabled={!canSelect}
-													title={
-														canSelect ? undefined : selection.unselectableReason
-													}
-													onToggle={(checked, isRange) =>
-														toggleRow(key, checked, isRange)
-													}
-												/>
-											</td>
+									<Fragment key={key}>
+										{group && (
+											<tr className="data-table-group">
+												<th scope="colgroup" colSpan={columnCount}>
+													<span className="data-table-group-band">
+														<group.icon size={18} aria-hidden="true" />
+														<b>{group.label}</b>
+														<span>{group.description}</span>
+														<small>{formatInt(group.count)}</small>
+													</span>
+												</th>
+											</tr>
 										)}
-										{columns.map((column) => (
-											<td
-												key={column.id}
-												data-align={column.align}
-												data-fill={column.fill || undefined}
-											>
-												{column.cell(row)}
-											</td>
-										))}
-										{rowActions && (
-											<td className="data-table-actions">{rowActions(row)}</td>
-										)}
-									</tr>
+										<tr aria-selected={selection ? isSelected : undefined}>
+											{selection && (
+												<td className="data-table-select">
+													<SelectBox
+														label={`Select ${rowLabel(row)}`}
+														checked={isSelected}
+														disabled={!canSelect}
+														title={
+															canSelect
+																? undefined
+																: selection.unselectableReason
+														}
+														onToggle={(checked, isRange) =>
+															toggleRow(key, checked, isRange)
+														}
+													/>
+												</td>
+											)}
+											{columns.map((column) => (
+												<td
+													key={column.id}
+													data-align={column.align}
+													data-fill={column.fill || undefined}
+												>
+													{column.cell(row)}
+												</td>
+											))}
+											{rowActions && (
+												<td className="data-table-actions">
+													{rowActions(row)}
+												</td>
+											)}
+										</tr>
+									</Fragment>
 								);
 							})}
 					</tbody>

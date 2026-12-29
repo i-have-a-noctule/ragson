@@ -2,9 +2,10 @@ import { expect, test } from "vitest";
 import {
 	EVALUATOR_AGENT_PROMPT,
 	EVALUATOR_CRITERION_MAXIMUM_LENGTH,
-	evaluatorFormReturn,
+	formOriginOf,
 	isFormChanged,
 	readEvaluatorForm,
+	variablesSent,
 } from "./evaluator-form";
 
 const VARIABLES = ["question", "answer"];
@@ -32,8 +33,7 @@ test("an unknown placeholder names the valid ones", () => {
 	expect(read).toEqual({
 		ok: false,
 		errors: {
-			instruction:
-				"Unknown placeholders questoin. Use one of question, answer.",
+			instruction: "Unknown variables questoin. Use one of question, answer.",
 		},
 	});
 });
@@ -57,19 +57,28 @@ test("blank and too long criteria name their fields", () => {
 	});
 });
 
-test("save returns to the screen that opened the form", () => {
-	expect(evaluatorFormReturn({ from: "details" }, "evl_1")).toEqual({
-		screen: "details",
-		evaluatorId: "evl_1",
+test("a rule can name only a variable that the prompt sends", () => {
+	const read = readEvaluatorForm(
+		{ ...VALUES, pass_criterion: "`answer` replies to `question`." },
+		VARIABLES,
+	);
+
+	expect(read).toEqual({
+		ok: false,
+		errors: {
+			pass_criterion:
+				"The prompt does not use question. Add it to the prompt, or remove it here.",
+		},
 	});
-	expect(evaluatorFormReturn({}, "evl_1")).toEqual({
-		screen: "section",
-		metric: "evl_1",
-	});
-	expect(evaluatorFormReturn({ copyOf: "concise" }, null)).toEqual({
-		screen: "section",
-		metric: "concise",
-	});
+	expect(variablesSent("Is it polite?")).toEqual(["answer"]);
+});
+
+test("Back returns to the details only when they opened the form", () => {
+	expect(formOriginOf({ from: "details" }, "evl_1")).toBe("evl_1");
+	expect(formOriginOf({ from: "details", copyOf: "concise" }, null)).toBe(
+		"concise",
+	);
+	expect(formOriginOf({ copyOf: "concise" }, null)).toBeNull();
 });
 
 test("a form is changed only when a value differs", () => {

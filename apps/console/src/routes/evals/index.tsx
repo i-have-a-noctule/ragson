@@ -1,14 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import {
 	EvalsPage,
-	evalsSearchSchema,
 	evaluatorsQueryOptions,
 	judgePromptsQueryOptions,
 } from "@/features/evaluators";
-import { EvalsMetricExplainer, MEASURED_METRICS } from "@/features/experiments";
+import { loopOfMetric, MEASURED_METRICS } from "@/features/experiments";
 
 export const Route = createFileRoute("/evals/")({
-	validateSearch: evalsSearchSchema,
 	loader: ({ context: { queryClient } }) => {
 		void queryClient.prefetchQuery(evaluatorsQueryOptions());
 		void queryClient.prefetchQuery(judgePromptsQueryOptions());
@@ -17,17 +15,5 @@ export const Route = createFileRoute("/evals/")({
 });
 
 function EvalsRoute() {
-	const search = Route.useSearch();
-	return (
-		<EvalsPage
-			search={search}
-			measuredMetrics={MEASURED_METRICS}
-			explainer={
-				<EvalsMetricExplainer
-					metric={search.metric}
-					explained={search.explain}
-				/>
-			}
-		/>
-	);
+	return <EvalsPage measuredMetrics={MEASURED_METRICS} loopOf={loopOfMetric} />;
 }

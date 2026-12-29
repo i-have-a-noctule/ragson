@@ -14,22 +14,3 @@ export const unknownPlaceholders = (
 	placeholdersOf(instruction).filter((name) => !variableNames.includes(name));
 
 export const placeholderOf = (name: string) => `{{${name}}}`;
-
-export interface PlaceholderInsertion {
-	instruction: string;
-	caret: number;
-}
-
-/** Inserts a placeholder at the caret, so a chip click keeps the text around it. */
-export function withPlaceholderAt(
-	instruction: string,
-	caret: number,
-	name: string,
-): PlaceholderInsertion {
-	const placeholder = placeholderOf(name);
-	return {
-		instruction:
-			instruction.slice(0, caret) + placeholder + instruction.slice(caret),
-		caret: caret + placeholder.length,
-	};
-}

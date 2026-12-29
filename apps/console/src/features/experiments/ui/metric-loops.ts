@@ -1,4 +1,4 @@
-import { customMetricLoop } from "@/features/evaluators";
+import { customMetricLoop, type Metric } from "@/features/evaluators";
 import type { ConceptLoop } from "@/shared/ui/explainer/concept-loop";
 import {
 	type ExplainedTopic,
@@ -74,6 +74,12 @@ export const metricTopicLoop = (topic: ExplainedTopic): ConceptLoop => ({
 	question: METRIC_EXPLAINERS[topic].summary,
 	loadScene: METRIC_SCENE_LOADERS[topic],
 });
+
+/** The loop of a row on Evals: a metric written as a prompt plays the loop of a custom metric. */
+export const loopOfMetric = ({ id, label, better }: Metric): ConceptLoop =>
+	isExplainedTopic(id)
+		? metricTopicLoop(id)
+		: { ...customMetricLoop, name: label, better };
 
 export const LATENCY_LOOPS: Readonly<Record<LatencyStatistic, ConceptLoop>> = {
 	mean: {

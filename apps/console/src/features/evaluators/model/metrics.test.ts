@@ -1,14 +1,13 @@
 import { expect, test } from "vitest";
 import type { EvaluatorEntry } from "./evaluator-types";
-import { chosenMetricOf, metricGroupsOf, metricOfEvaluator } from "./metrics";
-import { SAMPLE_ANSWERS, SAMPLE_QUESTION } from "./sample-answers";
+import { metricOfEvaluator, metricsInOrder } from "./metrics";
 
 const WRITTEN: EvaluatorEntry = {
 	evaluator_id: "evl_1",
 	source: "saved",
 	name: "Polite tone",
 	description: "",
-	instruction: "{{question}} {{ answer }} {{not_known}}",
+	instruction: "Is {{ answer }} polite?",
 	pass_criterion: "Polite.",
 	fail_criterion: "Rude.",
 	version: "1",
@@ -22,45 +21,48 @@ const READY_MADE: EvaluatorEntry = {
 	description: "The answer is short.",
 };
 
-test("an evaluator is a metric that reads its placeholders and shows no score", () => {
-	const metric = metricOfEvaluator(WRITTEN);
+test("a prompt belongs to the pipeline step whose texts it reads", () => {
+	const stageOf = (instruction: string) =>
+		metricOfEvaluator({ ...WRITTEN, instruction }).stage;
 
-	expect(metric).toMatchObject({
-		id: "evl_1",
-		label: "Polite tone",
-		question: "Polite.",
-		scorer: "written_by_you",
-		better: "higher",
-		badMeaning: "Rude.",
-		goodMeaning: "Polite.",
-	});
-	expect(metric.examples.weak).toEqual({
-		inputs: [
-			{ label: "The question", text: SAMPLE_QUESTION },
-			{ label: "The answer", text: SAMPLE_ANSWERS.weak.answer },
-		],
-		score: null,
-	});
+	expect(stageOf("Is {{answer}} polite?")).toBe("answer");
+	expect(stageOf("Is it polite?")).toBe("answer");
+	expect(stageOf("Is {{answer}} in {{passages}}?")).toBe("grounding");
+	expect(stageOf("Do {{passages}} answer {{question}}?")).toBe("retrieval");
 });
 
-test("the metrics are grouped by who gives the score, and an empty group stays", () => {
-	const groups = metricGroupsOf([metricOfEvaluator(READY_MADE)]);
+test("the answer comes first, and in a step the judge, then your own metrics", () => {
+	const retrieval = metricOfEvaluator({
+		...WRITTEN,
+		evaluator_id: "evl_2",
+		instruction: "{{passages}}",
+	});
+	const judge = {
+		...metricOfEvaluator(READY_MADE),
+		id: "correctness_probability",
+		scorer: "judge" as const,
+	};
 
 	expect(
-		groups.map((group) => [group.label, group.metrics.map(({ id }) => id)]),
-	).toEqual([
-		["AI judge", []],
-		["Your own words", []],
-		["Ready-made", ["concise"]],
-		["Formula", []],
-		["Small AI model", []],
-	]);
+		metricsInOrder([
+			retrieval,
+			metricOfEvaluator(READY_MADE),
+			metricOfEvaluator(WRITTEN),
+			judge,
+		]).map(({ id }) => id),
+	).toEqual(["correctness_probability", "evl_1", "concise", "evl_2"]);
 });
 
-test("a metric that is gone gives its place to the first one", () => {
-	const metrics = [READY_MADE, WRITTEN].map(metricOfEvaluator);
+test("a rule reads as a plain sentence, without the marks of its variables", () => {
+	expect(
+		metricOfEvaluator({
+			...WRITTEN,
+			instruction: "Is {{answer}} in {{passages}}?",
+			fail_criterion: "`answer` is not in `passages`.",
+		}).badMeaning,
+	).toBe("answer is not in passages.");
+});
 
-	expect(chosenMetricOf(metrics, "evl_1")?.label).toBe("Polite tone");
-	expect(chosenMetricOf(metrics, "evl_gone")?.label).toBe("Concise");
-	expect(chosenMetricOf([], "evl_1")).toBeUndefined();
+test("a metric that an experiment must pick says so", () => {
+	expect(metricOfEvaluator(READY_MADE).runs).toBe("when_picked");
 });

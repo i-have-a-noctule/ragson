@@ -30,9 +30,9 @@ export const customMetricScene: ExplainerScene = (root, timeline) => {
 	timeline.step(
 		0,
 		"You write one yes or no question",
-		"The words in double braces are places. Each answer of the experiment fills them.",
+		"The marked words are variables. Ragson fills them with the text of each answer.",
 	);
-	stageTitle(root, STAGE_LEFT, 40, "Your instruction", MODEL);
+	stageTitle(root, STAGE_LEFT, 40, "The prompt", MODEL);
 	const card = group(root, STAGE_LEFT, 54);
 	box(card, 0, 0, 560, 120, 10, { fill: COLOR.nested });
 	text(card, 18, 32, "Question:", { size: 14 });
@@ -43,8 +43,8 @@ export const customMetricScene: ExplainerScene = (root, timeline) => {
 		weight: 500,
 	});
 	const slots = [
-		chip(card, 96, 15, "{{question}}", 13, 26),
-		chip(card, 96, 45, "{{answer}}", 13, 26),
+		chip(card, 96, 15, "question", 13, 26),
+		chip(card, 96, 45, "answer", 13, 26),
 	];
 	slots.forEach((slot, index) => {
 		light(timeline, slot, 700 + index * 300, MODEL, MODEL_TINT);

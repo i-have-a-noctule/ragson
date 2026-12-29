@@ -1,234 +1,211 @@
-/* Evals: the list of metrics beside the metric on show. */
-.evals-metrics {
-	display: grid;
-	grid-template-columns: 300px minmax(0, 1fr);
-	gap: var(--spacing-40);
-	align-items: start;
+/* Evals: the table of metrics, the prompt of a metric and the guided form that writes it. */
+/* The metric columns share the whole width, and the table drops a column before it would scroll sideways,
+   so the action of a row is on screen at every width. The details page holds what a narrow table drops.
+   A dropped column keeps its place with no width, because the group headings span every column. */
+.metric-table {
+	container: metric-table / inline-size;
 }
 
-.metric-list {
-	position: sticky;
-	top: calc(var(--workspace-bar-height) + var(--spacing-24));
-	display: grid;
-	gap: var(--spacing-12);
+.metric-table .data-table table {
 	min-width: 0;
-	padding-right: var(--spacing-20);
-	border-right: 1px solid var(--border-hairline);
+	table-layout: fixed;
 }
 
-.metric-list-title {
-	display: flex;
-	align-items: center;
-	gap: var(--spacing-8);
-	margin: 0;
-	padding: 0 var(--spacing-12);
-	font-size: var(--text-body-md);
-	font-weight: 500;
-	line-height: 1.4;
-	color: var(--text-strong);
+.metric-table .data-table-scroll {
+	max-height: max(560px, calc(100dvh - 300px));
 }
 
-.metric-list-title span {
-	padding: 1px 6px;
-	border-radius: var(--radius-badges);
-	background: var(--surface-raised);
-	font-family: var(--font-code);
-	font-size: var(--text-label-sm);
-	font-weight: 400;
-	color: var(--text-muted);
+.metric-table thead th:nth-child(1) {
+	width: 27%;
 }
 
-.metric-list-rows {
-	display: grid;
-	align-content: start;
-	gap: var(--spacing-16);
-	min-height: 280px;
-	max-height: calc(100dvh - 258px);
-	padding-right: var(--spacing-4);
-	overflow-y: auto;
-	overscroll-behavior: contain;
+.metric-table thead th:nth-child(3) {
+	width: 19%;
 }
 
-.metric-list-rows h3 {
-	display: flex;
-	align-items: center;
-	gap: 6px;
-	margin: 0;
-	padding: var(--spacing-4) var(--spacing-12);
-	font-size: var(--text-label-sm);
-	font-weight: 500;
-	line-height: 1.4;
-	color: var(--text-subtle);
+.metric-table thead th:nth-child(4) {
+	width: 18%;
 }
 
-.metric-list-rows h3 svg {
-	flex: none;
+.metric-table thead th.data-table-actions {
+	width: 148px;
 }
 
-.metric-list-rows h3 span {
-	margin-left: auto;
-	font-weight: 400;
-	white-space: nowrap;
-}
-
-.metric-list-rows ul,
-.metric-facts,
-.metric-flow,
-.metric-flow ul {
-	margin: 0;
-	padding: 0;
-	list-style: none;
-}
-
-.metric-list-rows ul {
-	display: grid;
-	gap: 2px;
-}
-
-.metric-list-empty {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 0 var(--spacing-8);
-	margin: 0;
-	padding: 0 var(--spacing-12);
-	font-size: var(--text-label);
-	color: var(--text-muted);
-}
-
-.metric-row {
-	display: grid;
-	gap: 1px;
-	width: 100%;
-	min-height: 36px;
-	padding: 7px var(--spacing-12);
-	border: 0;
-	border-radius: var(--radius-buttons);
-	background: none;
-	font: inherit;
+.metric-table .data-table :is(th, td).data-table-actions {
+	border-left: 1px solid var(--border-hairline);
 	text-align: left;
-	cursor: pointer;
-	transition: background-color 150ms ease;
 }
 
-.metric-row:hover {
-	background: var(--surface-nested);
+.metric-table .data-table tbody td {
+	padding-block: var(--spacing-12);
+	vertical-align: top;
 }
 
-.metric-row[aria-current] {
-	background: var(--surface-raised);
+.metric-table .data-table tbody td.data-table-actions {
+	vertical-align: middle;
 }
 
-/* The list clips anything outside a row, so the ring sits inside it. */
-.metric-row:focus-visible {
-	outline: var(--focus-ring);
-	outline-offset: -2px;
+.metric-table .data-table-name {
+	min-width: 0;
+	gap: var(--spacing-4) var(--spacing-8);
 }
 
-.metric-row b,
-.metric-row span {
+.metric-question,
+.metric-meaning,
+.metric-fact {
+	line-height: 1.5;
 	overflow-wrap: anywhere;
 }
 
-.metric-row b {
-	font-size: var(--text-body-sm);
-	font-weight: 500;
-	line-height: 1.4;
-	color: var(--text-body);
+.metric-question {
+	display: block;
+	margin-top: 2px;
+	color: var(--text-muted);
 }
 
-.metric-row:hover b,
-.metric-row[aria-current] b {
-	color: var(--text-strong);
-}
-
-.metric-row span {
+.metric-meaning {
 	display: -webkit-box;
 	overflow: hidden;
 	-webkit-box-orient: vertical;
-	-webkit-line-clamp: 2;
+	-webkit-line-clamp: 3;
+	color: var(--text-body);
+}
+
+.metric-meaning b {
+	font-weight: var(--font-weight-medium);
+	color: var(--text-strong);
+}
+
+.metric-meaning svg {
+	display: inline;
+	margin-right: 4px;
+	vertical-align: -1px;
+	color: var(--text-subtle);
+}
+
+.metric-fact {
+	display: grid;
+	gap: 2px;
+	color: var(--text-body);
+}
+
+.metric-fact svg {
+	display: inline;
+	margin-right: 6px;
+	vertical-align: -2px;
+	color: var(--text-subtle);
+}
+
+.metric-fact small {
 	font-size: var(--text-label-sm);
 	line-height: 1.4;
 	color: var(--text-subtle);
 }
 
-.metric-row[aria-current] span {
-	color: var(--text-muted);
+.metric-table-hint {
+	font-size: var(--text-label);
+	color: var(--text-subtle);
 }
 
-.metric-detail {
-	display: grid;
-	gap: var(--spacing-32);
-	min-width: 0;
-	max-width: 960px;
+@container metric-table (max-width: 1000px) {
+	.metric-table-hint {
+		display: none;
+	}
 }
 
-.metric-head {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: flex-start;
-	justify-content: space-between;
-	gap: var(--spacing-12) var(--spacing-24);
+@container metric-table (max-width: 900px) {
+	.data-table tr:not(.data-table-group, .data-table-state-row) > :nth-child(4) {
+		width: 0;
+		padding-inline: 0;
+	}
+
+	.data-table
+		tr:not(.data-table-group, .data-table-state-row)
+		> :nth-child(4)
+		> * {
+		display: none;
+	}
 }
 
-.metric-head > div:first-child {
-	display: grid;
-	flex: 1 1 380px;
-	gap: var(--spacing-8);
-	min-width: 0;
+@container metric-table (max-width: 700px) {
+	.data-table tr:not(.data-table-group, .data-table-state-row) > :nth-child(3) {
+		width: 0;
+		padding-inline: 0;
+	}
+
+	.data-table
+		tr:not(.data-table-group, .data-table-state-row)
+		> :nth-child(3)
+		> * {
+		display: none;
+	}
+
+	.data-table thead th:nth-child(1) {
+		width: 40%;
+	}
 }
 
-.metric-eyebrow {
-	margin: 0;
-	font-size: var(--text-label-sm);
-	font-weight: 500;
-	line-height: 1.4;
-	color: var(--accent-brand);
+@container metric-table (max-width: 540px) {
+	.data-table tr:not(.data-table-group, .data-table-state-row) > :nth-child(2) {
+		width: 0;
+		padding-inline: 0;
+	}
+
+	.data-table
+		tr:not(.data-table-group, .data-table-state-row)
+		> :nth-child(2)
+		> * {
+		display: none;
+	}
+
+	.data-table thead th:nth-child(1) {
+		width: auto;
+	}
 }
 
-.metric-head h2 {
-	display: flex;
+@media (hover: none) {
+	.metric-table-hint {
+		display: none;
+	}
+}
+
+.metric-title {
+	display: inline-flex;
 	flex-wrap: wrap;
 	align-items: center;
 	gap: var(--spacing-8) var(--spacing-12);
-	margin: -6px 0 0;
-	font-size: var(--text-page-title);
-	font-weight: 500;
-	line-height: var(--leading-page-title);
-	letter-spacing: -0.02em;
-	color: var(--text-strong);
 	overflow-wrap: anywhere;
 }
 
-.metric-head .tag {
+.metric-title .tag {
 	letter-spacing: 0;
 }
 
 .metric-winner-tag {
+	background: var(--surface-raised);
 	display: inline-flex;
 	align-items: center;
 	gap: var(--spacing-4);
 }
 
-.metric-question {
-	max-width: 70ch;
+.metric-facts,
+.metric-flow,
+.metric-flow ul,
+.metric-test-answers {
 	margin: 0;
-	font-size: var(--text-body-md);
-	line-height: 1.5;
-	color: var(--text-body);
-	overflow-wrap: anywhere;
+	padding: 0;
+	list-style: none;
 }
 
 .metric-facts {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 6px var(--spacing-20);
-	margin-top: var(--spacing-4);
 }
 
 .metric-facts li {
 	display: inline-flex;
-	align-items: flex-start;
+	align-items: center;
 	gap: 6px;
 	font-size: var(--text-label);
 	line-height: var(--leading-label);
@@ -237,24 +214,53 @@
 
 .metric-facts svg {
 	flex: none;
-	margin-top: 2px;
 	color: var(--text-subtle);
 }
 
-.metric-actions {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: var(--spacing-4) var(--spacing-16);
-	min-height: 32px;
+.metric-diagram {
+	min-width: 0;
+	max-width: 860px;
 }
 
-.metric-flow-section {
+/* The page has its own title, so the title of a step stays under it. */
+.metric-diagram .explainer-caption {
+	min-height: 76px;
+}
+
+.metric-diagram .explainer-caption-title {
+	font-size: var(--text-body-md);
+	font-weight: 500;
+	line-height: 1.4;
+	letter-spacing: 0;
+}
+
+/* A variable of a prompt: one solid violet chip in the sentence, the same in the editor and in the sheet. */
+.prompt-variable {
+	display: inline;
+	padding: 2px 7px;
+	border-radius: var(--radius-badges);
+	background: var(--tint-brand);
+	font-weight: var(--font-weight-medium);
+	color: var(--accent-brand);
+	white-space: nowrap;
+	-webkit-box-decoration-break: clone;
+	box-decoration-break: clone;
+}
+
+.prompt-variable[data-unknown] {
+	background: var(--tint-error);
+	color: var(--status-error);
+}
+
+/* The prompt of a metric, top to bottom, as the AI reads it: a data canvas, its parts split by hairlines. */
+.prompt-sheet-section {
 	display: grid;
 	gap: var(--spacing-12);
 	min-width: 0;
+	max-width: 860px;
 }
 
+.prompt-sheet-section > header,
 .metric-flow-section > header {
 	display: flex;
 	flex-wrap: wrap;
@@ -263,13 +269,388 @@
 	gap: var(--spacing-8) var(--spacing-12);
 }
 
-.metric-flow-section > header h3,
-.metric-meanings h3 {
+.prompt-sheet-section h2,
+.metric-flow-section > header h2,
+.metric-meanings h2 {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-8);
 	margin: 0;
 	font-size: var(--text-body-sm);
 	font-weight: 500;
 	line-height: var(--leading-body-sm);
 	color: var(--text-strong);
+}
+
+.prompt-sheet-section h2 svg {
+	color: var(--text-subtle);
+}
+
+.prompt-sheet {
+	margin: 0;
+	padding: var(--spacing-4) 0;
+	border-radius: var(--radius-cards);
+	background: var(--surface-card);
+}
+
+.prompt-sheet > div {
+	display: grid;
+	grid-template-columns: 104px minmax(0, 1fr);
+	gap: var(--spacing-4) var(--spacing-16);
+	padding: var(--spacing-16) var(--spacing-20);
+}
+
+.prompt-sheet > div + div {
+	border-top: 1px solid var(--border-hairline);
+}
+
+.prompt-sheet dt {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	height: 24px;
+	font-size: var(--text-label);
+	color: var(--text-muted);
+	transition: color 150ms ease;
+}
+
+.prompt-sheet dt svg {
+	flex: none;
+}
+
+.prompt-sheet [data-current] dt {
+	color: var(--accent-brand);
+}
+
+.prompt-sheet dd {
+	margin: 0;
+	font-size: var(--text-body-sm);
+	line-height: 24px;
+	color: var(--text-body);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.prompt-sheet > div:last-child dd {
+	color: var(--text-muted);
+}
+
+.prompt-sheet-empty {
+	color: var(--text-subtle);
+}
+
+.prompt-example {
+	background: none;
+	color: var(--accent-brand);
+	text-decoration: underline;
+	text-decoration-color: color-mix(
+		in srgb,
+		var(--accent-brand) 45%,
+		transparent
+	);
+	text-underline-offset: 4px;
+}
+
+/* The prompt field: the text and the bar that inserts variables are one control. */
+.prompt-editor {
+	border: 1px solid var(--border-hairline);
+	border-radius: var(--radius-inputs);
+	background: var(--surface-nested);
+	transition: border-color 150ms ease;
+}
+
+.prompt-editor:hover {
+	border-color: var(--border-strong);
+}
+
+.prompt-editor:focus-within {
+	border-color: var(--accent-brand);
+}
+
+.prompt-editor[data-invalid] {
+	border-color: var(--status-error);
+}
+
+.prompt-editor-text {
+	min-height: 96px;
+	max-height: 320px;
+	padding: var(--spacing-12) var(--spacing-16);
+	overflow-y: auto;
+	outline: none;
+	caret-color: var(--accent-brand);
+	font-size: var(--text-body-md);
+	line-height: 1.75;
+	color: var(--text-strong);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+#metric-prompt {
+	min-height: 140px;
+}
+
+.prompt-editor-text[data-placeholder]::before {
+	content: attr(data-placeholder);
+	float: left;
+	height: 0;
+	color: var(--text-subtle);
+	pointer-events: none;
+}
+
+.prompt-variable-bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-8);
+	min-width: 0;
+	margin: 0 var(--spacing-16);
+	padding: var(--spacing-12) 0;
+	border: 0;
+	border-top: 1px solid var(--border-hairline);
+}
+
+.prompt-variable-bar-title {
+	margin-right: var(--spacing-4);
+	font-size: var(--text-label-sm);
+	color: var(--text-subtle);
+}
+
+.prompt-variable-insert {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-4);
+	min-height: 28px;
+	border: 0;
+	font: inherit;
+	font-size: var(--text-label);
+	font-weight: var(--font-weight-medium);
+	cursor: pointer;
+	transition: background-color 150ms ease;
+}
+
+.prompt-variable-insert:hover {
+	background: color-mix(in srgb, var(--accent-brand) 28%, transparent);
+}
+
+.prompt-variable-insert:focus-visible {
+	outline: var(--focus-ring);
+	outline-offset: 2px;
+}
+
+/* The guided form: the open step beside the whole prompt. */
+.metric-form {
+	display: grid;
+	gap: var(--spacing-24);
+	min-width: 0;
+}
+
+.metric-form-body {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 460px);
+	gap: var(--spacing-48);
+	align-items: start;
+	padding-top: var(--spacing-8);
+}
+
+.metric-form-step {
+	display: grid;
+	gap: var(--spacing-24);
+	min-width: 0;
+	max-width: 720px;
+}
+
+.metric-form-step[hidden] {
+	display: none;
+}
+
+.metric-form-heading {
+	display: grid;
+	gap: var(--spacing-4);
+}
+
+.metric-form-heading h2 {
+	margin: 0;
+	font-size: var(--text-subheading);
+	font-weight: 500;
+	line-height: 1.3;
+	color: var(--text-strong);
+	text-wrap: balance;
+}
+
+.metric-form-heading p {
+	max-width: 65ch;
+	margin: 0;
+	font-size: var(--text-body-sm);
+	line-height: 1.55;
+	color: var(--text-muted);
+}
+
+.metric-form-prompt {
+	position: sticky;
+	top: calc(var(--workspace-bar-height) + 100px);
+	min-width: 0;
+}
+
+.metric-starters {
+	display: grid;
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.metric-starters legend {
+	padding: 0 0 var(--spacing-8);
+	font-size: var(--text-body-sm);
+	font-weight: 500;
+	color: var(--text-strong);
+}
+
+.metric-starter {
+	position: relative;
+	display: grid;
+	grid-template-columns: 88px minmax(0, 1fr);
+	gap: var(--spacing-12);
+	align-items: baseline;
+	margin: 0 calc(var(--spacing-12) * -1);
+	padding: 10px var(--spacing-12);
+	border-radius: var(--radius-buttons);
+	cursor: pointer;
+	transition: background-color 150ms ease;
+}
+
+.metric-starter:hover {
+	background: var(--surface-nested);
+}
+
+.metric-starter:has(input:checked) {
+	background: var(--surface-raised);
+}
+
+.metric-starter:has(input:focus-visible) {
+	outline: var(--focus-ring);
+	outline-offset: -2px;
+}
+
+.metric-starter-stage {
+	font-size: var(--text-label-sm);
+	color: var(--text-subtle);
+}
+
+.metric-starter-text {
+	display: grid;
+	gap: 2px;
+	font-size: var(--text-label);
+	line-height: 1.45;
+	color: var(--text-muted);
+}
+
+.metric-starter-text b {
+	font-size: var(--text-body-sm);
+	font-weight: 500;
+	color: var(--text-strong);
+}
+
+/* The test step: the model that runs it, then each answer with its score at the right. */
+.metric-test {
+	display: grid;
+	gap: var(--spacing-32);
+	min-width: 0;
+}
+
+.metric-test-model {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--spacing-12) var(--spacing-32);
+	margin: 0;
+}
+
+.metric-test-model > div {
+	display: grid;
+	gap: var(--spacing-4);
+	min-width: 0;
+}
+
+.metric-test-model dt {
+	font-size: var(--text-label-sm);
+	color: var(--text-subtle);
+}
+
+.metric-test-model dd {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-8);
+	min-width: 0;
+	min-height: 24px;
+	margin: 0;
+	font-size: var(--text-body-sm);
+	color: var(--text-strong);
+	overflow-wrap: anywhere;
+}
+
+.metric-test-question {
+	display: grid;
+	justify-items: start;
+	gap: var(--spacing-4);
+	margin: 0;
+	font-size: var(--text-body-sm);
+	line-height: 1.5;
+	color: var(--text-strong);
+}
+
+.metric-test-question > span {
+	font-size: var(--text-label-sm);
+	color: var(--text-subtle);
+}
+
+.metric-test-answers > li {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 96px;
+	gap: var(--spacing-20);
+	align-items: center;
+	padding: var(--spacing-16) 0;
+	border-top: 1px solid var(--border-hairline);
+}
+
+.metric-test-answers b {
+	font-size: var(--text-label);
+	font-weight: 500;
+	color: var(--text-strong);
+}
+
+.metric-test-answers p {
+	margin: var(--spacing-4) 0 0;
+	font-size: var(--text-body-sm);
+	line-height: 1.55;
+	color: var(--text-muted);
+	overflow-wrap: anywhere;
+}
+
+.metric-test-score {
+	display: grid;
+	justify-items: end;
+	gap: 2px;
+	font-size: var(--text-label);
+	color: var(--text-subtle);
+	text-align: right;
+}
+
+.metric-test-score b {
+	font-family: var(--font-code);
+	font-size: 20px;
+	font-variant-numeric: tabular-nums;
+	line-height: 1.2;
+}
+
+.metric-test-score [data-pass] {
+	color: var(--accent-brand);
+}
+
+.metric-flow-section {
+	display: grid;
+	gap: var(--spacing-12);
+	min-width: 0;
+	max-width: 860px;
 }
 
 /* The way from the texts to the score: a diagram on one canvas, joined by teal lines. */
@@ -316,7 +697,7 @@
 	}
 }
 
-.metric-flow h4 {
+.metric-flow h3 {
 	margin: 0;
 	font-size: var(--text-label-sm);
 	font-weight: 500;
@@ -390,14 +771,11 @@
 	white-space: nowrap;
 }
 
-.metric-flow-score .metric-flow-range {
-	font-size: 20px;
-}
-
 .metric-meanings {
 	display: grid;
 	grid-template-columns: repeat(2, minmax(0, 1fr));
 	gap: var(--spacing-32);
+	max-width: 860px;
 }
 
 .metric-meanings section {
@@ -415,9 +793,13 @@
 }
 
 @media (max-width: 1240px) {
-	.evals-metrics {
-		grid-template-columns: 260px minmax(0, 1fr);
-		gap: var(--spacing-24);
+	.metric-form-body {
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--spacing-32);
+	}
+
+	.metric-form-prompt {
+		position: static;
 	}
 
 	.metric-flow {
@@ -432,23 +814,6 @@
 }
 
 @media (max-width: 900px) {
-	.evals-metrics {
-		grid-template-columns: minmax(0, 1fr);
-		gap: var(--spacing-32);
-	}
-
-	.metric-list {
-		position: static;
-		padding: 0 0 var(--spacing-20);
-		border-right: 0;
-		border-bottom: 1px solid var(--border-hairline);
-	}
-
-	.metric-list-rows {
-		min-height: 0;
-		max-height: 300px;
-	}
-
 	.metric-flow,
 	.metric-meanings {
 		grid-template-columns: minmax(0, 1fr);
@@ -462,5 +827,23 @@
 		top: -18px;
 		left: calc(50% - 10px);
 		rotate: 90deg;
+	}
+}
+
+@media (max-width: 560px) {
+	.prompt-sheet > div {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+/* Four steps and two actions share one bar, so the lines between the steps are short and no step text is cut. */
+.metric-form .step-tabs li + li::before {
+	width: 12px;
+	margin-inline: var(--spacing-12);
+}
+
+@media (max-width: 1420px) {
+	.metric-form .step-tab-summary {
+		display: none;
 	}
 }

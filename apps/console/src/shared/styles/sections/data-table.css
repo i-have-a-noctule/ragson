@@ -117,6 +117,115 @@
 	border-bottom: 0;
 }
 
+/* A group of rows opens with a Graphite band. The band stays under the column headers until the next
+   group pushes in, so the name of the group is on screen at every scroll position. */
+.data-table-scroll[data-grouped] {
+	--data-table-head-height: 40px;
+	scroll-padding-top: calc(var(--data-table-head-height) + 52px);
+}
+
+.data-table-scroll[data-grouped] thead th {
+	z-index: 3;
+	height: var(--data-table-head-height);
+	padding-block: 0;
+}
+
+.data-table tbody tr.data-table-group > th,
+.data-table tbody tr.data-table-group:hover > th {
+	position: sticky;
+	top: var(--data-table-head-height);
+	z-index: 2;
+	padding-block: var(--spacing-12);
+	background: var(--surface-raised);
+	border-bottom-color: var(--border-strong);
+	font-weight: 400;
+}
+
+.data-table-group-band {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-12);
+	color: var(--text-muted);
+}
+
+.data-table-group-band svg {
+	flex: none;
+	color: var(--accent-brand);
+}
+
+.data-table-group-band b {
+	flex: none;
+	font-size: var(--text-body-md);
+	line-height: 1.5;
+	font-weight: var(--font-weight-medium);
+	color: var(--text-strong);
+}
+
+.data-table-group-band > span {
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+.data-table-group-band small,
+.data-table-group-count {
+	font-family: var(--font-code);
+	font-size: var(--text-label-sm);
+	font-variant-numeric: tabular-nums;
+}
+
+.data-table-group-band small {
+	margin-left: auto;
+}
+
+.data-table-groups {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--spacing-4);
+	margin-left: calc(-1 * var(--spacing-8));
+}
+
+.data-table-groups button {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: 36px;
+	padding: 0 var(--spacing-12);
+	border: 0;
+	border-radius: var(--radius-buttons);
+	background: none;
+	font: inherit;
+	font-size: var(--text-label);
+	font-weight: var(--font-weight-medium);
+	color: var(--text-muted);
+	cursor: pointer;
+	transition:
+		color 150ms ease,
+		background-color 150ms ease;
+}
+
+.data-table-groups button:hover {
+	color: var(--text-strong);
+}
+
+.data-table-groups button[aria-current] {
+	background: var(--surface-raised);
+	color: var(--text-strong);
+}
+
+.data-table-groups button[aria-current] svg {
+	color: var(--accent-brand);
+}
+
+.data-table-groups button:focus-visible {
+	outline: var(--focus-ring);
+	outline-offset: -2px;
+}
+
+.data-table-group-count {
+	color: var(--text-subtle);
+}
+
 .data-table-state-row > td {
 	padding: 0;
 }
