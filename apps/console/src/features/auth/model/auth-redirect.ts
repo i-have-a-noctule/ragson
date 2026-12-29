@@ -35,7 +35,10 @@ export function rendersWithoutShell(pathname: string): boolean {
 const SAME_SITE_BASE = new URL("http://ragson.invalid");
 
 function staysOnThisSite(path: string): boolean {
-	return new URL(path, SAME_SITE_BASE).origin === SAME_SITE_BASE.origin;
+	return (
+		URL.canParse(path, SAME_SITE_BASE) &&
+		new URL(path, SAME_SITE_BASE).origin === SAME_SITE_BASE.origin
+	);
 }
 
 export function safeRedirectPath(value: string | undefined): string {
