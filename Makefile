@@ -6,7 +6,7 @@ AGENT_DIRECTORY := apps/cli
 AGENT := PYTHONPATH= uv run --project $(AGENT_DIRECTORY)
 AGENT_TOOLS := cd $(AGENT_DIRECTORY) && PYTHONPATH= uv run
 
-.PHONY: install logo infra-up infra-down dev dev-server dev-web dev-mcp dev-ready build-web admin-reset-password test test-unit test-up test-down test-integration test-stores lint format check-api-contract check-judge refresh-model-benchmarks build-benchmarks check
+.PHONY: install logo infra-up infra-down dev dev-server dev-web dev-mcp dev-ready build-web admin-reset-password test test-unit test-up test-down test-integration test-stores test-e2e lint format check-api-contract check-judge refresh-model-benchmarks build-benchmarks check
 
 install:
 	uv sync
@@ -74,6 +74,10 @@ test-integration: test-up
 test-stores:
 	scripts/test-stack.sh up $(STORE)
 	uv run pytest -m nightly -k $(STORE) -n 4
+
+# The browser tests, on the images that users install: see e2e/README.md.
+test-e2e:
+	scripts/e2e.sh
 
 test: test-unit test-integration
 

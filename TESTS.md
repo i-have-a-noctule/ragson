@@ -8,6 +8,7 @@ A test of Ragson earns its place: it names the defect that it catches, and it fa
 |---|---|---|---|
 | Unit | `<package>/tests/unit/` | Pure functions. No container and no network | `make test-unit`, in `make check` |
 | Integration | `<package>/tests/integration/` | The real stores, WireMock lanes and the real server process | `make test-integration`, on each pull request |
+| Browser | `e2e/tests/` | The images that users install, on the test stores and WireMock, in Chromium | `make test-e2e` |
 | Nightly | The same integration files, with the mark `nightly` | One optional store at a time | `make test-stores STORE=chroma` |
 
 `make test` runs the first two tiers. `make test-up` starts the containers of this checkout and `make test-down` removes them with their data. Docker picks the ports, so the tests run beside `make dev` and beside another worktree.
