@@ -67,6 +67,7 @@ test-down:
 
 test-integration: test-up
 	uv run pytest -m "integration and not nightly" -n 4
+	$(AGENT_TOOLS) pytest -m integration -n 4
 
 # One optional store: make test-stores STORE=chroma
 test-stores:
