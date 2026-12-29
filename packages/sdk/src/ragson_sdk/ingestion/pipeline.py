@@ -1,7 +1,7 @@
 import asyncio
 from collections.abc import Callable, Sequence
 from contextlib import aclosing
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 
 from ragson_sdk.chunking.factory import build_chunker_router
@@ -74,6 +74,7 @@ from ragson_sdk.lexical_stores.base import LexicalStore
 from ragson_sdk.lexical_stores.schemas import (
     LexicalCollection,
     LexicalCollectionManifest,
+    LexicalCopyRequest,
     LexicalDeletionRequest,
     LexicalUpsertRequest,
 )
@@ -86,6 +87,7 @@ from ragson_sdk.vector_stores.schemas import (
     CURRENT_RECORD_FORMAT_VERSION,
     ChunkDeletionRequest,
     ChunkFetchRequest,
+    CollectionCopyRequest,
     CollectionManifest,
     VectorCollection,
     VectorUpsertRequest,
@@ -217,6 +219,8 @@ class _IndexWrite:
     request: IngestionRequest
     collection: str
     lexical_collection: str
+    # The provider batches are saved under the live collection, also while a rebuild is staged.
+    checkpoint_collection: str
     bundle: KnowledgeBundle
     prepared: PreparedChunking
     existing: VectorCollection | None
@@ -536,6 +540,7 @@ class IngestionPipeline:
                     request=request,
                     collection=collection,
                     lexical_collection=lexical_collection,
+                    checkpoint_collection=collection,
                     bundle=bundle,
                     prepared=prepared,
                     existing=existing,
@@ -555,13 +560,53 @@ class IngestionPipeline:
     async def _write_index(
         self, write: _IndexWrite, progress: ProgressListener, stop_requested: asyncio.Event | None
     ) -> IngestionReport:
+        replaces_live_index = (
+            write.requires_rebuild
+            and write.existing is not None
+            and write.existing.manifest is not None
+        )
+        if not replaces_live_index:
+            return await self._write_collections(write, progress, stop_requested)
+        request = write.request
+        staged = replace(
+            write,
+            collection=self._collection_namer.staging_collection_for(
+                request.knowledge_base_id, request.index_id
+            ),
+            lexical_collection=self._collection_namer.lexical_staging_collection_for(
+                request.knowledge_base_id, request.index_id
+            ),
+        )
+        try:
+            report = await self._write_collections(staged, progress, stop_requested)
+            await self._replace_live_index(live=write, staged=staged)
+        finally:
+            await self._delete_existing(staged.collection, staged.lexical_collection)
+        return report
+
+    async def _replace_live_index(self, *, live: _IndexWrite, staged: _IndexWrite) -> None:
+        if await self._vector_store.read_manifest(staged.collection) is None:
+            # No document is left to index, so no index is left either.
+            await self._delete_existing(live.collection, live.lexical_collection)
+            return
+        await self._vector_store.copy_collection(
+            CollectionCopyRequest(
+                source=staged.collection, target=live.collection, index_id=live.request.index_id
+            )
+        )
+        await self._lexical_store.copy_collection(
+            LexicalCopyRequest(source=staged.lexical_collection, target=live.lexical_collection)
+        )
+
+    async def _write_collections(
+        self, write: _IndexWrite, progress: ProgressListener, stop_requested: asyncio.Event | None
+    ) -> IngestionReport:
         request = write.request
         collection = write.collection
         lexical_collection = write.lexical_collection
         stored_dimensions = None if write.requires_rebuild else _stored_dimensions(write.existing)
         embeds_by_document = write.chunking.chunk_context is ChunkContextMode.LATE
         if write.requires_rebuild:
-            # After the chunking, so a chunk that the store refuses leaves the old index in place.
             await self._delete_existing(collection, lexical_collection)
         chunk_diff = await self._chunk_diff(
             write.prepared.results,
@@ -580,6 +625,7 @@ class IngestionPipeline:
             write.language,
             progress,
             options=write.options,
+            checkpoint_collection=write.checkpoint_collection,
             use_provider_batch=request.use_provider_batch,
             embeds_by_document=embeds_by_document,
             stop_requested=stop_requested,
@@ -856,6 +902,7 @@ class IngestionPipeline:
         progress: ProgressListener,
         *,
         options: IndexOptions,
+        checkpoint_collection: str,
         use_provider_batch: bool,
         embeds_by_document: bool,
         stop_requested: asyncio.Event | None,
@@ -878,7 +925,12 @@ class IngestionPipeline:
         provider_batch_embedding = self._provider_batch_embedding if use_provider_batch else None
         usage = (
             await self._write_provider_batches(
-                provider_batch_embedding, writer, chunks, progress, stop_requested
+                provider_batch_embedding,
+                writer,
+                chunks,
+                progress,
+                stop_requested,
+                checkpoint_collection=checkpoint_collection,
             )
             if provider_batch_embedding is not None
             else ModelUsage()
@@ -894,7 +946,7 @@ class IngestionPipeline:
             await writer.write(batch, embedding.vectors)
             usage = usage.plus(embedding.usage)
         if provider_batch_embedding is not None:
-            await provider_batch_embedding.forget(collection)
+            await provider_batch_embedding.forget(checkpoint_collection)
         return EmbeddedChunks(dimensions=writer.expected_dimensions, usage=usage)
 
     async def _write_by_document(
@@ -928,9 +980,11 @@ class IngestionPipeline:
         chunks: Sequence[Chunk],
         progress: ProgressListener,
         stop_requested: asyncio.Event | None,
+        *,
+        checkpoint_collection: str,
     ) -> ModelUsage:
         finished = await provider_batch_embedding.finished_batches(
-            writer.collection, chunks, progress, stop_requested=stop_requested
+            checkpoint_collection, chunks, progress, stop_requested=stop_requested
         )
         chunks_by_id = {chunk.chunk_id: chunk for chunk in chunks}
         usage = ModelUsage()

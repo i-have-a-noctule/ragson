@@ -70,6 +70,22 @@ async def collections_of(vector_store: QdrantVectorStore, knowledge_base_id: str
     ]
 
 
+async def test_a_failed_rebuild_keeps_the_old_index(
+    server: RunningServer, lane: Lane, knowledge_base_id: str, vector_store: QdrantVectorStore
+):
+    before = await collections_of(vector_store, knowledge_base_id)
+    lane.fail_once("embeddings", status=500)
+    lane.fail_once("embeddings", status=500)
+
+    failure = rebuild(server, knowledge_base_id)
+
+    answer = ask(server, knowledge_base_id)
+    assert (failure.status_code, "one-time fault" in failure.text) == (502, True)
+    assert answer.status_code == 200, answer.text
+    assert answer.json()["chunks"][0]["concept_path"] == "refunds.md.md"
+    assert await collections_of(vector_store, knowledge_base_id) == before
+
+
 def test_a_failed_chunk_preview_says_what_the_provider_answered(
     server: RunningServer, lane: Lane, knowledge_base_id: str
 ):

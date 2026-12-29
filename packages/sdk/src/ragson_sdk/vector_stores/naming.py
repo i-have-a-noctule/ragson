@@ -11,6 +11,7 @@ INDEX_DIGEST_LENGTH = 8
 INDEX_COLLECTION_BASE_LENGTH = COLLECTION_NAME_MAX_LENGTH - INDEX_DIGEST_LENGTH - 1
 STORE_DIGEST_LENGTH = 6
 ENTITY_GRAPH_DIGEST_LENGTH = 16
+STAGING_MARK = "r"
 ENTITY_FACTS_PREFIX = "entity_facts_"
 ENTITY_NAMES_PREFIX = "entity_names_"
 LEXICAL_COLLECTION_BASE_LENGTH = COLLECTION_NAME_MAX_LENGTH - STORE_DIGEST_LENGTH - 1
@@ -56,6 +57,12 @@ def collection_name_for(
     return f"{base}_{short_digest(digest_source, INDEX_DIGEST_LENGTH)}"
 
 
+def staging_collection_name_for(knowledge_base_id: str, collection: str) -> str:
+    """Where a rebuild writes. Its length fits no index, so no listing of the indexes shows it."""
+    digest = short_digest(collection, INDEX_DIGEST_LENGTH)
+    return f"{collection_name_prefix_for(knowledge_base_id)}_{STAGING_MARK}{digest}"
+
+
 def entity_graph_names_for(graph_id: str) -> EntityGraphNames:
     """Other prefixes than an index, so the listing of the indexes never shows them."""
     return EntityGraphNames(
@@ -91,6 +98,17 @@ class CollectionNamer:
     ) -> str:
         return lexical_collection_name_for(
             self.collection_for(knowledge_base_id, index_id), self._vector_store_connection_id
+        )
+
+    def staging_collection_for(self, knowledge_base_id: str, index_id: str) -> str:
+        return staging_collection_name_for(
+            knowledge_base_id, self.collection_for(knowledge_base_id, index_id)
+        )
+
+    def lexical_staging_collection_for(self, knowledge_base_id: str, index_id: str) -> str:
+        return lexical_collection_name_for(
+            self.staging_collection_for(knowledge_base_id, index_id),
+            self._vector_store_connection_id,
         )
 
     def entity_graph_for(
