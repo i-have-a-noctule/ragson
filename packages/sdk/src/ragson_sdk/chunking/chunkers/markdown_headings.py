@@ -1,3 +1,5 @@
+from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import override
 
 from ragson_sdk.chunking.base import LocalChunker
@@ -29,37 +31,64 @@ class MarkdownHeadingChunker(LocalChunker):
         )
 
 
-def _split_on_headings(body: str) -> list[TextSection]:
-    sections: list[TextSection] = []
-    heading_stack: list[str] = []
-    current_heading_path: str | None = None
+@dataclass(frozen=True)
+class HeadedSection:
+    heading_path: str | None
+    # Its own heading, after each parent heading that has no text of its own.
+    heading_lines: str
+    text: str
+
+
+def _split_on_headings(body: str) -> list[HeadedSection]:
+    sections: list[HeadedSection] = []
+    open_headings: list[tuple[int, str]] = []
+    heading_lines = ""
     current_lines: list[str] = []
     for line in body.splitlines(keepends=True):
         heading_match = HEADING_LINE_PATTERN.match(line)
         if not heading_match:
             current_lines.append(line)
             continue
-        sections.append(TextSection(heading_path=current_heading_path, text="".join(current_lines)))
         level = len(heading_match.group("hashes"))
-        heading_stack = [*heading_stack[: level - 1], heading_match.group("heading_text").strip()]
-        current_heading_path = HEADING_PATH_SEPARATOR.join(heading_stack)
+        text = "".join(current_lines)
+        is_empty_parent = not text.strip() and bool(open_headings) and level > open_headings[-1][0]
+        if not is_empty_parent:
+            sections.append(_headed_section(open_headings, heading_lines, text))
+            heading_lines = ""
+        open_headings = [
+            *((open_level, heading) for open_level, heading in open_headings if open_level < level),
+            (level, heading_match.group("heading_text").strip()),
+        ]
+        heading_lines += line
         current_lines = []
-    sections.append(TextSection(heading_path=current_heading_path, text="".join(current_lines)))
-    return sections
+    sections.append(_headed_section(open_headings, heading_lines, "".join(current_lines)))
+    return [section for section in sections if section.heading_lines or section.text.strip()]
+
+
+def _headed_section(
+    open_headings: Sequence[tuple[int, str]], heading_lines: str, text: str
+) -> HeadedSection:
+    heading_path = HEADING_PATH_SEPARATOR.join(heading for _, heading in open_headings)
+    return HeadedSection(heading_path=heading_path or None, heading_lines=heading_lines, text=text)
 
 
 def _merge_tiny_sections(
-    sections: list[TextSection], min_section_characters: int
+    sections: Sequence[HeadedSection], min_section_characters: int
 ) -> list[TextSection]:
     merged_sections: list[TextSection] = []
     for section in sections:
-        is_preamble_or_tiny = len(section.text.strip()) < min_section_characters
-        if merged_sections and is_preamble_or_tiny:
+        text = section.text.strip()
+        is_tiny = not text or len(text) < min_section_characters
+        if merged_sections and is_tiny:
             previous_section = merged_sections[-1]
-            merged_sections[-1] = TextSection(
-                heading_path=previous_section.heading_path,
-                text=f"{previous_section.text}\n{section.text}",
+            merged_sections[-1] = previous_section.model_copy(
+                update={"text": f"{previous_section.text}\n{section.heading_lines}{section.text}"}
             )
         else:
-            merged_sections.append(section)
+            merged_sections.append(
+                TextSection(
+                    heading_path=section.heading_path,
+                    text=section.text if text else section.heading_lines,
+                )
+            )
     return merged_sections
