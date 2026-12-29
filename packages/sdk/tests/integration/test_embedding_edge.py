@@ -63,3 +63,8 @@ async def test_an_embedding_sends_one_request_for_each_attempt(
         await embedding_model(lane, scenario=scenario, attempts=2).embed(REFUND)
 
     assert len(lane.requests_to("embeddings")) == 2
+
+
+async def test_an_answer_with_no_vectors_is_an_embedding_error(lane: Lane):
+    with pytest.raises(EmbeddingRequestError, match="unreadable"):
+        await embedding_model(lane, scenario="empty").embed(REFUND)
