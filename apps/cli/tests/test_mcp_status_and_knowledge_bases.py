@@ -18,7 +18,7 @@ async def test_a_fresh_install_asks_the_user_to_create_the_first_admin(fake_api,
         status = (await client.call_tool("get_status", {})).structured_content
 
     assert status["setup_required"] is True
-    assert "docker compose logs welcome" in status["next_steps"][0]
+    assert "docker compose logs server" in status["next_steps"][0]
 
 
 async def test_an_unreachable_backend_says_how_to_start_it(fake_api, mcp_client):

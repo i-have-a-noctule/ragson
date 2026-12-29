@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/shared/ui/button";
+import { CodeSnippet } from "@/shared/ui/CodeSnippet";
 import {
 	Collapsible,
 	CollapsibleContent,
@@ -18,7 +19,6 @@ import {
 	isConnected,
 } from "../model/host-connection";
 import type { McpSetupStep } from "../model/mcp-hosts";
-import { CodeSnippet } from "./CodeSnippet";
 import { ExistingEntryHint } from "./ExistingEntryHint";
 import { HostMark } from "./HostMark";
 import { McpClientFacts } from "./McpClientFacts";

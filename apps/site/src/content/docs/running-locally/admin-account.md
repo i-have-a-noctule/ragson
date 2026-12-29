@@ -31,7 +31,8 @@ About the setup link:
   `data/auth/setup-token` (mode 0600) until the admin is created.
 - Every restart of the server prints a new link and invalidates the previous one. If `/setup` says
   "This setup link no longer works", run `docker compose logs server` and open the last link that it shows.
-- If you open the console without the link, `/setup` has a field where you can paste it.
+- If you open the console without the link, `/setup` has no form: it shows where to find the link.
+  A reload keeps the link that you opened, in the same browser tab.
 
 ## Sign in and sign out
 
