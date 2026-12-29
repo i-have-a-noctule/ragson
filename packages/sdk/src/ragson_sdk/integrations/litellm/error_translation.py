@@ -1,7 +1,7 @@
 from collections.abc import Generator
 from contextlib import contextmanager
 
-from openai import OpenAIError
+from openai import AuthenticationError, OpenAIError, RateLimitError
 
 from ragson_sdk.core.errors import ProviderAuthenticationError, RagSdkError
 from ragson_sdk.core.redaction import redact_secrets
@@ -24,11 +24,12 @@ def translated_litellm_errors(
     litellm = get_litellm()
     try:
         yield
-    except litellm.AuthenticationError as error:
+    # litellm raises subclasses of the openai errors; its file and batch calls raise openai's own.
+    except AuthenticationError as error:
         raise authentication_error_type(
             f"{operation} authentication failed: {redact_secrets(str(error), secret_values)}"
         ) from None
-    except litellm.RateLimitError as error:
+    except RateLimitError as error:
         raise rate_limit_error_type(
             f"{operation} hit the provider rate limit: {redact_secrets(str(error), secret_values)}"
         ) from None
