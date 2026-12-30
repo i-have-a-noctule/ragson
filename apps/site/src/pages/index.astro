@@ -1,7 +1,7 @@
 ---
 /*
- * The Ragson landing, option 7 "The pipeline" with the hero "The duel": the two brand hats render
- * fills the hero. A second section holds the nine stages on one wire, then the providers, the stores
+ * The Ragson landing, option 7 "The pipeline". The hero is a duel: two contenders answer the same
+ * questions, one bar for each (src/landing/sections/duel.js). A second section holds the nine stages on one wire, then the providers, the stores
  * and the coding agents that work with them. Then "What you get": the result of one sample
  * experiment, first while it runs and then its verdict. Below, each stage of the pipeline has its own
  * section (src/landing/sections). Teal is used only for the diagram. Every icon is a Ragson drawing (src/icons) and
@@ -17,6 +17,7 @@ import { MCP_HOSTS, PROVIDERS, REPOSITORY, SAMPLE_CASES, SAMPLE_CONTENDERS, SAMP
 import { markup as answer } from "../landing/sections/answer.js";
 import { markup as audit } from "../landing/sections/audit.js";
 import { markup as documents } from "../landing/sections/documents.js";
+import { markup as duel } from "../landing/sections/duel.js";
 import { markup as enrich } from "../landing/sections/enrich.js";
 import { markup as footer } from "../landing/sections/footer.js";
 import { markup as indexStage } from "../landing/sections/index-stage.js";
@@ -30,6 +31,7 @@ import "../landing/kit.css";
 import "../landing/sections/answer.css";
 import "../landing/sections/audit.css";
 import "../landing/sections/documents.css";
+import "../landing/sections/duel.css";
 import "../landing/sections/enrich.css";
 import "../landing/sections/footer.css";
 import "../landing/sections/index-stage.css";
@@ -86,17 +88,6 @@ const STRUCTURED_DATA = {
 	],
 };
 
-/*
- * The duel: the two brand hats are two contenders of the sample, the baseline against the simplest
- * architecture. Each contender sits above its hat, at its x in percent of the 1360 x 768 render
- * (public/img/hats-duel.webp).
- */
-const DUEL_CONTENDERS: readonly { name: string; correct: number; x: number; wins?: boolean }[] = [
-	{ name: "Simple · index semantic", correct: 69, x: 25.4 },
-	{ name: "Hybrid BM25 + rerank", correct: 81, x: 74, wins: true },
-];
-const DUEL_WINNER_X = 74;
-
 /* The stages of the pipeline, one section each, in the order a question takes. */
 const SECTIONS = [
 	{ id: "documents", className: "s-documents", markup: documents },
@@ -147,7 +138,6 @@ const SECTIONS = [
 		<link rel="preconnect" href="https://fonts.googleapis.com" />
 		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 		<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap" />
-		<link rel="preload" as="image" href="/img/hats-duel.webp" fetchpriority="high" />
 		<script is:inline>document.documentElement.classList.add("js");</script>
 	</head>
 	<body>
@@ -171,35 +161,10 @@ const SECTIONS = [
 
 		<main id="top">
 			<section class="hero hero-duel" aria-labelledby="hero-title">
-				<div class="duel" aria-hidden="true">
-					<div class="duel-scene">
-						<img class="duel-stage" src="/img/hats-duel.webp" alt="" width="1360" height="768" fetchpriority="high" decoding="async" />
-						<div class="duel-halo" style={`--x:${DUEL_WINNER_X}`}></div>
-						<svg class="duel-wires" viewBox="0 0 1360 768" preserveAspectRatio="none">
-							<path pathLength="1" d="M640 154 C 470 154, 345 158, 345 190" />
-							<path pathLength="1" d="M720 154 C 890 154, 1006 158, 1006 190" />
-						</svg>
-						<span class="duel-at duel-question chip chip-mono" style="--x:50;--y:20"><Icon name="database" />{SAMPLE_KNOWLEDGE_BASE} · {SAMPLE_CASES} cases</span>
-						{
-							DUEL_CONTENDERS.map((contender) => (
-								<div class:list={["duel-at duel-meter", contender.wins ? "is-winner" : "is-loser"]} style={`--x:${contender.x};--y:25`}>
-									<div class="duel-meter-row">
-										<span>{contender.name}</span>
-										<span>{contender.correct}% correct</span>
-									</div>
-									<div class="duel-track">
-										<div class="duel-fill" style={`--value:${contender.correct}%`}></div>
-									</div>
-								</div>
-							))
-						}
-						<span class="duel-at duel-verdict chip chip-brand" style={`--x:${DUEL_WINNER_X};--y:62`}><Icon name="trophy" />Verdict</span>
-					</div>
-				</div>
 				<div class="wrap hero-copy">
 					<span class="eyebrow"><Icon name="activity" />From documents to verdict</span>
 					<h1 class="display" id="hero-title">
-						Test RAG pipelines for your documents <span class="nowrap"><span class="minutes">in minutes</span>,</span> <span class="days">not days</span>.
+						Test RAG pipelines <span class="turn">for your documents</span> <span class="promise"><span class="nowrap"><span class="minutes">in minutes</span>,</span> <span class="days">not days</span>.</span>
 					</h1>
 					<p class="lede">{HERO_LEDE}</p>
 					<div class="cta-row">
@@ -211,6 +176,7 @@ const SECTIONS = [
 						<span><Icon name="terminal" />Runs on your machine with Docker</span>
 					</p>
 				</div>
+				<div class="wrap rs s-duel" data-section="duel" set:html={duel()} />
 			</section>
 
 			<section class="pipeline">
