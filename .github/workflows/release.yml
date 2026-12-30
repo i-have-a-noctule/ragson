@@ -12,6 +12,8 @@ on:
   push:
     branches: [qa, main]
 
+permissions: {}
+
 concurrency:
   group: release-${{ github.ref_name }}
 
