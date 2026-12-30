@@ -1,6 +1,6 @@
 # site
 
-The public site of Ragson: the landing page at `/`. It is an [Astro](https://astro.build) project with [Starlight](https://starlight.astro.build) for the documentation. It builds as static files for Cloudflare Pages.
+The public site of Ragson: the landing page at `/`. It is an [Astro](https://astro.build) project with [Starlight](https://starlight.astro.build) for the documentation. It builds as static files for Cloudflare Workers.
 
 The landing is option 7, "The pipeline", and its hero is a duel of two contenders on the question bars of an experiment (`src/landing/sections/duel.js`). It follows the root `DESIGN.md` tokens and the icon rules of the root `ICONS.md`.
 
@@ -37,15 +37,18 @@ pnpm --filter site build     # static files in apps/site/dist
 pnpm --filter site preview
 ```
 
-## Deploy on Cloudflare Pages
+## Deploy
 
-Create a Pages project connected to the repository with these settings:
+Cloudflare builds and deploys the site to https://ragson.dev after each push to `main`, so a change is live after its promotion from `qa` to `main`. The site is the Cloudflare Worker `ragson-site`, with static files and no code (`wrangler.jsonc`), so it needs no adapter.
+
+The repository is connected in the Cloudflare dashboard (Workers & Pages, `ragson-site`, Settings, Builds) with these settings:
 
 | Setting | Value |
 | --- | --- |
+| Production branch | `main`, with the builds of other branches off |
 | Root directory | `/` (the repository root, so pnpm sees the workspace) |
-| Build command | `pnpm install --frozen-lockfile && pnpm --filter site build` |
-| Build output directory | `apps/site/dist` |
-| Environment variable | `NODE_VERSION=22.23.4` or later |
+| Build command | `pnpm install --frozen-lockfile --filter site && pnpm --filter site build` |
+| Deploy command | `npx wrangler deploy --config apps/site/wrangler.jsonc` |
+| Build variables | `NODE_VERSION=22.23.4`, and `SKIP_DEPENDENCY_INSTALL=true` because the build command installs only what the site needs |
 
-The site is static, so it needs no adapter.
+To check a deploy without one, build the site and run the deploy command with `--dry-run`.
