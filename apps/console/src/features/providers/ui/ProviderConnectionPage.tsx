@@ -98,6 +98,7 @@ export function ProviderConnectionPage({
 							to: "/providers/connections/$connectionId",
 							params: { connectionId },
 							search: { ...search, view },
+							resetScroll: false,
 						})
 					}
 					onEdit={(edited) =>

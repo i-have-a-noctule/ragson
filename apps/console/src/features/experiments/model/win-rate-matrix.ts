@@ -45,7 +45,10 @@ export function pairingRecordOf(
 			rivalry.second_contender_id === rowContenderId;
 		if (!isRowFirst && !isRowSecond) continue;
 		return {
-			winRate: isRowFirst ? rivalry.win_rate : 1 - rivalry.win_rate,
+			// From the counts: 1 - 0.55 is a little under 0.45, which is outside the even band.
+			winRate: isRowFirst
+				? rivalry.win_rate
+				: (rivalry.second_wins + rivalry.even / 2) / rivalry.shared,
 			shared: rivalry.shared,
 			notJudged: rivalry.not_judged,
 			evenBand: rivalry.even_band,

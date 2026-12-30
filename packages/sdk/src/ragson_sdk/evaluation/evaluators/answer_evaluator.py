@@ -8,6 +8,7 @@ from ragson_sdk.answering.citations import strip_citations
 from ragson_sdk.answering.prompts import prompt_text
 from ragson_sdk.chunks.schemas import RetrievedChunk
 from ragson_sdk.core.blocking import BlockingPool, run_blocking
+from ragson_sdk.core.errors import ModelUnavailableError
 from ragson_sdk.embeddings.base import EmbeddingModel
 from ragson_sdk.embeddings.errors import EmbeddingFailedError
 from ragson_sdk.embeddings.schemas import EmbeddingRequest, EmbeddingVector
@@ -268,7 +269,7 @@ class AnswerEvaluator:
                     answer=answer_prose,
                 )
             )
-        except HallucinationDetectorError as error:
+        except (HallucinationDetectorError, ModelUnavailableError) as error:
             collection_errors.append(str(error))
             return None
 

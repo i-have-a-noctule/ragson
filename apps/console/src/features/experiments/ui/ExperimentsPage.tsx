@@ -58,7 +58,11 @@ export function ExperimentsPage({ search }: { search: ExperimentsSearch }) {
 				<ExperimentList
 					knowledgeBaseId={search.knowledgeBase}
 					onKnowledgeBaseChange={(knowledgeBase) =>
-						void navigate({ to: "/experiments", search: { knowledgeBase } })
+						void navigate({
+							to: "/experiments",
+							search: { knowledgeBase },
+							resetScroll: false,
+						})
 					}
 				/>
 			</PanelGrid>

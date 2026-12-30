@@ -1,3 +1,9 @@
+import {
+	SAMPLE_ANSWERS,
+	SAMPLE_EXPECTED_ANSWER,
+	SAMPLE_EXPECTED_SOURCES,
+	SAMPLE_QUESTION,
+} from "@/features/evaluators";
 import type { EvenBand, TieBreak } from "./experiment-types";
 import { QUALITY_MARGIN } from "./win-rate-matrix";
 
@@ -13,28 +19,11 @@ const EVEN_CASE_SHARE = 0.5;
 const EVEN_LATENCY_MS = 1;
 const WORD_PATTERN = /[\p{L}\p{N}_]+/gu;
 
-export const SAMPLE_METRIC_QUESTION =
-	"How much is the daily meal allowance on a business trip?";
-
-export const SAMPLE_RANKED_SOURCES: readonly string[] = [
-	"policies/travel.md",
-	"handbook/expenses.md",
-	"faq/parking.md",
-	"handbook/per-diem.md",
-	"news/2024-offsite.md",
-];
-
-export const SAMPLE_EXPECTED_SOURCES: readonly string[] = [
-	"handbook/expenses.md",
-	"handbook/per-diem.md",
-	"finance/meal-rates.md",
-];
-
-export const SAMPLE_EXPECTED_ANSWER =
-	"The daily meal allowance is 45 euros per day of travel.";
-
-export const SAMPLE_ANSWER =
-	"Employees get a meal allowance of 45 euros per day.";
+/** The good answer of Evals, so a metric shows one score on both screens. */
+export const SAMPLE_METRIC_QUESTION = SAMPLE_QUESTION;
+export const SAMPLE_RANKED_SOURCES = SAMPLE_ANSWERS.good.rankedSources;
+export const SAMPLE_ANSWER = SAMPLE_ANSWERS.good.answer;
+export { SAMPLE_EXPECTED_ANSWER, SAMPLE_EXPECTED_SOURCES };
 
 export interface RankedSource {
 	rank: number;

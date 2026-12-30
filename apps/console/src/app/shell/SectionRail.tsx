@@ -90,7 +90,11 @@ export function SectionRail({
 					label={`Ragson, ${health.text.toLowerCase()}`}
 					isLabelVisible={isExpanded}
 				>
-					<a className="rail-logo" href="/" aria-label="Ragson, home">
+					<a
+						className="rail-logo"
+						href="/"
+						aria-label={`Ragson home, ${health.text}`}
+					>
 						<span className="rail-logo-mark">
 							<img
 								src="/brand/logo/ragson-mark.svg"

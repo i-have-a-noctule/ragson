@@ -1,5 +1,5 @@
 import type { UseQueryResult } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { formatInt } from "@/shared/lib/format";
 import { scrollBehavior } from "@/shared/lib/motion";
@@ -51,6 +51,7 @@ import { PreviewedChunks } from "./PreviewedChunks";
 const READING_LINE = 48;
 const PREVIOUS_KEYS = new Set(["ArrowLeft", "ArrowUp"]);
 const NEXT_KEYS = new Set(["ArrowRight", "ArrowDown"]);
+const NO_PATHS: readonly string[] = [];
 
 interface DocumentTreeProps {
 	nodes: readonly DraftTreeNode<ExplorerDocument>[];
@@ -72,7 +73,8 @@ function ChunkCount({ chunks }: { chunks: number | null }) {
 	);
 }
 
-function DocumentTree({
+/** Memoised: a large tree would render again on each key typed in the form around it. */
+const DocumentTree = memo(function DocumentTree({
 	nodes,
 	shownPath,
 	collapsedPaths,
@@ -134,7 +136,7 @@ function DocumentTree({
 			</li>
 		);
 	});
-}
+});
 
 interface ChunkMapProps {
 	chunks: readonly ChunkPreview[];
@@ -274,13 +276,21 @@ export function ChunkExplorer({
 		setCurrentChunk(0);
 	}, [shownPath]);
 
-	const choose = (path: string | null) => {
-		if (path === null) return;
-		setCollapsedPaths((paths) =>
-			paths.filter((folder) => !foldersOf(path).includes(folder)),
-		);
-		onChoose(path);
-	};
+	const choose = useCallback(
+		(path: string | null) => {
+			if (path === null) return;
+			setCollapsedPaths((paths) =>
+				paths.filter((folder) => !foldersOf(path).includes(folder)),
+			);
+			onChoose(path);
+		},
+		[onChoose],
+	);
+	const toggleFolder = useCallback(
+		(path: string, isCollapsed: boolean) =>
+			setCollapsedPaths((paths) => toggled(paths, path, isCollapsed)),
+		[],
+	);
 
 	const step = useRef({ previousPath, nextPath, choose });
 	step.current = { previousPath, nextPath, choose };
@@ -369,11 +379,9 @@ export function ChunkExplorer({
 							<DocumentTree
 								nodes={shownNodes}
 								shownPath={shownPath}
-								collapsedPaths={isSearching ? [] : collapsedPaths}
+								collapsedPaths={isSearching ? NO_PATHS : collapsedPaths}
 								onChoose={choose}
-								onToggle={(path, isCollapsed) =>
-									setCollapsedPaths(toggled(collapsedPaths, path, isCollapsed))
-								}
+								onToggle={toggleFolder}
 							/>
 						</ul>
 						{shownNodes.length === 0 && (

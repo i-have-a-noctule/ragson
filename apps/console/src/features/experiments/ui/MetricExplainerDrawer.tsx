@@ -1,11 +1,12 @@
 import { Dialog as DialogPrimitive } from "radix-ui";
-import type { StoredEvaluator } from "@/features/evaluators";
+import { EvaluatorPrompt, type StoredEvaluator } from "@/features/evaluators";
 import { Button } from "@/shared/ui/button";
-import { CheckIcon, ScaleIcon, XIcon } from "@/shared/ui/icons";
+import { ScaleIcon } from "@/shared/ui/icons";
 import { Section } from "@/shared/ui/Section";
 import { SideDrawer } from "@/shared/ui/SideDrawer";
 import type { ExplainedTopic } from "../model/metric-explainers";
 import { MetricExplainer } from "./MetricExplainer";
+import { MetricScene } from "./MetricScene";
 
 export const METRIC_EXPLAINER_TITLE = "How metrics work";
 
@@ -62,13 +63,13 @@ function CustomMetricExplainer({
 		return (
 			<Section icon={ScaleIcon} title={label} titleId="custom-metric-title">
 				<p className="hint">
-					This experiment did not store the evaluator of this score, so its
-					instruction is not known.
+					This experiment did not store this metric, so its prompt is not known.
 				</p>
 			</Section>
 		);
 	return (
 		<div className="section-stack">
+			<MetricScene topic={null} title="how your own metric is measured" />
 			<Section
 				icon={ScaleIcon}
 				title={evaluator.name}
@@ -78,20 +79,12 @@ function CustomMetricExplainer({
 				}
 			>
 				<p className="hint">
-					A custom evaluator. The decision model reads this instruction with the
-					values of each case, and the score is the probability that the answer
-					passes. It is evidence next to Correct and never picks the winner.
+					A custom metric. The decision model reads this prompt with the values
+					of each case, and the score is the probability that the answer passes.
+					It is evidence next to Correct and never picks the winner.
 				</p>
-				<pre className="prompt-text scroll-visible">
-					{evaluator.instruction}
-				</pre>
 			</Section>
-			<Section icon={CheckIcon} title="Pass when" titleId="custom-metric-pass">
-				<p className="evaluator-criterion">{evaluator.pass_criterion}</p>
-			</Section>
-			<Section icon={XIcon} title="Fail when" titleId="custom-metric-fail">
-				<p className="evaluator-criterion">{evaluator.fail_criterion}</p>
-			</Section>
+			<EvaluatorPrompt evaluator={evaluator} />
 		</div>
 	);
 }

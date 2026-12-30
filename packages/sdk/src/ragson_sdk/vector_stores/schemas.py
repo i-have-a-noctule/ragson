@@ -131,6 +131,8 @@ class CollectionCopyRequest(FrozenModel):
     source: str
     target: str
     index_id: str
+    # The copy refuses a source with another count and leaves the target as it is.
+    expected_chunks: int | None = None
 
     @model_validator(mode="after")
     def distinct_collections(self) -> Self:

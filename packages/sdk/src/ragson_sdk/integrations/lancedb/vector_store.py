@@ -244,15 +244,6 @@ class LanceDbVectorStore(VectorStore):
         return tuple(_chunk_from_row(row) for row in await scan.to_list())
 
     @override
-    async def _fetch_vectors(self, collection: str) -> tuple[StoredVector, ...]:
-        table = await self._table(collection)
-        scan = table.query().select([CHUNK_FIELD, VECTOR_FIELD])
-        return tuple(
-            StoredVector(chunk=_chunk_from_row(row), vector=tuple(row[VECTOR_FIELD]))
-            for row in await scan.to_list()
-        )
-
-    @override
     async def _vectors_of(self, request: ChunkVectorsRequest) -> tuple[StoredVector, ...]:
         point_ids = [stable_point_id(chunk_id) for chunk_id in request.chunk_ids]
         table = await self._table(request.collection)

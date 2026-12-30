@@ -136,6 +136,7 @@ import { missingRunReasons, missingSetupReasons } from "../model/run-readiness";
 import { isScoringChanged, SCORE_EVERYTHING } from "../model/scoring-switches";
 import { ContenderRow } from "./ContenderRow";
 import { ExperimentSetupSummary } from "./ExperimentSetupSummary";
+import { PARALLEL_RUNS_LOOP } from "./metric-loops";
 import { ScoringFields } from "./ScoringFields";
 import { SweepBuilder } from "./SweepBuilder";
 import { useContenderIndexes } from "./useContenderIndexes";
@@ -777,6 +778,7 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 											<NumberSetting
 												id="experiment-parallel-runs"
 												title="Parallel runs"
+												loop={PARALLEL_RUNS_LOOP}
 												hint="Runs that execute at the same time. Lower it if a provider rate-limits your key."
 												recommendation={`From 1 to ${loadedExecutionDefaults.maximum_concurrent_runs}`}
 												defaultText={defaultParallelRunsText}

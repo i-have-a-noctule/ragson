@@ -2,6 +2,7 @@ import {
 	formatParameterValue,
 	type ParameterSpec,
 	type ParameterValue,
+	parameterLoopOf,
 	railBoundsOf,
 	stepOf,
 } from "@/features/strategies";
@@ -22,12 +23,15 @@ interface ParameterSettingControlProps {
 	onValueChange: (value: ParameterValue) => void;
 }
 
-function guidanceOf(spec: ParameterSpec): string {
+function defaultTextOf(spec: ParameterSpec): string {
 	const parts = [`Default ${formatParameterValue(spec, spec.default)}`];
 	if (spec.recommended_range)
 		parts.push(`recommended ${spec.recommended_range}`);
-	return `${spec.title}: ${parts.join(", ")}. ${spec.description}`.trim();
+	return `${parts.join(", ")}.`;
 }
+
+const guidanceOf = (spec: ParameterSpec): string =>
+	`${spec.title}: ${defaultTextOf(spec)} ${spec.description}`.trim();
 
 /** One tunable value of a contender, drawn by the compact setting that fits its type. */
 export function ParameterSettingControl({
@@ -39,7 +43,15 @@ export function ParameterSettingControl({
 	error,
 	onValueChange,
 }: ParameterSettingControlProps) {
-	const frame = { id, label, guidance: guidanceOf(spec), isChanged, error };
+	const frame = {
+		id,
+		label,
+		guidance: guidanceOf(spec),
+		isChanged,
+		error,
+		loop: parameterLoopOf(spec),
+		loopNote: defaultTextOf(spec),
+	};
 	if (spec.type === "boolean")
 		return (
 			<CompactBooleanSetting

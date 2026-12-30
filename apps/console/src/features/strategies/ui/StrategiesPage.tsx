@@ -15,7 +15,11 @@ function ArchitectureMap({ search }: { search: StrategiesSearch }) {
 	const { catalogQuery, overrides, storeOverrides } = useStrategyParameters();
 	const navigate = useNavigate();
 	const updateSearch = (next: StrategiesSearch) =>
-		void navigate({ to: "/strategies", search: { ...search, ...next } });
+		void navigate({
+			to: "/strategies",
+			search: { ...search, ...next },
+			resetScroll: false,
+		});
 
 	if (catalogQuery.isPending) {
 		return <Loader size="page" label="Loading architectures" />;

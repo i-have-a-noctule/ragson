@@ -56,13 +56,13 @@ def case_contender_and_run(
     return case_result, contender, run
 
 
-def without_audits(experiment: Experiment) -> Experiment:
+def without_stages(experiment: Experiment) -> Experiment:
     """The experiment as its screen reads it; each run's audit is served on its own endpoint."""
     return experiment.model_copy(
         update={
             "cases": [
                 case_result.model_copy(
-                    update={"runs": [_run_without_audit(run) for run in case_result.runs]}
+                    update={"runs": [_run_without_stages(run) for run in case_result.runs]}
                 )
                 for case_result in experiment.cases
             ]
@@ -70,7 +70,8 @@ def without_audits(experiment: Experiment) -> Experiment:
     )
 
 
-def _run_without_audit(run: StrategyRun) -> StrategyRun:
-    if run.result is None or not run.result.audit:
+def _run_without_stages(run: StrategyRun) -> StrategyRun:
+    if run.result is None:
         return run
-    return run.model_copy(update={"result": run.result.model_copy(update={"audit": ()})})
+    result = run.result.model_copy(update={"audit": (), "trace": ()})
+    return run.model_copy(update={"result": result})

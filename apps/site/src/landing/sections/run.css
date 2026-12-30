@@ -1,0 +1,454 @@
+:where(.s-run) {
+	.track {
+		height: 300vh;
+	}
+	.pin {
+		position: sticky;
+		top: var(--stick, var(--pin));
+		display: grid;
+		align-content: center;
+		gap: clamp(24px, 4vh, 40px);
+		min-height: calc(100vh - var(--pin));
+		padding: 24px 0;
+	}
+	.window {
+		position: relative;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		align-content: start;
+		scroll-margin-top: calc(var(--pin) + 12px);
+		gap: clamp(16px, 2.6vh, 26px);
+		padding: 20px 24px 22px;
+		font-size: 14px;
+		line-height: 1.5;
+	}
+	.live {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: clamp(16px, 2.6vh, 26px);
+		min-width: 0;
+	}
+	/* The way to the results, in the corner of the window. It shows when every answer is scored. */
+	.open {
+		position: absolute;
+		top: 18px;
+		right: 24px;
+		visibility: hidden;
+		opacity: 0;
+		transition:
+			opacity var(--base),
+			background-color var(--fast);
+	}
+	.is-done .open {
+		visibility: visible;
+		opacity: 1;
+	}
+	.is-done header {
+		padding-right: 156px;
+	}
+	/* The open results are as tall as their tab, so the page scrolls through them. */
+	.is-open {
+		height: auto;
+	}
+	.is-open .pin {
+		position: static;
+		min-height: 0;
+	}
+	.is-open .window {
+		background: var(--surface-canvas);
+	}
+	.live[hidden] {
+		display: none;
+	}
+	.live :is(ul, ol) {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.live header {
+		display: grid;
+		grid-template-columns: 40px minmax(0, 1fr) auto;
+		gap: 14px;
+		align-items: center;
+	}
+	.glyph {
+		display: grid;
+		place-items: center;
+		width: 40px;
+		height: 40px;
+		border-radius: 10px;
+		background: var(--surface-raised);
+		color: var(--text-body);
+	}
+	.glyph .icon {
+		width: 20px;
+		height: 20px;
+	}
+	.title {
+		display: block;
+		color: #fff;
+		font-weight: 500;
+		font-size: 16px;
+		line-height: 1.4;
+	}
+	.standing {
+		margin: 0;
+		color: var(--text-muted);
+		font-size: 14px;
+	}
+	.ruler {
+		position: relative;
+		display: grid;
+		grid-template-columns: repeat(9, minmax(0, 1fr));
+		border-top: 1px solid var(--color-ash);
+	}
+	.ruler li {
+		position: relative;
+		padding-top: 10px;
+		color: var(--text-subtle);
+		font-size: 13px;
+		line-height: 1.3;
+		text-align: center;
+		transition: color var(--base);
+	}
+	.ruler li::before {
+		content: "";
+		position: absolute;
+		left: 50%;
+		top: -4px;
+		width: 1px;
+		height: 7px;
+		background: var(--color-fog);
+	}
+	.ruler li.done {
+		color: var(--text-body);
+	}
+	.ruler li.here {
+		color: #fff;
+	}
+	.ruler > i {
+		position: absolute;
+		left: 0;
+		top: -1.5px;
+		width: calc(100% / 9);
+		height: 2px;
+		background: linear-gradient(#fff, #fff) center / 64px 100% no-repeat;
+		transform: translateX(calc(var(--at, 2) * 100%));
+		transition: transform var(--slow) var(--ease);
+	}
+	.tiles {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 12px 0;
+		align-items: end;
+	}
+	.tile {
+		display: grid;
+		gap: 2px;
+		padding: 0 28px;
+		border-left: 1px solid var(--rs-line);
+	}
+	.tile:first-child {
+		padding-left: 0;
+		border: 0;
+	}
+	.tile span {
+		display: flex;
+		gap: 6px;
+		align-items: center;
+		color: var(--text-subtle);
+		font-size: 12px;
+		line-height: 1.3;
+	}
+	.tile .icon {
+		width: 14px;
+		height: 14px;
+	}
+	.tile b {
+		color: #fff;
+		font: 500 20px / 1.25 var(--font-code);
+	}
+	.tile small {
+		color: var(--text-muted);
+		font-size: 12px;
+		line-height: 1.35;
+	}
+	.legend {
+		display: flex;
+		gap: 16px;
+		margin-left: auto !important;
+		color: var(--text-muted);
+		font-size: 12px;
+	}
+	.legend li {
+		display: flex;
+		gap: 7px;
+		align-items: center;
+	}
+	.legend .cell {
+		width: 12px;
+		height: 12px;
+		border-radius: 3px;
+	}
+	.scroller {
+		margin: -4px -4px 0;
+		padding: 8px 4px 4px;
+		overflow-x: auto;
+	}
+	.board {
+		position: relative;
+		display: grid;
+		gap: 8px;
+		min-width: 860px;
+	}
+	.line {
+		display: grid;
+		grid-template-columns: 266px minmax(0, 1fr) 104px;
+		gap: 16px;
+		align-items: center;
+	}
+	.live strong {
+		display: flex;
+		gap: 9px;
+		align-items: center;
+		min-width: 0;
+		color: #fff;
+		font-weight: 500;
+		font-size: 14px;
+	}
+	.live strong span {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.marker {
+		flex: none;
+		width: 10px;
+		height: 10px;
+		fill: var(--text-body);
+	}
+	.cells,
+	.columns {
+		display: grid;
+		grid-template-columns: repeat(40, minmax(0, 1fr));
+		gap: var(--gap, 4px);
+	}
+	.cell {
+		display: block;
+		height: clamp(32px, 5vh, 52px);
+		border-radius: 4px;
+		background: var(--surface-nested);
+		box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07);
+		transform: translateX(calc((100% + var(--gap, 4px)) * var(--move, 0)));
+		transition:
+			transform var(--slow) var(--ease-both),
+			background-color 300ms;
+	}
+	.cell[data-phase="running"] {
+		box-shadow: inset 0 0 0 1.5px var(--text-body);
+	}
+	.cell[data-phase="right"] {
+		background: var(--accent-brand);
+		box-shadow: none;
+	}
+	.cell[data-phase="wrong"] {
+		background: var(--color-steel);
+		box-shadow: none;
+	}
+	.tally {
+		color: var(--text-muted);
+		font-size: 13px;
+		text-align: right;
+		white-space: nowrap;
+	}
+	.tally b {
+		color: #fff;
+		font: 500 16px / 1 var(--font-code);
+	}
+	.columns {
+		position: absolute;
+		inset: -3px 120px 25px 282px;
+	}
+	.columns button {
+		min-width: 0;
+		padding: 0;
+		border: 0;
+		border-radius: 6px;
+		background: none;
+		cursor: pointer;
+	}
+	.columns button:hover {
+		background: rgb(255 255 255 / 0.12);
+	}
+	.columns button[aria-pressed="true"] {
+		outline: 1.5px solid #fff;
+		outline-offset: 1px;
+	}
+	.columns button:focus-visible {
+		outline: 2px solid var(--accent-brand);
+		outline-offset: 1px;
+	}
+	.axis {
+		display: flex;
+		justify-content: space-between;
+		margin: 0 120px 0 282px;
+		color: var(--text-subtle);
+		font-size: 12px;
+		line-height: 20px;
+	}
+	.axis .group {
+		min-width: 0;
+		margin-top: 2px;
+		border-top: 1px solid var(--color-fog);
+	}
+	.axis:has(.group) {
+		gap: 4px;
+	}
+	.detail {
+		padding-top: 16px;
+		border-top: 1px solid var(--rs-line);
+	}
+	.kick {
+		margin: 0;
+		color: var(--text-subtle);
+		font-size: 12px;
+	}
+	.detail h3 {
+		margin: 2px 0 12px;
+		color: #fff;
+		font: 500 16px / 1.5 var(--font-ui);
+	}
+	.detail ul {
+		display: grid;
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: 8px 24px;
+	}
+	.detail li {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: 2px 10px;
+	}
+	.detail li strong {
+		grid-column: 1 / 3;
+	}
+	.detail em {
+		color: var(--text-muted);
+		font-style: normal;
+		font-size: 13px;
+	}
+	.detail em[data-phase="right"] {
+		color: var(--accent-brand);
+	}
+	.detail .mono {
+		color: var(--text-muted);
+		font-size: 13px;
+	}
+	@media (max-width: 860px) {
+		.track {
+			height: auto;
+		}
+		.pin {
+			position: static;
+			padding: 56px 0 0;
+		}
+		.window {
+			padding: 16px;
+		}
+		.open {
+			position: static;
+		}
+		.is-done header {
+			padding: 0;
+		}
+		.ruler li span {
+			display: none;
+		}
+		.ruler li.here span {
+			display: block;
+			position: absolute;
+			left: 50%;
+			top: 10px;
+			translate: -50%;
+			white-space: nowrap;
+		}
+		.ruler li:last-of-type.here span {
+			left: auto;
+			right: 0;
+			translate: 0;
+		}
+		.ruler li {
+			height: 32px;
+		}
+		.legend {
+			margin-left: 0 !important;
+		}
+		.tile {
+			padding: 0 14px;
+		}
+		.tile:nth-child(3) {
+			padding-left: 0;
+			border: 0;
+		}
+		.detail ul {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.detail li {
+			grid-template-columns: minmax(0, 1fr) auto auto;
+			gap: 12px;
+		}
+		.detail li strong {
+			grid-column: auto;
+		}
+		/* The name and the score stand over the squares, so all the questions fit the width. */
+		.board {
+			--gap: 2px;
+			min-width: 0;
+			gap: 12px;
+		}
+		.line {
+			grid-template-columns: minmax(0, 1fr) auto;
+			gap: 6px 12px;
+		}
+		.line .cells {
+			grid-row: 2;
+			grid-column: 1 / 3;
+		}
+		.board .cell {
+			height: 30px;
+			border-radius: 2px;
+		}
+		.columns {
+			inset: -3px 0 25px;
+		}
+		/* A column crosses the names here, so the chosen one is a light band and not an outline. */
+		.columns button[aria-pressed="true"]:not(:focus-visible) {
+			outline: 0;
+			background: rgb(255 255 255 / 0.22);
+		}
+		.axis {
+			margin: 0;
+		}
+	}
+	@media (max-width: 560px) {
+		.standing {
+			min-height: 63px;
+		}
+		.line strong {
+			font-size: 13px;
+		}
+		.live header {
+			grid-template-columns: 40px minmax(0, 1fr);
+		}
+		.live header .chip {
+			grid-column: 2;
+			justify-self: start;
+			margin: 0;
+		}
+	}
+	/* Without motion the run is already finished, so there is nothing to scroll through. */
+	@media (prefers-reduced-motion: reduce) {
+		.track {
+			height: auto;
+		}
+	}
+}

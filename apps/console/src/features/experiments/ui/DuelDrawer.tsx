@@ -82,18 +82,22 @@ function reasonText(outcome: DuelCase, rule: ScoringRule) {
 		: `${sameQuality}cheaper by ${formatCost(gap)}`;
 }
 
-const timeOf = (outcome: DuelCase, side: "first" | "second") => {
-	const latency = outcome[side].result?.latency_ms;
-	return latency === undefined ? "failed" : formatStageTime(latency);
+const tieValueText = (run: StrategyRun, tieBreak: TieBreak) => {
+	if (!run.result) return "failed";
+	return tieBreak === "latency"
+		? formatStageTime(run.result.latency_ms)
+		: formatCost(run.result.token_usage.cost_usd);
 };
 
 function OutcomeTable({
 	outcomes,
 	rule,
+	tieBreak,
 	label,
 }: {
 	outcomes: readonly DuelCase[];
 	rule: ScoringRule;
+	tieBreak: TieBreak;
 	label: string;
 }) {
 	if (outcomes.length === 0) return <p className="hint">None.</p>;
@@ -104,7 +108,9 @@ function OutcomeTable({
 				<TableRow>
 					<TableHead scope="col">Question</TableHead>
 					<TableHead scope="col">Why</TableHead>
-					<TableHead scope="col">Time of each</TableHead>
+					<TableHead scope="col">
+						{tieBreak === "latency" ? "Time of each" : "Cost of each"}
+					</TableHead>
 				</TableRow>
 			</TableHeader>
 			<TableBody>
@@ -123,7 +129,8 @@ function OutcomeTable({
 							</span>
 						</TableCell>
 						<TableCell className="mc-mono">
-							{timeOf(outcome, "first")} · {timeOf(outcome, "second")}
+							{tieValueText(outcome.first, tieBreak)} ·{" "}
+							{tieValueText(outcome.second, tieBreak)}
 						</TableCell>
 					</TableRow>
 				))}
@@ -143,6 +150,7 @@ function OutcomeSection({
 	titleId: string;
 	outcomes: readonly DuelCase[];
 	rule: ScoringRule;
+	tieBreak: TieBreak;
 	label: string;
 }) {
 	return (
@@ -198,6 +206,7 @@ function OpenDuelDrawer({
 								titleId="duel-first-wins"
 								outcomes={groups.firstWins}
 								rule={rule}
+								tieBreak={tieBreak}
 								label={`Cases ${firstName} won`}
 							/>
 							<OutcomeSection
@@ -206,6 +215,7 @@ function OpenDuelDrawer({
 								titleId="duel-second-wins"
 								outcomes={groups.secondWins}
 								rule={rule}
+								tieBreak={tieBreak}
 								label={`Cases ${secondName} won`}
 							/>
 							<OutcomeSection
@@ -214,6 +224,7 @@ function OpenDuelDrawer({
 								titleId="duel-even"
 								outcomes={groups.even}
 								rule={rule}
+								tieBreak={tieBreak}
 								label="Cases neither contender won"
 							/>
 							<OutcomeSection
@@ -222,6 +233,7 @@ function OpenDuelDrawer({
 								titleId="duel-not-judged"
 								outcomes={groups.notJudged}
 								rule={rule}
+								tieBreak={tieBreak}
 								label="Cases the judge could not score"
 							/>
 						</div>

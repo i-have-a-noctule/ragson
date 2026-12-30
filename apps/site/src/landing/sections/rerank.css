@@ -1,0 +1,208 @@
+:where(.s-rerank) {
+	.sieve {
+		--side: 272px;
+		position: relative;
+		margin-top: 28px;
+		padding-bottom: 88px;
+	}
+	.band {
+		display: flex;
+		flex-direction: column;
+		justify-content: flex-end;
+		height: 128px;
+		padding: 0 0 14px;
+		border-bottom: 1px solid var(--rs-line);
+	}
+	.band:first-child {
+		height: 76px;
+		border-color: transparent;
+	}
+	.band > * {
+		width: var(--side);
+		max-width: 100%;
+	}
+	.band b {
+		color: var(--text-strong);
+		font-weight: 500;
+		font-size: 15px;
+	}
+	.band span {
+		color: var(--text-subtle);
+		font-size: 13px;
+		line-height: 1.45;
+		text-wrap: balance;
+	}
+	.band label {
+		display: flex;
+		justify-content: space-between;
+	}
+	.band output {
+		color: var(--text-strong);
+		font-size: 15px;
+	}
+	.band .rs-range {
+		position: relative;
+		z-index: 2;
+	}
+
+	/* The threads: violet reaches the answer model, grey stops at a line. */
+	.sieve > svg {
+		position: absolute;
+		left: calc(var(--side) + 48px);
+		top: 0;
+		width: calc(100% - var(--side) - 48px);
+		height: 520px;
+		overflow: visible;
+	}
+	path {
+		fill: none;
+		stroke-linecap: round;
+	}
+	.track {
+		stroke: var(--color-graphite);
+		stroke-width: 1.25;
+	}
+	.light {
+		stroke: url(#rerank-quiet);
+		stroke-width: 1.25;
+		stroke-dasharray: 1 1.1;
+	}
+	.home .light {
+		stroke: url(#rerank-kept);
+		stroke-width: 2.5;
+	}
+	circle {
+		fill: #000;
+		stroke: var(--color-smoke);
+		stroke-width: 1.75;
+		transition:
+			fill var(--fast),
+			stroke var(--fast);
+	}
+	.origin {
+		fill: var(--color-smoke);
+		stroke: none;
+	}
+	.home circle {
+		fill: var(--accent-brand);
+		stroke: var(--accent-brand);
+		filter: drop-shadow(0 0 7px rgb(182 171 255 / 0.65));
+	}
+	text {
+		fill: var(--text-body);
+		font: 400 12px var(--font-code);
+		opacity: 0;
+		transition: opacity var(--fast);
+	}
+	.home text {
+		opacity: 1;
+	}
+
+	.bottom {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 10px 20px;
+		align-items: center;
+		justify-content: space-between;
+	}
+	.tell {
+		min-height: 46px;
+		max-width: 72ch;
+	}
+	.chip-sample {
+		margin: 0;
+	}
+	.models {
+		margin: var(--rs-gap) 0 0;
+	}
+	.models > div {
+		display: grid;
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: 0 24px;
+		padding: 12px 0;
+		border-top: 1px solid var(--rs-line);
+	}
+	.models > div:last-child {
+		border-bottom: 1px solid var(--rs-line);
+	}
+	.models dt,
+	.models dd {
+		display: flex;
+		gap: 10px;
+		align-items: center;
+		min-height: 32px;
+		margin: 0;
+		font-size: 14px;
+		line-height: 1.4;
+	}
+	.models dt {
+		grid-row: 1 / 3;
+		align-self: start;
+		color: var(--text-muted);
+	}
+	.models dt .icon {
+		color: var(--text-subtle);
+	}
+	.models dd {
+		color: var(--text-body);
+	}
+
+	@media (max-width: 860px) {
+		.sieve {
+			padding-bottom: 96px;
+		}
+		.band {
+			height: 76px;
+		}
+		.band:first-child {
+			height: 84px;
+			padding-right: 54%;
+		}
+		.band:nth-child(4) {
+			height: 148px;
+		}
+		/* The threads cross the whole width, so a label stands where they are few: right, under its line. */
+		.band > * {
+			position: relative;
+			z-index: 1;
+			width: 100%;
+		}
+		.band:nth-child(2) {
+			height: 84px;
+			border-color: transparent;
+		}
+		.band:nth-child(2) > * {
+			top: -84px;
+			width: 50%;
+			margin-left: 50%;
+		}
+		.band:nth-child(3) > *,
+		.band:nth-child(4) > * {
+			top: 74px;
+			width: 62%;
+			margin-left: 38%;
+		}
+		.band:nth-child(4) > * {
+			top: 82px;
+		}
+		.band label {
+			background: #000;
+		}
+		.sieve > svg {
+			left: 0;
+			width: 100%;
+			height: 392px;
+		}
+		.models > div {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+		.models dt {
+			grid-area: auto / 1 / auto / -1;
+		}
+	}
+	@media (max-width: 460px) {
+		.models > div {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+}

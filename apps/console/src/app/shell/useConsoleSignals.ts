@@ -1,6 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { evaluatorsQueryOptions } from "@/features/evaluators";
-import { experimentsQueryOptions } from "@/features/experiments";
+import {
+	experimentsQueryOptions,
+	MEASURED_METRICS,
+} from "@/features/experiments";
 import { infrastructureConnectionsQueryOptions } from "@/features/infrastructure";
 import { knowledgeBasesQueryOptions } from "@/features/knowledge-bases";
 import { mcpStatusQueryOptions, mcpSummaryOf } from "@/features/mcp";
@@ -56,7 +59,10 @@ export function useConsoleSignals() {
 	if (providerStates) signals["/providers"] = connectionsSignal(providerStates);
 	if (storeStates) signals["/infrastructure"] = connectionsSignal(storeStates);
 	if (evaluators.data)
-		signals["/evals"] = evalsSignal(evaluators.data.evaluators);
+		signals["/evals"] = evalsSignal(
+			evaluators.data.evaluators,
+			MEASURED_METRICS.length,
+		);
 	const mcpSummary = mcp.data ? mcpSummaryOf(mcp.data) : null;
 	if (mcpSummary) signals["/mcp"] = mcpSignal(mcpSummary);
 

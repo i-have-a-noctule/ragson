@@ -1,0 +1,966 @@
+/* Experiment results: the Overview, the report card, the tie rule and the wall of a running experiment. */
+
+/* Two parts of one result tab, one under the other. */
+.result-stack {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--spacing-12);
+}
+
+.quality-chart-scroll {
+	min-width: 0;
+	overflow-x: auto;
+}
+
+/* Overview: who is best at what, then one small table. */
+.overview {
+	display: grid;
+	gap: var(--spacing-32);
+	min-width: 0;
+	padding-top: var(--spacing-8);
+}
+
+.overview-head h2 {
+	margin: 0;
+	font-size: var(--text-subheading);
+	line-height: var(--leading-subheading);
+	font-weight: var(--font-weight-medium);
+	color: var(--text-strong);
+}
+
+.overview-head h2:focus {
+	outline: none;
+}
+
+.overview-head p {
+	max-width: 75ch;
+	margin: var(--spacing-8) 0 0;
+	font-size: var(--text-body-md);
+	line-height: 1.6;
+	color: var(--text-body);
+	text-wrap: pretty;
+}
+
+.overview-standouts {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.overview-standouts li {
+	display: grid;
+	align-content: start;
+	gap: var(--spacing-4);
+	min-width: 0;
+	padding: var(--spacing-4) var(--spacing-24);
+}
+
+.overview-standouts li:first-child {
+	padding-left: 0;
+}
+
+.overview-standouts li + li {
+	border-left: 1px solid var(--border-hairline);
+}
+
+.overview-standouts svg {
+	margin-bottom: var(--spacing-8);
+	color: var(--text-subtle);
+}
+
+.overview-standouts [data-pick] svg {
+	color: var(--accent-brand);
+}
+
+.overview-standout-label {
+	font-size: var(--text-body-sm);
+	color: var(--text-muted);
+}
+
+.overview-standouts strong {
+	font-size: var(--text-page-title);
+	line-height: 1.25;
+	letter-spacing: -0.02em;
+	font-weight: var(--font-weight-medium);
+	color: var(--text-strong);
+	overflow-wrap: anywhere;
+}
+
+.overview-standout-text {
+	font-size: var(--text-body-sm);
+	color: var(--text-body);
+}
+
+.overview-numbers {
+	display: grid;
+	gap: var(--spacing-12);
+	min-width: 0;
+}
+
+.overview-table th,
+.overview-table td {
+	padding: var(--spacing-12) var(--spacing-24) var(--spacing-12) 0;
+}
+
+.overview-table tbody th {
+	font-weight: var(--font-weight-regular);
+	text-align: left;
+}
+
+.overview-table tbody tr:hover {
+	background: none;
+}
+
+.overview-table-name {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-4) var(--spacing-8);
+	font-size: var(--text-body-md);
+	font-weight: var(--font-weight-medium);
+	color: var(--text-strong);
+}
+
+.overview-table-notes {
+	display: block;
+	margin-top: 2px;
+	font-size: var(--text-label-sm);
+	color: var(--text-muted);
+}
+
+.overview-table-value {
+	display: block;
+	margin-bottom: var(--spacing-8);
+	font-size: var(--text-body-md);
+	color: var(--text-body);
+	white-space: nowrap;
+}
+
+.overview-table [data-best] .overview-table-value {
+	color: var(--accent-brand);
+}
+
+.overview-table .meter {
+	display: block;
+	width: 100%;
+	max-width: 220px;
+}
+
+.overview-foot {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--spacing-8) var(--spacing-24);
+}
+
+/* Report card: a word and a number in every cell, stronger violet for a better grade. */
+.report-card-panel {
+	container: report-card / inline-size;
+}
+
+.report-card-tools {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-end;
+	gap: var(--spacing-8) var(--spacing-16);
+}
+
+.report-card-lead {
+	max-width: 84ch;
+	margin: 0 0 var(--spacing-20);
+	font-size: var(--text-body-md);
+	line-height: 1.5;
+	color: var(--text-strong);
+	text-wrap: pretty;
+}
+
+.report-card {
+	min-width: 0;
+	overflow-x: auto;
+	margin-bottom: var(--spacing-12);
+}
+
+.report-card-row {
+	display: grid;
+	grid-template-columns: minmax(180px, 260px) repeat(
+			var(--columns),
+			minmax(108px, 1fr)
+		);
+	gap: var(--spacing-4);
+	padding-bottom: var(--spacing-4);
+}
+
+.report-card-head {
+	align-items: end;
+	padding-bottom: var(--spacing-8);
+	font-size: var(--text-label-sm);
+	color: var(--text-subtle);
+}
+
+.report-card-head strong {
+	padding: 0 var(--spacing-12);
+	font-size: var(--text-label);
+	line-height: 1.3;
+	font-weight: var(--font-weight-medium);
+	color: var(--text-strong);
+	overflow-wrap: anywhere;
+}
+
+.report-card-category,
+.report-card-contender {
+	display: grid;
+	align-content: center;
+	gap: 2px;
+	padding-right: var(--spacing-12);
+	font-size: var(--text-label-sm);
+	line-height: 1.4;
+	color: var(--text-muted);
+}
+
+.report-card-category strong,
+.report-card-contender {
+	font-size: var(--text-body-sm);
+	font-weight: var(--font-weight-medium);
+	color: var(--text-strong);
+}
+
+.report-card-cell {
+	--strength: 0%;
+	display: grid;
+	align-content: center;
+	gap: 2px;
+	min-height: 64px;
+	padding: var(--spacing-8) var(--spacing-12);
+	border: 0;
+	border-radius: var(--radius-badges);
+	background: color-mix(
+		in srgb,
+		var(--accent-brand) var(--strength),
+		var(--surface-nested)
+	);
+	font: inherit;
+	font-size: var(--text-label-sm);
+	color: var(--text-muted);
+	text-align: left;
+	cursor: pointer;
+	transition:
+		background-color 260ms ease,
+		box-shadow 150ms ease;
+}
+
+.report-card-cell strong {
+	font-size: var(--text-body-md);
+	line-height: 1.3;
+	font-weight: var(--font-weight-medium);
+	color: var(--text-body);
+}
+
+.report-card-cell[data-grade="strong"] {
+	--strength: 34%;
+	color: var(--text-body);
+}
+
+.report-card-cell[data-grade="strong"] strong {
+	color: var(--text-strong);
+}
+
+.report-card-cell[data-grade="mixed"] {
+	--strength: 12%;
+}
+
+.report-card-cell[data-grade="weak"] {
+	box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+
+.report-card-cell:hover,
+.report-card-cell[aria-expanded="true"] {
+	box-shadow: inset 0 0 0 1.5px var(--text-strong);
+}
+
+.report-card-cell:focus-visible {
+	outline: var(--focus-ring);
+	outline-offset: -2px;
+}
+
+.report-card-cell-name {
+	display: none;
+}
+
+.report-card-detail {
+	padding: var(--spacing-12) 0 var(--spacing-20);
+	font-size: var(--text-body-sm);
+	color: var(--text-body);
+}
+
+.report-card-detail p {
+	margin: 0 0 var(--spacing-8);
+}
+
+.report-card-detail strong {
+	font-weight: var(--font-weight-medium);
+	color: var(--text-strong);
+}
+
+.report-card-questions {
+	max-height: 320px;
+	margin: 0;
+	padding: 0;
+	overflow-y: auto;
+	list-style: none;
+}
+
+.report-card-questions li {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-4) var(--spacing-12);
+	padding: var(--spacing-4) var(--spacing-8) var(--spacing-4) 0;
+	border-top: 1px solid var(--border-hairline);
+}
+
+.report-card-question {
+	flex: 1 1 280px;
+	min-width: 0;
+	line-height: 1.45;
+}
+
+@container report-card (max-width: 620px) {
+	.report-card-tools {
+		justify-content: flex-start;
+	}
+
+	.report-card-tools .category-metric-picker {
+		flex-wrap: wrap;
+		padding: 0;
+	}
+
+	.report-card-tools .category-metric-picker > label {
+		flex: 1 0 100%;
+	}
+
+	.report-card-head {
+		display: none;
+	}
+
+	.report-card-row {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		padding: var(--spacing-12) 0;
+		border-top: 1px solid var(--border-hairline);
+	}
+
+	.report-card-category,
+	.report-card-contender {
+		grid-column: 1 / -1;
+		padding-bottom: var(--spacing-4);
+	}
+
+	.report-card-cell-name {
+		display: block;
+	}
+}
+
+/* Who wins a tie: the rule as a sentence, then one real tie. */
+.tie-example {
+	display: grid;
+	gap: var(--spacing-16);
+	min-width: 0;
+	margin-bottom: var(--spacing-24);
+}
+
+.tie-example .hint {
+	margin: 0;
+}
+
+.tie-rule {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-8);
+	font-size: var(--text-body-md);
+	color: var(--text-strong);
+}
+
+.tie-rule label:has(input:checked) {
+	background: var(--tint-brand);
+	color: var(--accent-brand);
+}
+
+.tie-example-body {
+	display: grid;
+	grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr);
+	gap: var(--spacing-24);
+	/* The right edge keeps room for the band behind the fact that decides. */
+	padding: var(--spacing-16) var(--spacing-8) var(--spacing-16) 0;
+	border-block: 1px solid var(--border-hairline);
+}
+
+.tie-example-question {
+	display: grid;
+	justify-items: start;
+	align-content: start;
+	gap: var(--spacing-8);
+	font-size: var(--text-label-sm);
+	color: var(--text-subtle);
+}
+
+.tie-example-question strong {
+	font-size: var(--text-body-sm);
+	line-height: 1.45;
+	font-weight: var(--font-weight-medium);
+	color: var(--text-strong);
+}
+
+.tie-answer {
+	min-width: 0;
+	padding-left: var(--spacing-20);
+	border-left: 2px solid var(--border-hairline);
+	transition: border-color 300ms ease;
+}
+
+.tie-answer[data-wins] {
+	border-color: var(--accent-brand);
+}
+
+.tie-answer-name {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--spacing-8);
+	min-height: 24px;
+	margin: 0 0 var(--spacing-4);
+	font-size: var(--text-label);
+	font-weight: var(--font-weight-medium);
+	color: var(--text-strong);
+}
+
+.tie-answer-win {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-4);
+	color: var(--accent-brand);
+}
+
+.tie-answer dl {
+	margin: 0;
+	font-size: var(--text-label);
+}
+
+.tie-answer dl > div {
+	display: flex;
+	justify-content: space-between;
+	margin: 0 calc(-1 * var(--spacing-8));
+	padding: 3px var(--spacing-8);
+	border-radius: var(--radius-badges);
+	color: var(--text-muted);
+	transition: background-color 300ms ease;
+}
+
+.tie-answer dd {
+	margin: 0;
+}
+
+.tie-answer [data-decides] {
+	background: var(--surface-raised);
+	color: var(--text-strong);
+}
+
+.tie-answer[data-wins] [data-decides] {
+	background: var(--tint-brand);
+	color: var(--accent-brand);
+}
+
+/* A running experiment: what happens now, then a square for every answer. */
+.live-run {
+	display: grid;
+	gap: var(--spacing-20);
+	min-width: 0;
+}
+
+.live-run-banner {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-12) var(--spacing-16);
+	min-height: 48px;
+}
+
+.live-run-text {
+	flex: 1 1 260px;
+	min-width: 0;
+}
+
+.live-run-text h2 {
+	margin: 0;
+	font-size: var(--text-body-md);
+	line-height: 1.5;
+	font-weight: var(--font-weight-medium);
+	color: var(--text-strong);
+}
+
+.live-run-text p {
+	margin: 0;
+	font-size: var(--text-body-sm);
+	color: var(--text-muted);
+}
+
+.live-run-failure {
+	display: flex;
+	gap: var(--spacing-8);
+	max-width: 90ch;
+	margin: 0;
+	font-size: var(--text-label);
+	line-height: 1.5;
+	color: var(--text-body);
+	overflow-wrap: anywhere;
+}
+
+.live-run-failure :is(svg, strong) {
+	flex: none;
+	font-weight: var(--font-weight-medium);
+	color: var(--status-error);
+}
+
+.live-run-failure svg {
+	margin-top: 3px;
+}
+
+.run-wall {
+	--wall-gap: 4px;
+	--wall-name: 160px;
+	--wall-tally: 108px;
+	--wall-cell-min: 10px;
+	display: grid;
+	gap: var(--spacing-16);
+	min-width: 0;
+	padding: var(--spacing-20);
+	border-radius: var(--radius-cards);
+	background: var(--surface-card);
+	box-shadow: var(--elevation-card);
+}
+
+.run-wall ul {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.run-wall-legend,
+.run-wall-legend ul {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	gap: var(--spacing-4) var(--spacing-16);
+	font-size: var(--text-label-sm);
+	color: var(--text-muted);
+}
+
+.run-wall-legend li {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-8);
+}
+
+.run-wall-legend .run-wall-cell {
+	width: 12px;
+	height: 12px;
+	border-radius: 3px;
+}
+
+.run-wall-scroll {
+	min-width: 0;
+	overflow-x: auto;
+	/* Room for the frame of the open question, which an overflow box would cut. */
+	padding: 4px 0;
+}
+
+.run-wall-board {
+	position: relative;
+	display: grid;
+	gap: var(--spacing-8);
+	min-width: calc(
+		var(--wall-name) +
+		var(--wall-tally) +
+		2 *
+		var(--spacing-16) +
+		var(--questions) *
+		(var(--wall-cell-min) + var(--wall-gap))
+	);
+}
+
+.run-wall-row {
+	display: grid;
+	grid-template-columns: var(--wall-name) minmax(0, 1fr) var(--wall-tally);
+	gap: var(--spacing-16);
+	align-items: center;
+}
+
+.run-wall-name {
+	overflow: hidden;
+	font-size: var(--text-body-sm);
+	font-weight: var(--font-weight-medium);
+	color: var(--text-strong);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.run-wall-cells,
+.run-wall-columns {
+	display: grid;
+	grid-template-columns: repeat(var(--questions), minmax(0, 1fr));
+	gap: var(--wall-gap);
+}
+
+.run-wall-cell {
+	position: relative;
+	display: block;
+	height: 40px;
+	border-radius: 4px;
+	background: var(--surface-nested);
+	box-shadow: var(--elevation-hairline);
+	overflow: hidden;
+	transform: translateX(calc((100% + var(--wall-gap)) * var(--move, 0)));
+	transition:
+		transform 900ms cubic-bezier(0.6, 0, 0.2, 1),
+		background-color 300ms ease;
+}
+
+.run-wall-cell[data-phase="running"] {
+	box-shadow: inset 0 0 0 1.5px var(--text-body);
+}
+
+.run-wall-cells .run-wall-cell[data-phase="running"]::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background: var(--text-strong);
+	transform: translateY(100%);
+	animation: run-wall-scan 1.1s cubic-bezier(0.4, 0, 0.4, 1) infinite;
+}
+
+@keyframes run-wall-scan {
+	to {
+		transform: translateY(-100%);
+	}
+}
+
+.run-wall-cell[data-phase="right"] {
+	background: var(--accent-brand);
+	box-shadow: none;
+}
+
+.run-wall-cell[data-phase="wrong"] {
+	background: var(--surface-raised-hover);
+	box-shadow: none;
+}
+
+.run-wall-cell[data-phase="failed"] {
+	background: var(--status-error);
+	box-shadow: none;
+}
+
+.run-wall-cell[data-phase="not_judged"] {
+	background: repeating-linear-gradient(
+		135deg,
+		var(--surface-nested) 0 3px,
+		var(--border-strong) 3px 6px
+	);
+}
+
+.run-wall-tally {
+	font-size: var(--text-label);
+	color: var(--text-muted);
+	text-align: right;
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+
+.run-wall-tally b {
+	font-family: var(--font-code);
+	font-size: var(--text-body-md);
+	font-weight: var(--font-weight-medium);
+	color: var(--text-strong);
+}
+
+/* One transparent button over each column, so a question is one target, not one per contender. */
+.run-wall-columns {
+	position: absolute;
+	inset: -3px calc(var(--wall-tally) + var(--spacing-16)) 25px
+		calc(var(--wall-name) + var(--spacing-16));
+}
+
+.run-wall-columns button {
+	min-width: 0;
+	padding: 0;
+	border: 0;
+	border-radius: var(--radius-badges);
+	background: none;
+	cursor: pointer;
+}
+
+.run-wall-columns button:hover {
+	background: color-mix(in srgb, var(--text-strong) 14%, transparent);
+}
+
+.run-wall-columns button[aria-pressed="true"] {
+	outline: 1.5px solid var(--text-strong);
+	outline-offset: 1px;
+}
+
+.run-wall-columns button:focus-visible {
+	outline: var(--focus-ring);
+	outline-offset: 1px;
+}
+
+.run-wall-axis {
+	display: flex;
+	justify-content: space-between;
+	gap: var(--wall-gap);
+	height: 20px;
+	margin-inline: calc(var(--wall-name) + var(--spacing-16))
+		calc(var(--wall-tally) + var(--spacing-16));
+	font-size: var(--text-caption);
+	color: var(--text-subtle);
+	white-space: nowrap;
+}
+
+.run-wall-axis > [style] {
+	flex: var(--count) 1 0;
+	min-width: 0;
+	padding-top: 2px;
+	overflow: hidden;
+	border-top: 1px solid var(--text-subtle);
+	text-overflow: ellipsis;
+}
+
+.run-wall-detail {
+	display: grid;
+	gap: var(--spacing-8);
+	min-width: 0;
+	padding-top: var(--spacing-16);
+	border-top: 1px solid var(--border-hairline);
+}
+
+.run-wall-detail > header,
+.run-wall-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--spacing-4) var(--spacing-16);
+}
+
+.run-wall-eyebrow {
+	font-size: var(--text-label-sm);
+	color: var(--text-subtle);
+}
+
+.run-wall-detail h3 {
+	max-width: 90ch;
+	margin: 0;
+	font-size: var(--text-body-md);
+	line-height: 1.5;
+	font-weight: var(--font-weight-medium);
+	color: var(--text-strong);
+}
+
+.run-wall-expected {
+	display: grid;
+	gap: 2px;
+	max-width: 90ch;
+	margin: 0;
+	font-size: var(--text-body-sm);
+	line-height: 1.5;
+	color: var(--text-body);
+}
+
+.run-wall-expected > span {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-4);
+	font-size: var(--text-label-sm);
+	color: var(--text-subtle);
+}
+
+.run-wall-answers > li {
+	display: grid;
+	grid-template-columns: 200px minmax(0, 1fr);
+	gap: var(--spacing-8) var(--spacing-24);
+	padding: var(--spacing-16) 0;
+	border-top: 1px solid var(--border-hairline);
+}
+
+.run-wall-answers > li:last-child {
+	padding-bottom: 0;
+}
+
+.run-wall-answer-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	align-content: start;
+	gap: var(--spacing-4) var(--spacing-8);
+	font-size: var(--text-label-sm);
+	color: var(--text-muted);
+}
+
+.run-wall-answer-head strong {
+	flex: 1 0 100%;
+	font-size: var(--text-body-sm);
+	font-weight: var(--font-weight-medium);
+	color: var(--text-strong);
+}
+
+.run-wall-outcome {
+	padding: 1px 7px;
+	border-radius: var(--radius-badges);
+	background: var(--surface-raised);
+	white-space: nowrap;
+}
+
+.run-wall-outcome[data-phase="right"] {
+	background: var(--tint-brand);
+	color: var(--accent-brand);
+}
+
+.run-wall-outcome[data-phase="failed"] {
+	background: var(--tint-error);
+	color: var(--status-error);
+}
+
+/* A long answer keeps its row short and scrolls in place. */
+.run-wall-answer {
+	max-width: 90ch;
+	max-height: 132px;
+	overflow-y: auto;
+	font-size: var(--text-body-sm);
+	line-height: 1.5;
+	color: var(--text-body);
+	overflow-wrap: anywhere;
+}
+
+.run-wall-answer p {
+	margin: 0;
+}
+
+.run-wall-answer [data-failed] {
+	color: var(--status-error);
+}
+
+@media (max-width: 760px) {
+	/* The labels of the chart keep their size, so the chart scrolls instead of shrinking. */
+	.quality-chart-scroll .quality-chart {
+		width: 720px;
+	}
+
+	.overview-standouts {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.overview-standouts li,
+	.overview-standouts li:first-child {
+		padding: var(--spacing-16) 0;
+	}
+
+	.overview-standouts li + li {
+		border-top: 1px solid var(--border-hairline);
+		border-left: 0;
+	}
+
+	.overview-table {
+		min-width: 0;
+		table-layout: fixed;
+	}
+
+	.overview-table th,
+	.overview-table td {
+		padding: var(--spacing-12) var(--spacing-8);
+	}
+
+	.overview-table thead th {
+		vertical-align: bottom;
+		white-space: normal;
+	}
+
+	.overview-table th:first-child {
+		width: 34%;
+		padding-left: var(--spacing-12);
+	}
+
+	.overview-table thead svg {
+		display: none;
+	}
+
+	.overview-table-name {
+		font-size: var(--text-label);
+	}
+
+	.overview-table-value {
+		font-size: var(--text-label-sm);
+	}
+
+	.run-wall-legend,
+	.run-wall-legend ul {
+		justify-content: flex-start;
+	}
+
+	.tie-example-body {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.tie-example-question {
+		grid-column: 1 / -1;
+	}
+
+	.tie-answer {
+		padding-left: var(--spacing-12);
+	}
+
+	.run-wall {
+		--wall-gap: 1.5px;
+		--wall-cell-min: 5px;
+		padding: var(--spacing-16);
+	}
+
+	.run-wall-board {
+		min-width: calc(
+			var(--questions) *
+			(var(--wall-cell-min) + var(--wall-gap))
+		);
+	}
+
+	.run-wall-row {
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: var(--spacing-4);
+	}
+
+	.run-wall-cells {
+		grid-column: 1 / -1;
+		grid-row: 2;
+	}
+
+	.run-wall-columns {
+		inset-inline: 0;
+	}
+
+	.run-wall-axis {
+		margin-inline: 0;
+	}
+
+	.run-wall-answers > li {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.run-wall-answer-head strong {
+		flex: 0 1 auto;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.run-wall-cell,
+	.run-wall-cells .run-wall-cell::after {
+		animation: none;
+		transition: none;
+	}
+}

@@ -12,6 +12,8 @@ import {
 	CollapsibleContent,
 	CollapsibleTrigger,
 } from "@/shared/ui/collapsible";
+import type { ConceptLoop } from "@/shared/ui/explainer/concept-loop";
+import { LoopLabel } from "@/shared/ui/explainer/LoopCard";
 import { MinusIcon, PlusIcon, RotateCcwIcon } from "@/shared/ui/icons";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
@@ -34,6 +36,8 @@ interface SettingRowProps {
 	isChanged: boolean;
 	error?: string;
 	details?: ReactNode;
+	/** The loop that the title plays. */
+	loop?: ConceptLoop;
 	onRestore: () => void;
 }
 
@@ -72,6 +76,7 @@ function SettingRow({
 	isChanged,
 	error,
 	details,
+	loop,
 	onRestore,
 	labelFor,
 	children,
@@ -83,15 +88,17 @@ function SettingRow({
 			data-invalid={error ? true : undefined}
 		>
 			<div className="setting-row-text">
-				{labelFor ? (
-					<Label htmlFor={labelFor} className="setting-row-title">
-						{title}
-					</Label>
-				) : (
-					<span className="setting-row-title" id={`${id}-title`}>
-						{title}
-					</span>
-				)}
+				<LoopLabel loop={loop}>
+					{labelFor ? (
+						<Label htmlFor={labelFor} className="setting-row-title">
+							{title}
+						</Label>
+					) : (
+						<span className="setting-row-title" id={`${id}-title`}>
+							{title}
+						</span>
+					)}
+				</LoopLabel>
 				{name && <span className="setting-row-name">{name}</span>}
 				{hint && (
 					<p className="setting-row-hint" id={`${id}-hint`}>
@@ -114,7 +121,7 @@ function SettingRow({
 							type="button"
 							variant="text"
 							className="setting-row-restore"
-							aria-label={`Restore ${title} to ${defaultText}`}
+							aria-label={`Restore ${defaultText} for ${title}`}
 							onClick={onRestore}
 						>
 							<RotateCcwIcon size={12} aria-hidden="true" />

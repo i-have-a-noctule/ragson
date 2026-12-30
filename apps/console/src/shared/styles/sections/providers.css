@@ -733,6 +733,7 @@
 /* Models: two tabs, Default models (one picker per role) and Connections (one row per connection). */
 .models-tabs {
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	gap: var(--spacing-16);
 	min-width: 0;
 }

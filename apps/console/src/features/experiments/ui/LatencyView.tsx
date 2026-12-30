@@ -5,6 +5,7 @@ import {
 	CollapsibleTrigger,
 } from "@/shared/ui/collapsible";
 import { EmptyState } from "@/shared/ui/EmptyState";
+import { LoopLabel } from "@/shared/ui/explainer/LoopCard";
 import { ClockIcon, HashIcon, SlidersIcon, TimerIcon } from "@/shared/ui/icons";
 import { Panel, PanelGrid } from "@/shared/ui/Panel";
 import {
@@ -31,6 +32,7 @@ import {
 	meanStageLatency,
 	scorecardStageLatency,
 } from "../model/stage-latency";
+import { LATENCY_LOOPS } from "./metric-loops";
 import { StageLatencyChart } from "./StageLatencyChart";
 
 const optionalTime = (milliseconds: number | null) =>
@@ -83,16 +85,16 @@ function StatisticHeads({ firstLabel }: { firstLabel: string }) {
 				{firstLabel}
 			</TableHead>
 			<TableHead scope="col" icon={ClockIcon}>
-				Mean
+				<LoopLabel loop={LATENCY_LOOPS.mean}>Mean</LoopLabel>
 			</TableHead>
 			<TableHead scope="col" icon={TimerIcon}>
-				p50
+				<LoopLabel loop={LATENCY_LOOPS.p50}>p50</LoopLabel>
 			</TableHead>
 			<TableHead scope="col" icon={TimerIcon}>
-				p90
+				<LoopLabel loop={LATENCY_LOOPS.p90}>p90</LoopLabel>
 			</TableHead>
 			<TableHead scope="col" icon={TimerIcon}>
-				p99
+				<LoopLabel loop={LATENCY_LOOPS.p99}>p99</LoopLabel>
 			</TableHead>
 			<TableHead scope="col" icon={HashIcon}>
 				Answers

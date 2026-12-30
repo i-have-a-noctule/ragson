@@ -1,5 +1,4 @@
 import { useId } from "react";
-import { ExplainerPlayer } from "@/shared/ui/explainer/ExplainerPlayer";
 import { BookOpenIcon, GaugeIcon } from "@/shared/ui/icons";
 import { Label } from "@/shared/ui/label";
 import { Section } from "@/shared/ui/Section";
@@ -18,20 +17,8 @@ import {
 	explainedTopicOf,
 	labelOfTopic,
 	METRIC_EXPLAINERS,
-	type MetricSceneKey,
 } from "../model/metric-explainers";
-import { METRIC_LEGEND, metricSceneOf } from "./metric-scenes";
-
-const SCENE_NOTES: Record<MetricSceneKey, string> = {
-	judge:
-		"One example question on a travel policy. The judge probabilities are illustrative.",
-	retrieval:
-		"One example question on a travel policy, scored with the same formula as the server.",
-	rouge:
-		"One example answer on a travel policy, scored with the same formula as the server.",
-	winner:
-		"Two example contenders. The cases and the win rate follow the same rules as the server.",
-};
+import { MetricScene } from "./MetricScene";
 
 function TopicPicker({
 	topic,
@@ -108,13 +95,12 @@ interface MetricExplainerProps {
 	onTopicChange?: (topic: ExplainedTopic) => void;
 }
 
-/** How one metric, or the winner pick, works: its scene when it has one, then the copy. */
+/** How one metric, or the winner pick, works: its scene, then the copy. */
 export function MetricExplainer({
 	topic,
 	onTopicChange,
 }: MetricExplainerProps) {
 	const explainer = METRIC_EXPLAINERS[topic];
-	const sceneEntry = metricSceneOf(topic);
 	const howItWorksId = useId();
 	return (
 		<div className="metric-explainer">
@@ -130,16 +116,10 @@ export function MetricExplainer({
 					</>
 				)}
 			</p>
-			{sceneEntry && explainer.scene && (
-				<ExplainerPlayer
-					scene={sceneEntry.scene}
-					approach={sceneEntry.approach}
-					title={`how ${labelOfTopic(topic)} is measured`}
-					sceneKey={topic}
-					meta={SCENE_NOTES[explainer.scene]}
-					legend={METRIC_LEGEND}
-				/>
-			)}
+			<MetricScene
+				topic={topic}
+				title={`how ${labelOfTopic(topic)} is measured`}
+			/>
 			<Section icon={BookOpenIcon} title="How it works" titleId={howItWorksId}>
 				<div className="metric-explainer-body">
 					{explainer.howItWorks.map((sentence) => (

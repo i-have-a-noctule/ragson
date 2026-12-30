@@ -82,7 +82,7 @@ function SharedSetup({
 				)}
 				{evaluators.length > 0 && (
 					<>
-						<dt>Evaluators</dt>
+						<dt>Your metrics</dt>
 						<dd>
 							{evaluators.map((evaluator) => (
 								<span key={evaluator.evaluator_id} className="setup-evaluator">

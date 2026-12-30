@@ -203,7 +203,14 @@ def _contender_answer(
         judge_scores={
             criterion: metrics[criterion] for criterion in JUDGE_CRITERIA if criterion in metrics
         },
-        metric_reasons=evaluation.metric_reasons if evaluation else {},
+        evaluator_scores=evaluation.custom_metrics if evaluation else {},
+        metric_reasons={
+            **evaluation.metric_reasons,
+            **evaluation.custom_metric_reasons,
+            **evaluation.custom_metric_errors,
+        }
+        if evaluation
+        else {},
         passages=[
             PassageView(
                 source_path=chunk.concept_path,

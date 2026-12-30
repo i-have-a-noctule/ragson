@@ -2,61 +2,53 @@ import { z } from "zod";
 import {
 	criterion,
 	EVALUATOR_INSTRUCTION_MAXIMUM_LENGTH,
+	type EvaluatorFormErrors,
+	type EvaluatorFormValues,
 } from "./evaluator-form";
 import type { JudgePromptEntry, JudgePromptWrite } from "./evaluator-types";
 
-const JUDGE_PROMPT_FIELDS: readonly (keyof JudgePromptWrite)[] = [
-	"instructions",
-	"pass_criterion",
-	"fail_criterion",
-];
-
 const judgePromptSchema = z.object({
-	instructions: z
+	instruction: z
 		.string()
 		.trim()
-		.min(1, "Write what the judge checks in the answer.")
+		.min(1, "Write what the AI checks.")
 		.max(
 			EVALUATOR_INSTRUCTION_MAXIMUM_LENGTH,
-			`Keep the instruction under ${EVALUATOR_INSTRUCTION_MAXIMUM_LENGTH} characters.`,
+			`Keep the prompt under ${EVALUATOR_INSTRUCTION_MAXIMUM_LENGTH} characters.`,
 		),
 	pass_criterion: criterion("Say when the answer passes."),
 	fail_criterion: criterion("Say when the answer fails."),
 });
 
-export type JudgePromptErrors = Partial<Record<keyof JudgePromptWrite, string>>;
+/** A judge metric in the form that every metric shares. Its name is fixed and it has no description. */
+export const judgeFormValuesOf = (
+	prompt: Pick<JudgePromptEntry, keyof JudgePromptWrite>,
+	name: string,
+): EvaluatorFormValues => ({
+	name,
+	description: "",
+	instruction: prompt.instructions,
+	pass_criterion: prompt.pass_criterion,
+	fail_criterion: prompt.fail_criterion,
+});
 
-export type JudgePromptRead =
-	| { ok: true; write: JudgePromptWrite }
-	| { ok: false; errors: JudgePromptErrors };
-
-export function readJudgePromptForm(values: JudgePromptWrite): JudgePromptRead {
+export function judgeFormErrorsOf(
+	values: EvaluatorFormValues,
+): EvaluatorFormErrors {
 	const parsed = judgePromptSchema.safeParse(values);
-	if (parsed.success) return { ok: true, write: parsed.data };
+	if (parsed.success) return {};
 	const { fieldErrors } = z.flattenError(parsed.error);
 	return {
-		ok: false,
-		errors: Object.fromEntries(
-			JUDGE_PROMPT_FIELDS.flatMap((field) => {
-				const message = fieldErrors[field]?.[0];
-				return message ? [[field, message]] : [];
-			}),
-		),
+		instruction: fieldErrors.instruction?.[0],
+		pass_criterion: fieldErrors.pass_criterion?.[0],
+		fail_criterion: fieldErrors.fail_criterion?.[0],
 	};
 }
 
-export const judgePromptValuesOf = ({
-	instructions,
-	pass_criterion,
-	fail_criterion,
-}: Pick<JudgePromptEntry, keyof JudgePromptWrite>): JudgePromptWrite => ({
-	instructions,
-	pass_criterion,
-	fail_criterion,
+export const judgePromptWriteOf = (
+	values: EvaluatorFormValues,
+): JudgePromptWrite => ({
+	instructions: values.instruction.trim(),
+	pass_criterion: values.pass_criterion.trim(),
+	fail_criterion: values.fail_criterion.trim(),
 });
-
-export const isJudgePromptChanged = (
-	initial: JudgePromptWrite,
-	current: JudgePromptWrite,
-): boolean =>
-	JUDGE_PROMPT_FIELDS.some((field) => initial[field] !== current[field]);

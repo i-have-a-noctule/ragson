@@ -1,6 +1,4 @@
-/// <reference types="vitest/config" />
 import tailwindcss from "@tailwindcss/vite";
-import { devtools } from "@tanstack/devtools-vite";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import viteReact from "@vitejs/plugin-react";
 import { defineConfig, loadEnv } from "vite";
@@ -16,7 +14,6 @@ const { RAG_API_URL = "http://localhost:8000" } = loadEnv(
 export default defineConfig({
 	resolve: { tsconfigPaths: true },
 	plugins: [
-		devtools(),
 		tailwindcss(),
 		tanstackRouter({ target: "react", autoCodeSplitting: true }),
 		viteReact(),
@@ -31,9 +28,5 @@ export default defineConfig({
 				rewrite: (path) => path.replace(/^\/api/, ""),
 			},
 		},
-	},
-	test: {
-		environment: "jsdom",
-		setupFiles: ["./src/test/setup.ts"],
 	},
 });

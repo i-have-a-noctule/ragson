@@ -1,0 +1,197 @@
+/* The finish every section shares: one set of steps, curves, controls and surfaces. Prefix rs-. */
+.rs {
+	--pin: 55px;
+	scroll-margin-top: var(--pin);
+	--ease: cubic-bezier(0.16, 1, 0.3, 1);
+	--ease-both: cubic-bezier(0.65, 0, 0.35, 1);
+	--fast: 160ms;
+	--base: 420ms;
+	--slow: 900ms;
+	--rs-lead: clamp(19px, 1.7vw, 24px);
+	--rs-figure: clamp(40px, 4.4vw, 64px);
+	--rs-giant: clamp(56px, 11vw, 176px);
+	--rs-pad: clamp(72px, 8.5vw, 128px);
+	--rs-gap: clamp(32px, 4.4vw, 64px);
+	--rs-line: rgb(255 255 255 / 0.1);
+	--rs-line-strong: rgb(255 255 255 / 0.2);
+	--rs-shadow: 0 1px 0 rgb(255 255 255 / 0.06) inset, 0 24px 48px -24px rgb(0 0 0 / 0.9);
+	font-variant-numeric: tabular-nums;
+	accent-color: var(--accent-brand);
+}
+:where(.rs) {
+	& ::selection {
+		background: rgb(182 171 255 / 0.3);
+		color: #fff;
+	}
+	* {
+		scrollbar-color: var(--color-steel) transparent;
+		scrollbar-width: thin;
+	}
+	input,
+	textarea {
+		caret-color: var(--accent-brand);
+	}
+	.hat {
+		aspect-ratio: 256 / 158;
+		height: auto;
+	}
+	.rs-section {
+		padding-block: var(--rs-pad);
+	}
+	/* The heading: title left, text right on the same baseline grid. .is-stacked puts the text under the title. */
+	.rs-head {
+		display: grid;
+		grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+		gap: 20px var(--rs-gap);
+		align-items: end;
+	}
+	.rs-head.is-stacked {
+		grid-template-columns: minmax(0, 1fr);
+		justify-items: start;
+	}
+	.rs-head .stage-head {
+		margin: 0 0 16px;
+	}
+	@media (max-width: 860px) {
+		.rs-head {
+			grid-template-columns: minmax(0, 1fr);
+			align-items: start;
+		}
+	}
+	.rs-lead {
+		margin: 0;
+		color: var(--text-strong);
+		font-size: var(--rs-lead);
+		line-height: 1.4;
+		letter-spacing: -0.012em;
+		text-wrap: pretty;
+	}
+	.rs-label {
+		color: var(--text-muted);
+		font: 500 13px / 1.4 var(--font-ui);
+	}
+	.rs-caption {
+		margin: 0;
+		color: var(--text-subtle);
+		font-size: 13px;
+		line-height: 1.5;
+	}
+	.rs-data {
+		color: var(--text-body);
+		font: 400 13px / 1.5 var(--font-code);
+	}
+	/* One surface for a data canvas or a window. Never one inside another. */
+	.rs-surface {
+		border-radius: 12px;
+		background: var(--surface-card);
+		box-shadow: inset 0 0 0 1px var(--rs-line);
+	}
+	.rs-bar {
+		display: flex;
+		gap: 10px;
+		align-items: center;
+		min-height: 48px;
+		padding: 0 18px;
+		border-bottom: 1px solid var(--rs-line);
+		color: var(--text-strong);
+		font: 500 14px / 1.3 var(--font-ui);
+	}
+	.rs-bar > :last-child:not(:first-child) {
+		margin-left: auto;
+	}
+	/* A row of choices. role="tab" or aria-pressed marks the current one. */
+	.rs-tabs {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 2px;
+	}
+	.rs-tab {
+		display: inline-flex;
+		gap: 8px;
+		align-items: center;
+		min-height: 36px;
+		padding: 0 12px;
+		border: 0;
+		border-radius: 8px;
+		background: none;
+		color: var(--text-muted);
+		font: 500 14px / 1.2 var(--font-ui);
+		cursor: pointer;
+		transition:
+			color var(--fast),
+			background-color var(--fast);
+	}
+	.rs-tab:hover {
+		color: var(--text-strong);
+		background: var(--surface-nested);
+	}
+	.rs-tab:is([aria-selected="true"], [aria-pressed="true"], [aria-current="true"]) {
+		background: var(--surface-raised);
+		color: var(--text-strong);
+	}
+	.rs-tab .logo,
+	.rs-tab .icon {
+		width: 16px;
+		height: 16px;
+	}
+	/* A native range input. Set --value (0 to 100%) for the filled part. */
+	.rs-range {
+		appearance: none;
+		width: 100%;
+		height: 32px;
+		margin: 0;
+		background: linear-gradient(90deg, var(--accent-brand) var(--value, 50%), var(--color-ash) 0) center / 100% 2px no-repeat;
+		cursor: grab;
+		touch-action: pan-y;
+	}
+	.rs-range:active {
+		cursor: grabbing;
+	}
+	.rs-range::-webkit-slider-thumb {
+		appearance: none;
+		width: 12px;
+		height: 24px;
+		border: 0;
+		border-radius: 4px;
+		background: #e8e8ec;
+		box-shadow:
+			0 0 0 4px #000,
+			0 4px 10px 3px #000;
+		transition: background-color var(--fast);
+	}
+	.rs-range::-moz-range-thumb {
+		width: 12px;
+		height: 24px;
+		border: 0;
+		border-radius: 4px;
+		background: #e8e8ec;
+		box-shadow: 0 0 0 4px #000;
+	}
+	.rs-range:hover::-webkit-slider-thumb {
+		background: #fff;
+	}
+	.rs-range:focus-visible {
+		outline-offset: 6px;
+	}
+	/* The grip of a divider or a scrubber: a slim machined pill with two grooves. */
+	/* Code that scrolls inside its box and shows it. */
+	.rs-code {
+		margin: 0;
+		padding: 18px 20px;
+		overflow: auto;
+		color: var(--text-body);
+		font: 400 13px / 1.7 var(--font-code);
+		white-space: pre;
+		tab-size: 2;
+	}
+	/* A render. It melts into the page, and .rs-scrim keeps the text over it readable. */
+	@media (prefers-reduced-motion: reduce) {
+		*,
+		*::before,
+		*::after {
+			transition-duration: 1ms !important;
+			animation-duration: 1ms !important;
+			animation-iteration-count: 1 !important;
+		}
+	}
+}

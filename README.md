@@ -4,6 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/i-have-a-noctule/ragson/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/i-have-a-noctule/ragson/ci.yml?branch=develop&style=flat-square&label=CI&color=b6abff" alt="CI"></a>
+  <a href="https://github.com/i-have-a-noctule/ragson/releases"><img src="https://img.shields.io/github/v/release/i-have-a-noctule/ragson?style=flat-square&color=b6abff" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-b6abff?style=flat-square" alt="License: AGPL-3.0"></a>
   <img src="https://img.shields.io/badge/runs%20with-Docker-b6abff?style=flat-square" alt="Runs with Docker">
   <img src="https://img.shields.io/badge/MCP-ready-b6abff?style=flat-square" alt="MCP ready">
@@ -50,7 +51,7 @@ docker compose up
 
 `.env` is the one place for every setting, in groups. Put the key of your model provider in group 1, or add it later in the console. You can leave everything else empty: an empty value uses the default and turns nothing on.
 
-The first start builds the app, so it takes a few minutes. Then:
+The first start downloads the images of the latest release, so it takes a few minutes. Then:
 
 1. Open the setup link that the terminal prints, and choose a username and a password. That creates the admin account and signs you in.
 2. Connect your coding agent, or skip that step.
@@ -65,7 +66,8 @@ Next time, open **http://localhost:8080**.
 | `docker compose up -d` | Start Ragson in the background. `docker compose logs server` shows the log of the app, with the setup link |
 | `docker compose down` | Stop Ragson and keep your data |
 | `docker compose up` | Start Ragson, or apply a change in `.env` |
-| `docker compose up --build` | Start the new version after a `git pull` |
+| `docker compose pull` | Download the latest release. Run `git pull` before it and `docker compose up` after it. To stay on one version, set `RAGSON_VERSION` in `.env` |
+| `docker compose up --build` | Build Ragson from the code in this folder, in place of the download |
 | `docker compose exec server python -m ragson_server.admin_cli reset-password` | Set a new admin password and end every session |
 | `docker compose down -v` | Delete all the data of Ragson and start from zero |
 
@@ -144,7 +146,7 @@ The **MCP** screen in the console shows the steps for other hosts, the tools, an
 
 ## Contributing
 
-Issues and pull requests are welcome. Read [`CONTRIBUTING.md`](CONTRIBUTING.md) first: it explains how to work on the code, the rules and the checks. Report security problems as [`SECURITY.md`](SECURITY.md) describes, and follow the [code of conduct](CODE_OF_CONDUCT.md). The changes of each release are in [`CHANGELOG.md`](CHANGELOG.md).
+Ask questions and share ideas in [Discussions](https://github.com/i-have-a-noctule/ragson/discussions). Issues and pull requests are welcome. Read [`CONTRIBUTING.md`](CONTRIBUTING.md) first: it explains how to work on the code, the rules and the checks. Report security problems as [`SECURITY.md`](SECURITY.md) describes, and follow the [code of conduct](CODE_OF_CONDUCT.md). The changes of each version are in the [releases](https://github.com/i-have-a-noctule/ragson/releases) and in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## License
 

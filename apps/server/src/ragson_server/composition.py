@@ -106,9 +106,16 @@ from ragson_server.application.knowledge_base_drafts.organisers import Organiser
 from ragson_server.application.knowledge_base_drafts.registry import KnowledgeBaseDraftRegistry
 from ragson_server.application.knowledge_base_drafts.service import discard_stale_drafts
 from ragson_server.application.knowledge_bases.bootstrap import bootstrap_knowledge_bases
+from ragson_server.application.knowledge_bases.collection_name_migration import (
+    has_cut_index_names,
+    migrate_cut_collection_names,
+)
 from ragson_server.application.knowledge_bases.errors import KnowledgeBaseBootstrapStoppedError
 from ragson_server.application.knowledge_bases.lexical_migration import migrate_lexical_collections
-from ragson_server.application.knowledge_bases.registry import KnowledgeBaseBootstrapTracker
+from ragson_server.application.knowledge_bases.registry import (
+    KnowledgeBaseBootstrapTracker,
+    available_knowledge_bases,
+)
 from ragson_server.application.knowledge_bases.schemas import IngestionClients
 from ragson_server.application.knowledge_bases.service import text_language_of
 from ragson_server.application.knowledge_bases.tables import KnowledgeBaseTables
@@ -1049,6 +1056,16 @@ async def _prepare_admin_setup(app: FastAPI, settings: Settings) -> None:
         logger.exception("admin_setup_check_failed")
 
 
+async def _entity_graphs(app: FastAPI, graph_store: GraphStore | None) -> EntityGraphs:
+    return EntityGraphs(
+        open_app_database=overridden_provider(app, get_app_database_opener)(),
+        registry=app.state.entity_graphs,
+        graph_store=graph_store,
+        graph_store_connection_id=await overridden_provider(app, get_graph_store_connection_id)(),
+        tracing=app.state.tracing,
+    )
+
+
 async def _bootstrap(app: FastAPI, settings: Settings, stop_requested: asyncio.Event) -> None:
     tracker: KnowledgeBaseBootstrapTracker = app.state.knowledge_base_bootstrap
     resolver = overridden_provider(app, get_provider_selection_resolver)()
@@ -1090,15 +1107,7 @@ async def _bootstrap(app: FastAPI, settings: Settings, stop_requested: asyncio.E
                 open_app_database=overridden_provider(app, get_app_database_opener)()
             ),
             vector_store_targets=await targets.every_target(),
-            entity_graphs=EntityGraphs(
-                open_app_database=overridden_provider(app, get_app_database_opener)(),
-                registry=app.state.entity_graphs,
-                graph_store=graph_store,
-                graph_store_connection_id=await overridden_provider(
-                    app, get_graph_store_connection_id
-                )(),
-                tracing=app.state.tracing,
-            ),
+            entity_graphs=await _entity_graphs(app, graph_store),
             unreachable_vector_store_connection_ids=await targets.unreachable_connection_ids(),
             rebuild_knowledge_base_ids=migrated_knowledge_base_ids,
             stop_requested=stop_requested,
@@ -1208,10 +1217,37 @@ async def _migrate_lexical_collections(app: FastAPI) -> None:
         logger.exception("lexical_collection_migration_failed")
 
 
+# Runs before bootstrap too: the bootstrap deletes each graph whose index it does not find.
+async def _migrate_cut_collection_names(app: FastAPI, settings: Settings) -> None:
+    knowledge_base_ids = [
+        knowledge_base_id
+        for knowledge_base_id in available_knowledge_bases(settings.knowledge_bases_directory)
+        if has_cut_index_names(knowledge_base_id)
+    ]
+    if not knowledge_base_ids:
+        return
+    try:
+        async with app.state.reindex_lock, ClientLeases() as leases:
+            targets = await _vector_store_targets(app, leases).every_target()
+            await migrate_cut_collection_names(
+                knowledge_base_ids,
+                targets,
+                await leased_client(app, get_lexical_store, leases),
+            )
+            entity_graphs = await _entity_graphs(
+                app, await leased_client(app, get_graph_store, leases)
+            )
+            await entity_graphs.delete_renamed(targets)
+    # The next boot tries again, so a store that is down must not stop the server.
+    except BACKGROUND_INDEXING_ERRORS:
+        logger.exception("cut_collection_name_migration_failed")
+
+
 async def _run_startup_ingestion(
     app: FastAPI, settings: Settings, stop_requested: asyncio.Event
 ) -> None:
     await _migrate_lexical_collections(app)
+    await _migrate_cut_collection_names(app, settings)
     if settings.bootstrap_on_startup:
         await _run_bootstrap(app, settings, stop_requested)
     if not stop_requested.is_set():

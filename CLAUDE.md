@@ -1,8 +1,9 @@
 # ragson
 
-The project rules live in `AGENTS.md`, the UI rules live in `DESIGN.md` and the icon rules live in `ICONS.md`. All three apply to every change; this file only imports them and names the four UI checks that every frontend change must pass.
+The project rules live in `AGENTS.md`, the test rules live in `TESTS.md`, the UI rules live in `DESIGN.md` and the icon rules live in `ICONS.md`. All four apply to every change; this file only imports them and names the four UI checks that every frontend change must pass.
 
 @AGENTS.md
+@TESTS.md
 @DESIGN.md
 @ICONS.md
 

@@ -3,7 +3,7 @@ import { useStrategyDirectory } from "@/features/strategies";
 import { formatInt } from "@/shared/lib/format";
 import { Button } from "@/shared/ui/button";
 import { EmptyState } from "@/shared/ui/EmptyState";
-import { IconButton } from "@/shared/ui/IconButton";
+import { LoopCard } from "@/shared/ui/explainer/LoopCard";
 import {
 	InfoIcon,
 	ListOrderedIcon,
@@ -34,6 +34,8 @@ import {
 } from "../model/scoreboard-columns";
 import { ContenderIdentityCell } from "./ContenderIdentityCell";
 import { METRIC_EXPLAINER_TITLE } from "./MetricExplainerDrawer";
+import { columnLoopOf } from "./metric-loops";
+import { VerdictLoopLabel } from "./VerdictLoopLabel";
 
 const FIRST_EXPLAINED_METRIC = "correctness_probability";
 
@@ -85,6 +87,37 @@ function ScoreCell({
 	);
 }
 
+/** A column name that plays its loop; the loop card is the tooltip of the info button too. */
+function ScoreColumnHead({
+	scoreColumn,
+	onExplain,
+}: {
+	scoreColumn: ScoreboardColumn;
+	onExplain: (metric: string) => void;
+}) {
+	return (
+		<LoopCard
+			loop={columnLoopOf(scoreColumn)}
+			note="Select the info button for the full explanation."
+		>
+			<TableHead scope="col">
+				<span className="score-head">
+					<span className="score-head-label">{scoreColumn.label}</span>
+					<Button
+						type="button"
+						variant="icon"
+						className="metric-info-button"
+						aria-label={`How ${scoreColumn.label} works`}
+						onClick={() => onExplain(scoreColumn.metric)}
+					>
+						<InfoIcon aria-hidden="true" />
+					</Button>
+				</span>
+			</TableHead>
+		</LoopCard>
+	);
+}
+
 export function ScoreboardView({
 	experiment,
 	names,
@@ -121,8 +154,11 @@ export function ScoreboardView({
 				aside={
 					<span className="metric-explainer-aside">
 						<span className="mc-sub">
-							Violet is the best value of a column. Hover a value for its 95%
-							confidence interval and how many answers it covers.
+							Point at or tap a column name to see how its score is counted.
+							Violet is the best value. Point at a value for its{" "}
+							<VerdictLoopLabel concept="confidence_interval">
+								95% confidence interval
+							</VerdictLoopLabel>
 						</span>
 						<Button
 							type="button"
@@ -139,7 +175,11 @@ export function ScoreboardView({
 					<caption className="sr-only">Scores per contender</caption>
 					<TableHeader>
 						<TableRow>
-							<TableHead scope="col" rowSpan={2} className="sticky-col">
+							<TableHead
+								scope="col"
+								rowSpan={2}
+								className="sticky-col score-contender"
+							>
 								<span className="th-label">
 									<SlidersIcon aria-hidden="true" />
 									Contender
@@ -160,21 +200,11 @@ export function ScoreboardView({
 							{groups.map((group) => (
 								<Fragment key={group.id}>
 									{group.columns.map((scoreColumn) => (
-										<TableHead
+										<ScoreColumnHead
 											key={scoreColumn.id}
-											scope="col"
-											title={`${scoreColumn.description} ${scoreColumn.direction === "higher" ? "Higher" : "Lower"} is better.`}
-										>
-											<span className="metric-head">
-												{scoreColumn.label}
-												<IconButton
-													icon={InfoIcon}
-													label={`How ${scoreColumn.label} works`}
-													className="metric-info-button"
-													onClick={() => onExplain(scoreColumn.metric)}
-												/>
-											</span>
-										</TableHead>
+											scoreColumn={scoreColumn}
+											onExplain={onExplain}
+										/>
 									))}
 								</Fragment>
 							))}
@@ -183,7 +213,7 @@ export function ScoreboardView({
 					<TableBody>
 						{scorecards.map((scorecard) => (
 							<TableRow key={scorecard.contender_id}>
-								<TableHead scope="row" className="sticky-col">
+								<TableHead scope="row" className="sticky-col score-contender">
 									<ContenderIdentityCell
 										identity={identities.get(scorecard.contender_id)}
 										fallbackName={

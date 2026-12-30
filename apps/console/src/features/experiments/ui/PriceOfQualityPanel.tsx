@@ -1,4 +1,4 @@
-import { formatCost, formatSeconds } from "@/shared/lib/format";
+import { formatSeconds } from "@/shared/lib/format";
 import {
 	ClockIcon,
 	CoinsIcon,
@@ -23,7 +23,8 @@ import type {
 	Verdict,
 } from "../model/experiment-types";
 import { niceStep, PRICE_AXES, ticksOf } from "../model/price-chart";
-import { formatQuality, outcomeOf } from "../model/verdict";
+import { formatCostPer100, formatQuality, outcomeOf } from "../model/verdict";
+import { VerdictLoopLabel } from "./VerdictLoopLabel";
 
 const WIDTH = 760;
 const HEIGHT = 350;
@@ -39,10 +40,10 @@ const LABEL_OFFSET = 13;
 const LABEL_FLIP_DISTANCE = 170;
 
 const formatPrice = (value: number, axis: PriceAxis) =>
-	axis === "cost" ? formatCost(value) : formatSeconds(value);
+	axis === "cost" ? formatCostPer100(value) : formatSeconds(value);
 
 const formatPriceTick = (value: number, axis: PriceAxis) =>
-	axis === "cost" ? `$${value}` : `${value / 1000} s`;
+	axis === "cost" ? formatCostPer100(value) : `${value / 1000} s`;
 
 interface ChartPoint extends FrontierPoint {
 	outcome: ContenderOutcome;
@@ -107,7 +108,7 @@ function QualityChart({
 			className="quality-chart"
 			viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
 			role="img"
-			aria-label={`${qualityLabel} against ${axis === "cost" ? "cost per question" : "mean latency"}, one point per contender`}
+			aria-label={`${qualityLabel} against ${axis === "cost" ? "the price of 100 answers" : "mean latency"}, one point per contender`}
 		>
 			{ticksOf(qualityLow, qualityHigh, qualityStep).map((tick) => (
 				<g key={`quality-${tick}`}>
@@ -153,7 +154,7 @@ function QualityChart({
 				textAnchor="end"
 			>
 				{axis === "cost"
-					? "Cost per question, lower is better"
+					? "Price of 100 answers, lower is better"
 					: "Mean latency, lower is better"}
 			</text>
 			<text className="quality-chart-caption" x={PLOT.left - 8} y={CAPTION_TOP}>
@@ -215,7 +216,11 @@ export function PriceOfQualityPanel({
 }) {
 	const labelOf = (outcome: ContenderOutcome) =>
 		names.get(outcome.contender_id) ?? outcome.contender_id;
-	const qualityLabel = rule === "judge" ? "Correct" : "Passed";
+	// The Scoreboard mean leaves failed runs out, so the same word would name two numbers.
+	const qualityLabel =
+		rule === "judge"
+			? "Correct (a failed run counts as 0)"
+			: "Passed (a failed run counts as 0)";
 	const points: ChartPoint[] = frontierReport.points.flatMap((point) => {
 		const outcome = outcomeOf(verdict, point.contender_id);
 		return outcome ? [{ ...point, outcome }] : [];
@@ -241,7 +246,11 @@ export function PriceOfQualityPanel({
 	return (
 		<Panel
 			icon={ScatterChartIcon}
-			title="Evidence: the price of quality"
+			title={
+				<VerdictLoopLabel concept="price_of_quality">
+					The price of quality
+				</VerdictLoopLabel>
+			}
 			titleId="experiment-price-of-quality-title"
 			aside={
 				<div
@@ -277,36 +286,38 @@ export function PriceOfQualityPanel({
 			) : (
 				<>
 					<p className="verdict-details">
-						{`${frontier.length} ${frontier.length === 1 ? "contender is" : "contenders are"} on the frontier: ${frontier
+						{`Best quality at ${axis === "cost" ? "its price" : "its speed"}: ${frontier
 							.map((point) => labelOf(point.outcome))
 							.join(", ")}.`}{" "}
 						{dominated.length > 0
 							? `${dominated
 									.map(
 										({ point, by }) =>
-											`${labelOf(point.outcome)} is dominated by ${labelOf(by.outcome)}`,
+											`${labelOf(point.outcome)} is not worth it next to ${labelOf(by.outcome)}`,
 									)
 									.join(
 										"; ",
 									)}: no better and ${axis === "cost" ? "no cheaper" : "no faster"}.`
-							: "No contender is dominated."}
+							: "The dashed line joins them."}
 					</p>
-					<QualityChart
-						points={points}
-						frontier={frontier}
-						axis={axis}
-						labelOf={labelOf}
-						qualityLabel={qualityLabel}
-					/>
+					<div className="quality-chart-scroll">
+						<QualityChart
+							points={points}
+							frontier={frontier}
+							axis={axis}
+							labelOf={labelOf}
+							qualityLabel={qualityLabel}
+						/>
+					</div>
 					{steps.length > 0 && (
 						<>
 							<h3 className="inspector-heading">
 								<TrendingUpIcon size={14} aria-hidden="true" />
-								Price of each step up the frontier
+								What each step up costs
 							</h3>
 							<Table className="verdict-table price-steps-table">
 								<caption className="sr-only">
-									The quality each step up the frontier adds, and its price
+									The quality that each step up adds, and its price
 								</caption>
 								<TableHeader>
 									<TableRow>

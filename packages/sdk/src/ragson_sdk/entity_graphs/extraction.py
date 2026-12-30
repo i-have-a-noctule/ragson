@@ -3,7 +3,6 @@ from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from functools import partial
 from hashlib import sha256
-from typing import override
 
 from pydantic import JsonValue
 
@@ -41,19 +40,6 @@ class EntityExtractionCache(ABC):
 
     @abstractmethod
     async def save(self, extraction: ChunkExtraction, *, extractor: str) -> None: ...
-
-
-class InMemoryEntityExtractionCache(EntityExtractionCache):
-    def __init__(self) -> None:
-        self.extractions: dict[str, ChunkExtraction] = {}
-
-    @override
-    async def load(self, chunk_keys: Sequence[str]) -> dict[str, ChunkExtraction]:
-        return {key: self.extractions[key] for key in chunk_keys if key in self.extractions}
-
-    @override
-    async def save(self, extraction: ChunkExtraction, *, extractor: str) -> None:
-        self.extractions[extraction.chunk_key] = extraction
 
 
 def extraction_source_of(chunk: Chunk) -> ExtractionSource:

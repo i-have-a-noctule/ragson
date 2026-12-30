@@ -1,0 +1,100 @@
+{
+  "mappings": [
+    {
+      "name": "fault: unauthorized",
+      "request": {
+        "method": "ANY",
+        "urlPathPattern": "/lanes/[^/]+/unauthorized/.*"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"error\": {\"message\": \"Incorrect API key provided: {{request.headers.Authorization}} {{request.headers.[X-Api-Key]}} {{request.headers.[Ocp-Apim-Subscription-Key]}}\", \"type\": \"invalid_api_key\", \"code\": \"invalid_api_key\"}}"
+      }
+    },
+    {
+      "name": "fault: rate-limited",
+      "request": {
+        "method": "ANY",
+        "urlPathPattern": "/lanes/[^/]+/rate-limited/.*"
+      },
+      "response": {
+        "status": 429,
+        "headers": {
+          "Content-Type": "application/json",
+          "Retry-After": "0"
+        },
+        "body": "{\"error\": {\"message\": \"Rate limit reached\", \"type\": \"rate_limit_exceeded\", \"code\": \"rate_limit_exceeded\"}}"
+      }
+    },
+    {
+      "name": "fault: server-error",
+      "request": {
+        "method": "ANY",
+        "urlPathPattern": "/lanes/[^/]+/server-error/.*"
+      },
+      "response": {
+        "status": 500,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"error\": {\"message\": \"The server had an error\", \"type\": \"server_error\", \"code\": \"server_error\"}}"
+      }
+    },
+    {
+      "name": "fault: connection-reset",
+      "request": {
+        "method": "ANY",
+        "urlPathPattern": "/lanes/[^/]+/connection-reset/.*"
+      },
+      "response": {
+        "fault": "CONNECTION_RESET_BY_PEER"
+      }
+    },
+    {
+      "name": "fault: slow",
+      "request": {
+        "method": "ANY",
+        "urlPathPattern": "/lanes/[^/]+/slow/.*"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{}",
+        "fixedDelayMilliseconds": 5000
+      }
+    },
+    {
+      "name": "fault: malformed",
+      "request": {
+        "method": "ANY",
+        "urlPathPattern": "/lanes/[^/]+/malformed/.*"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"object\": \"list\", \"data\": ["
+      }
+    },
+    {
+      "name": "fault: empty",
+      "request": {
+        "method": "ANY",
+        "urlPathPattern": "/lanes/[^/]+/empty/.*"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{}"
+      }
+    }
+  ]
+}

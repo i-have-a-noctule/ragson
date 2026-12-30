@@ -23,9 +23,11 @@ const SIGN_OUT_FAILED_MESSAGE = "The sign-out failed. Try again.";
 
 function AccountAvatar({ username }: { username: string }) {
 	return (
-		<span className="account-avatar" aria-hidden="true">
-			{accountInitial(username)}
-		</span>
+		<span
+			className="account-avatar"
+			data-initial={accountInitial(username)}
+			aria-hidden="true"
+		/>
 	);
 }
 

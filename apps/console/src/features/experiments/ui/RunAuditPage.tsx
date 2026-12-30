@@ -141,6 +141,7 @@ export function RunAuditPage({
 			params: { experimentId, caseId },
 			search: { ...search, contender },
 			replace: true,
+			resetScroll: false,
 		});
 	const showStage = (stage: number) =>
 		void navigate({
@@ -148,6 +149,7 @@ export function RunAuditPage({
 			params: { experimentId, caseId },
 			search: { ...search, stage },
 			replace: true,
+			resetScroll: false,
 		});
 	const showTab = (tab: AuditTab) =>
 		void navigate({
@@ -155,6 +157,7 @@ export function RunAuditPage({
 			params: { experimentId, caseId },
 			search: { ...search, tab },
 			replace: true,
+			resetScroll: false,
 		});
 	return (
 		<div className="workspace-section">

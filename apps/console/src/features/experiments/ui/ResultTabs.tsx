@@ -1,5 +1,5 @@
 import { Tabs as TabsPrimitive } from "radix-ui";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import {
 	isResultView,
 	RESULT_VIEWS,
@@ -9,8 +9,6 @@ import {
 interface ResultTabsProps {
 	view: ResultView;
 	onViewChange: (view: ResultView) => void;
-	/** A control that changes the numbers of the current view, at the right of the tab row. */
-	aside?: ReactNode;
 	/** Failures that a tab holds: the tab shows their count in a coral badge. */
 	failureCounts?: Partial<Record<ResultView, number>>;
 	children: ReactNode;
@@ -19,10 +17,19 @@ interface ResultTabsProps {
 export function ResultTabs({
 	view,
 	onViewChange,
-	aside,
 	failureCounts = {},
 	children,
 }: ResultTabsProps) {
+	const listRef = useRef<HTMLDivElement>(null);
+	// Moves only the tab row sideways, never the page, so a phone shows which tab is open.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: the open tab decides the position.
+	useEffect(() => {
+		const list = listRef.current;
+		const tab = list?.querySelector<HTMLElement>('[aria-selected="true"]');
+		if (list && tab)
+			list.scrollLeft =
+				tab.offsetLeft - (list.clientWidth - tab.offsetWidth) / 2;
+	}, [view]);
 	return (
 		<TabsPrimitive.Root
 			value={view}
@@ -33,6 +40,7 @@ export function ResultTabs({
 		>
 			<div className="result-tabs-row">
 				<TabsPrimitive.List
+					ref={listRef}
 					className="view-tabs view-tabs-line"
 					aria-label="Experiment results"
 				>
@@ -54,7 +62,6 @@ export function ResultTabs({
 						);
 					})}
 				</TabsPrimitive.List>
-				{aside}
 			</div>
 			<TabsPrimitive.Content value={view} className="models-tab">
 				{children}
