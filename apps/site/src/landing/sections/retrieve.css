@@ -1,0 +1,131 @@
+/* The tracks, the stations and their tones are the ones of the console's audit (.audit-metro). */
+:where(.s-retrieve) {
+	.ask {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 12px 24px;
+		align-items: center;
+		justify-content: space-between;
+		margin-top: 32px;
+		padding: 14px 0;
+		border-block: 1px solid var(--rs-line);
+	}
+	.map {
+		width: 100%;
+		margin: 32px 0 20px;
+		overflow: visible;
+	}
+
+	[data-tone="retrieval"] {
+		--tone: var(--accent-diagram);
+	}
+	[data-tone="scoring"] {
+		--tone: var(--text-body);
+	}
+	[data-tone="model"] {
+		--tone: var(--accent-brand);
+	}
+
+	text {
+		fill: var(--text-subtle);
+		font: 400 13px var(--font-ui);
+	}
+	.title {
+		fill: var(--text-strong);
+		font-weight: 500;
+		font-size: 14px;
+	}
+	.name {
+		fill: var(--text-subtle);
+		font-weight: 500;
+		transition: fill var(--base) var(--ease);
+	}
+	.name.passed {
+		fill: var(--text-strong);
+	}
+
+	.track {
+		fill: none;
+		stroke: var(--tone);
+		stroke-width: 3;
+		stroke-linecap: round;
+		opacity: 0.2;
+	}
+	.track.lit {
+		stroke-dasharray: 1 1.1;
+		opacity: 0.8;
+	}
+	/* A retrieval station is filled; a scoring or model station is a ring, as on a metro map. */
+	.station {
+		fill: #000;
+		stroke: color-mix(in srgb, var(--tone) 45%, #000);
+		stroke-width: 3;
+		transition:
+			fill var(--base) var(--ease),
+			stroke var(--base) var(--ease);
+	}
+	.station.passed {
+		stroke: var(--tone);
+	}
+	.station.passed[data-tone="retrieval"] {
+		fill: var(--tone);
+	}
+	.halo {
+		fill: var(--surface-spotlight);
+		opacity: 0;
+		transform: scale(0.5);
+		transform-box: fill-box;
+		transform-origin: center;
+		transition:
+			opacity var(--base) var(--ease),
+			transform var(--base) var(--ease);
+	}
+	.halo.here {
+		opacity: 1;
+		transform: none;
+	}
+	.riders circle {
+		fill: #fff;
+		filter: drop-shadow(0 0 6px rgb(255 255 255 / 0.7));
+	}
+
+	.foot {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px 32px;
+		justify-content: space-between;
+		padding-top: 16px;
+		border-top: 1px solid var(--rs-line);
+	}
+	.foot ul {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px 20px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+		color: var(--text-muted);
+		font-size: 13px;
+		line-height: 1.5;
+	}
+	.foot li {
+		display: flex;
+		gap: 8px;
+		align-items: center;
+	}
+	.foot i {
+		width: 12px;
+		height: 12px;
+		border: 3px solid var(--tone);
+		border-radius: 50%;
+	}
+	.foot i[data-tone="retrieval"] {
+		background: var(--tone);
+	}
+
+	@media (max-width: 900px) {
+		.name {
+			font-size: 12px;
+		}
+	}
+}

@@ -1,0 +1,330 @@
+/*
+ * The sample that every section of the landing shows, and the facts of the product it names. It is one
+ * experiment: the finance-docs knowledge base, 40 cases, the four contenders of SAMPLE_CONTENDERS. The
+ * hero, the run, the agent session, the judge and the audit use the same names and the same numbers.
+ */
+import type { IconName } from "../icons/icon-drawings";
+import { type LogoKey, PROVIDERS } from "./logos";
+
+export { MCP_HOSTS, MCP_PORT } from "./agent-pairs";
+export { PROVIDERS, STORES } from "./logos";
+
+export const REPOSITORY = "https://github.com/i-have-a-noctule/ragson";
+export const LICENSE_URL = `${REPOSITORY}/blob/main/LICENSE`;
+export const README_URL = `${REPOSITORY}#readme`;
+/* Each stage has one rendered object (Cenini, ragson preset), shown on the rail and on the spine. */
+export const stageImage = (id: string) => `/img/stages/stage-${id}.webp`;
+
+export const STAGES: readonly { id: string; label: string; llm?: boolean }[] = [
+	{ id: "documents", label: "Documents" },
+	{ id: "index", label: "Chunk and index" },
+	{ id: "enrich", label: "Query enrichment", llm: true },
+	{ id: "retrieve", label: "Retrieve" },
+	{ id: "rerank", label: "Rerank" },
+	{ id: "answer", label: "Answer", llm: true },
+	{ id: "judge", label: "Judge", llm: true },
+	{ id: "audit", label: "Audit" },
+	{ id: "verdict", label: "Verdict" },
+];
+
+/*
+ * The sample experiment. Correct is the share of the 40 cases the judge marks right; latency is
+ * the mean time per answer, split by stage; cost is the provider cost of the 40 answers.
+ */
+export const SAMPLE_CASES = 40;
+export const SAMPLE_KNOWLEDGE_BASE = "finance-docs";
+
+export interface SampleContender {
+	name: string;
+	correct: number;
+	baseline?: true;
+	cost: number;
+	stages: readonly { stage: "retrieve" | "rerank" | "agent" | "answer"; seconds: number }[];
+}
+
+export const SAMPLE_CONTENDERS: readonly SampleContender[] = [
+	{
+		name: "Hybrid BM25 + rerank · top_k 10",
+		correct: 86,
+		cost: 0.21,
+		stages: [
+			{ stage: "retrieve", seconds: 0.05 },
+			{ stage: "rerank", seconds: 0.19 },
+			{ stage: "answer", seconds: 1.86 },
+		],
+	},
+	{
+		name: "Hybrid BM25 + rerank",
+		correct: 81,
+		baseline: true,
+		cost: 0.18,
+		stages: [
+			{ stage: "retrieve", seconds: 0.05 },
+			{ stage: "rerank", seconds: 0.16 },
+			{ stage: "answer", seconds: 1.69 },
+		],
+	},
+	{
+		name: "Agentic",
+		correct: 78,
+		cost: 0.74,
+		stages: [
+			{ stage: "retrieve", seconds: 0.2 },
+			{ stage: "agent", seconds: 2.1 },
+			{ stage: "answer", seconds: 1.9 },
+		],
+	},
+	{
+		name: "Simple · index semantic",
+		correct: 69,
+		cost: 0.09,
+		stages: [
+			{ stage: "retrieve", seconds: 0.04 },
+			{ stage: "answer", seconds: 1.16 },
+		],
+	},
+];
+
+export const LATENCY_STAGES = [
+	{ stage: "retrieve", label: "Retrieve" },
+	{ stage: "rerank", label: "Rerank" },
+	{ stage: "agent", label: "Agent turns" },
+	{ stage: "answer", label: "Answer" },
+] as const;
+
+export const totalSeconds = (contender: SampleContender) => contender.stages.reduce((sum, part) => sum + part.seconds, 0);
+export const SLOWEST_SECONDS = Math.max(...SAMPLE_CONTENDERS.map(totalSeconds));
+export const MOST_EXPENSIVE = Math.max(...SAMPLE_CONTENDERS.map((contender) => contender.cost));
+export const SAMPLE_BASELINE = SAMPLE_CONTENDERS.find((contender) => contender.baseline) ?? SAMPLE_CONTENDERS[0];
+export const SAMPLE_FASTEST = SAMPLE_CONTENDERS.reduce((best, contender) => (totalSeconds(contender) < totalSeconds(best) ? contender : best));
+export const SAMPLE_CHEAPEST = SAMPLE_CONTENDERS.reduce((best, contender) => (contender.cost < best.cost ? contender : best));
+export const formatSeconds = (seconds: number) => `${seconds.toFixed(1)} s`;
+export const formatCost = (cost: number) => `$${cost.toFixed(2)}`;
+
+/* Head to head: the share of the cases where the row contender beats the column one. 45% to 55% is even. */
+export const HEAD_TO_HEAD: readonly (readonly (number | null)[])[] = [
+	[null, 58, 63, 74],
+	[42, null, 54, 71],
+	[37, 46, null, 66],
+	[26, 29, 34, null],
+];
+export const pairingOf = (share: number) => (share > 55 ? "win" : share < 45 ? "loss" : "even");
+
+/* A failed case and its cause, as the audit names it. */
+export const FAILED_CASE = {
+	id: 23,
+	contender: "Simple · index semantic",
+	question: "Which vendors did the Lisbon office pay twice in Q3?",
+	correct: 12,
+	stage: "Retrieve",
+	cause: "The expected source finance/invoices-q3.csv ranked #14, below top_k 5, so the answer model never read it.",
+};
+
+/* The passage of case 17 that the reranker drops: the fusion put it first, the reranker ninth. */
+export const FAILED_PASSAGE = { file: "people/org-chart.md", rank: 9, score: 21 };
+
+/* The vendors count once; the generic endpoints are connection types, not vendors. */
+export const PROVIDER_VENDORS = PROVIDERS.filter((provider) => !provider.endpoint).length;
+
+export const EMBEDDINGS: readonly { label: string; logo: LogoKey }[] = [
+	{ label: "BGE-M3", logo: "baai" },
+	{ label: "Qwen3 Embedding 0.6B", logo: "qwen" },
+	{ label: "nomic-embed-text v1.5", logo: "huggingFace" },
+	{ label: "multilingual-e5-large", logo: "microsoft" },
+	{ label: "mxbai-embed-large v1", logo: "huggingFace" },
+];
+
+export const LOCAL_RERANKERS: readonly { label: string; logo: LogoKey }[] = [
+	{ label: "BGE reranker v2 M3", logo: "baai" },
+	{ label: "ms-marco MiniLM L-6 v2", logo: "huggingFace" },
+	{ label: "mxbai-rerank base v1", logo: "huggingFace" },
+];
+
+/** Hosted rerankers of the provider catalog (Cohere, Voyage AI, Jina AI), billed by the provider. */
+export const HOSTED_RERANKERS: readonly { label: string; logo: LogoKey }[] = [
+	{ label: "Cohere rerank-v4.0-pro", logo: "cohere" },
+	{ label: "Cohere rerank-v4.0-fast", logo: "cohere" },
+	{ label: "Cohere rerank-v3.5", logo: "cohere" },
+	{ label: "Voyage rerank-2.5", logo: "voyage" },
+	{ label: "Voyage rerank-2.5-lite", logo: "voyage" },
+	{ label: "Jina reranker v2 multilingual", logo: "jina" },
+];
+
+/*
+ * Query enrichment: what each technique does to one sample question, as retrieval receives it.
+ * Routing asks the shared decision model; the other techniques ask the enrichment model, which
+ * falls back to the answer model. The step names are the trace steps of the server.
+ */
+export const ENRICHMENT_QUESTION = "What did the Lisbon office spend on travel in Q3, and who approved it?";
+
+type EnrichmentOutput =
+	| { kind: "folders"; folders: readonly { path: string; kept: boolean }[] }
+	| { kind: "searches"; searches: readonly string[] }
+	| { kind: "terms"; terms: readonly string[] }
+	| { kind: "draft"; draft: string };
+
+export const ENRICHMENT: readonly {
+	id: string;
+	label: string;
+	detail: string;
+	icon: IconName;
+	model: "decision" | "enrichment";
+	output: EnrichmentOutput;
+}[] = [
+	{
+		id: "routing",
+		label: "Routing",
+		detail: "Sends the question to the root folders that can answer it.",
+		icon: "route",
+		model: "decision",
+		output: {
+			kind: "folders",
+			folders: [
+				{ path: "finance/", kept: true },
+				{ path: "people/", kept: false },
+				{ path: "legal/", kept: false },
+				{ path: "engineering/", kept: false },
+			],
+		},
+	},
+	{
+		id: "rewriting",
+		label: "Rewriting",
+		detail: "Rewrites the question in the words of your documents.",
+		icon: "refresh",
+		model: "enrichment",
+		output: { kind: "searches", searches: ["Lisbon office Q3 travel expense report and approver"] },
+	},
+	{
+		id: "decomposition",
+		label: "Decomposition",
+		detail: "Splits a question with two parts into two searches.",
+		icon: "split",
+		model: "enrichment",
+		output: { kind: "searches", searches: ["Lisbon office travel spend in Q3", "Who approves travel expenses for the Lisbon office"] },
+	},
+	{
+		id: "expansion",
+		label: "Expansion",
+		detail: "Adds the synonyms and related terms to the search.",
+		icon: "plus",
+		model: "enrichment",
+		output: { kind: "terms", terms: ["travel expenses", "trip costs", "per diem", "expense report", "sign-off", "budget owner"] },
+	},
+	{
+		id: "hypothetical_answer",
+		label: "Hypothetical answer",
+		detail: "Writes a draft answer and searches with it.",
+		icon: "answer",
+		model: "enrichment",
+		output: {
+			kind: "draft",
+			draft: "In Q3 the Lisbon office spent its travel budget on client visits and two conferences. The regional finance lead approved each expense report.",
+		},
+	},
+];
+
+export const ENRICHMENT_MODELS = {
+	decision: { role: "Decision model", name: "Jev" },
+	enrichment: { role: "Enrichment model", name: "Gemini 3 Flash" },
+} as const;
+
+export const DETERMINISTIC_METRICS: readonly { name: string; detail: string }[] = [
+	{ name: "Source recall", detail: "Expected sources that retrieval found" },
+	{ name: "Hit rate@k", detail: "A right passage in the top k" },
+	{ name: "Precision@k", detail: "Right passages among the top k" },
+	{ name: "MRR", detail: "How high the first right passage ranks" },
+	{ name: "nDCG", detail: "The whole ranking, weighted by position" },
+	{ name: "ROUGE-L", detail: "Overlap with the expected answer" },
+	{ name: "Unsupported figures", detail: "Numbers that no passage contains" },
+	{ name: "Hallucinated characters", detail: "Text that a local LettuceDetect model flags" },
+];
+
+export const JUDGE_CRITERIA: readonly { name: string; detail: string }[] = [
+	{ name: "Correctness", detail: "Does the answer match the expected answer?" },
+	{ name: "Completeness", detail: "Does it cover every part of the expected answer?" },
+	{ name: "Faithfulness", detail: "Does every claim come from the retrieved passages?" },
+	{ name: "Relevance", detail: "Does it answer the question that was asked?" },
+];
+
+/* Case 17 of the sample, scored: the judge returns a probability for each criterion. */
+export const SAMPLE_JUDGEMENT: readonly { name: string; value: number }[] = [
+	{ name: "Correctness", value: 97 },
+	{ name: "Completeness", value: 84 },
+];
+export const SAMPLE_METRICS: readonly { name: string; value: string }[] = [
+	{ name: "Source recall", value: "100%" },
+	{ name: "Hit rate@k", value: "100%" },
+	{ name: "Precision@k", value: "40%" },
+	{ name: "MRR", value: "50%" },
+	{ name: "ROUGE-L", value: "62%" },
+	{ name: "Hallucinated characters", value: "3%" },
+	{ name: "nDCG", value: "81%" },
+	{ name: "Unsupported figures", value: "0" },
+];
+
+/* The quick start of the README. */
+export const INSTALL_COMMANDS = ["git clone https://github.com/i-have-a-noctule/ragson.git", "cd ragson", "cp .env.example .env", "docker compose up"];
+
+export const INSTALL_OUTPUT = {
+	0: ["Cloning into 'ragson'..."],
+	3: ["Open this link to create the admin: http://localhost:8080/setup#token=..."],
+};
+
+export const ARCHITECTURES = [
+	{ id: "simple", label: "Simple", stages: ["query", "index", "retrieve", "answer"] },
+	{ id: "hybrid_bm25", label: "Hybrid BM25", stages: ["query", "index", "retrieve", "fuse", "answer"] },
+	{ id: "hybrid_bm25_rerank", label: "Hybrid BM25 + rerank", stages: ["query", "index", "retrieve", "fuse", "rerank", "answer"] },
+	{ id: "evidence_judge", label: "Evidence judge", stages: ["query", "index", "retrieve", "judge", "answer"] },
+	{ id: "knowledge_graph", label: "Knowledge graph", stages: ["query", "index", "retrieve", "graph", "answer"] },
+	{ id: "entity_graph", label: "Entity graph", stages: ["query", "index", "facts", "entities", "answer"] },
+	{ id: "agentic", label: "Agentic", stages: ["query", "index", "agent", "answer"] },
+];
+
+/* Case 17 of the sample test set, answered by the baseline contender (no query enrichment). */
+export const TRACE = [
+	{ icon: "search", logo: "qdrant", title: "Vector search", detail: "20 candidates · cosine · Qdrant", time: "38 ms" },
+	{ icon: "document", logo: "sqlite", title: "Lexical search", detail: "20 candidates · BM25 · SQLite FTS5", time: "9 ms" },
+	{ icon: "merge", title: "Reciprocal rank fusion", detail: "31 unique passages", time: "1 ms" },
+	{
+		icon: "rank",
+		logo: "baai",
+		title: "Rerank · BGE reranker v2 M3",
+		detail:
+			'<span class="kept">#1 finance/lisbon-q3-expenses.md 94% kept</span> · <span class="kept">#2 finance/travel-approvals.md 88% kept</span> · <span class="dropped">#9 people/org-chart.md 21%</span> below the minimum score',
+		time: "164 ms",
+		html: true,
+	},
+	{
+		icon: "answer",
+		logo: "claude",
+		llm: true,
+		title: "Answer generation · Claude Haiku 5.5",
+		detail: "5 passages in the prompt · 1,284 prompt tokens · cites [1] [2]",
+		time: "1.9 s",
+	},
+	{ icon: "scale", logo: "jev", llm: true, title: "Judge · Jev", detail: "correct 97% · complete 84%", time: "0.2 s" },
+];
+
+// One request, the whole process: knowledge base, index, test set, experiment, then the result.
+export const CHAT = [
+	{
+		who: "you",
+		text: "Turn the PDFs in my inbox into a knowledge base, index it, write a test set and compare Hybrid BM25 + rerank with Agentic. Send me the results.",
+	},
+	{
+		who: "agent",
+		text: "Creating the knowledge base from the 24 files in your inbox.",
+		tools: [
+			["upload_documents", "files: 24"],
+			["upload_documents", "action: publish"],
+		],
+	},
+	{ who: "agent", text: "Building the index with recursive chunks and BGE-M3 embeddings.", tools: [["build_index", "chunker: recursive · embedding: BGE-M3"]] },
+	{ who: "agent", text: "Writing a test set of 40 questions from the documents.", tools: [["create_testset", "source: generate · cases: 40"]] },
+	{ who: "agent", text: "Running both contenders on the same 40 cases, with one judge for both.", tools: [["create_experiment", "contenders: 2 · cases: 40"]] },
+	{ who: "agent", summary: true },
+];
+
+/* The startup banner of the server: the hat of ragson_server/startup_banner.py. */
+export const BANNER_HAT = ["     ▗▄▟█████▄▄", "    ▗███████████▄", "    ▛▀▜██████████▖", "▟█▀█████▙▄▄▛▀▜███▌", "▝▘   ▝▀▜██████▄▄█▚▄▄", "         ▀▀▀███████▀"];

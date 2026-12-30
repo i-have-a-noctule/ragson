@@ -1,0 +1,154 @@
+:where(.s-index-stage) {
+	.facts {
+		margin: var(--rs-gap) 0 0;
+		border-bottom: 1px solid var(--rs-line);
+	}
+	.facts > div {
+		display: grid;
+		grid-template-columns: 132px minmax(0, 1fr);
+		gap: 0 20px;
+		padding: 9px 0;
+		border-top: 1px solid var(--rs-line);
+	}
+	.facts dt {
+		padding-top: 5px;
+		color: var(--text-subtle);
+		font-size: 13px;
+		line-height: 20px;
+	}
+	.facts dd {
+		margin: 0;
+		min-width: 0;
+	}
+	.facts ul {
+		display: grid;
+		grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr) repeat(3, minmax(0, 1fr));
+		gap: 0 8px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.facts li {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		min-height: 30px;
+		color: var(--text-body);
+		font-size: 14px;
+		line-height: 1.3;
+		letter-spacing: -0.006em;
+		white-space: nowrap;
+	}
+	.facts .logo {
+		width: 16px;
+		height: 16px;
+	}
+	.facts p {
+		margin: 0;
+		padding: 4px 0;
+		color: var(--text-body);
+		font-size: 14px;
+		line-height: 22px;
+		text-wrap: pretty;
+	}
+	@media (max-width: 1100px) {
+		.facts ul {
+			grid-template-columns: minmax(0, 0.84fr) minmax(0, 1.16fr) minmax(0, 1fr);
+		}
+	}
+	@media (max-width: 700px) {
+		.facts > div {
+			grid-template-columns: minmax(0, 1fr);
+			padding: 12px 0;
+		}
+		.facts dt {
+			padding: 0 0 4px;
+		}
+		.facts ul {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+		.facts li {
+			font-size: 13px;
+		}
+	}
+	.space {
+		position: relative;
+		min-height: 760px;
+		overflow: clip;
+	}
+	.space canvas {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		cursor: grab;
+		touch-action: pan-y;
+		outline-offset: -3px;
+	}
+	.space canvas:active {
+		cursor: grabbing;
+	}
+	.lay {
+		position: relative;
+		display: grid;
+		min-height: 760px;
+		align-items: center;
+		padding-block: var(--rs-pad) 40px;
+		pointer-events: none;
+	}
+	.side {
+		width: min(100%, 430px);
+	}
+	.side button {
+		pointer-events: auto;
+	}
+	.pick {
+		margin-top: 36px;
+	}
+	.pick h3 {
+		margin: 0 0 8px;
+	}
+	.pick .rs-tabs {
+		display: grid;
+		justify-items: start;
+		margin-left: -12px;
+	}
+	.tip {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		min-height: 24px;
+		margin-top: 20px;
+	}
+	.low {
+		padding-bottom: var(--rs-pad);
+	}
+	.low .facts {
+		margin-top: 0;
+	}
+	@media (max-width: 1000px) {
+		.space {
+			display: flex;
+			flex-direction: column;
+		}
+		.space canvas {
+			position: relative;
+			order: 1;
+			height: min(100vw, 460px);
+		}
+		.lay {
+			min-height: 0;
+			padding-bottom: 0;
+		}
+		.side {
+			width: auto;
+		}
+		.pick .rs-tabs {
+			display: flex;
+			flex-wrap: wrap;
+		}
+		.low {
+			padding-top: 24px;
+		}
+	}
+}

@@ -1,0 +1,304 @@
+/*
+ * At rest every instrument shows its finished reading. The one that reads (.on) runs
+ * its own animation once, and a line over it counts its turn.
+ */
+:where(.s-judge) {
+	.panel {
+		display: grid;
+		gap: clamp(40px, 4.4vw, 64px);
+		margin-top: clamp(36px, 4vw, 56px);
+	}
+	h3 {
+		display: flex;
+		gap: 8px;
+		align-items: center;
+		margin: 0 0 14px;
+	}
+	h3 :is(.icon, .logo) {
+		width: 16px;
+		height: 16px;
+	}
+	ul {
+		display: grid;
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: 0 clamp(20px, 2.6vw, 36px);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.instrument {
+		position: relative;
+		padding: 28px 0 30px;
+		border-top: 1px solid var(--rs-line);
+		outline-offset: 6px;
+	}
+	.instrument::before {
+		content: "";
+		position: absolute;
+		left: 0;
+		right: 0;
+		top: -1px;
+		height: 1px;
+		background: var(--accent-brand);
+		transform: scaleX(0);
+		transform-origin: left;
+	}
+	h4 {
+		display: flex;
+		justify-content: space-between;
+		gap: 10px;
+		margin: 20px 0 3px;
+		color: var(--text-strong);
+		font: 500 15px / 1.4 var(--font-ui);
+	}
+	h4 b {
+		color: var(--text-body);
+		font: 500 15px / 1.4 var(--font-code);
+		transition: color var(--base);
+	}
+	h4 small {
+		color: var(--text-subtle);
+		font: 400 13px / 1.6 var(--font-ui);
+	}
+	.instrument p {
+		margin: 0;
+		color: var(--text-subtle);
+		font-size: 13px;
+		line-height: 1.5;
+		text-wrap: pretty;
+	}
+
+	/* The drawing */
+	svg {
+		width: 100%;
+		max-width: 240px;
+		height: auto;
+		overflow: visible;
+		fill: none;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+	.g {
+		fill: var(--surface-nested);
+		stroke: var(--color-fog);
+		stroke-width: 1.5;
+	}
+	.t {
+		fill: var(--color-steel);
+	}
+	.s {
+		stroke: var(--accent-brand);
+		stroke-width: 2;
+		stroke-dasharray: 1;
+	}
+	.f {
+		fill: rgb(182 171 255 / 0.2);
+		stroke: var(--accent-brand);
+		stroke-width: 1.5;
+	}
+	.f.solid {
+		fill: var(--accent-brand);
+		stroke: #000;
+		stroke-width: 4;
+		paint-order: stroke;
+	}
+	.ink {
+		stroke: #000;
+		stroke-width: 2;
+	}
+	.pop .f ~ .t,
+	.sweep ~ .t {
+		fill: rgb(182 171 255 / 0.6);
+	}
+	.frame {
+		stroke: var(--text-strong);
+		stroke-width: 1.5;
+	}
+	.gauge {
+		stroke: var(--color-graphite);
+		stroke-width: 6;
+	}
+	.s.wide {
+		stroke-width: 6;
+	}
+	.cursor {
+		fill: var(--text-strong);
+	}
+	.scan {
+		stroke: var(--text-strong);
+		stroke-width: 1.5;
+		opacity: 0;
+	}
+	.tick {
+		stroke: var(--color-steel);
+		stroke-width: 2;
+	}
+	.tick.lit {
+		stroke: var(--accent-brand);
+	}
+	.needle {
+		transform: rotate(var(--turn));
+		transform-origin: 88px 98px;
+	}
+	.needle path {
+		stroke: var(--text-strong);
+		stroke-width: 2.5;
+	}
+	.hub {
+		fill: #000;
+		stroke: var(--text-strong);
+		stroke-width: 2.5;
+	}
+
+	/* The reading */
+	.on h4 b {
+		color: var(--accent-brand);
+	}
+	.on::before {
+		animation: judge-count 3s linear both;
+	}
+	.on .s {
+		animation: judge-trace 800ms var(--ease-both) calc(var(--i) * 90ms) backwards;
+	}
+	.on .rise {
+		animation: judge-rise 800ms var(--ease) calc(var(--i) * 140ms) backwards;
+	}
+	.on .pop {
+		transform-box: fill-box;
+		transform-origin: center;
+		animation: judge-pop 620ms var(--ease) calc(var(--i) * 110ms) backwards;
+	}
+	.on .bar {
+		transform-box: fill-box;
+		transform-origin: bottom;
+		animation: judge-grow 800ms var(--ease) calc(var(--i) * 60ms) backwards;
+	}
+	.on .row {
+		transform-box: fill-box;
+		transform-origin: left;
+		animation: judge-widen 700ms var(--ease) 620ms backwards;
+	}
+	.on .sweep {
+		transform-box: fill-box;
+		transform-origin: left;
+		animation: judge-widen 900ms var(--ease-both) backwards;
+	}
+	.on .frame {
+		animation: judge-step 900ms var(--ease-both) backwards;
+	}
+	.on .cursor {
+		animation: judge-climb 800ms var(--ease-both) backwards;
+	}
+	.on .scan {
+		animation: judge-scan 1300ms var(--ease-both);
+	}
+	.on .needle {
+		animation: judge-turn 1300ms var(--ease) backwards;
+	}
+	.on .tick.lit {
+		animation: judge-light 260ms calc(var(--i) * 13ms) backwards;
+	}
+
+	.foot {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 12px 32px;
+		align-items: center;
+		justify-content: space-between;
+		padding-top: 20px;
+		border-top: 1px solid var(--rs-line);
+	}
+	.case {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px 12px;
+		align-items: center;
+		margin: 0;
+	}
+	.case .chip {
+		margin: 0;
+	}
+	.case .rs-data {
+		color: var(--text-subtle);
+	}
+
+	@media (max-width: 900px) {
+		ul {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+		.instrument {
+			padding-block: 22px 24px;
+		}
+	}
+}
+
+@keyframes judge-count {
+	from {
+		transform: scaleX(0);
+	}
+	to {
+		transform: none;
+	}
+}
+@keyframes judge-trace {
+	from {
+		stroke-dashoffset: 1;
+	}
+}
+@keyframes judge-rise {
+	from {
+		opacity: 0;
+		transform: translateY(18px);
+	}
+}
+@keyframes judge-pop {
+	from {
+		opacity: 0;
+		transform: scale(0.72);
+	}
+}
+@keyframes judge-grow {
+	from {
+		transform: scaleY(0);
+	}
+}
+@keyframes judge-widen {
+	from {
+		transform: scaleX(0);
+	}
+}
+@keyframes judge-step {
+	0%,
+	35% {
+		transform: translateX(-46px);
+	}
+}
+@keyframes judge-climb {
+	0%,
+	35% {
+		transform: translateY(-19px);
+	}
+}
+@keyframes judge-scan {
+	0% {
+		opacity: 0;
+	}
+	12%,
+	88% {
+		opacity: 0.8;
+	}
+	100% {
+		opacity: 0;
+		transform: translateX(236px);
+	}
+}
+@keyframes judge-turn {
+	from {
+		transform: none;
+	}
+}
+@keyframes judge-light {
+	from {
+		stroke: var(--color-steel);
+	}
+}
