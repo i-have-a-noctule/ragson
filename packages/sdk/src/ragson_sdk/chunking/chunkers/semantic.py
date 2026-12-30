@@ -4,10 +4,12 @@ from typing import override
 from ragson_sdk.chunking.base import Chunker
 from ragson_sdk.chunking.schemas import ChunkerName, SemanticChunking, TextSection, TextSplit
 from ragson_sdk.chunking.text_splitting import (
+    RECURSIVE_SEPARATORS,
     SENTENCE_JOINER,
     cosine_distance,
     merge_pieces,
     percentile,
+    split_recursively,
     split_sentences,
 )
 from ragson_sdk.core.blocking import BlockingPool, run_blocking
@@ -38,7 +40,8 @@ class SemanticChunker(Chunker):
     async def _split(self, concept: ConceptDoc) -> TextSplit:
         sentences = await run_blocking(BlockingPool.FILES_AND_CPU, split_sentences, concept.body)
         if len(sentences) < MINIMUM_SENTENCES_FOR_TOPIC_SHIFT:
-            return TextSplit(sections=(TextSection(text=concept.body),))
+            pieces = self._within_limit(concept.body.strip())
+            return TextSplit(sections=tuple(TextSection(text=piece) for piece in pieces))
         embedding = await self._embedding_model.embed(
             EmbeddingRequest(texts=self._sentence_windows(sentences), input_type="document")
         )
@@ -53,10 +56,18 @@ class SemanticChunker(Chunker):
         return tuple(
             TextSection(text=piece)
             for group in self._group_by_topic_shift(sentences, window_vectors)
-            for piece in merge_pieces(
+            for merged in merge_pieces(
                 group, SENTENCE_JOINER, self._config.max_chunk_characters, NO_OVERLAP
             )
+            for piece in self._within_limit(merged)
         )
+
+    def _within_limit(self, text: str) -> list[str]:
+        """One sentence can be longer than a chunk, such as a table row or a list with no period."""
+        maximum_characters = self._config.max_chunk_characters
+        if len(text) <= maximum_characters:
+            return [text]
+        return split_recursively(text, RECURSIVE_SEPARATORS, maximum_characters, NO_OVERLAP)
 
     def _sentence_windows(self, sentences: list[str]) -> tuple[str, ...]:
         buffer_size = self._config.sentence_buffer_size

@@ -1,0 +1,68 @@
+# The app that users install, on the test stores, with WireMock as its only provider. `make test-e2e`
+# joins this file to docker-compose.yml of this folder. No service reads the .env of a developer.
+services:
+  server:
+    extends:
+      file: ../docker-compose.yml
+      service: server
+    container_name: !reset null
+    image: ragson-e2e-server
+    env_file: !reset []
+    post_start: !reset []
+    environment:
+      TRUSTED_ORIGINS: '["http://localhost:${E2E_WEB_PORT:-18080}"]'
+      BOOTSTRAP_ON_STARTUP: "false"
+      TEST_CONNECTIONS_ON_STARTUP: "false"
+      FETCH_LIVE_MODEL_BENCHMARKS: "false"
+      FETCH_VERCEL_AI_GATEWAY_CATALOG: "false"
+      HF_HUB_OFFLINE: "1"
+      OPENAI_COMPATIBLE_API_BASE: http://wiremock:8080/lanes/e2e/ok/v1
+      OPENAI_COMPATIBLE_API_KEY: test-key
+      OPENAI_COMPATIBLE_MODELS: careful, careless
+      OPENAI_COMPATIBLE_EMBEDDING_MODELS: topic-embedding
+      OPENAI_COMPATIBLE_RERANK_MODELS: topic-rerank
+      DEFAULT_CONNECTION_ID: env:openai_compatible
+      RERANK_CONNECTION_ID: env:openai_compatible
+      CHAT_MODEL: careful
+      EMBEDDING_MODEL: topic-embedding
+      DECISION_MODEL: topic-judge
+      RERANK_MODEL: topic-rerank
+      PROVIDER_MAX_ATTEMPTS: "1"
+    # The list of the root file also names the optional stores, which this stack does not have.
+    depends_on: !override
+      qdrant:
+        condition: service_healthy
+      memgraph:
+        condition: service_healthy
+      postgres-app:
+        condition: service_healthy
+      wiremock:
+        condition: service_healthy
+
+  web:
+    extends:
+      file: ../docker-compose.yml
+      service: web
+    container_name: !reset null
+    image: ragson-e2e-web
+    # The server trusts only the origins of its settings, so this port is known before the start.
+    ports: !override
+      - "127.0.0.1:${E2E_WEB_PORT:-18080}:8080"
+
+  mcp:
+    extends:
+      file: ../docker-compose.yml
+      service: mcp
+    container_name: !reset null
+    image: ragson-e2e-mcp
+    env_file: !reset []
+    environment:
+      RAGSON_WEB_URL: http://localhost:${E2E_WEB_PORT:-18080}
+    ports: !override
+      - "127.0.0.1::8765"
+    volumes: !override
+      - ragson_token:/run/ragson:ro
+
+volumes:
+  ragson_data:
+  ragson_token:

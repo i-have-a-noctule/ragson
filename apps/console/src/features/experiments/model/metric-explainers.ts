@@ -572,9 +572,6 @@ export const EXPLAINED_TOPIC_GROUPS: readonly ExplainedTopicGroup[] = [
 	{ id: "verdict", label: "Verdict", topics: ["winner"] },
 ];
 
-export const EXPLAINED_TOPIC_ORDER: readonly ExplainedTopic[] =
-	EXPLAINED_TOPIC_GROUPS.flatMap((group) => group.topics);
-
 export const explainedTopicOf = (value: string | undefined): ExplainedTopic =>
 	value !== undefined && isExplainedTopic(value) ? value : DEFAULT_TOPIC;
 

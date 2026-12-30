@@ -27,6 +27,8 @@ from ragson_server.application.jobs.schemas import (
 QUALITY_MARGIN = 0.1
 # A score gap is rounded first, so a gap of exactly the margin is not lost to float error.
 QUALITY_GAP_DECIMAL_PLACES = 6
+# 1 - 0.55 is a little under 0.45 in floating point, which is outside the even band.
+WIN_RATE_DECIMAL_PLACES = 9
 # A pairing whose win rate falls in this band is even: neither side beat the other.
 EVEN_BAND = EvenBand(low=0.45, high=0.55)
 EVEN_LATENCY_MS = 1.0
@@ -176,7 +178,7 @@ def _win_rates_by_contender(pairings: Sequence[DuelReport]) -> dict[str, list[fl
         win_rates.setdefault(pairing.first_contender_id, []).append(pairing.win_rate)
         # Each pairing is decided once: the second side takes the rest, an even case half each.
         win_rates.setdefault(pairing.second_contender_id, []).append(
-            FULL_WIN_RATE - pairing.win_rate
+            round(FULL_WIN_RATE - pairing.win_rate, WIN_RATE_DECIMAL_PLACES)
         )
     return win_rates
 

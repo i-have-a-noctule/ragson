@@ -145,15 +145,6 @@ export const compareProviderPopularity = (
 	popularityRank(PROVIDER_POPULARITY, first) -
 	popularityRank(PROVIDER_POPULARITY, second);
 
-export function byProviderPopularity<Item>(
-	items: readonly Item[],
-	providerTypeOf: (item: Item) => ProviderType,
-): Item[] {
-	return [...items].sort((first, second) =>
-		compareProviderPopularity(providerTypeOf(first), providerTypeOf(second)),
-	);
-}
-
 export function modelCreatorOf(modelId: string): string | null {
 	const routedId = modelId.replace(ALIAS_MARKER, "");
 	const separatorIndex = routedId.indexOf(CREATOR_SEPARATOR);

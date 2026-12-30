@@ -1,0 +1,34 @@
+# The contracts of the optional stores, each night and on a promotion into main. One job for each
+# store, because two large containers do not fit in the memory of one runner.
+name: Nightly
+
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  store:
+    name: ${{ matrix.store }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        store: [chroma, weaviate, milvus, elasticsearch, opensearch, neo4j, falkordb]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          # A schedule starts on main, but the work of the day is on develop.
+          ref: ${{ github.event_name == 'schedule' && 'develop' || '' }}
+      - uses: astral-sh/setup-uv@v7
+        with:
+          # A schedule runs the code of develop with the cache of main, which the release jobs read.
+          enable-cache: false
+      - name: Store contracts
+        run: make test-stores STORE=${{ matrix.store }}

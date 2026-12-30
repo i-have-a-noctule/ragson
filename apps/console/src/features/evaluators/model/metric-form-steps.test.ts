@@ -1,3 +1,11 @@
+/**
+ * The steps of the form that writes a metric.
+ *
+ * Catches:
+ * - a Save that fails on a step that the user can not see
+ * - a step that blocks itself, so the form never ends
+ * - an example that the form offers and then refuses
+ */
 import { expect, test } from "vitest";
 import { readEvaluatorForm } from "./evaluator-form";
 import { placeholdersOf } from "./evaluator-placeholders";

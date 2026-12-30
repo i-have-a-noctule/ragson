@@ -5,7 +5,6 @@ from collections.abc import Awaitable, Callable, Iterator, Sequence
 from dataclasses import dataclass
 from functools import partial
 from hashlib import sha256
-from typing import override
 
 from ragson_sdk.chunking.schemas import ChunkingResult, TableChunkerName
 from ragson_sdk.chunks.building import with_context
@@ -37,19 +36,6 @@ class ChunkContextCache(ABC):
 
     @abstractmethod
     async def save(self, key: str, context: str) -> None: ...
-
-
-class InMemoryChunkContextCache(ChunkContextCache):
-    def __init__(self) -> None:
-        self.contexts_by_key: dict[str, str] = {}
-
-    @override
-    async def load(self, keys: Sequence[str]) -> dict[str, str]:
-        return {key: self.contexts_by_key[key] for key in keys if key in self.contexts_by_key}
-
-    @override
-    async def save(self, key: str, context: str) -> None:
-        self.contexts_by_key[key] = context
 
 
 def needs_contexts(result: ChunkingResult) -> bool:

@@ -262,13 +262,6 @@ class QdrantVectorStore(VectorStore):
         )
 
     @override
-    async def _fetch_vectors(self, collection: str) -> tuple[StoredVector, ...]:
-        await self._ensure_collection_exists(collection)
-        return tuple(
-            [_stored_vector(record) async for record in self._scroll(collection, with_vectors=True)]
-        )
-
-    @override
     async def _vectors_of(self, request: ChunkVectorsRequest) -> tuple[StoredVector, ...]:
         await self._ensure_collection_exists(request.collection)
         records = await self._client.retrieve(
@@ -389,7 +382,7 @@ class QdrantVectorStore(VectorStore):
         await self._client.upsert(CATALOG_NAME, points=[catalog_point])
 
     async def _scroll(
-        self, collection: str, scroll_filter: Filter | None = None, *, with_vectors: bool = False
+        self, collection: str, scroll_filter: Filter | None = None
     ) -> AsyncIterator[Record]:
         next_offset = None
         while True:
@@ -399,7 +392,7 @@ class QdrantVectorStore(VectorStore):
                 limit=SCROLL_PAGE_SIZE,
                 offset=next_offset,
                 with_payload=True,
-                with_vectors=with_vectors,
+                with_vectors=False,
             )
             for record in records:
                 yield record

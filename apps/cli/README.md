@@ -38,6 +38,5 @@ uv run --project apps/cli ragson --help
 ## Development
 
 ```bash
-make test-agent    # the tests of this package
 make dev-mcp       # the MCP server against make dev
 ```

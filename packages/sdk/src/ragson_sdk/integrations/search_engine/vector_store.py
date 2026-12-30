@@ -182,10 +182,6 @@ class SearchEngineVectorStore(VectorStore):
                 return tuple([chunk_from_hit(hit) async for hit in hits])
 
     @override
-    async def _fetch_vectors(self, collection: str) -> tuple[StoredVector, ...]:
-        return await self._vectors_where(collection, {"match_all": {}})
-
-    @override
     async def _vectors_of(self, request: ChunkVectorsRequest) -> tuple[StoredVector, ...]:
         return await self._vectors_where(
             request.collection,

@@ -54,7 +54,6 @@ source_modules =
     ragson_sdk.authoring
     ragson_sdk.tables
     ragson_sdk.source_documents
-    ragson_sdk.testing
 forbidden_modules = ragson_sdk.integrations
 
 [importlinter:contract:vendor-sdks-confined]
@@ -144,7 +143,6 @@ ancestors =
     ragson_sdk.selection
     ragson_sdk.source_documents
     ragson_sdk.tables
-    ragson_sdk.testing
     ragson_sdk.tracing
     ragson_sdk.vector_stores
 

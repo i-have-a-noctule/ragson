@@ -119,6 +119,7 @@ class LiteLLMEmbeddingBatchClient(EmbeddingBatchClient):
                     file=(INPUT_FILE_NAME, input_content),
                     purpose=INPUT_FILE_PURPOSE,
                     custom_llm_provider=self._batch_provider,
+                    max_retries=0,
                     **self._call_arguments.keyword_arguments,
                 )
             )
@@ -190,6 +191,7 @@ class LiteLLMEmbeddingBatchClient(EmbeddingBatchClient):
                     litellm.aretrieve_batch,
                     batch_id=handle.batch_id,
                     custom_llm_provider=self._batch_provider,
+                    max_retries=0,
                     **self._call_arguments.keyword_arguments,
                 )
             )
@@ -202,6 +204,7 @@ class LiteLLMEmbeddingBatchClient(EmbeddingBatchClient):
                     litellm.afile_content,
                     file_id=output_file_id,
                     custom_llm_provider=self._batch_provider,
+                    max_retries=0,
                     stream=True,
                     **self._call_arguments.keyword_arguments,
                 )

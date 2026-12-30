@@ -1,3 +1,11 @@
+/**
+ * The variables that the prompt editor shows as chips.
+ *
+ * Catches:
+ * - a prompt that changes its text because the editor showed it
+ * - a misspelled variable that looks like plain text, so the judge never gets its value
+ * - an ordinary word that turns into a variable
+ */
 import { expect, test } from "vitest";
 import {
 	promptSegments,

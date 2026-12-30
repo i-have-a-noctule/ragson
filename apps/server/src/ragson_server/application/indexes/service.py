@@ -215,6 +215,16 @@ def _with_build_state(
     *,
     is_default_model: bool,
 ) -> IndexInfo:
+    if (
+        build.status is IndexStatus.FAILED
+        and stored is not None
+        and stored.status is IndexStatus.READY
+    ):
+        # A failed rebuild leaves the old index in place, and a later ingest clears the error.
+        was_ingested_since = (
+            stored.last_ingested_at is not None and stored.last_ingested_at > build.started_at
+        )
+        return stored if was_ingested_since else stored.model_copy(update={"error": build.error})
     base = stored or IndexInfo(
         knowledge_base_id=build.knowledge_base_id,
         index_id=build.index_id,
@@ -255,6 +265,10 @@ async def _stored_indexes_by_id(
         described_collection = await target.store.describe_collection(collection)
         if described_collection is None:
             continue
+        manifest = described_collection.manifest
+        # The prefix can be cut inside the digest of the model, so it can match another model.
+        if manifest is not None and manifest.embedding_model != embedding_model:
+            continue
         stored = _stored_index_info(
             knowledge_base_id,
             target,
@@ -277,14 +291,17 @@ async def list_indexes(
 ) -> list[IndexInfo]:
     """The indexes of one embedding model; `default` is the default only for the default model."""
     is_default_model = embedding_model == default_embedding_model
+    # Read before the store: a build that ends during that read is in neither of the two.
+    unsettled_builds = [
+        build.model_copy()
+        for build in registry.builds_for(knowledge_base_id, embedding_model, target.connection_id)
+        if build.status is not IndexStatus.READY
+    ]
     stored_by_index_id = await _stored_indexes_by_id(
         knowledge_base_id, target, embedding_model, is_default_model=is_default_model
     )
     indexes_by_id = dict(stored_by_index_id)
-    for build in registry.builds_for(knowledge_base_id, embedding_model, target.connection_id):
-        build_is_settled = build.status is IndexStatus.READY
-        if build_is_settled:
-            continue
+    for build in unsettled_builds:
         indexes_by_id[build.index_id] = _with_build_state(
             stored_by_index_id.get(build.index_id),
             build,

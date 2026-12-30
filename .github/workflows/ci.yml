@@ -1,4 +1,6 @@
-# The same checks as `make check`, plus the console tests and Biome, on every pull request.
+# The test tiers of TESTS.md, in parallel. A pull request into develop runs the checks and the
+# integration tests. A promotion into qa or main adds the browser tests, and one into main adds
+# every optional store.
 name: CI
 
 on:
@@ -6,6 +8,8 @@ on:
     branches: [develop, qa, main]
   push:
     branches: [develop]
+  # Runs the browser tests on any branch.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -15,10 +19,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
-    name: Lint, test and build
+  checks:
+    name: Lint, unit tests and build
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
         with:
@@ -34,9 +38,66 @@ jobs:
           cache: pnpm
       - name: Install
         run: make install
-      - name: Lint, type checks, import contracts, tests and the console build
+      - name: Lint, type checks, import contracts, unit tests and the console build
         run: make check
-      - name: Console tests
-        run: pnpm --filter console test
       - name: Biome
         run: pnpm --filter console check
+
+  integration:
+    name: Integration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - name: Integration tests, on real stores in Docker
+        run: make test-integration
+
+  e2e:
+    name: Browser tests
+    if: github.event_name == 'workflow_dispatch' || github.base_ref == 'qa' || github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install Playwright and Chromium
+        run: |
+          pnpm install --frozen-lockfile --filter e2e
+          pnpm --filter e2e exec playwright install --with-deps chromium
+      - name: Browser tests, on the images that users install
+        run: make test-e2e
+      - name: Keep the traces and the logs of a failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-tests
+          path: e2e/test-results/
+
+  stores:
+    name: Optional stores
+    if: github.base_ref == 'main'
+    uses: ./.github/workflows/nightly.yml
+
+  # The rulesets of develop, qa and main require the name of this job.
+  gate:
+    name: Lint, test and build
+    # GitHub reads a skipped required check as a success, so this job runs also after a failure.
+    if: always()
+    needs: [checks, integration, e2e, stores]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Refuse when a tier failed or was cancelled
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1

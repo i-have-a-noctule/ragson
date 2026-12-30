@@ -21,8 +21,6 @@ from ragson_sdk.strategies.schemas import (
     StrategyRequirement,
 )
 
-ALL_STRATEGY_REQUIREMENTS = frozenset(StrategyRequirement)
-
 STRATEGY_CLASSES: dict[StrategyName, type[RAGStrategy]] = {
     strategy_class.name: strategy_class
     for strategy_class in (
@@ -35,10 +33,6 @@ STRATEGY_CLASSES: dict[StrategyName, type[RAGStrategy]] = {
         AgenticRAGStrategy,
     )
 }
-
-
-def available_strategies() -> list[StrategyName]:
-    return sorted(STRATEGY_CLASSES)
 
 
 def unmet_requirements(

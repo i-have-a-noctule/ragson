@@ -44,7 +44,7 @@ RETURN a.path AS source, b.path AS target
 
 CONCEPT_HASHES_QUERY: LiteralString = """
 MATCH (c:Concept {knowledge_base_id: $knowledge_base_id})
-RETURN c.path AS path, c.content_hash AS content_hash
+RETURN c.path AS path, coalesce(c.content_hash, "") AS content_hash
 """
 
 DELETE_KNOWLEDGE_BASE_QUERY: LiteralString = """
