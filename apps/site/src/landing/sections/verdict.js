@@ -1,6 +1,6 @@
 /** The three real first screens in one window: the terminal, the admin account and the console. */
 import * as DATA from "../../data/sample";
-import { esc, icon, img, logo, range, stageHead } from "../kit";
+import { esc, icon, img, logo, range, stageHead, startLink } from "../kit";
 
 const COMMANDS = DATA.INSTALL_COMMANDS;
 const OUTPUT = DATA.INSTALL_OUTPUT;
@@ -20,7 +20,7 @@ const intro = `<header class="rs-head"><div>${HEAD}<h2 class="h2">${TITLE}</h2><
 const soft = (text) => esc(text).replace(/[^\s/]*\/+|[^\s/]+/g, (part) => `<span class="nb">${part}</span>${part.endsWith("/") ? "<wbr>" : ""}`);
 const line = (i) => `<span class="prompt">$ </span>${soft(COMMANDS[i])}`;
 const copyAll = `<button class="btn btn-secondary copy" type="button">${icon("copy")}<span class="said" aria-live="polite">Copy all four</span></button>`;
-const github = `<a class="btn btn-text" href="${DATA.REPOSITORY}">${logo("github")}Clone Ragson on GitHub${icon("external-link")}</a>`;
+const github = startLink("btn-text");
 /** The row that ends every option: copy, the repository, the README. */
 const foot = (className = "", note = "Runs in Docker on your machine.") =>
 	`<div class="foot ${className}">${copyAll}${github}<p class="footnote"><span>${note} The <a href="${DATA.README_URL}">README${icon("external-link")}</a> has every command.</span></p></div>`;

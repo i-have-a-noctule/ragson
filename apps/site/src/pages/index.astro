@@ -14,8 +14,10 @@
 import Icon from "../components/Icon.astro";
 import Logo from "../components/Logo.astro";
 import { MCP_HOSTS, PROVIDERS, REPOSITORY, SAMPLE_CASES, SAMPLE_CONTENDERS, SAMPLE_KNOWLEDGE_BASE, STAGES, STORES, stageImage, totalSeconds } from "../data/sample";
+import { startLink } from "../landing/kit.js";
 import { markup as answer } from "../landing/sections/answer.js";
 import { markup as audit } from "../landing/sections/audit.js";
+import { markup as data } from "../landing/sections/data.js";
 import { markup as documents } from "../landing/sections/documents.js";
 import { markup as duel } from "../landing/sections/duel.js";
 import { markup as enrich } from "../landing/sections/enrich.js";
@@ -30,6 +32,7 @@ import "../styles/landing.css";
 import "../landing/kit.css";
 import "../landing/sections/answer.css";
 import "../landing/sections/audit.css";
+import "../landing/sections/data.css";
 import "../landing/sections/documents.css";
 import "../landing/sections/duel.css";
 import "../landing/sections/enrich.css";
@@ -109,14 +112,6 @@ const PARTS = [
 	{ id: "audit", className: "s-audit", markup: audit },
 ];
 const labelOf = (id: string) => STAGES.find((stage) => stage.id === id)?.label;
-
-/* What a visitor has to know before the install: the same facts as "Your data, your machine" in the README. */
-const DATA_STAYS = ["Your files, test sets and results", "Your indexes, unless you choose a cloud store", "Your saved API keys"];
-const DATA_LEAVES = [
-	"The text and questions that your models embed, answer and judge",
-	"The pages you send to a hosted document parser",
-	"Your indexes, if you choose a cloud store such as Pinecone",
-];
 ---
 
 <!doctype html>
@@ -166,8 +161,7 @@ const DATA_LEAVES = [
 				</nav>
 				<span class="nav-now" aria-hidden="true" data-nav-now></span>
 				<div class="nav-actions">
-					<a class="btn btn-primary nav-start" href="#install" data-nav-start><Icon name="play" />Get started</a>
-					<a class="btn btn-quiet nav-github" href={REPOSITORY}><Logo logo="github" />GitHub<Icon name="external-link" /></a>
+					<Fragment set:html={startLink("btn-secondary nav-start", "data-nav-start")} />
 					<button class="btn btn-quiet nav-toggle" type="button" aria-label="Open the menu" aria-haspopup="dialog" data-menu-open><Icon name="menu" size={20} /></button>
 				</div>
 				<img class="nav-hat" src="/brand/ragson-mark.svg" alt="" width="32" height="20" data-hat />
@@ -182,8 +176,7 @@ const DATA_LEAVES = [
 					{STAGES.map((stage) => <a href={`#${stage.id}`} data-section-link={stage.id}><img src={stageImage(stage.id)} alt="" width="32" height="32" loading="lazy" />{stage.label}</a>)}
 				</nav>
 				<div class="nav-menu-foot">
-					<a class="btn btn-primary" href="#install"><Icon name="play" />Get started</a>
-					<a class="btn btn-quiet" href={REPOSITORY}><Logo logo="github" />GitHub<Icon name="external-link" /></a>
+					<Fragment set:html={startLink()} />
 				</div>
 			</dialog>
 		</header>
@@ -197,8 +190,7 @@ const DATA_LEAVES = [
 					</h1>
 					<p class="lede">{HERO_LEDE}</p>
 					<div class="cta-row">
-						<a class="btn btn-primary" href="#install"><Icon name="play" />Get started</a>
-						<a class="btn btn-quiet" href={REPOSITORY}><Logo logo="github" />Star on GitHub<Icon name="external-link" /></a>
+						<Fragment set:html={startLink()} />
 					</div>
 					<p class="hero-meta">
 						<span><Icon name="shield" />Open source</span>
@@ -308,19 +300,7 @@ const DATA_LEAVES = [
 				}
 			</section>
 
-			<section class="wrap data" aria-labelledby="data-title">
-				<h2 class="h2" id="data-title">Ragson runs on your machine.<br />You choose what leaves it.</h2>
-				<div class="data-lists">
-					<div>
-						<h3 class="h3">Stays on your machine</h3>
-						<ul>{DATA_STAYS.map((item) => <li>{item}</li>)}</ul>
-					</div>
-					<div>
-						<h3 class="h3">Goes to the services you connect</h3>
-						<ul>{DATA_LEAVES.map((item) => <li>{item}</li>)}</ul>
-					</div>
-				</div>
-			</section>
+			<section class="rs s-data" data-section="data" aria-labelledby="data-title" set:html={data()} />
 
 			<section class="rs s-verdict" id="verdict" data-section="verdict" set:html={verdict()} />
 		</main>

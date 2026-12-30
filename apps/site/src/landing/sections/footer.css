@@ -12,7 +12,7 @@
 	}
 	.base {
 		display: grid;
-		grid-template-columns: auto minmax(0, 1fr) auto;
+		grid-template-columns: auto minmax(0, 1fr);
 		gap: 12px 40px;
 		align-items: center;
 		padding-block: 22px 26px;
@@ -41,25 +41,6 @@
 	}
 	.license a:hover {
 		color: #fff;
-	}
-	.gh {
-		display: inline-flex;
-		gap: 8px;
-		align-items: center;
-		justify-self: end;
-		min-height: 44px;
-		color: var(--text-body);
-		font-weight: 500;
-		text-decoration: none;
-		transition: color var(--fast);
-	}
-	.gh:hover {
-		color: #fff;
-	}
-	.gh .icon {
-		width: 14px;
-		height: 14px;
-		color: var(--text-subtle);
 	}
 	p.h2 {
 		max-width: 14em;

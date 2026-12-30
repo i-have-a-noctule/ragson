@@ -385,23 +385,12 @@ pre,
 	display: flex;
 	align-items: center;
 	gap: 8px;
-	/* The last label ends on the edge of the page column, not its padding. */
-	margin-right: -14px;
 }
 
 .nav-actions .btn {
 	height: 36px;
 	padding-inline: 14px;
 	line-height: 20px;
-}
-
-.nav-start {
-	opacity: 0;
-	transition: opacity 200ms, background-color 150ms;
-}
-
-.nav-start.is-visible {
-	opacity: 1;
 }
 
 .nav .nav-toggle {
@@ -517,8 +506,7 @@ pre,
 }
 
 @media (max-width: 960px) {
-	.nav-links,
-	.nav-actions .nav-github {
+	.nav-links {
 		display: none;
 	}
 	.nav-now,
@@ -1491,39 +1479,5 @@ html:not(.js) .parts-tabs,
 
 	.parts .part {
 		scroll-margin-top: 220px;
-	}
-}
-
-/* ---------- What stays on the machine and what leaves it ---------- */
-
-.data {
-	padding-block: clamp(40px, 4.4vw, 64px);
-}
-
-.data-lists {
-	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
-	gap: 40px clamp(32px, 4.4vw, 64px);
-	margin-top: 40px;
-}
-
-.data-lists .h3 {
-	padding-bottom: 14px;
-}
-
-.data-lists ul {
-	margin: 0;
-	padding: 0;
-	list-style: none;
-}
-
-.data-lists li {
-	padding-block: 14px;
-	border-top: 1px solid var(--border-hairline);
-}
-
-@media (max-width: 640px) {
-	.data-lists {
-		grid-template-columns: minmax(0, 1fr);
 	}
 }
