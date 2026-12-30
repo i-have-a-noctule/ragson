@@ -202,10 +202,6 @@ const PARAMETER_LOOPS = new Map<string, ParameterLoop>([
 	],
 ]);
 
-export const LOOPED_PARAMETER_NAMES: readonly string[] = [
-	...PARAMETER_LOOPS.keys(),
-];
-
 /** The loop of one strategy parameter, named as the catalog names it. */
 export function parameterLoopOf(
 	spec: Pick<ParameterSpec, "name" | "title">,

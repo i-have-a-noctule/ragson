@@ -15,11 +15,6 @@ export const EMPTY_INDEX_CATALOG: IndexCatalog = {
 export const indexesOf = (catalog: IndexCatalog, knowledgeBaseId: string) =>
 	catalog.indexesByKnowledgeBase.get(knowledgeBaseId) ?? [];
 
-export const isAnyIndexBuilding = (catalog: IndexCatalog) =>
-	[...catalog.indexesByKnowledgeBase.values()].some((indexes) =>
-		indexes.some((index) => index.status === "building"),
-	);
-
 function readyIndexIn(
 	catalog: IndexCatalog,
 	knowledgeBaseId: string,

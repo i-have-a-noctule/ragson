@@ -3,7 +3,6 @@ import type {
 	ProviderCapability,
 	ProviderConnectionView,
 	ProviderRole,
-	RoleDefaultsView,
 } from "./provider-types";
 
 export const ROLE_CAPABILITY: Record<ProviderRole, ProviderCapability> = {
@@ -98,25 +97,4 @@ export function isAwaitingBackgroundTest(
 		return false;
 	}
 	return now - Date.parse(connection.updated_at) < BACKGROUND_TEST_WINDOW_MS;
-}
-
-const ROLE_FALLBACK_LABELS: Partial<Record<ProviderRole, string>> = {
-	judge_llm: "uses LLM",
-	enrichment_llm: "uses LLM",
-	decision: "off",
-	routing_decision: "uses Judge",
-	rerank_decision: "uses Judge",
-};
-
-export function describeRoleDefault(
-	role: ProviderRole,
-	defaults: RoleDefaultsView,
-	connections: ProviderConnectionView[],
-): string {
-	const selection = defaults.defaults[role];
-	if (!selection) return ROLE_FALLBACK_LABELS[role] ?? "none";
-	const connection = connections.find(
-		(candidate) => candidate.connection_id === selection.connection_id,
-	);
-	return `${connection?.display_name ?? selection.connection_id}, ${selection.model}`;
 }
