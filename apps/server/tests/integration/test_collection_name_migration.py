@@ -2,6 +2,7 @@
 
 Catches:
 - an index that disappears after an upgrade, so the user pays for its embeddings again
+- an old copy that replaces the index which the user built again under the new name
 - keyword search that loses its copy of a moved index
 - the entity graph of a moved index that stays in the stores for ever
 - an index that shows in the list of another embedding model
@@ -20,7 +21,11 @@ from ragson_sdk.vector_stores.naming import (
     entity_graph_names_for,
     lexical_collection_name_for,
 )
-from ragson_sdk.vector_stores.schemas import CollectionCopyRequest
+from ragson_sdk.vector_stores.schemas import (
+    ChunkFetchRequest,
+    CollectionCopyRequest,
+    VectorUpsertRequest,
+)
 from ragson_server.infrastructure.app_database.schemas import EntityGraphRecord
 from ragson_server.infrastructure.app_database.sql.app_database import SqlAppDatabase
 from ragson_testkit.server import RunningServer
@@ -152,6 +157,32 @@ async def test_an_index_with_a_cut_name_answers_after_the_upgrade_and_pays_nothi
     await restart_and_wait_for_the_move(server, vector_store, old_collection)
 
     assert len(lane.requests_to("embeddings")) == texts_embedded_before
+    assert sources_of(server, knowledge_base_id) == ["refunds.md.md"]
+
+
+async def test_an_index_built_again_under_the_new_name_stays(
+    server: RunningServer,
+    knowledge_base_id: str,
+    vector_store: QdrantVectorStore,
+    old_collection: str,
+):
+    current = collection_name_for(knowledge_base_id, EMBEDDING_MODEL, INDEX_ID)
+    await vector_store.copy_collection(
+        CollectionCopyRequest(source=old_collection, target=current, index_id=INDEX_ID)
+    )
+    chunk = (await vector_store.fetch(ChunkFetchRequest(collection=current)))[0]
+    await vector_store.upsert(
+        VectorUpsertRequest(
+            collection=current,
+            chunks=(chunk.model_copy(update={"text": "Refunds take six days."}),),
+            vectors=((1, 0, 0.1),),
+        )
+    )
+
+    await restart_and_wait_for_the_move(server, vector_store, old_collection)
+
+    [kept] = await vector_store.fetch(ChunkFetchRequest(collection=current))
+    assert kept.text == "Refunds take six days."
     assert sources_of(server, knowledge_base_id) == ["refunds.md.md"]
 
 

@@ -60,16 +60,17 @@ async def _moved(
     name = collection_name_for(knowledge_base_id, manifest.embedding_model, manifest.index_id)
     if name == collection or collection != _cut_name_for(knowledge_base_id, manifest):
         return False
-    await target.store.copy_collection(
-        CollectionCopyRequest(source=collection, target=name, index_id=manifest.index_id)
-    )
-    lexical_collection = target.lexical_collection_for(collection)
-    if await lexical_store.describe_collection(lexical_collection) is not None:
-        await lexical_store.copy_collection(
-            LexicalCopyRequest(
-                source=lexical_collection, target=target.lexical_collection_for(name)
-            )
+    # An index built again under the new name, before this move, is newer than the old copy.
+    if await target.store.read_manifest(name) is None:
+        await target.store.copy_collection(
+            CollectionCopyRequest(source=collection, target=name, index_id=manifest.index_id)
         )
-        await lexical_store.delete_collection(lexical_collection)
+    old_lexical, new_lexical = map(target.lexical_collection_for, (collection, name))
+    if await lexical_store.describe_collection(old_lexical) is not None:
+        if await lexical_store.describe_collection(new_lexical) is None:
+            await lexical_store.copy_collection(
+                LexicalCopyRequest(source=old_lexical, target=new_lexical)
+            )
+        await lexical_store.delete_collection(old_lexical)
     await target.store.delete_collection(collection)
     return True
