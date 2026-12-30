@@ -8,8 +8,8 @@ A test of Ragson earns its place: it names the defect that it catches, and it fa
 |---|---|---|---|
 | Unit | `<package>/tests/unit/` | Pure functions. No container and no network | `make test-unit`, in `make check` |
 | Integration | `<package>/tests/integration/` | The real stores, WireMock lanes and the real server process | `make test-integration`, on each pull request |
-| Browser | `e2e/tests/` | The images that users install, on the test stores and WireMock, in Chromium | `make test-e2e` |
-| Nightly | The same integration files, with the mark `nightly` | One optional store at a time | `make test-stores STORE=chroma` |
+| Browser | `e2e/tests/` | The images that users install, on the test stores and WireMock, in Chromium | `make test-e2e`, on a promotion to `qa` or `main` |
+| Nightly | The same integration files, with the mark `nightly` | One optional store at a time | `make test-stores STORE=chroma`, each night and on a promotion to `main` |
 
 `make test` runs the first two tiers. `make test-up` starts the containers of this checkout and `make test-down` removes them with their data. Docker picks the ports, so the tests run beside `make dev` and beside another worktree.
 
@@ -79,6 +79,8 @@ A lane is a private path of the WireMock container: `/lanes/<lane id>/<scenario>
 | `lane.answer_next("embeddings", {...})` | The next request gets this answer. Several calls queue up in their order. `delay_seconds` makes it slow |
 | `lane.drop_next("batches")` | The provider receives the next request and closes the connection |
 | `lane.requests_to("batches")` | The requests that arrived, the oldest first |
+| `lane.pace("embeddings", median_milliseconds=60, sigma=0.3)` | Each healthy answer waits a random time, as a real provider does. The benchmark uses it |
+| `lane.call_times()` | When each answered request started and ended |
 
 The scenarios are `ok`, `unauthorized`, `rate-limited`, `server-error`, `connection-reset`, `slow`, `malformed` and `empty`. The vector of a text is its topic (`refund` or `shipping`), so a test knows which passage a search must return. The answers are in `testing/wiremock/mappings/`. Do not add a WireMock scenario with a fixed name to these files: its state belongs to the whole container.
 

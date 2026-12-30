@@ -6,7 +6,7 @@ AGENT_DIRECTORY := apps/cli
 AGENT := PYTHONPATH= uv run --project $(AGENT_DIRECTORY)
 AGENT_TOOLS := cd $(AGENT_DIRECTORY) && PYTHONPATH= uv run
 
-.PHONY: install logo infra-up infra-down dev dev-server dev-web dev-mcp dev-ready build-web admin-reset-password test test-unit test-up test-down test-integration test-stores test-e2e lint format check-api-contract check-judge refresh-model-benchmarks build-benchmarks check
+.PHONY: install logo infra-up infra-down dev dev-server dev-web dev-mcp dev-ready build-web admin-reset-password test test-unit test-up test-down test-integration test-stores test-e2e bench-experiments lint format check-api-contract check-judge refresh-model-benchmarks build-benchmarks check
 
 install:
 	uv sync
@@ -80,6 +80,10 @@ test-e2e:
 	scripts/e2e.sh
 
 test: test-unit test-integration
+
+# Prints one JSON line. For example: make bench-experiments ARGS="--cases 24 --contenders simple"
+bench-experiments: test-up
+	uv run python apps/server/benchmarks/experiments.py $(ARGS)
 
 lint:
 	uv run ruff check packages apps/server $(AGENT_DIRECTORY)

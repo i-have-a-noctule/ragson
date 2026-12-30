@@ -180,6 +180,7 @@ make test-unit          # no container; part of `make check`
 make test-integration   # starts the test containers of this checkout, then runs the tests on them
 make test-stores STORE=chroma   # the store contracts on one optional store
 make test-e2e           # builds the app images and drives the console in Chromium
+make bench-experiments  # the speed of an experiment on the real server, as one JSON line
 make test-down          # removes the test containers and their data
 make check              # lint + test-unit + build-web
 ```

@@ -5,6 +5,7 @@ Catches:
 - a one-time fault that works only on the first run of a container
 - queued answers that arrive in another order
 - a fault mapping that answers like a healthy provider
+- a paced provider that answers at once, or with another answer
 """
 
 import httpx
@@ -94,3 +95,14 @@ def test_an_unreadable_answer_still_has_a_success_status(lane: Lane) -> None:
     assert empty.json() == {}
     with pytest.raises(ValueError, match="Expecting value"):
         malformed.json()
+
+
+def test_a_paced_route_waits_and_keeps_its_usual_answer(lane: Lane) -> None:
+    usual_answer = embed(lane).json()
+    lane.pace("embeddings", median_milliseconds=300, sigma=0.01)
+
+    paced_answer = embed(lane).json()
+
+    [_, (started, ended)] = lane.call_times()
+    assert paced_answer == usual_answer
+    assert ended - started >= 250

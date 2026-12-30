@@ -53,14 +53,18 @@ The rules of the project are in these files. A pull request must follow them:
 
 ## Check your change
 
-```bash
-make check                      # lint, type checks, import contracts, unit tests and the console build
-make test-integration           # the tests on real stores, in Docker
-pnpm --filter console check     # Biome
-make format                     # fix the lint and the format of the Python code
-```
+| Command | Time | Run it |
+|---|---|---|
+| `make check` | 2 minutes | Before each commit: the lint, the types, the import contracts, the unit tests and the console build |
+| `pnpm --filter console check` | Seconds | After a change in the console: Biome |
+| `make test-integration` | 5 minutes | Before a pull request: the tests on real stores, in Docker |
+| `make test-e2e` | 2 minutes, and more for the first build of the images | After a change to a flow of the console: the browser tests |
+| `make test-stores STORE=chroma` | 1 minute | After a change to one optional store: `chroma`, `weaviate`, `milvus`, `elasticsearch`, `opensearch`, `neo4j` or `falkordb` |
+| `make bench-experiments` | 20 seconds | Before and after a change to the speed of experiments, on the same machine |
+| `make format` | Seconds | To fix the lint and the format of the Python code |
+| `make test-down` | Seconds | To remove the test containers and their data |
 
-A new setting also goes into its group in `.env.example`, with an empty value and its default in the comment; a test fails without it. CI runs the same checks on every pull request. A new behavior needs a test, and [`TESTS.md`](TESTS.md) says how to write one.
+A new setting also goes into its group in `.env.example`, with an empty value and its default in the comment; a test fails without it. CI runs the first three on every pull request, adds the browser tests on a promotion to `qa` or `main`, and tests every optional store each night and on a promotion to `main`. A new behavior needs a test, and [`TESTS.md`](TESTS.md) says how to write one.
 
 ## Pull requests
 

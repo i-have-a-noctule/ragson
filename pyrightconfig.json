@@ -5,7 +5,8 @@
     "packages/testkit/src",
     "packages/testkit/tests",
     "apps/server/src",
-    "apps/server/tests"
+    "apps/server/tests",
+    "apps/server/benchmarks"
   ],
   "exclude": [
     "**/__pycache__"
@@ -39,6 +40,12 @@
       "root": "apps/server/src",
       "extraPaths": [
         "packages/sdk/src"
+      ]
+    },
+    {
+      "root": "apps/server/benchmarks",
+      "extraPaths": [
+        "packages/testkit/src"
       ]
     },
     {

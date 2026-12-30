@@ -9,6 +9,8 @@ LANES_PATH = "/lanes"
 API_VERSION_PATH = "/v1"
 # The fixed mappings use 2 and higher, so a one-time answer always comes first.
 ONE_TIME_ANSWER_PRIORITY = 1
+# The priority of a WireMock mapping that names none.
+DEFAULT_PRIORITY = 5
 FIRST_STATE = "Started"
 RETRY_AT_ONCE = {"Retry-After": "0"}
 NO_HEADERS: Mapping[str, str] = {}
@@ -24,7 +26,25 @@ class RecordedRequest(BaseModel):
     logged_at: int = Field(alias="loggedDate")
 
 
+class Timing(BaseModel):
+    # Absent while the answer is on its way.
+    total_time: int | None = Field(default=None, alias="totalTime")
+
+
+class ServedRequest(BaseModel):
+    request: RecordedRequest
+    timing: Timing
+
+
+class FixedMapping(BaseModel):
+    priority: int = DEFAULT_PRIORITY
+    request: dict[str, JsonValue]
+    response: dict[str, JsonValue]
+
+
 RECORDED_REQUESTS = TypeAdapter(list[RecordedRequest])
+SERVED_REQUESTS = TypeAdapter(list[ServedRequest])
+MAPPINGS = TypeAdapter(list[FixedMapping])
 
 
 class Lane:
@@ -87,6 +107,47 @@ class Lane:
     def drop_next(self, route: str) -> None:
         """The provider receives one request to the route and closes the connection."""
         self._queue(route, {"fault": "CONNECTION_RESET_BY_PEER"})
+
+    def pace(self, route: str, *, median_milliseconds: float, sigma: float) -> None:
+        """Each healthy answer of the route waits a lognormal time, as a real provider does.
+
+        The lane gets its own slow copies of the fixed answers. WireMock prefers the newest of two
+        mappings with one priority, so the copies win.
+        """
+        fixed_path = f"{LANES_PATH}/[^/]+/ok{API_VERSION_PATH}/{route}"
+        listed = httpx.get(f"{self._server_url}/__admin/mappings").raise_for_status()
+        for mapping in MAPPINGS.validate_python(listed.json()["mappings"]):
+            if mapping.request.get("urlPathPattern") != fixed_path:
+                continue
+            self._admin(
+                "/mappings",
+                {
+                    "priority": mapping.priority,
+                    "request": {
+                        **mapping.request,
+                        "urlPathPattern": self._path_pattern(route),
+                    },
+                    "response": {
+                        **mapping.response,
+                        "delayDistribution": {
+                            "type": "lognormal",
+                            "median": median_milliseconds,
+                            "sigma": sigma,
+                        },
+                    },
+                },
+            )
+
+    def call_times(self) -> list[tuple[float, float]]:
+        """When each answered request of this lane started and ended, in ms, the oldest first."""
+        listed = httpx.get(f"{self._server_url}/__admin/requests").raise_for_status()
+        events = SERVED_REQUESTS.validate_python(listed.json()["requests"])
+        return sorted(
+            (event.request.logged_at, event.request.logged_at + event.timing.total_time)
+            for event in events
+            if event.timing.total_time is not None
+            and event.request.url.startswith(f"{LANES_PATH}/{self.lane_id}/")
+        )
 
     def _queue(self, route: str, response: JsonValue) -> None:
         position = self._queued_answers[route]
