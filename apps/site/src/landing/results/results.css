@@ -1,0 +1,225 @@
+/* What the results need in the window of the landing and the console does not: its bar, and native controls. */
+:where(.s-run) {
+	.result[hidden] {
+		display: none;
+	}
+	.result {
+		min-width: 0;
+		scroll-margin-top: calc(var(--pin) + 12px);
+	}
+	.result-bar {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		margin-bottom: 14px;
+	}
+	.result .result-back {
+		display: inline-flex;
+		gap: 6px;
+		align-items: center;
+		min-height: 28px;
+		margin-left: -8px;
+		padding: 0 8px;
+		border-radius: var(--radius-buttons);
+		color: var(--text-muted);
+		font-size: 13px;
+	}
+	.result .result-back:hover {
+		background: var(--surface-raised);
+		color: var(--text-strong);
+	}
+	.result-screen {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 16px;
+	}
+	.result :focus-visible {
+		outline: 2px solid var(--accent-brand);
+	}
+	.result :is(h2, .drawer-panel):focus {
+		outline: 0;
+	}
+	/* The size that the markup asks for wins over the size of the icons of the landing. */
+	.icon[width="12"] {
+		width: 12px;
+		height: 12px;
+	}
+	.icon[width="14"] {
+		width: 14px;
+		height: 14px;
+	}
+	.icon[width="24"] {
+		width: 24px;
+		height: 24px;
+	}
+	.result .field-label .icon {
+		display: inline-block;
+		margin-right: 8px;
+		vertical-align: -2px;
+		color: var(--text-subtle);
+	}
+	/* logoHtml names the file of a one-colour mark in its own property. */
+	.brand-logo[data-tone="mono"] {
+		--brand-logo-url: var(--logo-url);
+	}
+	.result .audit-chips {
+		justify-content: flex-start;
+	}
+	.result .view-tab-count {
+		margin-left: 6px;
+	}
+	.result .stage-latency-label {
+		font-family: var(--font-ui);
+	}
+	.result .audit-inspector,
+	.result .audit-inspector > * {
+		min-width: 0;
+	}
+	/* A pairing opens its cases in the console; here it is only read. */
+	.result .win-rate-cell {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		cursor: default;
+		filter: none;
+	}
+	/* The console draws its select with Radix; here it is the native one, with the same chevron. */
+	.select-wrap {
+		position: relative;
+		display: inline-grid;
+		min-width: 0;
+	}
+	.result .select-wrap select {
+		appearance: none;
+		padding-right: 40px;
+	}
+	.result .select-wrap .icon {
+		position: absolute;
+		top: calc(50% - 8px);
+		right: 14px;
+		color: var(--text-muted);
+		pointer-events: none;
+	}
+	/* The drawer is a native dialog, which holds the focus and closes on Escape. */
+	.result dialog {
+		max-width: none;
+		max-height: none;
+		margin: 0 0 0 auto;
+		padding: 0;
+		border: 0;
+		background: none;
+	}
+	.result dialog:not([open]) {
+		display: none;
+	}
+	.result dialog::backdrop {
+		background: rgb(0 0 0 / 0.45);
+	}
+	.result summary {
+		list-style: none;
+	}
+	.result summary::-webkit-details-marker {
+		display: none;
+	}
+	@media (max-width: 860px) {
+		.result .audit-inspector {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.result .audit-inspector .view-tabs {
+			overflow-x: auto;
+		}
+		.result .audit-thread-column:last-child .audit-thread-detail {
+			display: none;
+		}
+		.long-name,
+		.folder {
+			display: none;
+		}
+		.result .quality-chart-scroll .quality-chart {
+			width: 100%;
+		}
+		/* A question takes three lines: its text, the score of each contender, then its actions. */
+		.result .question-grid,
+		.result .question-grid :is(thead, tbody) {
+			display: block;
+			min-width: 0;
+		}
+		.result .question-grid tr {
+			display: grid;
+			grid-template-columns: repeat(4, minmax(0, 1fr));
+			border-bottom: 1px solid var(--border-hairline);
+		}
+		.result .question-grid :is(th, td) {
+			min-width: 0;
+			border: 0;
+		}
+		.result .question-grid :is(.question-grid-question, .question-grid-action, .category-row th) {
+			grid-column: 1 / -1;
+		}
+		.result .question-grid :is(th, td).question-grid-action {
+			position: static;
+			box-shadow: none;
+		}
+		.result .question-grid thead :is(th:first-child, .question-grid-action) {
+			display: none;
+		}
+		.result .mc-panel .scoreboard {
+			min-width: 0;
+		}
+		.result .question-grid thead th.question-grid-score {
+			min-width: 0;
+		}
+		.result .scoreboard td {
+			white-space: nowrap;
+		}
+		.result .question-grid td.question-grid-question {
+			min-width: 0;
+			white-space: normal;
+		}
+		.result .question-grid-actions {
+			justify-content: flex-start;
+		}
+		.result .matrix {
+			min-width: 0;
+		}
+		.result .matrix :is(th, td) {
+			padding: 4px;
+		}
+		.result .matrix th:first-child {
+			width: 104px;
+			white-space: normal;
+		}
+		.result .win-rate-row-name {
+			white-space: normal;
+		}
+		.result .win-rate-cell {
+			flex-direction: column;
+			min-width: 0;
+		}
+		.result .win-rate-even {
+			margin: 0;
+			line-height: 1;
+		}
+		.result .audit-station-name {
+			white-space: normal;
+		}
+		.result .audit-inspector .stat-tile {
+			padding-left: 0;
+			border-left: 0;
+		}
+		.result .mc-panel .scoreboard :is(th, td):is(th, td, :first-child) {
+			padding-inline: 8px;
+		}
+		.result .mc-panel .scoreboard:not(.question-grid) :is(th, td):first-child {
+			width: 132px;
+			min-width: 132px;
+			white-space: normal;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.result dialog {
+			animation: none;
+		}
+	}
+}
