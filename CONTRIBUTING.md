@@ -4,6 +4,7 @@ Thank you for your help. Ragson has one goal: to make it easy to compare RAG pip
 
 ## Before you start
 
+- For a question or an early idea, use [Discussions](https://github.com/i-have-a-noctule/ragson/discussions).
 - For a bug, open an issue with the steps to reproduce it.
 - For a new feature or a large change, open an issue first, so we can agree on the approach before you write code.
 - For a security problem, do not open an issue. Follow [`SECURITY.md`](SECURITY.md).
@@ -70,7 +71,8 @@ A new setting also goes into its group in `.env.example`, with an empty value an
 
 1. Create a branch from `develop`.
 2. Open the pull request into `develop`. It is the only branch that takes a pull request from any branch; see [Branches and releases](#branches-and-releases).
-3. Write the title in [Conventional Commits](https://www.conventionalcommits.org) form, for example `feat(experiments): show the cost of each stage`. The release notes are made from these titles.
+3. Write the title in [Conventional Commits](https://www.conventionalcommits.org) form, for example `feat(experiments): show the cost of each stage`. CI checks it. Write each commit message in the same form, because the changelog is made from the commits.
+   GitHub deletes the branch after the merge.
 4. Keep one change per pull request.
 
 ## Branches and releases
@@ -83,7 +85,13 @@ The repository has three fixed branches. `qa` and `main` only take a pull reques
 | `qa` | `develop` | The release candidates: `vX.Y.Z-rc.N` tags and GitHub pre-releases |
 | `main` | `qa` | The stable releases: `vX.Y.Z` tags and GitHub releases |
 
-A maintainer promotes a batch from the Actions tab: the Promote workflow, run with `develop-to-qa` or `qa-to-main`, opens the promotion pull request from `develop` into `qa`, or from `qa` into `main`, with the list of its changes. Both it and the release pull requests of `qa` and `main` run with the repository secret `AUTOMATION_PUSH_TOKEN`, a fine-grained PAT with `contents: write` and `pull_requests: write`, and the repository variable `RELEASE_PR_AUTHORS` holds the login of that token; `promote.yml` says why. A problem found on `qa` or `main` is fixed on a new branch and goes through `develop` again, so nothing is committed to `qa` or `main` directly. Each merged promotion is recorded by a tag on its merge commit, `qa-promoted/<run number>` or `main-promoted/<run number>`. After each push to `qa` or `main`, release-please opens the release pull request of that branch; merging it cuts the version tag and the release. After a stable release, a pull request from `main` into `develop` brings the released version numbers back to `develop`.
+A maintainer promotes a batch from the Actions tab: the Promote workflow, run with `develop-to-qa` or `qa-to-main`, opens the promotion pull request from `develop` into `qa`, or from `qa` into `main`, with the list of its changes. Both it and the release pull requests of `qa` and `main` run with the repository secret `AUTOMATION_PUSH_TOKEN`, a fine-grained PAT with `contents: write` and `pull_requests: write`, and the repository variable `RELEASE_PR_AUTHORS` holds the login of that token; `promote.yml` says why. A problem found on `qa` or `main` is fixed on a new branch and goes through `develop` again, so nothing is committed to `qa` or `main` directly. Each merged promotion is recorded by a tag on its merge commit, `qa-promoted/<run number>` or `main-promoted/<run number>`. After each push to `qa` or `main`, release-please opens the release pull request of that branch; merging it cuts the version tag and the release.
+
+A stable release publishes the images of the app, for amd64 and arm64, with its version and `latest` as tags: `ghcr.io/i-have-a-noctule/ragson-server`, `ragson-web` and `ragson-mcp`. `docker compose up` downloads them. A release candidate gets only its version as a tag, so set `RAGSON_VERSION` in `.env` to try one.
+
+release-please lists every commit in its notes. To give a release short notes, add `.github/release-notes/<version>.md` through `develop`, with `###` headings. The Release workflow puts that text in the changelog and in the GitHub release.
+
+After a stable release, a pull request from `main` into `develop` brings the released version numbers back to `develop`.
 
 ## License
 

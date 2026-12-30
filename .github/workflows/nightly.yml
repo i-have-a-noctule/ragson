@@ -21,12 +21,12 @@ jobs:
       matrix:
         store: [chroma, weaviate, milvus, elasticsearch, opensearch, neo4j, falkordb]
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           # A schedule starts on main, but the work of the day is on develop.
           ref: ${{ github.event_name == 'schedule' && 'develop' || '' }}
-      - uses: astral-sh/setup-uv@v7
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
         with:
           # A schedule runs the code of develop with the cache of main, which the release jobs read.
           enable-cache: false

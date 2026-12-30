@@ -4,6 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/i-have-a-noctule/ragson/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/i-have-a-noctule/ragson/ci.yml?branch=develop&style=flat-square&label=CI&color=b6abff" alt="CI"></a>
+  <a href="https://github.com/i-have-a-noctule/ragson/releases"><img src="https://img.shields.io/github/v/release/i-have-a-noctule/ragson?style=flat-square&color=b6abff" alt="Última versión"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-b6abff?style=flat-square" alt="Licencia: AGPL-3.0"></a>
   <img src="https://img.shields.io/badge/runs%20with-Docker-b6abff?style=flat-square" alt="Funciona con Docker">
   <img src="https://img.shields.io/badge/MCP-ready-b6abff?style=flat-square" alt="Listo para MCP">
@@ -50,7 +51,7 @@ docker compose up
 
 `.env` es el único lugar para todos los ajustes, por grupos. Pon la clave de tu proveedor de modelos en el grupo 1, o agrégala después en la consola. Puedes dejar todo lo demás vacío: un valor vacío usa el valor predeterminado y no activa nada.
 
-El primer inicio construye la app, así que tarda unos minutos. Después:
+El primer inicio descarga las imágenes de la última versión, así que tarda unos minutos. Después:
 
 1. Abre el enlace de configuración que imprime la terminal y elige un usuario y una contraseña. Eso crea la cuenta de administrador e inicia tu sesión.
 2. Conecta tu agente de código, u omite ese paso.
@@ -65,7 +66,8 @@ La próxima vez, abre **http://localhost:8080**.
 | `docker compose up -d` | Inicia Ragson en segundo plano. `docker compose logs server` muestra el registro de la app, con el enlace de configuración |
 | `docker compose down` | Detiene Ragson y conserva tus datos |
 | `docker compose up` | Inicia Ragson, o aplica un cambio en `.env` |
-| `docker compose up --build` | Inicia la versión nueva después de un `git pull` |
+| `docker compose pull` | Descarga la última versión. Ejecuta `git pull` antes y `docker compose up` después. Para quedarte en una versión, define `RAGSON_VERSION` en `.env` |
+| `docker compose up --build` | Construye Ragson con el código de esta carpeta, en lugar de descargarlo |
 | `docker compose exec server python -m ragson_server.admin_cli reset-password` | Define una nueva contraseña de administrador y cierra todas las sesiones |
 | `docker compose down -v` | Borra todos los datos de Ragson para empezar de cero |
 
