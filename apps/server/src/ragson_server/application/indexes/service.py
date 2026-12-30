@@ -281,14 +281,17 @@ async def list_indexes(
 ) -> list[IndexInfo]:
     """The indexes of one embedding model; `default` is the default only for the default model."""
     is_default_model = embedding_model == default_embedding_model
+    # Read before the store: a build that ends during that read is in neither of the two.
+    unsettled_builds = [
+        build.model_copy()
+        for build in registry.builds_for(knowledge_base_id, embedding_model, target.connection_id)
+        if build.status is not IndexStatus.READY
+    ]
     stored_by_index_id = await _stored_indexes_by_id(
         knowledge_base_id, target, embedding_model, is_default_model=is_default_model
     )
     indexes_by_id = dict(stored_by_index_id)
-    for build in registry.builds_for(knowledge_base_id, embedding_model, target.connection_id):
-        build_is_settled = build.status is IndexStatus.READY
-        if build_is_settled:
-            continue
+    for build in unsettled_builds:
         indexes_by_id[build.index_id] = _with_build_state(
             stored_by_index_id.get(build.index_id),
             build,

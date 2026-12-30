@@ -8,6 +8,7 @@ Catches:
 - a default index that is still the old one after Make default
 - two builds of one index at the same time, which pay twice
 - a delete that removes another index
+- an index that leaves the list for a moment when its build ends during the read
 """
 
 from collections.abc import Callable
@@ -16,7 +17,13 @@ from typing import Any
 import httpx
 import pytest
 
+from ragson_sdk.chunking.schemas import WholeDocumentChunking
 from ragson_sdk.integrations.qdrant.vector_store import QdrantVectorStore
+from ragson_server.application.indexes.registry import IndexBuildRegistry
+from ragson_server.application.indexes.schemas import IndexBuild, IndexStatus
+from ragson_server.application.indexes.service import list_indexes
+from ragson_server.application.indexes.stores import VectorStoreTarget
+from ragson_server.infrastructure.catalogs.schemas import InfrastructureType
 from ragson_testkit.server import JobFailedError, RunningServer
 from ragson_testkit.wiremock import Lane
 
@@ -185,3 +192,41 @@ def test_a_second_build_of_one_index_waits_for_the_first_one(
 
     assert server.settled_index(knowledge_base_id, index_id)["status"] == "ready"
     assert len(server.indexes(knowledge_base_id)) == 2
+
+
+async def test_an_index_stays_listed_when_its_build_ends_during_the_read(
+    vector_store: QdrantVectorStore, unique_name: Callable[[str], str]
+):
+    target = VectorStoreTarget(
+        connection_id="env:qdrant",
+        display_name="Qdrant",
+        infrastructure_type=InfrastructureType.QDRANT,
+        is_active=True,
+        store=vector_store,
+    )
+    build = IndexBuild(
+        knowledge_base_id=unique_name("refunds"),
+        index_id="whole-doc",
+        embedding_model="topic-embedding",
+        vector_store_connection_id=target.connection_id,
+        chunking=WholeDocumentChunking(),
+    )
+
+    async def end_the_build() -> None:
+        build.status = IndexStatus.READY
+
+    registry = IndexBuildRegistry()
+    # The task runs at the first request to the store, after the list started.
+    registry.track(build, end_the_build())
+    indexes = await list_indexes(
+        build.knowledge_base_id,
+        target,
+        build.embedding_model,
+        registry,
+        default_embedding_model=None,
+    )
+
+    assert build.status is IndexStatus.READY
+    assert [(index.index_id, index.status) for index in indexes] == [
+        ("whole-doc", IndexStatus.BUILDING)
+    ]
