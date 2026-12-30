@@ -15,6 +15,8 @@ from ragson_cli.settings import AgentSettings
 
 ENV_EXAMPLE = Path(__file__).parents[4] / ".env.example"
 PREFIX = "RAGSON_"
+# Read by docker-compose.yml, not by the CLI.
+COMPOSE_VARIABLES = {"RAGSON_VERSION"}
 
 
 def example_variables() -> set[str]:
@@ -30,7 +32,8 @@ def settings_variables() -> set[str]:
 
 def test_the_example_lists_every_variable_of_the_cli_and_no_other() -> None:
     assert settings_variables() <= example_variables()
-    assert {name for name in example_variables() if name.startswith(PREFIX)} <= settings_variables()
+    prefixed = {name for name in example_variables() if name.startswith(PREFIX)}
+    assert prefixed - COMPOSE_VARIABLES <= settings_variables()
 
 
 @pytest.fixture
