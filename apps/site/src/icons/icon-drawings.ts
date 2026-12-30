@@ -174,6 +174,8 @@ export const ICON_DRAWINGS = {
 	},
 	"arrow-left": { parts: [line("M19.5 12h-15"), line("M10.5 6l-6 6 6 6", true)] },
 	x: { parts: [line("M6 6l12 12", true), line("M18 6L6 18")] },
+	// Two lines; the signal is the lower one.
+	menu: { parts: [line("M4 9h16"), line("M4 15h16", true)] },
 	minus: { parts: [line("M5 12h14", true)] },
 	// Two bars; the signal is both, one mark of one meaning.
 	pause: { parts: [line("M9 6.5v11M15 6.5v11", true)] },

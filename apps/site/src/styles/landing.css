@@ -275,12 +275,22 @@ pre,
 	border-bottom-color: var(--border-hairline);
 }
 
+/*
+ * Everything in the bar shares one text baseline, 5px under the middle of the bar: that is where a
+ * centred 14px line of Inter stands. The wordmark and the brim of the hat stand on it too.
+ */
 .nav-inner {
+	--nav-baseline: 5px;
+	--hat-width: 32px;
+	--hat-height: 20px;
+	position: relative;
 	display: grid;
 	grid-template-columns: 1fr auto 1fr;
 	align-items: center;
 	gap: 24px;
 	height: 64px;
+	font-size: 14px;
+	line-height: 20px;
 	transition: height 300ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
@@ -288,89 +298,218 @@ pre,
 	height: 54px;
 }
 
-.nav-logo img {
-	height: 22px;
-	width: auto;
-	display: block;
+.nav-logo {
+	justify-self: start;
+	display: flex;
+	align-items: flex-end;
+	gap: 5px;
+	height: 40px;
+	padding-bottom: calc(20px - var(--nav-baseline, 5px));
+}
+
+/* The tail of the g hangs under the baseline. Whole pixels, because a browser draws an image from one. */
+.nav-logo img:last-child {
+	width: 60.5px;
+	height: 15px;
+	max-width: none;
+	margin-bottom: -5px;
+}
+
+/* The place the hat leaves behind. */
+.nav-hat-home {
+	width: var(--hat-width);
+	height: var(--hat-height);
+	background: var(--border-strong);
+	-webkit-mask: url("/brand/ragson-mark.svg") bottom / contain no-repeat;
+	mask: url("/brand/ragson-mark.svg") bottom / contain no-repeat;
+	opacity: 0;
+	transition: opacity 200ms;
+}
+
+.nav.has-hat-away .nav-hat-home {
+	opacity: 1;
+}
+
+.nav-hat {
+	position: absolute;
+	top: calc(50% + var(--nav-baseline) - var(--hat-height));
+	left: 0;
+	width: var(--hat-width);
+	height: var(--hat-height);
+	max-width: none;
+	object-fit: contain;
+	object-position: bottom;
+	/* On the logo until the script moves it. */
+	transform: translateX(var(--page-gutter));
+	transform-origin: 0 100%;
+	pointer-events: none;
 }
 
 .nav-links {
-	position: relative;
 	display: flex;
-	gap: 2px;
-	padding: 4px;
-	border-radius: 12px;
-	font-size: 14px;
+	gap: 4px;
 	color: var(--text-muted);
-	transition: background-color 300ms, box-shadow 300ms;
 }
 
-.nav.is-scrolled .nav-links {
-	background: var(--surface-card);
-	box-shadow: var(--elevation-hairline);
-}
-
-.nav-links a {
-	position: relative;
-	z-index: 1;
-	padding: 6px 12px;
+/* Each link keeps room for the hat on its left, so nothing moves when the hat lands. */
+.nav-links a,
+.nav-now {
+	--hat-inset: 8px;
+	display: inline-flex;
+	align-items: center;
+	height: 40px;
+	padding: 0 10px 0 32px;
 	border-radius: var(--radius-buttons);
+	font-weight: 500;
 	text-decoration: none;
+	white-space: nowrap;
 	transition: color 150ms;
 }
 
 .nav-links a:hover,
-.nav-links a.is-current {
+.nav-links a[aria-current],
+.nav-now {
 	color: var(--text-strong);
 }
 
-/*
- * The current stage: a Graphite fill (the current selection, no stroke) with a short violet marker
- * under its label. The script moves it like a liquid: the leading edge reaches the new stage first,
- * then the trailing edge follows, so the eye reads the direction of the jump.
- */
-.nav-indicator {
-	position: absolute;
-	top: 4px;
-	bottom: 4px;
-	left: 0;
-	width: var(--w, 0);
-	translate: var(--x, 0) 0;
-	border-radius: var(--radius-buttons);
-	background: var(--surface-raised);
+/* Small screens: the name of the section in view takes the place of the links. */
+.nav-now {
+	display: none;
 	opacity: 0;
-	scale: 0.9;
-	transition: opacity 200ms, scale 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
-	pointer-events: none;
+	transition: opacity 200ms;
 }
 
-.nav-indicator.is-visible {
+.nav-now.is-visible {
 	opacity: 1;
-	scale: 1;
-}
-
-.nav-indicator::after {
-	content: "";
-	position: absolute;
-	left: 50%;
-	bottom: 3px;
-	width: 14px;
-	height: 2px;
-	translate: -50% 0;
-	border-radius: var(--radius-round);
-	background: var(--accent-brand);
-	box-shadow: 0 0 8px rgb(182 171 255 / 0.6);
 }
 
 .nav-actions {
 	justify-self: end;
 	display: flex;
 	align-items: center;
-	gap: 4px;
+	gap: 8px;
+	/* The last label ends on the edge of the page column, not its padding. */
+	margin-right: -14px;
 }
 
-.nav-actions .nav-install {
+.nav-actions .btn {
+	height: 36px;
+	padding-inline: 14px;
+	line-height: 20px;
+}
+
+.nav-start {
+	opacity: 0;
+	transition: opacity 200ms, background-color 150ms;
+}
+
+.nav-start.is-visible {
+	opacity: 1;
+}
+
+.nav .nav-toggle {
 	display: none;
+	width: 40px;
+	height: 40px;
+	padding: 0;
+}
+
+.nav-toggle .icon {
+	width: 20px;
+	height: 20px;
+}
+
+.nav-menu {
+	width: 100%;
+	max-width: none;
+	max-height: 100dvh;
+	margin: 0 0 auto;
+	padding: 0 var(--page-gutter) 20px;
+	border: 0;
+	background: var(--surface-card);
+	color: var(--text-body);
+	font-size: 16px;
+	line-height: 24px;
+}
+
+.nav-menu[open] {
+	animation: nav-menu-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.nav-menu::backdrop {
+	background: rgb(0 0 0 / 0.7);
+}
+
+.nav-menu-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	height: 64px;
+}
+
+.nav.is-scrolled .nav-menu-head {
+	height: 54px;
+}
+
+.nav .nav-menu .nav-toggle {
+	display: inline-flex;
+}
+
+.nav-menu-hat {
+	width: 32px;
+	height: 20px;
+	object-fit: contain;
+	object-position: bottom;
+}
+
+.nav-menu nav a {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	min-height: 46px;
+	padding-inline: 8px;
+	border-radius: var(--radius-buttons);
+	text-decoration: none;
+}
+
+.nav-menu nav a[aria-current] {
+	background: var(--surface-raised);
+	color: var(--text-strong);
+}
+
+/* The stage renders are dark objects for a black page; the menu is one tone lighter. */
+.nav-menu nav img {
+	filter: brightness(1.7);
+}
+
+.nav-menu-icon {
+	display: grid;
+	place-items: center;
+	width: 32px;
+	height: 32px;
+}
+
+.nav-menu-icon .icon {
+	width: 20px;
+	height: 20px;
+}
+
+.nav-menu-foot {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	margin-top: 16px;
+}
+
+.nav-menu-foot .btn {
+	height: 44px;
+}
+
+@keyframes nav-menu-in {
+	from {
+		opacity: 0;
+		translate: 0 -24px;
+	}
 }
 
 @keyframes nav-in {
@@ -381,14 +520,33 @@ pre,
 }
 
 @media (max-width: 960px) {
-	.nav-links {
+	.nav-links,
+	.nav-actions .nav-github {
 		display: none;
 	}
-	.nav-inner {
-		grid-template-columns: 1fr auto;
-	}
-	.nav-actions .nav-install {
+	.nav-now,
+	.nav .nav-toggle {
 		display: inline-flex;
+	}
+	.nav-actions,
+	.nav-menu-head .nav-toggle {
+		margin-right: -12px;
+	}
+}
+
+@media (max-width: 640px) {
+	.nav-inner {
+		gap: 8px;
+	}
+	.nav-actions .nav-start {
+		display: none;
+	}
+}
+
+/* The longest section name needs the room of the wordmark; the hat stays. */
+@media (max-width: 359px) {
+	.nav-inner .nav-logo img {
+		display: none;
 	}
 }
 
