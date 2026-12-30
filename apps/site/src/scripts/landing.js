@@ -62,75 +62,122 @@ const setupMarquee = () => {
 	});
 };
 
-/* ---------- Nav: shrinks on scroll, and a pill follows the part of the page in view ---------- */
+/* ---------- Nav: the hat leaves the logo and hops to the link of the section in view ---------- */
+
+const HAT_IN_LINK = 0.5625;
+const HOP_MS = 520;
+const HOP_LIFT = 16;
+const HOP_FRAMES = 26;
+
+/* How far a move from one moment of the hop to another has come, from 0 to 1. */
+const part = (time, start, end) => Math.min(1, Math.max(0, (time - start) / (end - start)));
+const eased = (value) => (value < 0.5 ? 2 * value * value : 1 - 2 * (1 - value) ** 2);
+
+/* The hat rises, crosses above the words and only then comes down, so it never covers a link. */
+const hopFrame = (from, to, time) => {
+	const travel = eased(part(time, 0.14, 0.72));
+	const rise = eased(part(time, 0, 0.2));
+	const fall = eased(part(time, 0.6, 0.82));
+	const squash = Math.sin(Math.PI * part(time, 0.76, 1));
+	return {
+		x: from.x + (to.x - from.x) * travel,
+		y: (from.y + (-HOP_LIFT - from.y) * rise) * (1 - fall),
+		scale: from.scale + (to.scale - from.scale) * travel,
+		squash: 1 - 0.2 * squash,
+		turn: (from.turn + (10 * Math.sign(to.x - from.x) - from.turn) * rise) * (1 - fall),
+	};
+};
 
 const setupNav = () => {
 	const nav = document.querySelector("[data-nav]");
 	if (!nav) return;
-	const indicator = nav.querySelector(".nav-indicator");
-	const links = [...nav.querySelectorAll("[data-nav-link]")];
-	const onScroll = () => nav.classList.toggle("is-scrolled", window.scrollY > 12);
-	onScroll();
-	window.addEventListener("scroll", onScroll, { passive: true });
+	const find = (name) => nav.querySelector(`[${name}]`);
+	const [row, home, hat, now, start, menu, linkRow] = ["data-nav-row", "data-hat-home", "data-hat", "data-nav-now", "data-nav-start", "data-menu", "data-nav-links"].map(find);
+	const links = [...linkRow.children];
+	const menuLinks = [...menu.querySelectorAll("[data-section-link]")];
+	const sections = menuLinks.map((link) => ({ id: link.dataset.sectionLink, label: link.textContent.trim(), element: document.getElementById(link.dataset.sectionLink) }));
+	const heroButton = document.querySelector(".hero .btn-primary");
+	const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-	const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-	let current = null;
-	let motion = null;
+	const sectionInView = () => {
+		const { scrollHeight } = document.documentElement;
+		if (scrollHeight - window.innerHeight - window.scrollY < 4) return sections.at(-1);
+		const readingLine = Math.min(window.innerHeight * 0.4, 300);
+		return sections.findLast(({ element }) => element.getBoundingClientRect().top <= readingLine);
+	};
+	const mark = (link, isCurrent) => (isCurrent ? link.setAttribute("aria-current", "true") : link.removeAttribute("aria-current"));
 
-	/* The indicator starts from where it is drawn now, so a jump during a jump stays smooth. */
-	const drawnBox = (parent) => {
-		const box = indicator.getBoundingClientRect();
-		const scale = Number.parseFloat(getComputedStyle(indicator).scale) || 1;
-		return { x: box.left - parent.getBoundingClientRect().left, w: box.width / scale };
+	// The hat always stands on the text baseline, so only its left edge and its size change.
+	const placeOf = (target) => {
+		const left = (target ?? home).getBoundingClientRect().left - row.getBoundingClientRect().left;
+		return { x: left + (target ? Number.parseFloat(getComputedStyle(target).getPropertyValue("--hat-inset")) : 0), scale: target ? HAT_IN_LINK : 1 };
+	};
+	const draw = ({ x, y = 0, scale, squash = 1, turn = 0 }) => `translate(${x}px, ${y}px) rotate(${turn}deg) scale(${scale}, ${scale * squash})`;
+	const drawnHat = () => {
+		const { a, b, e, f } = new DOMMatrix(getComputedStyle(hat).transform);
+		return { x: e, y: f, scale: Math.hypot(a, b), turn: (Math.atan2(b, a) * 180) / Math.PI };
 	};
 
-	const moveTo = (link) => {
-		if (link === current) return;
-		current = link;
-		for (const item of links) item.classList.toggle("is-current", item === link);
-		// Below 960px the links are hidden, so the indicator has no box to move.
-		const parent = indicator?.offsetParent;
-		if (!parent) return;
-		if (!link) {
-			indicator.classList.remove("is-visible");
-			return;
-		}
-		const wasVisible = indicator.classList.contains("is-visible");
-		const from = drawnBox(parent);
-		motion?.cancel();
-		const to = { x: link.offsetLeft, w: link.offsetWidth };
-		indicator.style.setProperty("--x", `${to.x}px`);
-		indicator.style.setProperty("--w", `${to.w}px`);
-		indicator.classList.add("is-visible");
-		if (!wasVisible || reducedMotion.matches) return;
-		const left = Math.min(from.x, to.x);
-		const right = Math.max(from.x + from.w, to.x + to.w);
-		motion = indicator.animate(
-			[
-				{ translate: `${from.x}px 0`, width: `${from.w}px` },
-				{ translate: `${left}px 0`, width: `${right - left}px`, offset: 0.42, easing: "cubic-bezier(0.3, 0, 0.2, 1)" },
-				{ translate: `${to.x}px 0`, width: `${to.w}px` },
-			],
-			{ duration: Math.min(620, 360 + Math.abs(to.x - from.x) * 0.4), easing: "cubic-bezier(0.5, 0, 0.2, 1)" },
+	let shown;
+	let at = null;
+	let hop = null;
+	const moveHat = (target, key) => {
+		const to = placeOf(target);
+		const from = at;
+		const changed = key !== shown;
+		shown = key;
+		at = to;
+		if (from && !changed && from.x === to.x) return;
+		// A hop that starts during a hop leaves from where the hat is drawn now.
+		const drawn = drawnHat();
+		hop?.cancel();
+		hat.style.transform = draw(to);
+		if (!from || !changed || calm.matches) return;
+		hop = hat.animate(
+			Array.from({ length: HOP_FRAMES + 1 }, (_, frame) => ({ transform: draw(hopFrame(drawn, to, frame / HOP_FRAMES)) })),
+			{ duration: HOP_MS },
 		);
 	};
 
-	// Each link owns one or more parts of the page, named in its data-sections.
-	const byId = new Map(links.flatMap((link) => link.dataset.sections.split(" ").map((id) => [id, link])));
-	const sections = [...byId.keys()].map((id) => document.getElementById(id)).filter(Boolean);
-	const observer = new IntersectionObserver(
-		(entries) => {
-			for (const entry of entries) {
-				if (!entry.isIntersecting) continue;
-				const link = byId.get(entry.target.id);
-				if (link) moveTo(link);
-			}
-		},
-		{ rootMargin: "-40% 0px -55% 0px" },
-	);
-	for (const section of sections) observer.observe(section);
-	const hero = document.querySelector(".hero");
-	if (hero) new IntersectionObserver(([entry]) => entry.isIntersecting && moveTo(null), { rootMargin: "0px 0px -60% 0px" }).observe(hero);
+	const update = () => {
+		nav.classList.toggle("is-scrolled", window.scrollY > 12);
+		// The button waits until the same button of the hero leaves the screen, so one shows at a time.
+		const pastHero = heroButton.getBoundingClientRect().bottom < nav.offsetHeight;
+		start.classList.toggle("is-visible", pastHero);
+		start.inert = !pastHero;
+
+		const section = sectionInView();
+		const link = links.find((item) => item.dataset.sections.split(" ").includes(section?.id));
+		for (const item of links) mark(item, item === link);
+		for (const item of menuLinks) mark(item, item.dataset.sectionLink === section?.id);
+		if (section) now.textContent = section.label;
+		now.classList.toggle("is-visible", Boolean(section));
+
+		// Small screens show the name of the section in place of the links.
+		const isWide = linkRow.offsetWidth > 0;
+		moveHat(section && (isWide ? link : now), section && (isWide ? link.dataset.sections : section.id));
+		nav.classList.toggle("has-hat-away", Boolean(section));
+	};
+	let queued = false;
+	const queue = () => {
+		if (queued) return;
+		queued = true;
+		requestAnimationFrame(() => {
+			queued = false;
+			update();
+		});
+	};
+	update();
+	window.addEventListener("scroll", queue, { passive: true });
+	window.addEventListener("resize", queue);
+	document.fonts?.ready.then(queue);
+
+	find("data-menu-open").addEventListener("click", () => menu.showModal());
+	menu.addEventListener("click", (event) => {
+		if (event.target === menu || event.target.closest("a, [data-menu-close]")) menu.close();
+	});
+	// The menu button is gone on a wide window, so a menu left open would have no way back.
+	window.matchMedia("(min-width: 961px)").addEventListener("change", (event) => event.matches && menu.close());
 };
 
 setupMarquee();
