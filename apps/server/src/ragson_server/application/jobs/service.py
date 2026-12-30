@@ -8,7 +8,7 @@ from time import monotonic, perf_counter
 from typing import NamedTuple
 from uuid import uuid4
 
-from pydantic import ValidationError
+from pydantic import ConfigDict, Field, ValidationError
 
 from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.call_attempts import overridden_call_attempts
@@ -33,7 +33,13 @@ from ragson_sdk.evaluation.schemas import (
 )
 from ragson_sdk.reranking.base import Reranker
 from ragson_sdk.strategies.catalog import STRATEGY_CLASSES
-from ragson_sdk.strategies.schemas import RAGQuery, RAGResult, StrategyRequirement
+from ragson_sdk.strategies.schemas import (
+    AuditStage,
+    RAGQuery,
+    RAGResult,
+    StrategyRequirement,
+    TraceStep,
+)
 from ragson_sdk.tracing.schemas import ExecutionScope, RootObservationRequest
 from ragson_server.application.connections.client_leases import ClientLeases
 from ragson_server.application.evaluation.custom_scoring import CustomScoringRequest
@@ -1043,12 +1049,27 @@ async def submit_rescore_job(
     return rescoring
 
 
-def _parsed_experiment(stored: StoredExperiment) -> Experiment:
+class _ResultWithoutStages(RAGResult):
+    """Leaves the trace and the audit of a stored result unread: nine tenths of its bytes."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    trace: tuple[TraceStep, ...] = Field(default=(), validation_alias="unread_trace")
+    audit: tuple[AuditStage, ...] = Field(default=(), validation_alias="unread_audit")
+
+
+class _RunWithoutStages(StrategyRun):
+    result: _ResultWithoutStages | None = None  # pyright: ignore[reportIncompatibleVariableOverride]
+
+
+def _parsed_experiment(
+    stored: StoredExperiment, run_model: type[StrategyRun] = StrategyRun
+) -> Experiment:
     """A stored run replaces its outline. An experiment saved before run rows holds them inline."""
     experiment = Experiment.model_validate_json(stored.payload_json)
     for stored_run in stored.runs:
         runs = experiment.cases[stored_run.case_position].runs
-        runs[stored_run.run_position] = StrategyRun.model_validate_json(stored_run.payload_json)
+        runs[stored_run.run_position] = run_model.model_validate_json(stored_run.payload_json)
     return experiment
 
 
@@ -1086,13 +1107,64 @@ async def load_experiment(
     try:
         return experiments_registry.get(experiment_id)
     except UnknownJobError:
-        stored_experiment_record = await store.get(experiment_id)
+        return await _opened_experiment(await store.get(experiment_id))
+
+
+async def load_experiment_to_read(
+    experiments_registry: JobRegistry[Experiment], store: ExperimentStore, experiment_id: str
+) -> Experiment:
+    """The experiment for a screen or a report. Never save it: a stored one has no stages."""
+    try:
+        return experiments_registry.get(experiment_id)
+    except UnknownJobError:
+        return await _opened_experiment(await store.get(experiment_id), _RunWithoutStages)
+
+
+async def load_experiment_to_audit(
+    experiments_registry: JobRegistry[Experiment],
+    store: ExperimentStore,
+    experiment_id: str,
+    *,
+    case_id: str,
+    contender_id: str,
+) -> Experiment:
+    """The experiment with the stages of one answer. Never save it: the others are outlines."""
+    try:
+        return experiments_registry.get(experiment_id)
+    except UnknownJobError:
+        outline_record = await store.get_outline(experiment_id)
+    outline = await _opened_experiment(outline_record)
+    positions = next(
+        (
+            RunKey(case_position, run_position)
+            for case_position, case_result in enumerate(outline.cases)
+            if case_result.case.case_id == case_id
+            for run_position, run in enumerate(case_result.runs)
+            if run.contender_id == contender_id
+        ),
+        None,
+    )
+    if positions is None:
+        return outline
+    stored_run = await store.get_run(
+        experiment_id,
+        case_position=positions.case_position,
+        run_position=positions.run_position,
+    )
+    if stored_run is None:
+        return outline
+    return await _opened_experiment(outline_record.model_copy(update={"runs": (stored_run,)}))
+
+
+async def _opened_experiment(
+    stored: StoredExperiment, run_model: type[StrategyRun] = StrategyRun
+) -> Experiment:
     try:
         parsed_experiment = await run_blocking(
-            BlockingPool.FILES_AND_CPU, _parsed_experiment, stored_experiment_record
+            BlockingPool.FILES_AND_CPU, _parsed_experiment, stored, run_model
         )
     except ValidationError as error:
-        raise UnreadableExperimentError(experiment_id=experiment_id) from error
+        raise UnreadableExperimentError(experiment_id=stored.summary.experiment_id) from error
     return _interrupted_experiment_as_failed(parsed_experiment)
 
 

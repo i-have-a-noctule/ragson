@@ -41,7 +41,7 @@ from ragson_server.application.experiment_reports.service import (
     build_duel_report,
     build_experiment_report,
 )
-from ragson_server.application.jobs.audit import run_audit, without_audits
+from ragson_server.application.jobs.audit import run_audit, without_stages
 from ragson_server.application.jobs.contenders import contender_name, ensure_tool_calling
 from ragson_server.application.jobs.registry import JobRegistry
 from ragson_server.application.jobs.runtime import ConnectionGates
@@ -61,6 +61,8 @@ from ragson_server.application.jobs.service import (
     experiment_snapshot,
     list_experiment_summaries,
     load_experiment,
+    load_experiment_to_audit,
+    load_experiment_to_read,
     rename_experiment,
     submit_experiment_job,
     submit_rescore_job,
@@ -248,8 +250,8 @@ async def get_experiment(
     store: ExperimentStore = Depends(get_experiment_store),
 ) -> Response:
     with experiment_errors_to_http():
-        experiment = await load_experiment(experiments_registry, store, experiment_id)
-    return await _experiment_response(without_audits(experiment))
+        experiment = await load_experiment_to_read(experiments_registry, store, experiment_id)
+    return await _experiment_response(without_stages(experiment))
 
 
 @router.patch("/{experiment_id}", response_model=Experiment)
@@ -283,8 +285,10 @@ async def compare_experiment(
     store: ExperimentStore = Depends(get_experiment_store),
 ) -> ExperimentComparison:
     with experiment_errors_to_http():
-        comparison = await load_experiment(experiments_registry, store, experiment_id)
-        baseline = await load_experiment(experiments_registry, store, baseline_experiment_id)
+        comparison = await load_experiment_to_read(experiments_registry, store, experiment_id)
+        baseline = await load_experiment_to_read(
+            experiments_registry, store, baseline_experiment_id
+        )
     return build_experiment_comparison(baseline, comparison)
 
 
@@ -346,7 +350,7 @@ async def get_experiment_report(
     store: ExperimentStore = Depends(get_experiment_store),
 ) -> ExperimentReport:
     with experiment_errors_to_http():
-        experiment = await load_experiment(experiments_registry, store, experiment_id)
+        experiment = await load_experiment_to_read(experiments_registry, store, experiment_id)
         return await run_blocking(
             BlockingPool.FILES_AND_CPU, build_experiment_report, experiment, tie_break=tie_break
         )
@@ -362,7 +366,7 @@ async def get_experiment_duel(
     store: ExperimentStore = Depends(get_experiment_store),
 ) -> DuelReport:
     with experiment_errors_to_http():
-        experiment = await load_experiment(experiments_registry, store, experiment_id)
+        experiment = await load_experiment_to_read(experiments_registry, store, experiment_id)
         return await run_blocking(
             BlockingPool.FILES_AND_CPU,
             build_duel_report,
@@ -382,5 +386,11 @@ async def get_run_audit(
     store: ExperimentStore = Depends(get_experiment_store),
 ) -> RunAudit:
     with experiment_errors_to_http():
-        experiment = await load_experiment(experiments_registry, store, experiment_id)
+        experiment = await load_experiment_to_audit(
+            experiments_registry,
+            store,
+            experiment_id,
+            case_id=case_id,
+            contender_id=contender_id,
+        )
         return run_audit(experiment, case_id, contender_id)

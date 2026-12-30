@@ -2,7 +2,7 @@ import json
 from collections.abc import AsyncGenerator, Sequence
 from typing import override
 
-from sqlalchemy import Delete, RowMapping, delete, select
+from sqlalchemy import Delete, RowMapping, Select, delete, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -39,6 +39,10 @@ def _stored_run_from_row(row: RowMapping) -> StoredRun:
         run_position=row["run_position"],
         payload_json=row["payload"],
     )
+
+
+def _experiment_with(experiment_id: str) -> Select[tuple[object, ...]]:
+    return select(EXPERIMENTS).where(EXPERIMENTS.c.experiment_id == experiment_id)
 
 
 def _delete_runs_of(experiment_id: str) -> Delete:
@@ -89,14 +93,13 @@ class SqlExperimentStore(ExperimentStore):
 
     @override
     async def _get(self, experiment_id: str) -> StoredExperiment | None:
-        statement = select(EXPERIMENTS).where(EXPERIMENTS.c.experiment_id == experiment_id)
         runs_statement = (
             select(EXPERIMENT_RUNS)
             .where(EXPERIMENT_RUNS.c.experiment_id == experiment_id)
             .order_by(EXPERIMENT_RUNS.c.case_position, EXPERIMENT_RUNS.c.run_position)
         )
         async with self._engine.connect() as connection:
-            row = (await connection.execute(statement)).mappings().first()
+            row = (await connection.execute(_experiment_with(experiment_id))).mappings().first()
             if row is None:
                 return None
             run_rows = (await connection.execute(runs_statement)).mappings().all()
@@ -105,6 +108,27 @@ class SqlExperimentStore(ExperimentStore):
             payload_json=row["payload"],
             runs=tuple(_stored_run_from_row(run_row) for run_row in run_rows),
         )
+
+    @override
+    async def _get_outline(self, experiment_id: str) -> StoredExperiment | None:
+        async with self._engine.connect() as connection:
+            row = (await connection.execute(_experiment_with(experiment_id))).mappings().first()
+        if row is None:
+            return None
+        return StoredExperiment(summary=_summary_from_row(row), payload_json=row["payload"])
+
+    @override
+    async def _get_run(
+        self, experiment_id: str, case_position: int, run_position: int
+    ) -> StoredRun | None:
+        statement = select(EXPERIMENT_RUNS).where(
+            EXPERIMENT_RUNS.c.experiment_id == experiment_id,
+            EXPERIMENT_RUNS.c.case_position == case_position,
+            EXPERIMENT_RUNS.c.run_position == run_position,
+        )
+        async with self._engine.connect() as connection:
+            row = (await connection.execute(statement)).mappings().first()
+        return None if row is None else _stored_run_from_row(row)
 
     @override
     async def _delete(self, experiment_id: str) -> bool:
