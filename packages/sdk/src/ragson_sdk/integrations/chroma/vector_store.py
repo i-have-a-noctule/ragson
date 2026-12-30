@@ -248,18 +248,6 @@ class ChromaVectorStore(VectorStore):
         )
 
     @override
-    async def _fetch_vectors(self, collection: str) -> tuple[StoredVector, ...]:
-        chroma_collection = await self._existing_collection(collection)
-        stored_vectors: list[StoredVector] = []
-        # The client parses each response on the event loop, so one page holds few vectors.
-        for offset in range(0, await chroma_collection.count(), RECORDS_PER_CALL):
-            page = await chroma_collection.get(
-                limit=RECORDS_PER_CALL, offset=offset, include=INCLUDE_STORED_VECTORS
-            )
-            stored_vectors.extend(_stored_vectors(page))
-        return tuple(stored_vectors)
-
-    @override
     async def _vectors_of(self, request: ChunkVectorsRequest) -> tuple[StoredVector, ...]:
         chroma_collection = await self._existing_collection(request.collection)
         return _stored_vectors(

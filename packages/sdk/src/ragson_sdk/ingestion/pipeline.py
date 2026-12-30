@@ -3,6 +3,7 @@ from collections.abc import Callable, Sequence
 from contextlib import aclosing
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
+from time import monotonic
 
 from ragson_sdk.chunking.factory import build_chunker_router
 from ragson_sdk.chunking.routing import ChunkerRouter
@@ -82,6 +83,7 @@ from ragson_sdk.tracing.base import TracingRuntime
 from ragson_sdk.tracing.noop import NoopTracingRuntime
 from ragson_sdk.tracing.schemas import ObservationUpdate, RootObservationRequest, SpanRequest
 from ragson_sdk.vector_stores.base import VectorStore
+from ragson_sdk.vector_stores.errors import CollectionNotFoundError, IncompleteCollectionError
 from ragson_sdk.vector_stores.naming import CollectionNamer
 from ragson_sdk.vector_stores.schemas import (
     CURRENT_RECORD_FORMAT_VERSION,
@@ -94,6 +96,9 @@ from ragson_sdk.vector_stores.schemas import (
 )
 
 logger = get_logger(__name__)
+
+READABLE_WITHIN_SECONDS = 60.0
+READABLE_POLL_SECONDS = 2.0
 
 
 def average_chunk_characters(chunks: Sequence[Chunk]) -> float:
@@ -585,18 +590,35 @@ class IngestionPipeline:
         return report
 
     async def _replace_live_index(self, *, live: _IndexWrite, staged: _IndexWrite) -> None:
-        if await self._vector_store.read_manifest(staged.collection) is None:
+        chunk_count = len(
+            {chunk.chunk_id for result in staged.prepared.results for chunk in result.chunks}
+        )
+        if chunk_count == 0:
             # No document is left to index, so no index is left either.
             await self._delete_existing(live.collection, live.lexical_collection)
             return
-        await self._vector_store.copy_collection(
+        await self._copy_when_readable(
             CollectionCopyRequest(
-                source=staged.collection, target=live.collection, index_id=live.request.index_id
+                source=staged.collection,
+                target=live.collection,
+                index_id=live.request.index_id,
+                expected_chunks=chunk_count,
             )
         )
         await self._lexical_store.copy_collection(
             LexicalCopyRequest(source=staged.lexical_collection, target=live.lexical_collection)
         )
+
+    async def _copy_when_readable(self, request: CollectionCopyRequest) -> None:
+        """Some hosted stores, such as Pinecone, show a write only seconds later."""
+        deadline = monotonic() + READABLE_WITHIN_SECONDS
+        while True:
+            try:
+                return await self._vector_store.copy_collection(request)
+            except (CollectionNotFoundError, IncompleteCollectionError):
+                if monotonic() >= deadline:
+                    raise
+            await asyncio.sleep(READABLE_POLL_SECONDS)
 
     async def _write_collections(
         self, write: _IndexWrite, progress: ProgressListener, stop_requested: asyncio.Event | None

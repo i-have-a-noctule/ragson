@@ -13,6 +13,17 @@ class VectorStoreWriteError(VectorStoreOperationError):
     pass
 
 
+class IncompleteCollectionError(VectorStoreOperationError):
+    """The store does not return each chunk of a collection, for example right after its write."""
+
+    def __init__(self, *, store: str, collection: str, expected: int, found: int) -> None:
+        super().__init__(
+            client=store,
+            operation="copy_collection",
+            cause=f"{collection} returned {found:,} of its {expected:,} chunks",
+        )
+
+
 class ChunkLimitExceededError(VectorStoreError):
     """The store works, but it has a size limit that this chunk does not meet."""
 

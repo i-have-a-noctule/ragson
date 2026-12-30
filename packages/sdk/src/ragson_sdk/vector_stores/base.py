@@ -2,6 +2,7 @@ import math
 from abc import abstractmethod
 from collections.abc import Mapping, Sequence
 from contextlib import suppress
+from itertools import batched
 from typing import ClassVar, final
 
 from ragson_sdk.chunks.building import retrieved
@@ -13,6 +14,7 @@ from ragson_sdk.ingestion.index_options import VectorQuantization
 from ragson_sdk.tracing.schemas import ObservationUpdate, SpanRequest
 from ragson_sdk.vector_stores.errors import (
     CollectionNotFoundError,
+    IncompleteCollectionError,
     QuantizationUnsupportedError,
     VectorStoreOperationError,
 )
@@ -30,6 +32,9 @@ from ragson_sdk.vector_stores.schemas import (
     VectorStoreName,
     VectorUpsertRequest,
 )
+
+# A page of 3,072-dimension vectors takes about 25 MB as Python numbers.
+COPIED_CHUNKS_PER_PAGE = 256
 
 
 class VectorStore(ManagedClient):
@@ -168,26 +173,55 @@ class VectorStore(ManagedClient):
             manifest = await self.read_manifest(request.source)
             if manifest is None:
                 raise CollectionNotFoundError(collection=request.source)
-            stored_vectors = await self._stored_vectors(request.source)
+            chunks = await self.fetch(ChunkFetchRequest(collection=request.source))
+            if request.expected_chunks is not None and request.expected_chunks != len(chunks):
+                raise IncompleteCollectionError(
+                    store=self.name,
+                    collection=request.source,
+                    expected=request.expected_chunks,
+                    found=len(chunks),
+                )
             await self.delete_collection(request.target)
+            for page in batched(chunks, COPIED_CHUNKS_PER_PAGE):
+                await self._copy_page(page, request, manifest.options.quantization)
+            # The manifest comes last, so a copy that stops halfway never reads as a ready index.
             await self.upsert(
                 VectorUpsertRequest(
                     collection=request.target,
-                    chunks=tuple(stored.chunk for stored in stored_vectors),
-                    vectors=tuple(stored.vector for stored in stored_vectors),
+                    chunks=(),
+                    vectors=(),
                     manifest=_manifest_for_index(manifest, request.index_id),
                     quantization=manifest.options.quantization,
                 )
             )
-            observation.update(ObservationUpdate(metadata={"copied": len(stored_vectors)}))
+            observation.update(ObservationUpdate(metadata={"copied": len(chunks)}))
 
-    @final
-    async def _stored_vectors(self, collection: str) -> tuple[StoredVector, ...]:
-        with self._vendor_errors_wrapped("copy_collection", VectorStoreOperationError):
-            try:
-                return await self._fetch_vectors(collection)
-            except CollectionNotFoundError:
-                return ()
+    async def _copy_page(
+        self,
+        chunks: tuple[Chunk, ...],
+        request: CollectionCopyRequest,
+        quantization: VectorQuantization,
+    ) -> None:
+        vectors = await self.vectors_of(
+            ChunkVectorsRequest(
+                collection=request.source, chunk_ids=tuple(chunk.chunk_id for chunk in chunks)
+            )
+        )
+        if len(vectors) != len(chunks):
+            raise IncompleteCollectionError(
+                store=self.name,
+                collection=request.source,
+                expected=len(chunks),
+                found=len(vectors),
+            )
+        await self.upsert(
+            VectorUpsertRequest(
+                collection=request.target,
+                chunks=chunks,
+                vectors=tuple(vectors[chunk.chunk_id] for chunk in chunks),
+                quantization=quantization,
+            )
+        )
 
     @final
     async def _matches(self, request: VectorQueryRequest) -> Sequence[VectorMatch]:
@@ -209,9 +243,6 @@ class VectorStore(ManagedClient):
 
     @abstractmethod
     async def _fetch(self, request: ChunkFetchRequest) -> tuple[Chunk, ...]: ...
-
-    @abstractmethod
-    async def _fetch_vectors(self, collection: str) -> tuple[StoredVector, ...]: ...
 
     @abstractmethod
     async def _vectors_of(self, request: ChunkVectorsRequest) -> tuple[StoredVector, ...]: ...

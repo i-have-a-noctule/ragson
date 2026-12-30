@@ -6,6 +6,7 @@ Catches:
 - a filter that runs after the cut to top_k, so a search returns too few passages
 - a page limit of a vendor that hides the chunks of a large knowledge base
 - a copy that loses chunks, vectors or the manifest, so Make default damages an index
+- a copy that reads an incomplete source and has already deleted the target
 - a quantized search that returns another passage than the full vectors
 - a raw vendor error that reaches the user as a server error
 """
@@ -31,7 +32,11 @@ from ragson_sdk.integrations.pgvector.vector_store import PgvectorVectorStore
 from ragson_sdk.integrations.qdrant.vector_store import QdrantVectorStore
 from ragson_sdk.integrations.weaviate.vector_store import WeaviateVectorStore
 from ragson_sdk.vector_stores.base import VectorStore
-from ragson_sdk.vector_stores.errors import QuantizationUnsupportedError, VectorStoreOperationError
+from ragson_sdk.vector_stores.errors import (
+    IncompleteCollectionError,
+    QuantizationUnsupportedError,
+    VectorStoreOperationError,
+)
 from ragson_sdk.vector_stores.schemas import (
     CURRENT_RECORD_FORMAT_VERSION,
     ChunkDeletionRequest,
@@ -405,6 +410,39 @@ async def test_a_copy_replaces_the_target_and_states_its_new_index(
     ]
     assert await store.read_manifest(target) == manifest(index_id="recursive-400")
     assert await found_ids(store, source) == ["a#0", "b#0"]
+
+
+async def test_a_copy_of_more_than_one_page_is_complete(
+    store: VectorStore, new_collection: Callable[[], str]
+) -> None:
+    source, target = new_collection(), new_collection()
+    await write_in_batches(store, source, chunk_count=600)
+
+    await store.copy_collection(
+        CollectionCopyRequest(
+            source=source, target=target, index_id="recursive-400", expected_chunks=600
+        )
+    )
+
+    copied = await store.fetch(ChunkFetchRequest(collection=target))
+    assert len({chunk.chunk_id for chunk in copied}) == 600
+
+
+async def test_a_copy_of_an_incomplete_source_keeps_the_target(
+    store: VectorStore, new_collection: Callable[[], str]
+) -> None:
+    source, target = new_collection(), new_collection()
+    await write(store, source, [(passage("a#0"), 0.9)])
+    await write(store, target, [(passage("old#0"), 1.0)])
+
+    with pytest.raises(IncompleteCollectionError, match="returned 1 of its 2 chunks"):
+        await store.copy_collection(
+            CollectionCopyRequest(
+                source=source, target=target, index_id="recursive-400", expected_chunks=2
+            )
+        )
+
+    assert await found_ids(store, target) == ["old#0"]
 
 
 async def test_the_listing_names_a_collection_until_its_delete(
