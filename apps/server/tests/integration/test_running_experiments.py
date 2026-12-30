@@ -8,6 +8,7 @@ Catches:
 - a re-score that asks the answer models again
 - a re-score that fails and damages the scores that existed
 - an experiment that says "running" for ever after the server dies
+- a saved experiment that loses its report, or the steps of an answer, after a restart
 """
 
 from collections.abc import Callable
@@ -210,3 +211,22 @@ async def test_an_experiment_reads_as_failed_and_keeps_its_saved_answers_after_a
     assert interrupted["status"] == "failed"
     assert run_statuses(interrupted) == ["done", "done", "failed", "failed"]
     assert interrupted["cases"][0]["runs"][0]["result"]["answer"] == "It takes five days."
+
+
+def test_a_saved_experiment_keeps_its_report_and_its_audits_after_a_restart(
+    server: RunningServer, comparison: dict[str, Any]
+):
+    experiment: dict[str, Any] = server.run_experiment(**comparison)
+    path = f"/experiments/{experiment['experiment_id']}"
+    second_case = experiment["cases"][1]["case"]["case_id"]
+    audit_path = f"{path}/cases/{second_case}/runs/challenger/audit"
+    report = server.client.get(f"{path}/report").json()
+    audit = server.client.get(audit_path).json()
+
+    server.restart()
+
+    assert server.client.get(path).json()["cases"] == experiment["cases"]
+    assert server.client.get(f"{path}/report").json() == report
+    assert server.client.get(audit_path).json() == audit
+    assert audit["answer"] == "Refunds take five days [policies/refunds.md]."
+    assert len(audit["stages"]) == 4

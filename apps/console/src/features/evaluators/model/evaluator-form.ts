@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { codingAgentPrompt } from "@/features/mcp";
-import { unknownPlaceholders } from "./evaluator-placeholders";
+import { placeholdersOf, unknownPlaceholders } from "./evaluator-placeholders";
 import type { EvaluatorEntry, EvaluatorWrite } from "./evaluator-types";
+import { variableLabel, variablesIn } from "./prompt-variables";
 
 // Mirrors the EVALUATOR_*_MAXIMUM_LENGTH constants in ragson_server/application/evaluators/schemas.py.
 export const EVALUATOR_NAME_MAXIMUM_LENGTH = 120;
@@ -36,7 +37,7 @@ const FORM_FIELDS: readonly (keyof EvaluatorFormValues)[] = [
 export const EMPTY_EVALUATOR_FORM: EvaluatorFormValues = {
 	name: "",
 	description: "",
-	instruction: "Question: {{question}}\nAnswer: {{answer}}\n",
+	instruction: "",
 	pass_criterion: "",
 	fail_criterion: "",
 };
@@ -71,17 +72,17 @@ const evaluatorFormSchema = (variableNames: readonly string[]) =>
 		instruction: z
 			.string()
 			.trim()
-			.min(1, "Write what the model checks in the answer.")
+			.min(1, "Write what the AI checks.")
 			.max(
 				EVALUATOR_INSTRUCTION_MAXIMUM_LENGTH,
-				`Keep the instruction under ${EVALUATOR_INSTRUCTION_MAXIMUM_LENGTH} characters.`,
+				`Keep the prompt under ${EVALUATOR_INSTRUCTION_MAXIMUM_LENGTH} characters.`,
 			)
 			.superRefine((instruction, context) => {
 				const unknown = unknownPlaceholders(instruction, variableNames);
 				if (unknown.length === 0) return;
 				context.addIssue({
 					code: "custom",
-					message: `Unknown placeholders ${unknown.join(", ")}. Use one of ${variableNames.join(", ")}.`,
+					message: `Unknown variables ${unknown.join(", ")}. Use one of ${variableNames.join(", ")}.`,
 				});
 			}),
 		pass_criterion: criterion("Say when the answer passes."),
@@ -91,6 +92,32 @@ const evaluatorFormSchema = (variableNames: readonly string[]) =>
 export type EvaluatorFormErrors = Partial<
 	Record<keyof EvaluatorFormValues, string>
 >;
+
+/** The model gets only the values that the prompt names; without any, it gets the answer. */
+export const variablesSent = (instruction: string): string[] => {
+	const names = placeholdersOf(instruction);
+	return names.length > 0 ? names : ["answer"];
+};
+
+/** A rule that names a variable the prompt never sends asks about a text that the model does not have. */
+function unsentVariableErrors(
+	values: EvaluatorFormValues,
+	variableNames: readonly string[],
+): EvaluatorFormErrors {
+	const sent = variablesSent(values.instruction);
+	const errors: EvaluatorFormErrors = {};
+	for (const field of ["pass_criterion", "fail_criterion"] as const) {
+		const unsent = variablesIn(
+			values[field],
+			"reference",
+			variableNames,
+		).filter((name) => !sent.includes(name));
+		if (unsent.length > 0)
+			errors[field] =
+				`The prompt does not use ${unsent.map(variableLabel).join(", ")}. Add it to the prompt, or remove it here.`;
+	}
+	return errors;
+}
 
 export type EvaluatorFormRead =
 	| { ok: true; write: EvaluatorWrite }
@@ -104,8 +131,11 @@ export function readEvaluatorForm(
 	variableNames: readonly string[],
 ): EvaluatorFormRead {
 	const parsed = evaluatorFormSchema(variableNames).safeParse(values);
-	if (parsed.success) return { ok: true, write: parsed.data };
-	const errors: EvaluatorFormErrors = {};
+	const errors = unsentVariableErrors(values, variableNames);
+	if (parsed.success)
+		return Object.keys(errors).length === 0
+			? { ok: true, write: parsed.data }
+			: { ok: false, errors };
 	for (const issue of parsed.error.issues) {
 		const field = issue.path[0];
 		if (isFormField(field)) errors[field] ??= issue.message;
@@ -136,7 +166,7 @@ export const isFormChanged = (
 	current: EvaluatorFormValues,
 ): boolean => FORM_FIELDS.some((field) => initial[field] !== current[field]);
 
-/** The new and edit screens remember the screen that opened them, so Back, Cancel and Save return there. */
+/** The new and edit screens remember the screen that opened them, so Back and Cancel return there. */
 export const evaluatorFormSearchSchema = z.object({
 	from: z.enum(["details"]).optional().catch(undefined),
 	/** The evaluator whose text fills a new form. */
@@ -145,18 +175,12 @@ export const evaluatorFormSearchSchema = z.object({
 
 export type EvaluatorFormSearch = z.infer<typeof evaluatorFormSearchSchema>;
 
-export type EvaluatorFormReturn =
-	| { screen: "details"; evaluatorId: string }
-	| { screen: "section"; metric: string | undefined };
-
-export function evaluatorFormReturn(
+/** The metric whose details opened the form, or null when the Evals table did. */
+export const formOriginOf = (
 	search: EvaluatorFormSearch,
-	evaluatorId: string | null,
-): EvaluatorFormReturn {
-	return search.from === "details" && evaluatorId
-		? { screen: "details", evaluatorId }
-		: { screen: "section", metric: evaluatorId ?? search.copyOf };
-}
+	metricId: string | null,
+): string | null =>
+	search.from === "details" ? (metricId ?? search.copyOf ?? null) : null;
 
 export const isSavedEvaluator = (evaluator: EvaluatorEntry): boolean =>
 	evaluator.source !== BUILT_IN_EVALUATOR_SOURCE;
@@ -164,9 +188,6 @@ export const isSavedEvaluator = (evaluator: EvaluatorEntry): boolean =>
 /** The description, or the pass criterion of an evaluator saved without one. */
 export const evaluatorSummaryOf = (evaluator: EvaluatorEntry): string =>
 	evaluator.description || evaluator.pass_criterion;
-
-/** Who writes a new evaluator: the coding agent from a copied prompt, or the form of this screen. */
-export type EvaluatorWriteMode = "coding_agent" | "here";
 
 export const EVALUATOR_AGENT_PROMPT = codingAgentPrompt({
 	action: "write-evaluator",

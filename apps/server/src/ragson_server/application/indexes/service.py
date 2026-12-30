@@ -352,8 +352,7 @@ async def _stored_embedding_models(knowledge_base_id: str, vector_store: VectorS
     for collection in await vector_store.list_collections():
         if not collection.startswith(knowledge_base_prefix):
             continue
-        described_collection = await vector_store.describe_collection(collection)
-        manifest = described_collection.manifest if described_collection else None
+        manifest = await vector_store.read_manifest(collection)
         # The prefix is cut to fit the name length, so only the exact name proves the owner.
         if manifest and collection == collection_name_for(
             knowledge_base_id, manifest.embedding_model, manifest.index_id

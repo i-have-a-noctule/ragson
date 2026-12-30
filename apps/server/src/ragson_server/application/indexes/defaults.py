@@ -65,8 +65,7 @@ async def default_index_candidates(
     for collection in await target.store.list_collections():
         if not collection.startswith(knowledge_base_prefix):
             continue
-        described = await target.store.describe_collection(collection)
-        manifest = described.manifest if described else None
+        manifest = await target.store.read_manifest(collection)
         # The prefix is cut to fit the name length, so only the exact name proves the owner.
         is_default_collection = (
             manifest is not None

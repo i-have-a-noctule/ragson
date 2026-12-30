@@ -247,7 +247,7 @@ Current map:
 | Architectures | None (the selected architecture is a level 1 selection) | None |
 | Models | Add connection (primary: a guided setup of Provider, Connect, optional Default models and Done), edit a connection, role default, connection details | Local model download confirm |
 | Storage | Add connection (primary), edit a connection, store chooser, connection details | Database switch confirm |
-| Evals | New metric (primary), metric details (the instruction, the criteria and the version), new or edit a metric (with its Try it region), judge metric details (its text beside the default), edit a judge metric | The answer picker of a trial (Pick an answer on the metric form), how a metric works (Full explanation on a metric) |
+| Evals | New metric (primary) and edit a metric (one guided form: Prompt, Pass or fail, Test, Name), metric details (its animated diagram, then its evaluation prompt or a scored sample) | The answer picker of a test (Pick an answer in the Test step), how a metric works (Full explanation on a metric) |
 | MCP | None (the selected host is a level 1 selection, in `?host=`; the screen has no primary action because it creates nothing) | None |
 | Account (sidebar foot, not a section) | Change password | None (the account menu is a popover, part of its control) |
 
@@ -319,13 +319,14 @@ Every list of records people open or act on (testsets, knowledge bases, experime
 - **Selection bar.** When rows are selected, the toolbar turns Graphite and shows "N selected", a quiet Clear and the bulk actions. Heavier actions go last, the region action is `secondary`, and a delete is a quiet danger `ConfirmButton` with a `TrashIcon` label icon.
 - **Checkboxes only where a real bulk action exists.** Examples: delete, test, or compare two. A row that cannot take the action (built in, active, default) shows a disabled box with a tooltip that says why. Shift-click selects a range. The header box selects every selectable row and shows a dash when only some are selected.
 - **Real column headers.** 11px uppercase Smoke labels, each with its 13px icon, sticky while the body scrolls. Every column that holds data people compare sorts. The sorted column shows a violet arrow and sets `aria-sort`. Names sort ascending first; counts and dates descending first.
+- **Grouped rows.** A table whose order carries meaning (the metrics of Evals, by pipeline step) opens each group with a Graphite band: a violet 18px icon, its name at 16px, one quiet question and its count. The band stays under the column headers until the next group comes, and the toolbar holds a menu of the groups that marks the one on screen and scrolls to another (`groupOf`, `groupInfo`). A grouped table does not sort and has no filter by group.
 - **Rows.**
     - Cells are 13px with hairlines between rows.
     - The hover is Carbon, and a selected row is Graphite.
     - Numbers and dates are right-aligned in mono.
     - The first column names the row. When the row opens a level 2 screen, the name is a `DataTableRowLink`: strong text with a trailing chevron.
     - A picker in a cell (a control) may open a level 3 drawer.
-- **Row actions.** The last column holds only `text` buttons and `IconButton`s, with a delete as an icon `ConfirmButton`. Never a `primary` or `secondary` button on a row. The actions column sticks to the right edge, so the actions stay on screen when the table scrolls sideways; a hairline marks its left edge while more columns sit under it.
+- **Row actions.** The last column holds only `text` buttons and `IconButton`s, with a delete as an icon `ConfirmButton`. Never a `primary` or `secondary` button on a row. The actions column sticks to the right edge, so the actions stay on screen when the table scrolls sideways; a hairline marks its left edge while more columns sit under it. When rows have different actions, give the column a visible name (`actionsHeader`) and give every row an action: an empty cell reads as a fault.
 - **Keep the actions in view.** One column (usually the name) is the `fill` column: it takes the width the others leave and cuts long text with an ellipsis, so the table fits without a side scroll. Put secondary facts of a row on the quiet line under its name (a testset's source, then its description) instead of in their own columns, keep count columns narrow, and show dates without the time (the full time is the tooltip).
 - **States inside the canvas.**
     - Loading shows one row with the brand loader.
