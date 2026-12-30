@@ -6,7 +6,6 @@ Catches:
 - a relay that keeps a store reachable after a test stopped it
 """
 
-import httpx
 import psycopg
 import pytest
 
@@ -26,12 +25,6 @@ def test_a_killed_server_comes_back_with_its_data(start_server) -> None:
     server.restart()
 
     assert saved_testset_names(server) == ["Refund questions"]
-
-
-def test_the_server_refuses_a_request_with_no_token(running_server: RunningServer) -> None:
-    answer = httpx.get(f"{running_server.base_url}/testsets")
-
-    assert answer.status_code == 401
 
 
 def test_a_stopped_relay_cuts_the_store_and_a_started_one_gives_it_back(

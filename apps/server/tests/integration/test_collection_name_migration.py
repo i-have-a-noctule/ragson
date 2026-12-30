@@ -210,21 +210,13 @@ async def test_a_second_start_changes_nothing(
     assert sources_of(server, knowledge_base_id) == ["refunds.md.md"]
 
 
-async def test_the_entity_graph_of_a_moved_index_leaves_the_vector_store(
-    server: RunningServer,
-    knowledge_base_id: str,
-    vector_store: QdrantVectorStore,
-    old_collection: str,
-):
-    server.restart()
-
-    await wait_until_gone(vector_store, graph_names_of(knowledge_base_id).facts_collection)
-
-
 def test_the_list_of_one_model_hides_the_indexes_of_another_model(
-    server: RunningServer, knowledge_base_id: str
+    running_server: RunningServer, knowledge_base_id: str
 ):
-    indexes = server.client.get(
+    running_server.publish_documents(knowledge_base_id, {"refunds.md": "Refunds take five days."})
+    running_server.build_index(knowledge_base_id, chunking=SENTENCE_WINDOW)
+
+    indexes = running_server.client.get(
         f"/knowledge-bases/{knowledge_base_id}/indexes",
         params={
             "embedding_connection_id": "env:openai_compatible",

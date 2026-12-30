@@ -6,6 +6,7 @@ Catches:
 - a parent that takes the place of a worse match
 """
 
+import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
@@ -84,17 +85,21 @@ def test_diversity_keeps_every_passage(
     assert sorted(chunk.ordinal for chunk in ordered) == [chunk.ordinal for chunk in passages]
 
 
-def test_diversity_puts_a_new_topic_before_a_repeated_one():
-    repeated, copy, new = passage(0, score=1.0), passage(1, score=0.9), passage(2, score=0.5)
+@pytest.mark.parametrize(("diversity", "order"), [(0.5, [0, 2, 1]), (0.2, [0, 1, 2])])
+def test_only_enough_diversity_puts_a_new_topic_before_a_repeated_one(
+    diversity: float, order: list[int]
+):
+    # Real scores are close together, so their place in the range decides, not their size.
+    passages = [passage(0, score=0.62), passage(1, score=0.61), passage(2, score=0.6)]
     vectors: dict[ChunkIdentity, EmbeddingVector] = {
         ("shop", "a.md::0"): (1.0, 0.0),
         ("shop", "a.md::1"): (1.0, 0.0),
         ("shop", "a.md::2"): (0.0, 1.0),
     }
 
-    ordered = marginal_relevance_order([repeated, copy, new], vectors, 0.5)
+    ordered = marginal_relevance_order(passages, vectors, diversity)
 
-    assert [chunk.ordinal for chunk in ordered] == [0, 2, 1]
+    assert [chunk.ordinal for chunk in ordered] == order
 
 
 def test_no_diversity_keeps_the_ranking():

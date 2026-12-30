@@ -6,6 +6,9 @@ Catches:
 - a split that never ends
 - a parent passage that does not hold the text of its chunk
 - a section that shows under the wrong heading
+- a sentence whose window misses a neighbor, or has the position of another one
+- a row of a long table that is in no chunk, or that loses the names of its columns
+- a spreadsheet whose profile gives a wrong count, or reads as plain text
 """
 
 import pytest
@@ -19,6 +22,8 @@ from ragson_sdk.chunking.chunkers.parent_child import ParentChildChunker
 from ragson_sdk.chunking.chunkers.recursive import RecursiveChunker
 from ragson_sdk.chunking.chunkers.sentence import SentenceChunker
 from ragson_sdk.chunking.chunkers.sentence_window import SentenceWindowChunker
+from ragson_sdk.chunking.chunkers.table_profile import TableProfileChunker
+from ragson_sdk.chunking.chunkers.table_rows import TableRowsChunker
 from ragson_sdk.chunking.chunkers.whole_document import WholeDocumentChunker
 from ragson_sdk.chunking.schemas import (
     ChunkingRequest,
@@ -189,3 +194,60 @@ async def test_a_heading_with_only_subsections_makes_no_chunk_of_its_own():
     assert [(chunk.heading_path, chunk.text) for chunk in chunks] == [
         ("Shop > Refunds", "Five days.")
     ]
+
+
+async def test_the_window_of_a_sentence_holds_its_neighbors():
+    chunker = SentenceWindowChunker(config=SentenceWindowChunking(window_sentences=1))
+
+    chunks = await chunks_of(
+        chunker, "We sell shoes. Refunds take days. Shipping is flat. Call us."
+    )
+
+    assert [
+        (
+            chunk.text,
+            chunk.parent
+            and (chunk.parent.text, chunk.parent.first_ordinal, chunk.parent.last_ordinal),
+        )
+        for chunk in chunks
+    ] == [
+        ("We sell shoes.", ("We sell shoes. Refunds take days.", 0, 1)),
+        ("Refunds take days.", ("We sell shoes. Refunds take days. Shipping is flat.", 0, 2)),
+        ("Shipping is flat.", ("Refunds take days. Shipping is flat. Call us.", 1, 3)),
+        ("Call us.", ("Shipping is flat. Call us.", 2, 3)),
+    ]
+
+
+async def test_each_part_of_a_long_table_repeats_its_header():
+    rows = "".join(f"| shoe {number} | {number} |\n" for number in range(1, 42))
+
+    chunks = await chunks_of(
+        TableRowsChunker(), f"# Prices\n\nIn euros.\n\n| item | price |\n| --- | --- |\n{rows}"
+    )
+
+    assert [chunk.heading_path for chunk in chunks] == ["Prices", "Prices", "Prices"]
+    prose, first_part, second_part = (chunk.text for chunk in chunks)
+    assert prose == "In euros."
+    assert "| shoe 40 | 40 |" in first_part
+    assert second_part == "| item | price |\n| --- | --- |\n| shoe 41 | 41 |"
+
+
+async def test_a_spreadsheet_becomes_one_profile_with_its_counts():
+    concept = concept_with(
+        "| item | price |\n| --- | --- |\n| boot | 40 |\n| shoe | 20 |\n| sock | 6 |"
+    ).model_copy(update={"asset_path": "prices.csv", "summary": "Prices in euros.\n\nOld text."})
+
+    result = await TableProfileChunker().chunk(
+        ChunkingRequest(knowledge_base_id="shop", concept=concept)
+    )
+
+    [profile] = result.chunks
+    assert "3 rows. Each row has 2 columns.\n\nPrices in euros.\n\nColumns:" in profile.text
+    assert "- price: number, from 6 to 40, mean 22.00" in profile.text
+    assert "Old text." not in profile.text
+
+
+async def test_a_document_with_no_spreadsheet_keeps_its_own_text():
+    chunks = await chunks_of(TableProfileChunker(), "A refund takes five days.")
+
+    assert [chunk.text for chunk in chunks] == ["A refund takes five days."]

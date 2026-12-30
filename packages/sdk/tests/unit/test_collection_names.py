@@ -33,7 +33,7 @@ def test_each_model_and_index_has_its_own_collection(
     assert len(names) == len(stored_indexes)
 
 
-@given(knowledge_base_id=st.text(min_size=1), index=indexes)
+@given(knowledge_base_id=st.text("ab_1", min_size=28, max_size=80), index=indexes)
 def test_every_name_fits_in_every_store(knowledge_base_id: str, index: tuple[str, str]):
     model_name, index_id = index
     namer = CollectionNamer(
@@ -43,6 +43,8 @@ def test_every_name_fits_in_every_store(knowledge_base_id: str, index: tuple[str
     names = (
         namer.collection_for(knowledge_base_id, index_id),
         namer.lexical_collection_for(knowledge_base_id, index_id),
+        namer.staging_collection_for(knowledge_base_id, index_id),
+        namer.lexical_staging_collection_for(knowledge_base_id, index_id),
     )
 
     assert max(map(len, names)) <= LONGEST_NAME

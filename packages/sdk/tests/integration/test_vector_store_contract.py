@@ -508,24 +508,31 @@ async def test_a_vector_format_that_the_store_lacks_is_refused_before_the_write(
     assert await store.describe_collection(collection) is None
 
 
-async def test_a_null_character_is_stored_or_refused_with_the_error_of_the_port(
+TEXT_OF_A_BROKEN_PDF = "Refunds\x00take five days."
+
+
+@pytest.mark.parametrize(
+    "store",
+    every_store([backend for backend in VECTOR_STORES if backend.name != "pgvector"]),
+    indirect=True,
+)
+async def test_a_text_keeps_its_null_character(store: VectorStore, collection: str) -> None:
+    await write(store, collection, [(passage("a#0", text=TEXT_OF_A_BROKEN_PDF), 0.9)])
+
+    [stored] = await store.fetch(ChunkFetchRequest(collection=collection))
+    assert stored.text == TEXT_OF_A_BROKEN_PDF
+
+
+@pytest.mark.parametrize(
+    "store",
+    every_store([backend for backend in VECTOR_STORES if backend.name == "pgvector"]),
+    indirect=True,
+)
+async def test_postgres_refuses_a_null_character_with_the_error_of_the_port(
     store: VectorStore, collection: str
 ) -> None:
-    """Postgres cannot hold this character in a text, and a broken PDF can contain it."""
-    text = "Refunds\x00take five days."
-
-    outcome = await stored_text_or_error(store, collection, text)
-
-    assert outcome in (text, "VectorStoreOperationError", "VectorStoreWriteError")
-
-
-async def stored_text_or_error(store: VectorStore, collection: str, text: str) -> str:
-    try:
-        await write(store, collection, [(passage("a#0", text=text), 0.9)])
-    except VectorStoreOperationError as error:
-        return type(error).__name__
-    (stored,) = await store.fetch(ChunkFetchRequest(collection=collection))
-    return stored.text
+    with pytest.raises(VectorStoreOperationError):
+        await write(store, collection, [(passage("a#0", text=TEXT_OF_A_BROKEN_PDF), 0.9)])
 
 
 @pytest.fixture(params=every_server(VECTOR_STORES))

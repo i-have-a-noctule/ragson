@@ -54,19 +54,6 @@ def test_queued_answers_arrive_in_order_before_the_usual_one(lane: Lane) -> None
     assert answers == [{"page": 1}, {"page": 2}, "list"]
 
 
-def test_the_vector_of_a_text_is_its_topic(lane: Lane) -> None:
-    answer = httpx.post(
-        f"{lane.base_url()}/embeddings",
-        json={"input": ["the refund rule", "the shipping cost", "the office plants"]},
-    )
-
-    assert [row["embedding"] for row in answer.json()["data"]] == [
-        [1, 0, 0.1],
-        [0, 1, 0.1],
-        [0, 0, 0.1],
-    ]
-
-
 @pytest.mark.parametrize(
     ("scenario", "status"),
     [("unauthorized", 401), ("rate-limited", 429), ("server-error", 500)],

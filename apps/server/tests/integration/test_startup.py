@@ -24,6 +24,12 @@ async def wait_for_the_bootstrap(server: RunningServer) -> None:
     await wait_until(is_ready, waits_for="the bootstrap")
 
 
+def tables_of(server: RunningServer, knowledge_base_id: str) -> list[str]:
+    """The tables of one knowledge base in the store of this server."""
+    tables = server.data_directory.rglob("*.lance")
+    return [table.name for table in tables if knowledge_base_id in table.name]
+
+
 async def test_the_start_indexes_the_knowledge_bases_on_disk_and_forgets_deleted_ones(
     start_server: Callable[..., RunningServer],
 ):
@@ -41,6 +47,7 @@ async def test_the_start_indexes_the_knowledge_bases_on_disk_and_forgets_deleted
         }
     )
     await wait_for_the_bootstrap(server)
+    assert tables_of(server, "shipping") != []
     answer = server.ask("refunds").json()
     assert answer["chunks"][0]["concept_path"] == "refunds.md.md"
 
@@ -51,7 +58,7 @@ async def test_the_start_indexes_the_knowledge_bases_on_disk_and_forgets_deleted
 
     listed = server.client.get("/knowledge-bases").json()
     assert [row["id"] for row in listed] == ["refunds"]
-    assert "bootstrap_collection_pruned" in server.log
+    assert tables_of(server, "shipping") == []
 
 
 def test_the_start_does_not_load_the_local_model_libraries(

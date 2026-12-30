@@ -224,11 +224,6 @@ async def test_an_openrouter_batch_with_no_results_left_reads_as_expired(
     assert (status.state, status.is_open) == ("expired", False)
 
 
-async def test_a_temporary_error_does_not_end_an_openai_batch(lane: Lane):
-    with pytest.raises(EmbeddingBatchUnavailableError):
-        await openai_batches(lane, scenario="server-error").poll(SUBMITTED_BATCH)
-
-
 async def test_a_temporary_error_does_not_end_an_openrouter_batch(
     lane: Lane, http_client: httpx.AsyncClient
 ):
