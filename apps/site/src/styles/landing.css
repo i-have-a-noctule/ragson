@@ -868,262 +868,17 @@ pre,
 
 /* ---------- Hero: The duel ---------- */
 
+/* The copy has the first screen to itself, and the duel stands at its foot. A taller window adds air between them. */
 .hero-duel {
-	position: relative;
-	min-height: clamp(1000px, 122vh, 1180px);
-	padding-block: clamp(72px, 9vw, 112px) 0;
-	overflow: hidden;
-	isolation: isolate;
-}
-
-/*
- * The scene ends 40px above the foot of the hero and its reflection stops on a hard edge, so the
- * fade ends at that edge and the next section starts on clear black.
- */
-.duel {
-	position: absolute;
-	inset: 0;
-	z-index: -1;
-	-webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 34%, #000 82%, transparent calc(100% - 40px)), linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
-	-webkit-mask-composite: source-in;
-	mask-image: linear-gradient(180deg, transparent 0%, #000 34%, #000 82%, transparent calc(100% - 40px)), linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
-	mask-composite: intersect;
-}
-
-/*
- * The two brand hats are two contenders of one sample experiment. One question wires to both,
- * each fills its Correct score, and the winner takes the halo and the verdict. One cycle is 10s.
- * The base styles are the last frame, so reduced motion shows the finished duel.
- */
-.duel-scene {
-	--cycle: 10s;
-	--start: 1s;
-	position: absolute;
-	left: 50%;
-	bottom: 40px;
-	width: min(1040px, 120%);
-	aspect-ratio: 1360 / 768;
-	translate: -50% 0;
-}
-
-.duel-stage {
-	position: absolute;
-	inset: 0;
-	width: 100%;
-	height: 100%;
-	animation: duel-stage-in 900ms ease-out both;
-}
-
-.duel-at {
-	position: absolute;
-	left: calc(var(--x) * 1%);
-	top: calc(var(--y) * 1%);
-	translate: -50% 0;
-}
-
-.duel-question {
-	translate: -50% -50%;
-	background: rgb(20 22 23 / 0.86);
-	box-shadow: inset 0 0 0 1px rgb(0 203 170 / 0.55);
-	backdrop-filter: blur(6px);
-	-webkit-backdrop-filter: blur(6px);
-	animation: duel-question var(--cycle) ease var(--start) infinite;
-}
-
-.duel-wires {
-	position: absolute;
-	inset: 0;
-	width: 100%;
-	height: 100%;
-	overflow: visible;
-}
-
-.duel-wires path {
-	fill: none;
-	stroke: var(--accent-diagram);
-	stroke-width: 1.5;
-	stroke-dasharray: 1;
-	animation: duel-wire var(--cycle) ease var(--start) infinite;
-}
-
-.duel-meter {
-	display: grid;
-	gap: 8px;
-	width: 27%;
-	padding: 10px 12px;
-	border-radius: var(--radius-buttons);
-	background: rgb(14 15 17 / 0.8);
-	box-shadow: var(--elevation-hairline);
-	backdrop-filter: blur(6px);
-	-webkit-backdrop-filter: blur(6px);
-	text-align: left;
-	animation: duel-meter var(--cycle) ease var(--start) infinite;
-}
-
-.duel-meter.is-loser {
-	animation:
-		duel-meter var(--cycle) ease var(--start) infinite,
-		duel-dim var(--cycle) ease var(--start) infinite;
-}
-
-.duel-meter-row {
+	--spare: calc(100svh - 644px);
 	display: flex;
+	flex-direction: column;
 	justify-content: space-between;
-	gap: 12px;
-	color: var(--text-strong);
-	font: 500 12px/1 var(--font-code);
-}
-
-.duel-meter-row span:last-child {
-	color: var(--text-muted);
-	font-variant-numeric: tabular-nums;
-}
-
-.duel-track {
-	height: 4px;
-	border-radius: var(--radius-round);
-	background: var(--surface-raised);
-	overflow: hidden;
-}
-
-.duel-fill {
-	width: var(--value);
-	height: 100%;
-	border-radius: inherit;
-	background: var(--text-body);
-	transform-origin: left;
-	animation: duel-fill var(--cycle) cubic-bezier(0.2, 0.8, 0.2, 1) var(--start) infinite;
-}
-
-.is-winner .duel-fill {
-	background: var(--accent-brand);
-}
-
-.is-winner .duel-meter-row span:last-child {
-	color: var(--accent-brand);
-}
-
-.duel-halo {
-	position: absolute;
-	left: calc(var(--x) * 1%);
-	top: 46%;
-	width: 30%;
-	aspect-ratio: 1;
-	translate: -50% -50%;
-	border-radius: 50%;
-	background: radial-gradient(closest-side, rgb(182 171 255 / 0.34), transparent);
-	mix-blend-mode: screen;
-	animation: duel-halo var(--cycle) ease var(--start) infinite;
-}
-
-.duel-verdict {
-	animation: duel-verdict var(--cycle) ease var(--start) infinite;
-}
-
-@keyframes duel-stage-in {
-	from {
-		opacity: 0;
-		scale: 1.03;
-	}
-}
-
-@keyframes duel-question {
-	0% {
-		opacity: 0;
-	}
-	6%,
-	92% {
-		opacity: 1;
-	}
-	100% {
-		opacity: 0;
-	}
-}
-
-@keyframes duel-wire {
-	0%,
-	8% {
-		stroke-dashoffset: 1;
-		opacity: 1;
-	}
-	22%,
-	92% {
-		stroke-dashoffset: 0;
-		opacity: 1;
-	}
-	100% {
-		stroke-dashoffset: 0;
-		opacity: 0;
-	}
-}
-
-@keyframes duel-meter {
-	0%,
-	18% {
-		opacity: 0;
-		translate: -50% 8px;
-	}
-	24%,
-	92% {
-		opacity: 1;
-		translate: -50% 0;
-	}
-	100% {
-		opacity: 0;
-	}
-}
-
-@keyframes duel-fill {
-	0%,
-	26% {
-		scale: 0 1;
-	}
-	50%,
-	100% {
-		scale: 1 1;
-	}
-}
-
-/* The losing contender is a result, not a failure: it dims to neutral, never coral. */
-@keyframes duel-dim {
-	0%,
-	52% {
-		filter: none;
-	}
-	58%,
-	100% {
-		filter: brightness(0.6);
-	}
-}
-
-@keyframes duel-halo {
-	0%,
-	52% {
-		opacity: 0;
-	}
-	60%,
-	90% {
-		opacity: 1;
-	}
-	100% {
-		opacity: 0;
-	}
-}
-
-@keyframes duel-verdict {
-	0%,
-	54% {
-		opacity: 0;
-		translate: -50% 8px;
-	}
-	60%,
-	92% {
-		opacity: 1;
-		translate: -50% 0;
-	}
-	100% {
-		opacity: 0;
-	}
+	gap: clamp(44px, calc(var(--spare) * 0.36), 104px);
+	min-height: calc(100svh - 64px);
+	padding-block: clamp(28px, calc(var(--spare) * 0.42), 120px) clamp(14px, calc(var(--spare) * 0.22), 64px);
+	overflow: clip;
+	isolation: isolate;
 }
 
 /* "in minutes" is the promise: violet with a light pass. "not days" is struck out. */
@@ -1174,19 +929,14 @@ pre,
 }
 
 .hero-copy .display {
-	max-width: 16ch;
-	margin-inline: auto;
+	max-width: none;
 	margin-top: 24px;
-	font-size: clamp(38px, 5.4vw, 68px);
+	font-size: clamp(40px, 4.2vw, 60px);
+	line-height: 1.1;
 }
 
-.hero-copy .lede {
-	margin: 22px auto 0;
-}
-
-.hero-copy .cta-row {
-	justify-content: center;
-	margin-top: 30px;
+.hero-copy .promise {
+	display: block;
 }
 
 .hero-meta {
@@ -1460,43 +1210,6 @@ pre,
 }
 
 @media (max-width: 760px) {
-	.hero-duel {
-		display: flex;
-		flex-direction: column;
-		min-height: 0;
-		padding-bottom: 32px;
-	}
-	/* The scene is exactly as wide as the phone, so the score cards stay on screen; only the top and bottom fade. */
-	.duel {
-		order: 1;
-		position: relative;
-		display: block;
-		height: calc(100vw * 768 / 1360);
-		margin-top: 40px;
-		-webkit-mask-image: linear-gradient(180deg, #000 82%, transparent 100%);
-		mask-image: linear-gradient(180deg, #000 82%, transparent 100%);
-	}
-	.duel-scene {
-		bottom: 0;
-		width: auto;
-		height: 100%;
-	}
-	/* On a phone the score cards sit over the crowns, the name above the score, so the duel keeps its result. */
-	.duel-question,
-	.duel-wires {
-		display: none;
-	}
-	.duel-meter {
-		top: 0;
-		width: 42%;
-		gap: 6px;
-		padding: 8px 10px;
-	}
-	.duel-meter-row {
-		flex-direction: column;
-		gap: 4px;
-		line-height: 1.3;
-	}
 	/* The wire starts at the left edge and scrolls, so its eyebrow starts there too. */
 	.pipeline > .stack-label {
 		justify-content: flex-start;
@@ -1505,6 +1218,20 @@ pre,
 	}
 	.rail-hint {
 		display: inline;
+	}
+}
+
+@media (max-width: 960px) {
+	.hero-duel {
+		gap: 104px;
+		min-height: 0;
+		padding-block: 56px 48px;
+	}
+	.hero-copy .display {
+		font-size: clamp(28px, 9.4vw, 52px);
+	}
+	.hero-copy .turn {
+		display: block;
 	}
 }
 

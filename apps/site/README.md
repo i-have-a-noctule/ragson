@@ -2,7 +2,7 @@
 
 The public site of Ragson: the landing page at `/`. It is an [Astro](https://astro.build) project with [Starlight](https://starlight.astro.build) for the documentation. It builds as static files for Cloudflare Pages.
 
-The landing is option 7, "The pipeline", with the "Marble stage" hero from the design artifact. It follows the root `DESIGN.md` tokens and the icon rules of the root `ICONS.md`.
+The landing is option 7, "The pipeline", and its hero is a duel of two contenders on the question bars of an experiment (`src/landing/sections/duel.js`). It follows the root `DESIGN.md` tokens and the icon rules of the root `ICONS.md`.
 
 ## Layout
 

@@ -6,6 +6,7 @@ import { start } from "../landing/kit";
 import { mount as answer } from "../landing/sections/answer";
 import { mount as audit } from "../landing/sections/audit";
 import { mount as documents } from "../landing/sections/documents";
+import { mount as duel } from "../landing/sections/duel";
 import { mount as enrich } from "../landing/sections/enrich";
 import { mount as footer } from "../landing/sections/footer";
 import { mount as indexStage } from "../landing/sections/index-stage";
@@ -135,5 +136,5 @@ const setupNav = () => {
 setupMarquee();
 setupNav();
 setupReveal();
-for (const [id, mount] of Object.entries({ run, documents, index: indexStage, enrich, retrieve, rerank, answer, judge, audit, verdict, footer }))
+for (const [id, mount] of Object.entries({ duel, run, documents, index: indexStage, enrich, retrieve, rerank, answer, judge, audit, verdict, footer }))
 	start(id, mount);
