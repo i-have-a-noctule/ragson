@@ -124,6 +124,26 @@
       }
     },
     {
+      "name": "chat: a rewritten question asks about another topic",
+      "priority": 3,
+      "request": {
+        "method": "POST",
+        "urlPathPattern": "/lanes/[^/]+/ok/v1/chat/completions",
+        "bodyPatterns": [
+          {
+            "contains": "You rewrite a user question"
+          }
+        ]
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"id\":\"chat-1\",\"object\":\"chat.completion\",\"created\":1767000000,\"model\":\"{{jsonPath request.body '$.model'}}\",\"choices\":[{\"index\":0,\"finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"[\\\"The shipping cost\\\"]\"}}],\"usage\":{\"prompt_tokens\":20,\"completion_tokens\":5,\"total_tokens\":25}}"
+      }
+    },
+    {
       "name": "embeddings by topic",
       "priority": 5,
       "request": {
