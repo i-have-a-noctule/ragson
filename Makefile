@@ -6,7 +6,7 @@ AGENT_DIRECTORY := apps/cli
 AGENT := PYTHONPATH= uv run --project $(AGENT_DIRECTORY)
 AGENT_TOOLS := cd $(AGENT_DIRECTORY) && PYTHONPATH= uv run
 
-.PHONY: install logo infra-up infra-down dev dev-server dev-web dev-mcp dev-ready build-web admin-reset-password test test-unit test-up test-down test-integration test-stores test-e2e bench-experiments lint format check-api-contract check-judge refresh-model-benchmarks build-benchmarks check
+.PHONY: install logo infra-up infra-down dev dev-server dev-web dev-mcp dev-ready build-web admin-reset-password test test-unit test-up test-down test-integration test-integration-server test-integration-agent test-stores test-e2e bench-experiments lint format check-api-contract check-judge refresh-model-benchmarks build-benchmarks check
 
 install:
 	uv sync
@@ -66,9 +66,14 @@ test-up:
 test-down:
 	scripts/test-stack.sh down
 
-test-integration: test-up
-	uv run pytest -m "integration and not nightly" -n 4
-	$(AGENT_TOOLS) pytest -m integration -n 4
+test-integration: test-integration-server test-integration-agent
+
+# SHARD=2/3 runs the second of three parts: CI runs each part on its own machine.
+test-integration-server: test-up
+	uv run pytest -m "integration and not nightly" -n 4 --dist worksteal $(if $(SHARD),--shard $(SHARD))
+
+test-integration-agent: test-up
+	$(AGENT_TOOLS) pytest -m integration -n 4 --dist worksteal
 
 # One optional store: make test-stores STORE=chroma
 test-stores:
