@@ -19,6 +19,7 @@ jobs:
   token:
     name: Check the automation token
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Refuse without the token
         env:
@@ -34,6 +35,7 @@ jobs:
     needs: token
     if: github.ref_name == 'qa'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
       pull-requests: write
@@ -50,6 +52,7 @@ jobs:
     needs: token
     if: github.ref_name == 'main'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
       pull-requests: write
@@ -89,6 +92,7 @@ jobs:
     needs: stable-release
     if: needs.stable-release.outputs.pr
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
     steps:
