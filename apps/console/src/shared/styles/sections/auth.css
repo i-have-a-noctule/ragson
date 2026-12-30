@@ -154,6 +154,11 @@
 	font-weight: var(--font-weight-medium);
 }
 
+/* Drawn, not text: the accessible name of the button must hold every word that the button shows. */
+.account-avatar::before {
+	content: attr(data-initial);
+}
+
 .account-trigger-name {
 	font-family: var(--font-code);
 	font-size: var(--text-label);

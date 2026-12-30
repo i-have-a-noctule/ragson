@@ -18,6 +18,12 @@ JSON_VALUE = TypeAdapter[JsonValue](JsonValue)
 FormValue = str | Sequence[str]
 JsonBody = Mapping[str, object] | Sequence[object] | None
 
+# Uvicorn closes a connection after 5 idle seconds, which is also the limit of httpx. A request sent
+# at that moment fails, so the client drops the connection first.
+IDLE_CONNECTION_LIMITS = httpx.Limits(
+    max_connections=100, max_keepalive_connections=20, keepalive_expiry=2.0
+)
+
 
 class RagsonApi:
     def __init__(
@@ -34,7 +40,11 @@ class RagsonApi:
             else {}
         )
         self._client = httpx.AsyncClient(
-            base_url=api_url, headers=headers, timeout=timeout_seconds, transport=transport
+            base_url=api_url,
+            headers=headers,
+            timeout=timeout_seconds,
+            limits=IDLE_CONNECTION_LIMITS,
+            transport=transport,
         )
 
     @classmethod

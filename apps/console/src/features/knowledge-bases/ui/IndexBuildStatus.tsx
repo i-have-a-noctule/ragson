@@ -55,7 +55,8 @@ export function IndexBuildStatus({
 				<IndexBuildProgress progress={index?.progress} />
 			</div>
 		);
-	if (index.status === "failed")
+	// A failed rebuild keeps the old index, which stays ready.
+	if (index.status === "failed" || index.error)
 		return <Alert>{index.error ?? "The index build failed."}</Alert>;
 	return (
 		<div className="draft-stages" aria-live="polite">

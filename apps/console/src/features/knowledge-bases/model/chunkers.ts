@@ -179,9 +179,6 @@ export function describeIndex(index: IndexInfo): string {
 		: "Chunking not recorded";
 }
 
-export const chunkerLabelOf = (index: IndexInfo): string =>
-	index.chunker ? chunkerInfo(index.chunker).label : "Not recorded";
-
 /** The chunker an index of this knowledge base starts on, and the note that says why. */
 export interface ChunkerRecommendation {
 	chunker: ChunkerName;

@@ -1,0 +1,46 @@
+# The install of the README, from .env.example to a signed-in admin, on the two processor types of
+# the published images. ARM is the processor of the Apple computers.
+name: Install
+
+on:
+  pull_request:
+    branches: [develop]
+    paths:
+      - "docker/**"
+      - ".dockerignore"
+      - ".env.example"
+      - "docker-compose.yml"
+      - "scripts/install-test.sh"
+      - ".github/workflows/install.yml"
+  # ci.yml runs it on each promotion into qa or main.
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: install-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  install:
+    name: Install on ${{ matrix.platform.architecture }}
+    runs-on: ${{ matrix.platform.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        platform:
+          - { architecture: amd64, runner: ubuntu-latest }
+          - { architecture: arm64, runner: ubuntu-24.04-arm }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The images of this code take the name of the published ones, so `up` downloads neither.
+      - name: Build the images
+        run: |
+          cp .env.example .env
+          docker compose build
+      - name: The first minutes of a new user
+        run: scripts/install-test.sh

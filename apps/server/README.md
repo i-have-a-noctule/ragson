@@ -205,7 +205,8 @@ puntúa su traza en segundo plano.
 ## Tests
 
 ```bash
-make test-server   # suite del servidor con fakes: sin red, sin OpenRouter, sin Docker
+make test-unit          # sin contenedores
+make test-integration   # con los almacenes reales, en Docker
 make lint
 ```
 

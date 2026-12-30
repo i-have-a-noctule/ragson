@@ -96,10 +96,6 @@ const CHUNKING_LOOPS = new Map<string, ChunkingLoop>([
 	],
 ]);
 
-export const LOOPED_CHUNKING_PARAMETERS: readonly string[] = [
-	...CHUNKING_LOOPS.keys(),
-];
-
 /** The loop of one chunking parameter, named as the server names it. */
 export function chunkingLoopOf({
 	name,

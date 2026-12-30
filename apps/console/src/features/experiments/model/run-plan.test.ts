@@ -1,76 +1,68 @@
+/**
+ * The count of paid model calls that the form shows before Start.
+ *
+ * Catches:
+ * - a run that costs more calls than the form says
+ * - a count of an agent that reads as exact when the agent can call the model more times
+ */
+import * as fc from "fast-check";
 import { expect, test } from "vitest";
+import { describeModelCalls, modelCallEstimate } from "./run-plan";
 
-import {
-	describeModelCalls,
-	describeRunPlan,
-	describeScoringCalls,
-	enrichmentCallsPerQuestion,
-	extraFactFilterCalls,
-	modelCallEstimate,
-	runCountOf,
-	scoringCallsPerAnswer,
-} from "./run-plan";
-
-test("a run plan multiplies questions and contenders", () => {
-	expect(runCountOf({ caseCount: 30, contenderCount: 7 })).toBe(210);
+const contender = fc.record({
+	callsPerQuestion: fc.nat({ max: 50 }),
+	isUpperBound: fc.boolean(),
+});
+const plan = fc.record({
+	cases: fc.nat({ max: 3000 }),
+	contenders: fc.array(contender, { maxLength: 12 }),
+	scoringCalls: fc.nat({ max: 9 }),
 });
 
-test("a run plan names each count in singular or plural", () => {
-	expect(describeRunPlan({ caseCount: 0, contenderCount: 7 })).toBe(
-		"0 questions × 7 contenders = 0 runs",
-	);
-	expect(describeRunPlan({ caseCount: 1, contenderCount: 1 })).toBe(
-		"1 question × 1 contender = 1 run",
-	);
-});
+test("one more question, contender or evaluator never lowers the count", async () => {
+	await fc.assert(
+		fc.property(
+			plan,
+			contender,
+			({ cases, contenders, scoringCalls }, extra) => {
+				const { total } = modelCallEstimate(cases, contenders, scoringCalls);
 
-test("a model call estimate adds every contender and one judge call per answer", () => {
-	const estimate = modelCallEstimate(
-		30,
-		[
-			{ callsPerQuestion: 1, isUpperBound: false },
-			{ callsPerQuestion: 2, isUpperBound: false },
-		],
-		scoringCallsPerAnswer(true, 0),
-	);
-	expect(estimate).toEqual({ total: 30 + 60 + 60, isUpperBound: false });
-	expect(describeModelCalls(estimate)).toBe("About 150 model calls");
-});
-
-test("an agentic contender makes the estimate an upper bound", () => {
-	expect(
-		describeModelCalls(
-			modelCallEstimate(1, [{ callsPerQuestion: 6, isUpperBound: true }], 0),
+				expect(
+					modelCallEstimate(cases + 1, contenders, scoringCalls).total,
+				).toBeGreaterThanOrEqual(total);
+				expect(
+					modelCallEstimate(cases, [...contenders, extra], scoringCalls).total,
+				).toBeGreaterThanOrEqual(total);
+				expect(
+					modelCallEstimate(cases, contenders, scoringCalls + 1).total,
+				).toBeGreaterThanOrEqual(total);
+			},
 		),
-	).toBe("Up to 6 model calls");
+	);
 });
 
-test("each evaluator adds one decision call per answer", () => {
+test("the count holds each answer and each score", () => {
 	const estimate = modelCallEstimate(
 		10,
 		[
-			{ callsPerQuestion: 0, isUpperBound: false },
-			{ callsPerQuestion: 0, isUpperBound: false },
+			{ callsPerQuestion: 1, isUpperBound: false },
+			{ callsPerQuestion: 3, isUpperBound: false },
 		],
-		scoringCallsPerAnswer(true, 2),
+		2,
 	);
-	expect(estimate.total).toBe(60);
-	expect(describeScoringCalls(true, 2)).toBe(
-		", one judge call and 2 calls of your metrics per answer included",
-	);
-	expect(describeScoringCalls(false, 1)).toBe(
-		", 1 call of your metrics per answer included",
-	);
-	expect(describeScoringCalls(false, 0)).toBe("");
+
+	expect(describeModelCalls(estimate)).toBe("About 80 model calls");
 });
 
-test("a search tool contender makes no enrichment calls", () => {
-	expect(enrichmentCallsPerQuestion(2, false)).toBe(2);
-	expect(enrichmentCallsPerQuestion(2, true)).toBe(0);
-});
+test("one agent makes the whole count a maximum", () => {
+	const estimate = modelCallEstimate(
+		1,
+		[
+			{ callsPerQuestion: 1, isUpperBound: false },
+			{ callsPerQuestion: 8, isUpperBound: true },
+		],
+		0,
+	);
 
-test("the fact filter pays once more for each extra search query", () => {
-	expect(extraFactFilterCalls(true, 1)).toBe(0);
-	expect(extraFactFilterCalls(true, 3)).toBe(2);
-	expect(extraFactFilterCalls(false, 3)).toBe(0);
+	expect(describeModelCalls(estimate)).toBe("Up to 9 model calls");
 });

@@ -12,6 +12,8 @@ on:
   push:
     branches: [qa, main]
 
+permissions: {}
+
 concurrency:
   group: release-${{ github.ref_name }}
 
@@ -19,6 +21,7 @@ jobs:
   token:
     name: Check the automation token
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Refuse without the token
         env:
@@ -34,11 +37,12 @@ jobs:
     needs: token
     if: github.ref_name == 'qa'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
       pull-requests: write
     steps:
-      - uses: googleapis/release-please-action@v4
+      - uses: googleapis/release-please-action@5c625bfb5d1ff62eadeeb3772007f7f66fdcf071 # v4.4.1
         with:
           token: ${{ secrets.AUTOMATION_PUSH_TOKEN }}
           target-branch: qa
@@ -50,6 +54,7 @@ jobs:
     needs: token
     if: github.ref_name == 'main'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
       pull-requests: write
@@ -57,37 +62,64 @@ jobs:
       pr: ${{ steps.release.outputs.pr }}
     steps:
       - id: release
-        uses: googleapis/release-please-action@v4
+        uses: googleapis/release-please-action@5c625bfb5d1ff62eadeeb3772007f7f66fdcf071 # v4.4.1
         with:
           token: ${{ secrets.AUTOMATION_PUSH_TOKEN }}
           target-branch: main
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+      # release-please copies the notes from the body of the pull request, where the footer of an
+      # installed app can end up in them.
+      - name: Put the written notes in the release
+        if: steps.release.outputs.release_created
+        env:
+          GH_TOKEN: ${{ secrets.AUTOMATION_PUSH_TOKEN }}
+          TAG: ${{ steps.release.outputs.tag_name }}
+        run: |
+          set -euo pipefail
+          file=".github/release-notes/${TAG#v}.md"
+          if gh api "repos/$GITHUB_REPOSITORY/contents/$file?ref=$TAG" \
+            --header "Accept: application/vnd.github.raw" > notes.md; then
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file notes.md
+          else
+            echo "::notice::$file does not exist, so the release keeps its generated notes."
+          fi
 
   # release-please bumps the pyproject versions but not uv.lock, so the lockfiles are
   # refreshed on the release branch. Otherwise every uv sync after a release edits uv.lock.
-  lockfiles:
-    name: Refresh the lockfiles
+  # release-please also lists every commit. When .github/release-notes/<version>.md exists, its text
+  # takes the place of that list in the changelog; the job above puts it in the GitHub release.
+  finish:
+    name: Refresh the lockfiles and the release notes
     needs: stable-release
     if: needs.stable-release.outputs.pr
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ fromJSON(needs.stable-release.outputs.pr).headBranchName }}
           persist-credentials: false
-      - uses: astral-sh/setup-uv@v7
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
       - run: uv lock && uv lock --project apps/cli
-      - name: Commit the lockfiles
+      - name: Use the written release notes
+        run: |
+          set -euo pipefail
+          version=$(uv version --short)
+          notes=".github/release-notes/$version.md"
+          [ -f "$notes" ] || exit 0
+          python3 scripts/release_notes.py "$version" "$notes" < CHANGELOG.md > "$RUNNER_TEMP/changelog.md"
+          mv "$RUNNER_TEMP/changelog.md" CHANGELOG.md
+      - name: Commit the changes
         env:
           GH_TOKEN: ${{ secrets.AUTOMATION_PUSH_TOKEN }}
         run: |
           git diff --quiet && exit 0
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -am "chore: refresh the lockfiles for the release"
+          git commit -am "chore: refresh the lockfiles and the notes for the release"
           # The push runs with the token too, so the pull request sees its new head and runs its checks again.
           gh auth setup-git
           git push

@@ -1,0 +1,127 @@
+# Publishes the server, web and mcp images to ghcr.io/i-have-a-noctule, for amd64 and arm64, so that
+# `docker compose up` downloads them and builds nothing. It runs for each published release: a stable
+# release v1.2.0 gets the tags 1.2.0 and latest, and a release candidate gets only its version.
+# release-please publishes with AUTOMATION_PUSH_TOKEN, so this event fires (an event made with
+# GITHUB_TOKEN would not). Run it by hand with a tag to publish the images of a release again.
+# GitHub creates each package as private. Once, after the first run, make the three packages public
+# in the settings of each package; until then Compose builds the images on the computer of the user.
+name: Publish images
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to publish (v1.2.0)
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-images
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ inputs.tag || github.event.release.tag_name }}
+
+jobs:
+  build:
+    name: Build ${{ matrix.image.name }} for ${{ matrix.platform.architecture }}
+    runs-on: ${{ matrix.platform.runner }}
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        image:
+          - { name: server, file: docker/server.Dockerfile }
+          - { name: web, file: docker/web.Dockerfile }
+          - { name: mcp, file: docker/cli.Dockerfile }
+        platform:
+          - { architecture: amd64, runner: ubuntu-latest }
+          - { architecture: arm64, runner: ubuntu-24.04-arm }
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/ragson-${{ matrix.image.name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      # Pushed without a tag: a version shows only when every image of every platform is ready.
+      - name: Build and push
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ${{ matrix.image.file }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ env.TAG }}
+            org.opencontainers.image.licenses=AGPL-3.0-only
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+      - name: Import every integration and check the size
+        if: matrix.image.name == 'server'
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: >-
+          docker run --rm --volume "$PWD/docker/check_server_image.py:/check.py:ro"
+          --entrypoint python "$IMAGE@$DIGEST" /check.py
+      - name: Save the digest
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          mkdir digests
+          touch "digests/${DIGEST#sha256:}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: digest-${{ matrix.image.name }}-${{ matrix.platform.architecture }}
+          path: digests/
+
+  tag:
+    name: Tag the images
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          path: digests/
+      - name: Join both platforms under each tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          tags=("${TAG#v}")
+          # GitHub never marks a pre-release as the latest release, and an old tag that runs again
+          # must not take `latest` back.
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name || true)
+          if [ "$latest" = "$TAG" ]; then
+            tags+=(latest)
+          fi
+          for name in server web mcp; do
+            image="ghcr.io/$OWNER/ragson-$name"
+            sources=()
+            for file in digests/digest-"$name"-*/*; do
+              sources+=("$image@sha256:$(basename "$file")")
+            done
+            docker buildx imagetools create "${tags[@]/#/--tag=$image:}" "${sources[@]}"
+          done

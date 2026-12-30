@@ -1,0 +1,40 @@
+# Opens one issue when a scheduled Nightly run fails, and comments on it while it stays open. It is
+# not a job of nightly.yml, because ci.yml calls that file with a token that only reads.
+name: Nightly alert
+
+on:
+  workflow_run:
+    workflows: [Nightly]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  report:
+    name: Report the failed stores
+    if: github.event.workflow_run.event == 'schedule' && github.event.workflow_run.conclusion != 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      issues: write
+    steps:
+      - name: Open or update the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          TITLE: The nightly store tests fail
+        run: |
+          set -euo pipefail
+          stores=$(gh run view "$RUN_ID" --json jobs \
+            --jq '[.jobs[] | select(.conclusion != "success") | .name] | join(", ")')
+          body="Failed stores: ${stores:-none, the run did not start}. See [the run]($RUN_URL)."
+          issue=$(gh issue list --state open --author "app/github-actions" --limit 100 \
+            --json number,title --jq "map(select(.title == \"$TITLE\"))[0].number // empty")
+          if [ -n "$issue" ]; then
+            gh issue comment "$issue" --body "$body"
+          else
+            gh issue create --title "$TITLE" --label bug --body "$body"
+          fi

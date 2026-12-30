@@ -2,7 +2,7 @@ from functools import partial
 from operator import attrgetter
 from typing import override
 
-from pydantic import TypeAdapter
+from pydantic import TypeAdapter, ValidationError
 
 from ragson_sdk.core.call_attempts import CallAttempts
 from ragson_sdk.core.schemas import ModelPrice, ModelUsage
@@ -80,7 +80,14 @@ class LiteLLMEmbeddingModel(EmbeddingModel):
                 call_attempts=self._call_attempts,
                 random_seed=self._random_seed,
             )
-        embeddings = embedding_payloads_adapter.validate_python(response.data, from_attributes=True)
+        try:
+            embeddings = embedding_payloads_adapter.validate_python(
+                response.data, from_attributes=True
+            )
+        except ValidationError as error:
+            raise EmbeddingRequestError(
+                f"embedding response unreadable: {error.error_count()} errors"
+            ) from None
         embeddings_in_input_order = sorted(embeddings, key=attrgetter("index"))
         reported_usage = getattr(response, "usage", None)
         prompt_tokens = reported_usage.prompt_tokens if reported_usage else 0

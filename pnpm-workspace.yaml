@@ -1,6 +1,7 @@
 packages:
   - apps/console
   - apps/site
+  - e2e
 
 onlyBuiltDependencies:
   - esbuild

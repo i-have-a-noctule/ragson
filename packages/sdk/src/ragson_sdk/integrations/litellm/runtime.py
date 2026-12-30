@@ -9,6 +9,9 @@ from ragson_sdk.integrations.litellm.schemas import LiteLLMRuntimeConfig
 LITELLM_MODULE_NAME = "litellm"
 LOCAL_MODEL_COST_MAP_VARIABLE = "LITELLM_LOCAL_MODEL_COST_MAP"
 LOCAL_ANTHROPIC_BETA_HEADERS_VARIABLE = "LITELLM_LOCAL_ANTHROPIC_BETA_HEADERS"
+# litellm turns max_retries=0 of an embedding call into this default, so only the variable works.
+INNER_RETRIES_VARIABLE = "DEFAULT_MAX_RETRIES"
+NO_INNER_RETRIES = "0"
 PROXY_BYPASS_VARIABLES = ("NO_PROXY", "no_proxy")
 PROXY_BYPASS_SEPARATOR = ","
 SUPPRESS_DEBUG_INFO_ATTRIBUTE = "suppress_debug_info"
@@ -32,6 +35,7 @@ def _prepare_environment(config: LiteLLMRuntimeConfig) -> None:
     os.environ.setdefault(
         LOCAL_ANTHROPIC_BETA_HEADERS_VARIABLE, str(config.use_local_anthropic_beta_headers)
     )
+    os.environ[INNER_RETRIES_VARIABLE] = NO_INNER_RETRIES
     for variable in PROXY_BYPASS_VARIABLES:
         existing_entries = [
             entry for entry in os.environ.get(variable, "").split(PROXY_BYPASS_SEPARATOR) if entry

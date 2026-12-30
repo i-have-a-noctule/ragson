@@ -17,6 +17,7 @@ jobs:
   source-branch:
     name: Source branch is ${{ github.base_ref == 'qa' && 'develop' || 'qa' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Only ${{ github.base_ref == 'qa' && 'develop' || 'qa' }} can merge into ${{ github.base_ref }}
         env:

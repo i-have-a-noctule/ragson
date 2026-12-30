@@ -30,6 +30,7 @@ from ragson_server.infrastructure.app_database.schemas import (
     SavedJudgePromptRecord,
     SavedPromptRecord,
     StoredExperiment,
+    StoredRun,
     Testset,
     TestsetCase,
     TestsetSummary,
@@ -184,6 +185,22 @@ class ExperimentStore(AppDatabaseRepository, ABC):
         return experiment
 
     @final
+    async def get_outline(self, experiment_id: str) -> StoredExperiment:
+        """The experiment without its run rows."""
+        with self._operation_errors_wrapped("get_experiment_outline"):
+            experiment = await self._get_outline(experiment_id)
+        if experiment is None:
+            raise UnknownExperimentError(experiment_id=experiment_id)
+        return experiment
+
+    @final
+    async def get_run(
+        self, experiment_id: str, *, case_position: int, run_position: int
+    ) -> StoredRun | None:
+        with self._operation_errors_wrapped("get_experiment_run"):
+            return await self._get_run(experiment_id, case_position, run_position)
+
+    @final
     async def list_summaries(self, limit: int) -> tuple[ExperimentSummary, ...]:
         with self._operation_errors_wrapped("list_experiments"):
             return tuple(await self._list_summaries(limit))
@@ -204,6 +221,14 @@ class ExperimentStore(AppDatabaseRepository, ABC):
 
     @abstractmethod
     async def _get(self, experiment_id: str) -> StoredExperiment | None: ...
+
+    @abstractmethod
+    async def _get_outline(self, experiment_id: str) -> StoredExperiment | None: ...
+
+    @abstractmethod
+    async def _get_run(
+        self, experiment_id: str, case_position: int, run_position: int
+    ) -> StoredRun | None: ...
 
     @abstractmethod
     async def _list_summaries(self, limit: int) -> Sequence[ExperimentSummary]: ...

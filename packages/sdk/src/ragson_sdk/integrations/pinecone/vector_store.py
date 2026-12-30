@@ -227,16 +227,6 @@ class PineconeVectorStore(VectorStore):
         return tuple(chunk for chunk in stored_chunks if chunk.concept_path in wanted_paths)
 
     @override
-    async def _fetch_vectors(self, collection: str) -> tuple[StoredVector, ...]:
-        chunk_index = await self._collection_index(collection)
-        return tuple(
-            [
-                _stored_vector(stored_vector)
-                async for stored_vector in self._stored_vectors_of(chunk_index, collection)
-            ]
-        )
-
-    @override
     async def _vectors_of(self, request: ChunkVectorsRequest) -> tuple[StoredVector, ...]:
         chunk_index = await self._collection_index(request.collection)
         stored_vectors: list[StoredVector] = []
