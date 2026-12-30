@@ -158,7 +158,7 @@ pre,
 	display: inline-flex;
 	align-items: center;
 	gap: 8px;
-	font: 500 12px/1.2 var(--font-code);
+	font: 500 13px/1.2 var(--font-code);
 	letter-spacing: 0.06em;
 	text-transform: uppercase;
 	color: var(--accent-brand);
@@ -251,27 +251,19 @@ pre,
 .stack-24 > * + * { margin-top: 24px; }
 .stack-32 > * + * { margin-top: 32px; }
 
-/* `.footnote` comes later in this file with `margin: 0`, which won over the rule above. */
-.stack-16 > .footnote {
-	margin-top: 16px;
-}
-
 /* ---------- Nav ---------- */
 
 .nav {
 	position: sticky;
 	top: 0;
 	z-index: 20;
-	background: rgb(0 0 0 / 0.5);
-	backdrop-filter: blur(14px);
-	-webkit-backdrop-filter: blur(14px);
+	background: var(--surface-canvas);
 	border-bottom: 1px solid transparent;
-	transition: background-color 300ms, border-color 300ms;
+	transition: border-color 300ms;
 	animation: nav-in 600ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
 .nav.is-scrolled {
-	background: rgb(0 0 0 / 0.82);
 	border-bottom-color: var(--border-hairline);
 }
 
@@ -319,7 +311,7 @@ pre,
 .nav-hat-home {
 	width: var(--hat-width);
 	height: var(--hat-height);
-	background: var(--border-strong);
+	background: var(--text-strong);
 	-webkit-mask: url("/brand/ragson-mark.svg") bottom / contain no-repeat;
 	mask: url("/brand/ragson-mark.svg") bottom / contain no-repeat;
 	opacity: 0;
@@ -388,23 +380,12 @@ pre,
 	display: flex;
 	align-items: center;
 	gap: 8px;
-	/* The last label ends on the edge of the page column, not its padding. */
-	margin-right: -14px;
 }
 
 .nav-actions .btn {
 	height: 36px;
 	padding-inline: 14px;
 	line-height: 20px;
-}
-
-.nav-start {
-	opacity: 0;
-	transition: opacity 200ms, background-color 150ms;
-}
-
-.nav-start.is-visible {
-	opacity: 1;
 }
 
 .nav .nav-toggle {
@@ -520,8 +501,7 @@ pre,
 }
 
 @media (max-width: 960px) {
-	.nav-links,
-	.nav-actions .nav-github {
+	.nav-links {
 		display: none;
 	}
 	.nav-now,
@@ -618,7 +598,7 @@ pre,
 .btn-sm {
 	height: 32px;
 	padding-inline: 12px;
-	font-size: 13px;
+	font-size: 14px;
 }
 
 .cta-row {
@@ -639,7 +619,7 @@ pre,
 	border-radius: var(--radius-badges);
 	background: var(--surface-raised);
 	color: var(--text-body);
-	font: 500 12px/1 var(--font-ui);
+	font: 500 13px/1 var(--font-ui);
 	box-shadow: var(--elevation-hairline);
 	white-space: nowrap;
 }
@@ -721,7 +701,7 @@ pre,
 .ascii-logo + .ascii-tagline {
 	margin-top: 8px;
 	color: var(--text-body);
-	font: 400 13.5px/1.5 var(--font-code);
+	font: 400 14px/1.5 var(--font-code);
 }
 
 .meter {
@@ -755,7 +735,7 @@ pre,
 	border-right: 1px solid var(--border-hairline);
 	border-bottom: 1px solid var(--border-hairline);
 	color: var(--text-body);
-	font-size: 13px;
+	font-size: 14px;
 }
 
 .logo-cell img {
@@ -857,7 +837,7 @@ pre,
 	background: var(--surface-nested);
 	box-shadow: inset 0 0 0 1px rgb(0 203 170 / 0.55);
 	color: var(--text-strong);
-	font-size: 13px;
+	font-size: 14px;
 	font-weight: 500;
 	text-decoration: none;
 	white-space: nowrap;
@@ -889,7 +869,7 @@ pre,
 	gap: 12px;
 	margin-bottom: 14px;
 	color: var(--text-subtle);
-	font: 500 12px/1.2 var(--font-code);
+	font: 500 13px/1.2 var(--font-code);
 	letter-spacing: 0.06em;
 	text-transform: uppercase;
 }
@@ -927,7 +907,7 @@ pre,
 	border-radius: var(--radius-badges);
 	background: var(--tint-brand);
 	color: var(--accent-brand);
-	font: 500 12px/1 var(--font-code);
+	font: 500 14px/1 var(--font-code);
 }
 .lab-tag.current {
 	background: var(--surface-raised);
@@ -998,7 +978,7 @@ pre,
 	align-items: center;
 	gap: 8px;
 	color: var(--text-muted);
-	font-size: 13px;
+	font-size: 14px;
 }
 
 .logo-row .logo {
@@ -1019,7 +999,7 @@ pre,
 	gap: 8px;
 	margin: 0;
 	color: var(--text-subtle);
-	font: 500 11px/1.3 var(--font-ui);
+	font: 500 13px/1.3 var(--font-ui);
 	text-transform: uppercase;
 	letter-spacing: 0.023em;
 }
@@ -1104,7 +1084,7 @@ pre,
 	gap: 8px 24px;
 	margin: 18px 0 0;
 	color: var(--text-subtle);
-	font-size: 13px;
+	font-size: 15px;
 }
 
 .hero-meta > span {
@@ -1241,7 +1221,7 @@ pre,
 
 .marquee-track .role {
 	color: var(--text-subtle);
-	font: 400 11px/1 var(--font-code);
+	font: 400 14px/1 var(--font-code);
 }
 
 @keyframes marquee {
@@ -1308,7 +1288,7 @@ pre,
 	background: transparent;
 	box-shadow: none;
 	color: var(--text-body);
-	font-size: 12px;
+	font-size: 14px;
 	line-height: 1.3;
 	text-align: center;
 	white-space: normal;
@@ -1410,40 +1390,6 @@ pre,
 .jev-name .logo {
 	width: 14px;
 	height: 14px;
-}
-
-.footnote {
-	display: flex;
-	align-items: flex-start;
-	line-height: 1.55;
-	gap: 8px;
-	margin: 0;
-	color: var(--text-subtle);
-	font-size: 13px;
-}
-
-.footnote .icon {
-	width: 14px;
-	height: 14px;
-	flex: none;
-	margin-top: 3px;
-}
-
-.footnote a .icon {
-	margin-top: 0;
-}
-
-.footnote a {
-	display: inline-flex;
-	align-items: center;
-	gap: 4px;
-	color: var(--text-body);
-	text-underline-offset: 3px;
-}
-
-.footnote a .icon {
-	width: 12px;
-	height: 12px;
 }
 
 /* ---------- What you get: the result of the sample experiment ---------- */

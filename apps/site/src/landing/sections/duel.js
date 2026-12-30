@@ -15,10 +15,8 @@ const moves = right.map((answers) => {
 	return QUESTIONS.map((q) => order.indexOf(q) - q);
 });
 const nameOf = (s) => SAMPLE_CONTENDERS[SIDES[s].contender].name;
-const shareOf = (answers) => (answers.filter(Boolean).length / Math.max(1, answers.length)) * 100;
-/** The score after some questions. It drifts from the share of right bars to the Correct score of the sample, a mean of the judge that the whole page shows. */
-const scoreAfter = (s, count) =>
-	Math.round(shareOf(right[s].slice(0, count)) + (SAMPLE_CONTENDERS[SIDES[s].contender].correct - shareOf(right[s])) * (count / SAMPLE_CASES));
+/** The right answers after some questions, as the bars show them. */
+const scoreAfter = (s, count) => `${right[s].slice(0, count).filter(Boolean).length} of ${count}`;
 const VERDICT = `${nameOf(0)} gets more questions right`;
 const resultOf = (q) => {
 	const [first, second] = right.map((answers) => answers[q]);
@@ -31,7 +29,7 @@ export const markup = () => `<div class="wall is-done" aria-hidden="true">
 	${SIDES.map(
 		({ side, wins }, s) => `<div class="side is-${side}">
 		${wins ? '<i class="halo"></i>' : ""}<img src="${img(`hat-${side}`)}" alt="" width="442" height="232" fetchpriority="high" decoding="async">
-		<div class="face"><span class="top"><b data-score>${scoreAfter(s, SAMPLE_CASES)}%</b>${wins ? `<span class="won chip chip-brand">${icon("trophy")}Verdict</span>` : ""}</span><span class="who">${nameOf(s)}</span></div>
+		<div class="face"><span class="top"><b data-score>${scoreAfter(s, SAMPLE_CASES)}</b><span class="unit">right</span>${wins ? `<span class="won chip chip-brand">${icon("trophy")}Verdict</span>` : ""}</span><span class="who">${nameOf(s)}</span></div>
 	</div>`,
 	).join("")}
 	${SIDES.map(
@@ -56,7 +54,7 @@ export const mount = (k) => {
 			}),
 		);
 		scores.forEach((score, s) => {
-			score.textContent = `${scoreAfter(s, count)}%`;
+			score.textContent = scoreAfter(s, count);
 		});
 		status.textContent = count === SAMPLE_CASES ? "Every answer is scored" : `Question ${count + 1} of ${SAMPLE_CASES}`;
 	};

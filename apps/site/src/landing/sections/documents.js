@@ -5,8 +5,7 @@ import { clamp, esc, hat, icon, lerp, logo, range, sampleChip, stageHead } from 
 const HOSTS = DATA.MCP_HOSTS;
 const HEAD = stageHead("01", "Documents", "and the agent that brings them");
 const TITLE = "Let your coding agent feed the pipeline.";
-const BODY =
-	"Ragson ships an MCP server. Your agent uploads documents, builds indexes, writes a test set and starts the experiment from the editor or the terminal you already use, with the model provider you already use.";
+const BODY = "Ragson has an MCP server, so your agent runs every step from your editor or terminal.";
 const FOOT = `<p class="rs-caption foot"><span class="mono">docker compose up</span> serves MCP on port <span class="mono">${DATA.MCP_PORT}</span>. Change it in the command if you moved the server.</p>`;
 const PROMPT = DATA.CHAT[0].text;
 /** One job for each part of the request, with the tool calls of the sample chat. */
@@ -17,7 +16,7 @@ const JOBS = DATA.CHAT.filter((message) => message.tools).map((message, i) => ({
 	icon: ["document", "chunks", "database", "flask"][i],
 	done: ["24 files, published", "Index ready", "40 cases", "2 contenders, 40 cases each"][i],
 }));
-const RESULT_TEXT = "Hybrid BM25 + rerank answers best: 81% correct, 3 points over Agentic, and about twice as fast.";
+const RESULT_TEXT = "Hybrid BM25 + rerank answers best: 32 of 40 right, one more than Agentic, and about twice as fast.";
 const head = (tag = "") => `<header class="rs-head ${tag}"><div>${HEAD}<h2 class="h2">${TITLE}</h2></div><p class="body">${BODY}</p></header>`;
 /** The command as a reader sees it: a long command folds at its flags, the JSON keeps short lists on a line. */
 const folded = ({ setup }) => {

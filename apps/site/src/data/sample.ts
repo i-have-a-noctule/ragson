@@ -11,7 +11,6 @@ export { PROVIDERS, STORES } from "./logos";
 
 export const REPOSITORY = "https://github.com/i-have-a-noctule/ragson";
 export const LICENSE_URL = `${REPOSITORY}/blob/main/LICENSE`;
-export const README_URL = `${REPOSITORY}#readme`;
 /* Each stage has one rendered object (Cenini, ragson preset), shown on the rail and on the spine. */
 export const stageImage = (id: string) => `/img/stages/stage-${id}.webp`;
 

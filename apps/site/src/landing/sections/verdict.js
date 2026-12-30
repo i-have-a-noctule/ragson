@@ -1,6 +1,6 @@
 /** The three real first screens in one window: the terminal, the admin account and the console. */
 import * as DATA from "../../data/sample";
-import { esc, icon, img, logo, range, stageHead } from "../kit";
+import { esc, icon, img, range, stageHead } from "../kit";
 
 const COMMANDS = DATA.INSTALL_COMMANDS;
 const OUTPUT = DATA.INSTALL_OUTPUT;
@@ -8,37 +8,17 @@ const CONSOLE = "localhost:8080";
 const MCP = `localhost:${DATA.MCP_PORT}`;
 const HEAD = stageHead("09", "Verdict", "on your own documents");
 const TITLE = "Get your own verdict.<br>Four commands away.";
-const BODY = `You need Docker and a key for one model provider, or a local model in Ollama. Your first experiment then gives you the verdict of <a class="inline-link" href="#results">the sample above${icon("arrow-right")}</a>.`;
+const BODY = "You need Docker and your models, local or hosted. Demo documents and questions are included.";
+/** What to do after the four commands, as the README says it. */
+const NEXT = [
+	["Open the setup link", "The terminal prints it. Create your account there."],
+	["Add your models", "Connect Ollama or your own server, or paste an API key."],
+	["Run your first comparison", "Use the demo handbook, or your own documents."],
+];
 const intro = `<header class="rs-head"><div>${HEAD}<h2 class="h2">${TITLE}</h2></div><p class="body">${BODY}</p></header>`;
 /** A command that breaks only after a slash or a space, never inside a name. */
 const soft = (text) => esc(text).replace(/[^\s/]*\/+|[^\s/]+/g, (part) => `<span class="nb">${part}</span>${part.endsWith("/") ? "<wbr>" : ""}`);
 const line = (i) => `<span class="prompt">$ </span>${soft(COMMANDS[i])}`;
-const copyAll = `<button class="btn btn-secondary copy" type="button">${icon("copy")}<span class="said" aria-live="polite">Copy all four</span></button>`;
-const github = `<a class="btn btn-text" href="${DATA.REPOSITORY}">${logo("github")}Clone Ragson on GitHub${icon("external-link")}</a>`;
-/** The row that ends every option: copy, the repository, the README. */
-const foot = (className = "", note = "Runs in Docker on your machine.") =>
-	`<div class="foot ${className}">${copyAll}${github}<p class="footnote"><span>${note} The <a href="${DATA.README_URL}">README${icon("external-link")}</a> has every command.</span></p></div>`;
-const setCopy = (k, onCopy = () => {}) => {
-	for (const button of k.$$(".copy")) {
-		const label = k.$(".said", button);
-		const before = label?.textContent;
-		k.on(button, "click", async (event) => {
-			event.stopPropagation();
-			onCopy(button);
-			try {
-				await navigator.clipboard.writeText(button.dataset.text ?? COMMANDS.join("\n"));
-				button.classList.add("is-copied");
-				if (label) label.textContent = "Copied";
-			} catch {
-				if (label) label.textContent = "Copy was blocked";
-			}
-			k.after(1800, () => {
-				button.classList.remove("is-copied");
-				if (label) label.textContent = before;
-			});
-		});
-	}
-};
 /** Arrow keys in a tab list. */
 const setTabKeys = (k, tabs, show) =>
 	tabs.forEach((tab, i) =>
@@ -108,12 +88,12 @@ export const markup = () => {
 		[G.user, "Admin account"],
 		[icon("flask"), "Console"],
 	]
-		.map(([glyph, name], i) => `<button class="rs-tab" type="button" role="tab" aria-selected="${i === 2}">${glyph}<i>${i + 1}</i>${name}</button>`)
+		.map(([glyph, name], i) => `<button class="rs-tab" type="button" role="tab" aria-selected="${i === 0}">${glyph}<i>${i + 1}</i>${name}</button>`)
 		.join("")}</div>
 <div class="app">
-<div class="view" role="tabpanel" aria-label="Terminal"><div class="term">${COMMANDS.map((_, i) => `<p>${line(i)}</p>${i ? "" : `<p class="out">${esc(OUTPUT[0][0])}</p>`}`).join("")}<div class="banner">${banner}<div><p><b>ragson</b></p><p>Compare RAG pipelines on one test set.</p></div></div><dl class="pairs"><dt>Console</dt><dd>http://${CONSOLE}</dd><dt>MCP</dt><dd>http://${MCP}/mcp</dd></dl><p class="out">Open this link to create the admin:</p><button class="setup-link" type="button">http://${CONSOLE}/setup#token=...</button></div></div>
+<div class="view on" role="tabpanel" aria-label="Terminal"><div class="first"><div class="term">${COMMANDS.map((_, i) => `<p>${line(i)}</p>${i ? "" : `<p class="out">${esc(OUTPUT[0][0])}</p>`}`).join("")}<div class="banner">${banner}<div><p><b>ragson</b></p><p>Compare RAG pipelines on one test set.</p></div></div><dl class="pairs"><dt>Console</dt><dd>http://${CONSOLE}</dd><dt>MCP</dt><dd>http://${MCP}/mcp</dd></dl><p class="out">Open this link to create the admin:</p><button class="setup-link" type="button">http://${CONSOLE}/setup#token=...</button></div><ol class="next">${NEXT.map(([name, text]) => `<li><b>${name}</b>${text}</li>`).join("")}</ol></div></div>
 <div class="view" role="tabpanel" aria-label="Admin account"><div class="auth"><div class="photo"><img src="${img("object-verdict")}" alt=""></div><div class="auth-main"><div class="auth-column"><div class="auth-brand"><img src="/brand/ragson-logo-horizontal-on-dark.svg" alt="Ragson"><span class="led-text"><i class="dot"></i>Backend connected</span></div><div><h3>Create the admin account</h3><p>Choose a username and a password.</p></div>${field(G.user, "Username", "admin")}${field(G.lock, "Password", "", "8 to 72 characters.", icon("eye"))}${field(G.lock, "Repeat the password", "", "", icon("eye"))}<div class="tick"><i>${icon("check")}</i>Remember this device</div><button class="btn btn-secondary create" type="button">${G.userPlus.replace("<svg", '<svg width="16" height="16"')}Create admin account</button></div></div></div></div>
-<div class="view on" role="tabpanel" aria-label="Console"><div class="console"><div class="rail" tabindex="0" aria-label="Sidebar"><h4>Run</h4>${item(icon("flask"), "Experiments", "Compare architectures", "now")}<h4>Data</h4>${item(G.layers, "Knowledge bases", "Indexed documents")}${item(icon("database"), "Test sets", "Test cases to score")}<h4>Configure</h4>${item(G.sliders, "Architectures", "RAG pipelines to tune")}${item(G.plug, "Models", "LLMs &amp; embeddings")}${item(G.server, "Storage", "Vector, lexical &amp; graph stores")}${item(icon("scale"), "Evals", "Metrics that score answers")}<h4>Agents</h4>${item(icon("agent"), "MCP", "Connect coding agents")}<div class="start"><h4>${G.rocket}Get started<span>1 of 6</span></h4><div class="meter best"><i style="--value:16.7%"></i></div><ol>${steps.map((label, i) => `<li class="${i === 1 ? "is-done" : i ? "" : "is-now"}"><b>${i === 1 ? icon("check") : i + 1}</b>${label}${i ? "" : icon("arrow-right")}</li>`).join("")}</ol></div></div>
+<div class="view" role="tabpanel" aria-label="Console"><div class="console"><div class="rail" tabindex="0" aria-label="Sidebar"><h4>Run</h4>${item(icon("flask"), "Experiments", "Compare architectures", "now")}<h4>Data</h4>${item(G.layers, "Knowledge bases", "Indexed documents")}${item(icon("database"), "Test sets", "Test cases to score")}<h4>Configure</h4>${item(G.sliders, "Architectures", "RAG pipelines to tune")}${item(G.plug, "Models", "LLMs &amp; embeddings")}${item(G.server, "Storage", "Vector, lexical &amp; graph stores")}${item(icon("scale"), "Evals", "Metrics that score answers")}<h4>Agents</h4>${item(icon("agent"), "MCP", "Connect coding agents")}<div class="start"><h4>${G.rocket}Get started<span>1 of 6</span></h4><div class="meter best"><i style="--value:16.7%"></i></div><ol>${steps.map((label, i) => `<li class="${i === 1 ? "is-done" : i ? "" : "is-now"}"><b>${i === 1 ? icon("check") : i + 1}</b>${label}${i ? "" : icon("arrow-right")}</li>`).join("")}</ol></div></div>
 <div class="work"><div class="crumb">${icon("flask")}<span>Run</span><span class="chev">${G.chevron.replace("<svg", '<svg width="14" height="14"')}</span><b>Experiments</b><span class="led-text">API<i class="dot"></i></span></div><div class="page"><div class="page-head"><span class="tile">${icon("flask", 20)}</span><div><h3>Experiments</h3><p>Run several configurations on one test set and compare their answers, speed and cost.</p></div></div><dl class="tiles">${[
 		["flask", "Experiments"],
 		["refresh", "In progress"],
@@ -123,15 +103,13 @@ export const markup = () => {
 		.join(
 			"",
 		)}</dl><div class="void"><span class="tile">${icon("flask")}</span><h4>No experiments yet</h4><p>An experiment runs several configurations on one test set and compares their answers.</p></div></div></div></div></div>
-</div></div>${foot()}</div>`;
+</div></div></div>`;
 };
 
 export const mount = (k) => {
-	setCopy(k);
 	const tabs = k.$$(".rs-tab");
 	const views = k.$$(".view");
 	const rail = k.$(".rail");
-	let own = false;
 	const show = (index) => {
 		tabs.forEach((tab, i) => {
 			tab.setAttribute("aria-selected", String(i === index));
@@ -141,25 +119,9 @@ export const mount = (k) => {
 		// The rail rests on Get started, with a whole group at its top edge.
 		if (index === 2) rail.scrollTop = k.$$("h4", rail)[2].offsetTop - rail.offsetTop - 14;
 	};
-	const choose = (i) => {
-		own = true;
-		show(i);
-	};
-	tabs.forEach((tab, i) => k.on(tab, "click", () => choose(i)));
-	setTabKeys(k, tabs, choose);
-	k.on(k.$(".setup-link"), "click", () => choose(1));
-	k.on(k.$(".create"), "click", () => choose(2));
-	show(k.reduced ? 2 : 0);
-	if (k.reduced) return;
-	k.visible(
-		k.$(".app"),
-		async () => {
-			for (const i of [1, 2]) {
-				await k.sleep(3400);
-				if (own) return;
-				show(i);
-			}
-		},
-		0.5,
-	);
+	tabs.forEach((tab, i) => k.on(tab, "click", () => show(i)));
+	setTabKeys(k, tabs, show);
+	k.on(k.$(".setup-link"), "click", () => show(1));
+	k.on(k.$(".create"), "click", () => show(2));
+	show(0);
 };
