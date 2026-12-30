@@ -53,7 +53,7 @@ export const FLOW_PARTS: readonly FlowPart[] = [
 		name: "Reranker",
 		icon: "rank",
 		local: { label: "BGE reranker", logo: "baai", note: "One of 3 models to download, no key", line: "BGE reranker" },
-		hosted: { label: "Cohere", logo: "cohere", note: "Sends the question and the passages found", line: "Question and candidates" },
+		hosted: { label: "Cohere", logo: "cohere", note: "Sends the question and the search results", line: "Question and results" },
 	},
 	{
 		id: "answers",
@@ -69,7 +69,7 @@ export const FLOW_PARTS: readonly FlowPart[] = [
 		kind: "Decision model",
 		icon: "scale",
 		local: { label: "Your server", note: "A decision model on an OpenAI-compatible server", line: "Your decision model" },
-		hosted: { label: "Jev", logo: "jev", note: "Sends the question and both answers", line: "Answers to score" },
+		hosted: { label: "Jev", logo: "jev", note: "Sends the question, both answers and the passages", line: "Answers and passages" },
 	},
 ];
 
