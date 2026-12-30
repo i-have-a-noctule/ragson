@@ -3,7 +3,8 @@ import type { AuditItem, StageFlow, Thread } from "../model/run-audit";
 import { formatAmount } from "../model/run-audit";
 
 const ROW_HEIGHT = 40;
-const HEAD_HEIGHT = 28;
+// The grid of a column gives its heading a full row, so the lines start one row down too.
+const HEAD_HEIGHT = ROW_HEIGHT;
 const GUTTER_WIDTH = 96;
 const CURVE_HANDLE = 48;
 const STUB_LENGTH = 32;
