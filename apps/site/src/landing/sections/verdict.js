@@ -1,6 +1,6 @@
 /** The three real first screens in one window: the terminal, the admin account and the console. */
 import * as DATA from "../../data/sample";
-import { esc, icon, img, logo, range, stageHead, startLink } from "../kit";
+import { esc, icon, img, range, stageHead } from "../kit";
 
 const COMMANDS = DATA.INSTALL_COMMANDS;
 const OUTPUT = DATA.INSTALL_OUTPUT;
@@ -19,32 +19,6 @@ const intro = `<header class="rs-head"><div>${HEAD}<h2 class="h2">${TITLE}</h2><
 /** A command that breaks only after a slash or a space, never inside a name. */
 const soft = (text) => esc(text).replace(/[^\s/]*\/+|[^\s/]+/g, (part) => `<span class="nb">${part}</span>${part.endsWith("/") ? "<wbr>" : ""}`);
 const line = (i) => `<span class="prompt">$ </span>${soft(COMMANDS[i])}`;
-const copyAll = `<button class="btn btn-secondary copy" type="button">${icon("copy")}<span class="said" aria-live="polite">Copy all four</span></button>`;
-const github = startLink("btn-text");
-/** The row that ends every option: copy, the repository, the README. */
-const foot = (className = "", note = "Runs in Docker on your machine.") =>
-	`<div class="foot ${className}">${copyAll}${github}<p class="footnote"><span>${note} The <a href="${DATA.README_URL}">README${icon("external-link")}</a> has every command.</span></p></div>`;
-const setCopy = (k, onCopy = () => {}) => {
-	for (const button of k.$$(".copy")) {
-		const label = k.$(".said", button);
-		const before = label?.textContent;
-		k.on(button, "click", async (event) => {
-			event.stopPropagation();
-			onCopy(button);
-			try {
-				await navigator.clipboard.writeText(button.dataset.text ?? COMMANDS.join("\n"));
-				button.classList.add("is-copied");
-				if (label) label.textContent = "Copied";
-			} catch {
-				if (label) label.textContent = "Copy was blocked";
-			}
-			k.after(1800, () => {
-				button.classList.remove("is-copied");
-				if (label) label.textContent = before;
-			});
-		});
-	}
-};
 /** Arrow keys in a tab list. */
 const setTabKeys = (k, tabs, show) =>
 	tabs.forEach((tab, i) =>
@@ -129,11 +103,10 @@ export const markup = () => {
 		.join(
 			"",
 		)}</dl><div class="void"><span class="tile">${icon("flask")}</span><h4>No experiments yet</h4><p>An experiment runs several configurations on one test set and compares their answers.</p></div></div></div></div></div>
-</div></div>${foot()}</div>`;
+</div></div></div>`;
 };
 
 export const mount = (k) => {
-	setCopy(k);
 	const tabs = k.$$(".rs-tab");
 	const views = k.$$(".view");
 	const rail = k.$(".rail");

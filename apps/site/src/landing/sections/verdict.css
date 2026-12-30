@@ -12,19 +12,6 @@
 	.out {
 		color: var(--text-subtle);
 	}
-	.foot {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 14px 24px;
-		margin-top: 40px;
-	}
-	.foot .footnote {
-		margin-left: auto;
-	}
-	.foot .copy {
-		min-width: 148px;
-	}
 	.tall {
 		position: relative;
 	}
@@ -34,15 +21,6 @@
 		height: calc(100vh - var(--pin));
 		min-height: 640px;
 		overflow: clip;
-	}
-	@media (max-width: 860px) {
-		.foot .footnote {
-			flex-basis: 100%;
-			margin-left: 0;
-		}
-		.foot .btn {
-			min-height: 44px;
-		}
 	}
 	.run {
 		scroll-margin-top: 72px;
