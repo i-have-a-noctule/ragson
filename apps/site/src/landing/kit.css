@@ -68,12 +68,12 @@
 	}
 	.rs-label {
 		color: var(--text-muted);
-		font: 500 13px / 1.4 var(--font-ui);
+		font: 500 14px / 1.4 var(--font-ui);
 	}
 	.rs-caption {
 		margin: 0;
 		color: var(--text-subtle);
-		font-size: 13px;
+		font-size: 15px;
 		line-height: 1.5;
 	}
 	.rs-data {
@@ -180,7 +180,7 @@
 		padding: 18px 20px;
 		overflow: auto;
 		color: var(--text-body);
-		font: 400 13px / 1.7 var(--font-code);
+		font: 400 14px / 1.7 var(--font-code);
 		white-space: pre;
 		tab-size: 2;
 	}

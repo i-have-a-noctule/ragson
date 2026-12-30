@@ -61,7 +61,7 @@
 	}
 	.rs-tab i {
 		color: var(--text-subtle);
-		font: 400 13px / 1 var(--font-code);
+		font: 400 14px / 1 var(--font-code);
 	}
 	.app {
 		position: relative;
@@ -97,9 +97,35 @@
 		transform: none;
 		transition-delay: 0s;
 	}
-	/* The terminal */
-	.term {
+	/* The terminal, and what to do after it */
+	.first {
+		display: grid;
+		grid-template-columns: minmax(0, 7fr) minmax(0, 4fr);
 		height: 100%;
+		background: var(--surface-card);
+	}
+	.next {
+		align-self: start;
+		margin: 0;
+		padding: 12px 32px;
+		list-style: none;
+		color: var(--text-muted);
+		font-size: 15px;
+		line-height: 1.5;
+	}
+	.next li {
+		padding-block: 18px;
+	}
+	.next li + li {
+		border-top: 1px solid var(--rs-line);
+	}
+	.next b {
+		display: block;
+		color: var(--text-strong);
+		font-weight: 500;
+		font-size: 16px;
+	}
+	.term {
 		padding: 28px 32px;
 		overflow: auto;
 		background: var(--surface-card);
@@ -206,7 +232,7 @@
 		gap: 8px;
 		align-items: center;
 		color: var(--text-subtle);
-		font-size: 13px;
+		font-size: 14px;
 	}
 	.dot {
 		width: 7px;
@@ -233,7 +259,7 @@
 		display: grid;
 		gap: 7px;
 		color: var(--text-muted);
-		font: 500 13px / 1.4 var(--font-ui);
+		font: 500 14px / 1.4 var(--font-ui);
 	}
 	.field > span {
 		display: flex;
@@ -266,7 +292,7 @@
 	}
 	.field em {
 		color: var(--text-subtle);
-		font-size: 13px;
+		font-size: 14px;
 		font-style: normal;
 		font-weight: 400;
 	}
@@ -314,7 +340,7 @@
 		margin: 14px 0 4px;
 		padding: 0 12px;
 		color: var(--text-subtle);
-		font: 500 12px / 1.3 var(--font-ui);
+		font: 500 14px / 1.3 var(--font-ui);
 		letter-spacing: 0.023em;
 		text-transform: uppercase;
 	}
@@ -341,7 +367,7 @@
 	.item small {
 		display: block;
 		color: var(--text-subtle);
-		font-size: 12px;
+		font-size: 14px;
 		font-weight: 400;
 	}
 	.item.now {
@@ -362,7 +388,7 @@
 	}
 	.start h4 span {
 		margin-left: auto;
-		font: 400 12px / 1 var(--font-code);
+		font: 400 14px / 1 var(--font-code);
 		letter-spacing: 0;
 		text-transform: none;
 	}
@@ -383,7 +409,7 @@
 		padding: 4px 13px;
 		border-radius: 8px;
 		color: var(--text-subtle);
-		font: 400 13px / 1.3 var(--font-ui);
+		font: 400 14px / 1.3 var(--font-ui);
 		white-space: nowrap;
 	}
 	.start li > b {
@@ -394,7 +420,7 @@
 		height: 18px;
 		border-radius: 50%;
 		background: var(--surface-raised);
-		font: 400 12px / 1 var(--font-code);
+		font: 400 14px / 1 var(--font-code);
 	}
 	.start li > b svg {
 		width: 12px;
@@ -510,7 +536,7 @@
 		gap: 6px;
 		align-items: center;
 		color: var(--text-subtle);
-		font-size: 13px;
+		font-size: 14px;
 		line-height: 1.4;
 	}
 	.tiles dt svg {
@@ -544,7 +570,7 @@
 		max-width: 44ch;
 		margin: 0;
 		color: var(--text-muted);
-		font-size: 13px;
+		font-size: 14px;
 		line-height: 1.5;
 	}
 	@media (max-width: 860px) {
@@ -562,9 +588,23 @@
 		.app {
 			height: 640px;
 		}
+		.first {
+			grid-template-columns: minmax(0, 1fr);
+			align-content: start;
+			overflow: auto;
+		}
+		.next {
+			padding: 0 18px;
+			border-top: 1px solid var(--rs-line);
+		}
+		.banner {
+			display: none;
+		}
 		.term {
+			height: auto;
+			overflow: visible;
 			padding: 20px 18px;
-			font-size: 13px;
+			font-size: 14px;
 		}
 		.setup-link {
 			overflow-wrap: anywhere;

@@ -30,7 +30,7 @@ const LEGEND = [
 const callsOf = (stages) => 2 + stages.slice(0, -1).reduce((sum, id) => sum + (id === "agent" ? AGENT_TURNS : STAGES[id].tone === "model" ? 1 : 0), 0);
 
 export const markup = () => `<div class="rs-section wrap">
-	<header class="rs-head"><div>${stageHead("04", "Retrieve", "with a prebuilt architecture")}<h2 class="h2">${TITLE}</h2></div><p class="body">${BODY}</p></header>
+	<header class="rs-head"><div>${stageHead("04", "Retrieve", "with a prebuilt architecture")}<h3 class="h2">${TITLE}</h3></div><p class="body">${BODY}</p></header>
 	<div class="ask"><p class="rs-lead">${DATA.ENRICHMENT_QUESTION}</p><button class="btn btn-secondary" type="button">${icon("refresh")}Ask again</button></div>
 	<svg class="map" role="img" aria-label="${DATA.ARCHITECTURES.map((arch) => `${arch.label}: ${arch.stages.map((id) => STAGES[id].label).join(", ")}`).join(". ")}"></svg>
 	<div class="foot"><p class="rs-caption">The map shows the order of the stages, not their speed.</p><ul>${LEGEND.map(([tone, label]) => `<li><i data-tone="${tone}"></i>${label}</li>`).join("")}</ul></div>

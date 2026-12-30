@@ -103,7 +103,8 @@ const setupNav = () => {
 		const { scrollHeight } = document.documentElement;
 		if (scrollHeight - window.innerHeight - window.scrollY < 4) return sections.at(-1);
 		const readingLine = Math.min(window.innerHeight * 0.4, 300);
-		return sections.findLast(({ element }) => element.getBoundingClientRect().top <= readingLine);
+		// A part behind another tab has no box, so it is never in view. The open one starts at the title over the tabs.
+		return sections.findLast(({ element }) => element.offsetHeight > 0 && (element.closest("[data-parts]") ?? element).getBoundingClientRect().top <= readingLine);
 	};
 	const mark = (link, isCurrent) => (isCurrent ? link.setAttribute("aria-current", "true") : link.removeAttribute("aria-current"));
 
@@ -180,8 +181,53 @@ const setupNav = () => {
 	window.matchMedia("(min-width: 961px)").addEventListener("change", (event) => event.matches && menu.close());
 };
 
+/* ---------- Parts: one tab each. A link to a part opens its tab first ---------- */
+
+const setupParts = (mounts) => {
+	const tabs = [...document.querySelector("[data-parts-tabs]").children];
+	const parts = tabs.map((tab) => document.getElementById(tab.getAttribute("aria-controls")));
+	const mounted = new Set();
+	const open = (index) => {
+		tabs.forEach((tab, i) => {
+			tab.setAttribute("aria-selected", String(i === index));
+			tab.tabIndex = i === index ? 0 : -1;
+			parts[i].classList.toggle("is-open", i === index);
+		});
+		// A scene measures its own box, so it starts when it first shows.
+		const { id } = parts[index];
+		if (!mounted.has(id)) {
+			mounted.add(id);
+			start(id, mounts[id]);
+		}
+		// The nav reads the section in view on scroll.
+		window.dispatchEvent(new Event("scroll"));
+	};
+	const openHash = (hash) => {
+		const index = parts.findIndex((part) => `#${part.id}` === hash);
+		if (index >= 0) open(index);
+		return parts[index];
+	};
+	tabs.forEach((tab, i) => {
+		tab.addEventListener("click", () => open(i));
+		tab.addEventListener("keydown", (event) => {
+			const next = { ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1, Home: 0, End: tabs.length - 1 }[event.key];
+			if (next === undefined) return;
+			event.preventDefault();
+			const target = (next + tabs.length) % tabs.length;
+			open(target);
+			tabs[target].focus();
+		});
+	});
+	// The part is on the page before the browser follows the link, so the browser scrolls to it.
+	document.addEventListener("click", (event) => openHash(event.target.closest("a[href^='#']")?.hash));
+	window.addEventListener("hashchange", () => openHash(location.hash)?.scrollIntoView());
+	const linked = openHash(location.hash);
+	if (linked) linked.scrollIntoView({ behavior: "instant" });
+	else open(0);
+};
+
 setupMarquee();
 setupNav();
 setupReveal();
-for (const [id, mount] of Object.entries({ duel, run, documents, index: indexStage, enrich, retrieve, rerank, answer, judge, audit, verdict, footer }))
-	start(id, mount);
+for (const [id, mount] of Object.entries({ duel, run, verdict, footer })) start(id, mount);
+setupParts({ documents, index: indexStage, enrich, retrieve, rerank, answer, judge, audit });

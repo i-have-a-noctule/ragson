@@ -17,8 +17,8 @@ const JOBS = DATA.CHAT.filter((message) => message.tools).map((message, i) => ({
 	icon: ["document", "chunks", "database", "flask"][i],
 	done: ["24 files, published", "Index ready", "40 cases", "2 contenders, 40 cases each"][i],
 }));
-const RESULT_TEXT = "Hybrid BM25 + rerank answers best: 81% correct, 3 points over Agentic, and about twice as fast.";
-const head = (tag = "") => `<header class="rs-head ${tag}"><div>${HEAD}<h2 class="h2">${TITLE}</h2></div><p class="body">${BODY}</p></header>`;
+const RESULT_TEXT = "Hybrid BM25 + rerank answers best: 32 of 40 right, one more than Agentic, and about twice as fast.";
+const head = (tag = "") => `<header class="rs-head ${tag}"><div>${HEAD}<h3 class="h2">${TITLE}</h3></div><p class="body">${BODY}</p></header>`;
 /** The command as a reader sees it: a long command folds at its flags, the JSON keeps short lists on a line. */
 const folded = ({ setup }) => {
 	if (setup.kind === "command") return `<span class="sign">$ </span>${esc(setup.code.replace(/ (?=--transport|--url|(?<!--url )http:)/g, " \\\n    "))}`;

@@ -29,7 +29,7 @@ const group = (glyph, title, list) =>
 	`<div><dt>${icon(glyph)}${title}</dt>${list.map((model) => `<dd>${logo(model.logo)}<span>${model.label}</span></dd>`).join("")}</div>`;
 
 export const markup = () => `<div class="rs-section sec wrap">
-	<header class="rs-head"><div>${stageHead("05", "Rerank")}<h2 class="h2">${TITLE}</h2></div><p class="body">${BODY}</p></header>
+	<header class="rs-head"><div>${stageHead("05", "Rerank")}<h3 class="h2">${TITLE}</h3></div><p class="body">${BODY}</p></header>
 	<div class="sieve">
 		<div class="band"><b>31 candidates</b><span>In the order of the fusion</span></div>
 		<div class="band"><b>Reranker</b><span>Reads each passage with the question, and sorts</span></div>

@@ -7,7 +7,7 @@ const TAGLINE = "Start comparing RAG pipelines now.";
 const shown = (element, p) => clamp((p * (innerHeight + element.clientHeight)) / element.clientHeight / 0.75 - 0.33);
 const mark = '<img class="mark" src="/brand/ragson-logo-horizontal-on-dark.svg" alt="Ragson" width="103" height="26">';
 const github = `<a class="gh" href="${DATA.REPOSITORY}">${logo("github")}GitHub${icon("external-link")}</a>`;
-const license = `<p class="license">Ragson is free software under the <a href="${DATA.LICENSE_URL}">GNU AGPL-3.0</a>. It runs on your machine; your documents and keys stay there.</p>`;
+const license = `<p class="license">Ragson is free software under the <a href="${DATA.LICENSE_URL}">GNU AGPL-3.0</a>. It runs on your machine. Your text goes only to the services you connect.</p>`;
 const base = `<div class="wrap"><div class="base">${mark}${license}${github}</div></div>`;
 /** Follows a goal smoothly, whatever the frame rate. */
 const follow = (value, goal, speed, delta) => goal + (value - goal) * Math.exp(-speed * delta);
@@ -22,7 +22,7 @@ const rimAt = (u) => {
 };
 
 export const markup = () =>
-	`<footer><div class="sky" aria-hidden="true"><div class="dome"><div class="behind"><i class="sun"></i></div><img src="${img("eclipse")}" alt="" loading="lazy"><img class="lit" src="${img("eclipse")}" alt="" loading="lazy"></div></div><div class="wrap top"><p class="h2">${TAGLINE}</p><a class="btn btn-primary" href="#install">${icon("play")}Get started</a></div>${base}</footer>`;
+	`<footer><div class="sky" aria-hidden="true"><div class="dome"><div class="behind"><i class="sun"></i></div><img src="${img("eclipse")}" alt="" loading="lazy"><img class="lit" src="${img("eclipse")}" alt="" loading="lazy"></div></div><div class="wrap top"><p class="h2">${TAGLINE}</p><a class="btn btn-primary" href="${DATA.REPOSITORY}">${logo("github")}Get started on GitHub${icon("external-link")}</a></div>${base}</footer>`;
 
 export const mount = (k) => {
 	const dome = k.$(".dome");

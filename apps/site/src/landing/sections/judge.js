@@ -107,7 +107,7 @@ const instrument = (metric) => {
 const group = (glyph, title, list) => `<div class="group"><h3 class="rs-label">${glyph}${title}</h3><ul>${list.map(instrument).join("")}</ul></div>`;
 
 export const markup = () => `<div class="wrap rs-section">
-	<header class="rs-head"><div>${stageHead("07", "Judge", "with evals out of the box")}<h2 class="h2">${TITLE}</h2></div><p class="body">${BODY}</p></header>
+	<header class="rs-head"><div>${stageHead("07", "Judge", "with evals out of the box")}<h3 class="h2">${TITLE}</h3></div><p class="body">${BODY}</p></header>
 	<div class="panel">
 		${group(icon("hash"), "Deterministic, no model call", DATA.DETERMINISTIC_METRICS)}
 		${group(logo("jev"), "Decision model, one call per answer", DATA.JUDGE_CRITERIA)}

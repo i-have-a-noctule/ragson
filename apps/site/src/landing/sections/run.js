@@ -84,6 +84,7 @@ export const mount = (k) => {
 			column.setAttribute("aria-pressed", String(i === place));
 			column.tabIndex = i === place ? 0 : -1;
 		});
+		cells.forEach((row) => row.forEach((cell, i) => cell.classList.toggle("is-at", i === shown)));
 		k.$(".kick").textContent =
 			picked !== null
 				? "The question you selected"

@@ -53,7 +53,7 @@ const CHUNKERS = [
 	{ name: "Semantic", how: "Cuts where the subject of the text changes.", cut: () => starts((word, i) => word.first && word.topic !== WORDS[i - 1].topic) },
 ];
 const NAMES = CHUNKERS.map((chunker) => chunker.name);
-const stacked = `<header class="rs-head is-stacked"><div>${HEAD}<h2 class="h2">${TITLE}</h2></div><p class="body">${BODY}</p></header>`;
+const stacked = `<header class="rs-head is-stacked"><div>${HEAD}<h3 class="h2">${TITLE}</h3></div><p class="body">${BODY}</p></header>`;
 /* The facts of the section as one quiet spec sheet. An option leaves out the rows its scene already shows. */
 const items = (list) => `<ul>${list.map(([key, label]) => `<li>${logo(key)}<span>${label}</span></li>`).join("")}</ul>`;
 const facts = (...rows) => {

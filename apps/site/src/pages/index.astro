@@ -3,8 +3,8 @@
  * The Ragson landing, option 7 "The pipeline". The hero is a duel: two contenders answer the same
  * questions, one bar for each (src/landing/sections/duel.js). A second section holds the nine stages on one wire, then the providers, the stores
  * and the coding agents that work with them. Then "What you get": the result of one sample
- * experiment, first while it runs and then its verdict. Below, each stage of the pipeline has its own
- * section (src/landing/sections). Teal is used only for the diagram. Every icon is a Ragson drawing (src/icons) and
+ * experiment, first while it runs and then its verdict. Below, one section shows the parts of the
+ * pipeline, one at a time (src/landing/sections). Teal is used only for the diagram. Every icon is a Ragson drawing (src/icons) and
  * every vendor shows its official mark.
  *
  * Every sample on the page is one experiment: the finance-docs knowledge base, 40 cases, the four
@@ -43,7 +43,7 @@ import "../landing/sections/verdict.css";
 
 /* The hero title and lede are also the title and the description of every search result and link preview. */
 const HERO_TITLE = "Test RAG pipelines for your documents in minutes, not days.";
-const HERO_LEDE = "Spend your tokens on testing, not on reinventing the wheel.";
+const HERO_LEDE = "Run them on the same questions. See which one is right most often, how fast it answers and what it costs.";
 const SITE_TITLE = `Ragson: ${HERO_TITLE}`;
 const SITE_DESCRIPTION = `${HERO_TITLE} ${HERO_LEDE}`;
 const SOCIAL_IMAGE = "/brand/og-image.png";
@@ -97,8 +97,8 @@ const NAV_LINKS = [
 	{ label: "Install", sections: ["verdict"] },
 ];
 
-/* The stages of the pipeline, one section each, in the order a question takes. */
-const SECTIONS = [
+/* The parts of the pipeline, in the order a question takes. The page shows one at a time, under its tab. */
+const PARTS = [
 	{ id: "documents", className: "s-documents", markup: documents },
 	{ id: "index", className: "s-index-stage", markup: indexStage },
 	{ id: "enrich", className: "s-enrich", markup: enrich },
@@ -107,7 +107,15 @@ const SECTIONS = [
 	{ id: "answer", className: "s-answer", markup: answer },
 	{ id: "judge", className: "s-judge", markup: judge },
 	{ id: "audit", className: "s-audit", markup: audit },
-	{ id: "verdict", className: "s-verdict", markup: verdict },
+];
+const labelOf = (id: string) => STAGES.find((stage) => stage.id === id)?.label;
+
+/* What a visitor has to know before the install: the same facts as "Your data, your machine" in the README. */
+const DATA_STAYS = ["Your files, test sets and results", "Your indexes, unless you choose a cloud store", "Your saved API keys"];
+const DATA_LEAVES = [
+	"The text and questions that your models embed, answer and judge",
+	"The pages you send to a hosted document parser",
+	"Your indexes, if you choose a cloud store such as Pinecone",
 ];
 ---
 
@@ -277,11 +285,44 @@ const SECTIONS = [
 				<div class="rs s-run" data-section="run" set:html={run()} />
 			</section>
 
-			{
-				SECTIONS.map(({ id, className, markup }) => (
-					<section class={`rs ${className}`} id={id} data-section={id} set:html={markup()} />
-				))
-			}
+			<section class="parts" aria-labelledby="parts-title" data-parts>
+				<div class="wrap parts-intro">
+					<h2 class="h2" id="parts-title">Change one part, keep the rest the same.</h2>
+					<p class="body">Every part of a RAG pipeline is a setting. Pick a part to see how it works and what you can compare.</p>
+				</div>
+				<div class="rs wrap">
+					<div class="rs-tabs parts-tabs" data-parts-tabs role="tablist" aria-label="Parts of the pipeline">
+						{
+							PARTS.map(({ id }, index) => (
+								<button class="rs-tab" type="button" role="tab" id={`tab-${id}`} aria-controls={id} aria-selected={index === 0 ? "true" : "false"} tabindex={index === 0 ? 0 : -1}>
+									{labelOf(id)}
+								</button>
+							))
+						}
+					</div>
+				</div>
+				{
+					PARTS.map(({ id, className, markup }, index) => (
+						<div class={`rs part ${className}${index === 0 ? " is-open" : ""}`} id={id} data-section={id} role="tabpanel" aria-labelledby={`tab-${id}`} set:html={markup()} />
+					))
+				}
+			</section>
+
+			<section class="wrap data" aria-labelledby="data-title">
+				<h2 class="h2" id="data-title">Ragson runs on your machine.<br />You choose what leaves it.</h2>
+				<div class="data-lists">
+					<div>
+						<h3 class="h3">Stays on your machine</h3>
+						<ul>{DATA_STAYS.map((item) => <li>{item}</li>)}</ul>
+					</div>
+					<div>
+						<h3 class="h3">Goes to the services you connect</h3>
+						<ul>{DATA_LEAVES.map((item) => <li>{item}</li>)}</ul>
+					</div>
+				</div>
+			</section>
+
+			<section class="rs s-verdict" id="verdict" data-section="verdict" set:html={verdict()} />
 		</main>
 
 		<div class="rs s-footer" data-section="footer" set:html={footer()} />
