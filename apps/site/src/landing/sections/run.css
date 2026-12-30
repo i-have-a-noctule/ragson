@@ -46,12 +46,26 @@
 	.is-done header {
 		padding-right: 156px;
 	}
-	.window :is(ul, ol) {
+	/* The open results are as tall as their tab, so the page scrolls through them. */
+	.is-open {
+		height: auto;
+	}
+	.is-open .pin {
+		position: static;
+		min-height: 0;
+	}
+	.is-open .window {
+		background: var(--surface-canvas);
+	}
+	.live[hidden] {
+		display: none;
+	}
+	.live :is(ul, ol) {
 		margin: 0;
 		padding: 0;
 		list-style: none;
 	}
-	header {
+	.live header {
 		display: grid;
 		grid-template-columns: 40px minmax(0, 1fr) auto;
 		gap: 14px;
@@ -193,7 +207,7 @@
 		gap: 16px;
 		align-items: center;
 	}
-	.window strong {
+	.live strong {
 		display: flex;
 		gap: 9px;
 		align-items: center;
@@ -202,7 +216,7 @@
 		font-weight: 500;
 		font-size: 14px;
 	}
-	.window strong span {
+	.live strong span {
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
@@ -422,10 +436,10 @@
 		.line strong {
 			font-size: 13px;
 		}
-		header {
+		.live header {
 			grid-template-columns: 40px minmax(0, 1fr);
 		}
-		header .chip {
+		.live header .chip {
 			grid-column: 2;
 			justify-self: start;
 			margin: 0;

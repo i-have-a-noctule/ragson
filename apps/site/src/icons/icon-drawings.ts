@@ -211,6 +211,42 @@ export const ICON_DRAWINGS = {
 			line("M8.8 12.3l2.2 2.2 4.3-4.5", true),
 		],
 	},
+	server: {
+		parts: [
+			shape("M4.5 3.5h15a1.5 1.5 0 0 1 1.5 1.5v2.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 7.5V5a1.5 1.5 0 0 1 1.5-1.5Z"),
+			shape("M4.5 11h15a1.5 1.5 0 0 1 1.5 1.5V15a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 15v-2.5A1.5 1.5 0 0 1 4.5 11Z"),
+			detail("M7 6.25h.01", true),
+			detail("M7 13.75h.01", true),
+			line(BRIM),
+		],
+	},
+	sliders: {
+		parts: [line("M3 7h18"), line("M3 13h18"), line("M3 19h18"), shape("M12.5 7a2.5 2.5 0 0 1 5 0Z"), shape("M5.5 13a2.5 2.5 0 0 1 5 0Z", true), shape("M10.5 19a2.5 2.5 0 0 1 5 0Z")],
+	},
+	// The results of the run show the console, which still takes these from lucide (ICONS.md, section 6).
+	grid: { parts: [line("M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2Z"), line("M3 9h18"), line("M3 15h18"), line("M9 3v18"), line("M15 3v18")] },
+	"layout-grid": { parts: [line("M4 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1 -1 1h-5a1 1 0 0 1 -1 -1v-5a1 1 0 0 1 1 -1Z"), line("M15 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1 -1 1h-5a1 1 0 0 1 -1 -1v-5a1 1 0 0 1 1 -1Z"), line("M15 14h5a1 1 0 0 1 1 1v5a1 1 0 0 1 -1 1h-5a1 1 0 0 1 -1 -1v-5a1 1 0 0 1 1 -1Z"), line("M4 14h5a1 1 0 0 1 1 1v5a1 1 0 0 1 -1 1h-5a1 1 0 0 1 -1 -1v-5a1 1 0 0 1 1 -1Z")] },
+	settings: { parts: [line("M14 17H5"), line("M19 7h-9"), line("M17 14a3 3 0 1 1 0 6a3 3 0 1 1 0 -6Z"), line("M7 4a3 3 0 1 1 0 6a3 3 0 1 1 0 -6Z")] },
+	info: { parts: [line("M12 2a10 10 0 1 1 0 20a10 10 0 1 1 0 -20Z"), line("M12 16v-4"), line("M12 8h.01")] },
+	"list-tree": { parts: [line("M8 5h13"), line("M13 12h8"), line("M13 19h8"), line("M3 10a2 2 0 0 0 2 2h3"), line("M3 5v12a2 2 0 0 0 2 2h3")] },
+	columns: { parts: [line("M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2Z"), line("M12 3v18")] },
+	"arrow-left-right": { parts: [line("M8 3 4 7l4 4"), line("M4 7h16"), line("m16 21 4-4-4-4"), line("M20 17H4")] },
+	"list-checks": { parts: [line("M13 5h8"), line("M13 12h8"), line("M13 19h8"), line("m3 17 2 2 4-4"), line("m3 7 2 2 4-4")] },
+	users: { parts: [line("M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"), line("M16 3.128a4 4 0 0 1 0 7.744"), line("M22 21v-2a4 4 0 0 0-3-3.87"), line("M9 3a4 4 0 1 1 0 8a4 4 0 1 1 0 -8Z")] },
+	"list-ordered": { parts: [line("M11 5h10"), line("M11 12h10"), line("M11 19h10"), line("M4 4h1v5"), line("M4 9h2"), line("M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02")] },
+	"chart-scatter": { parts: [line("M7.5 7a0.5 0.5 0 1 1 0 1a0.5 0.5 0 1 1 0 -1Z"), line("M18.5 5a0.5 0.5 0 1 1 0 1a0.5 0.5 0 1 1 0 -1Z"), line("M11.5 11a0.5 0.5 0 1 1 0 1a0.5 0.5 0 1 1 0 -1Z"), line("M7.5 16a0.5 0.5 0 1 1 0 1a0.5 0.5 0 1 1 0 -1Z"), line("M17.5 14a0.5 0.5 0 1 1 0 1a0.5 0.5 0 1 1 0 -1Z"), line("M3 3v16a2 2 0 0 0 2 2h16")] },
+	"trending-up": { parts: [line("M16 7h6v6"), line("m22 7-8.5 8.5-5-5L2 17")] },
+	timer: { parts: [line("M10 2L14 2"), line("M12 14L15 11"), line("M12 6a8 8 0 1 1 0 16a8 8 0 1 1 0 -16Z")] },
+	zap: { parts: [line("M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z")] },
+	cpu: { parts: [line("M12 20v2"), line("M12 2v2"), line("M17 20v2"), line("M17 2v2"), line("M2 12h2"), line("M2 17h2"), line("M2 7h2"), line("M20 12h2"), line("M20 17h2"), line("M20 7h2"), line("M7 20v2"), line("M7 2v2"), line("M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2Z"), line("M9 8h6a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-6a1 1 0 0 1 -1 -1v-6a1 1 0 0 1 1 -1Z")] },
+	filter: { parts: [line("M10 20a1 1 0 0 0 .553.895l2 1A1 1 0 0 0 14 21v-7a2 2 0 0 1 .517-1.341L21.74 4.67A1 1 0 0 0 21 3H3a1 1 0 0 0-.742 1.67l7.225 7.989A2 2 0 0 1 10 14z")] },
+	"log-in": { parts: [line("m10 17 5-5-5-5"), line("M15 12H3"), line("M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4")] },
+	"log-out": { parts: [line("m16 17 5-5-5-5"), line("M21 12H9"), line("M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4")] },
+	flag: { parts: [line("M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528")] },
+	"message-square": { parts: [line("M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z")] },
+	"shield-check": { parts: [line("M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"), line("m9 12 2 2 4-4")] },
+	"chevron-up": { parts: [line("m18 15-6-6-6 6")] },
+	"chevron-down": { parts: [line("m6 9 6 6 6-6")] },
 } satisfies Record<string, IconDrawing>;
 
 export type IconName = keyof typeof ICON_DRAWINGS;

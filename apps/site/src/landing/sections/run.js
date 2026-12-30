@@ -1,7 +1,15 @@
 /** The live run screen of the console: every question of four contenders fills in while you scroll. */
 import * as DATA from "../../data/sample";
 import { clamp, icon, lerp, range, sampleChip } from "../kit";
-import { marker, results, VIEWS } from "./run-results";
+import { QUESTIONS } from "../../data/sample-questions";
+
+const SHAPES = [
+	'<circle cx="6" cy="6" r="5"/>',
+	'<path d="M6 1 11.4 10.6H.6Z"/>',
+	'<rect x="1.4" y="1.4" width="9.2" height="9.2" rx="1"/>',
+	'<path d="M6 .4 11.6 6 6 11.6.4 6Z"/>',
+];
+const marker = (i) => `<svg class="marker" viewBox="0 0 12 12" aria-hidden="true">${SHAPES[i]}</svg>`;
 
 /** Moves the choice in a row of buttons with the arrow keys. */
 const arrows = (k, buttons, choose) =>
@@ -48,7 +56,7 @@ export const markup = () => {
 			</div></div>
 			<div class="detail"><p class="kick"></p><h3></h3><ul>${DATA.SAMPLE_CONTENDERS.map((contender, i) => `<li><strong>${marker(i)}<span>${contender.name}</span></strong><em></em><span class="mono">${DATA.formatSeconds(DATA.totalSeconds(contender))}</span></li>`).join("")}</ul></div>
 			<button type="button" class="btn btn-primary open">See results${icon("arrow-right")}</button>
-		</div>${results()}</div>
+		</div><div class="result" hidden></div></div>
 	</div></div>`;
 };
 
@@ -84,7 +92,7 @@ export const mount = (k) => {
 					: shown === failing
 						? "A question where the contenders disagree"
 						: "The newest question that every contender finished";
-		k.$(".detail h3").textContent = DATA.QUESTIONS.find((item) => item.id === shown + 1)?.question ?? `Question ${shown + 1} of ${COUNT}`;
+		k.$(".detail h3").textContent = QUESTIONS[shown].question;
 		answers.forEach((answer, c) => {
 			const phase = shown < done[c] ? (right(c, shown) ? "right" : "wrong") : "queued";
 			const word = k.$("em", answer);
@@ -178,40 +186,33 @@ export const mount = (k) => {
 
 	/* See results turns the window into the result of the run, as Open the result does in the console. */
 	const frame = k.$(".window");
+	const track = k.$(".track");
 	const result = k.$(".result");
-	const tabs = k.$$('.result [role="tab"]');
-	const show = (index) => {
-		tabs.forEach((tab, i) => {
-			tab.setAttribute("aria-selected", String(i === index));
-			tab.tabIndex = i === index ? 0 : -1;
-			k.$(`#result-${VIEWS[i].id}`).hidden = i !== index;
-		});
-		// Moves only the tab row, never the page, so a phone shows which tab is open.
-		const row = tabs[index].parentElement;
-		row.scrollLeft = tabs[index].offsetLeft - (row.clientWidth - tabs[index].offsetWidth) / 2;
-		fit();
-	};
 	const narrow = innerWidth <= 860;
-	const open = (isOpen) => {
-		// The window keeps its size on a wide screen, so nothing jumps under the pointer.
-		frame.style.minHeight = isOpen && !narrow ? `${frame.offsetHeight}px` : "";
+	let isOpen = false;
+	let restart;
+	let left = 0;
+	/** Opens or closes the results. The window stays where it is on the screen, while the track below it changes its length. */
+	const toggle = () => {
+		const top = frame.getBoundingClientRect().top;
+		isOpen = !isOpen;
+		if (isOpen) left = scrollY;
+		track.classList.toggle("is-open", isOpen);
 		live.hidden = isOpen;
 		result.hidden = !isOpen;
-		if (isOpen) show(0);
+		if (isOpen) restart();
 		else fit();
-		(isOpen ? tabs[0] : k.$(".open")).focus({ preventScroll: true });
-		if (narrow) frame.scrollIntoView({ block: "start" });
+		const move = isOpen ? frame.getBoundingClientRect().top - (narrow ? Math.max(top, 72) : top) : left - scrollY;
+		scrollBy({ top: move, behavior: "instant" });
+		if (!isOpen) k.$(".open").focus({ preventScroll: true });
 	};
-	k.on(k.$(".open"), "click", () => open(true));
-	k.on(k.$(".back"), "click", () => open(false));
-	tabs.forEach((tab, i) => k.on(tab, "click", () => show(i)));
-	arrows(k, tabs, show);
-	for (const link of k.$$("[data-view]"))
-		k.on(link, "click", () => {
-			const index = VIEWS.findIndex((view) => view.id === link.dataset.view);
-			show(index);
-			tabs[index].focus({ preventScroll: true });
-		});
+	const load = () => import("../results/index.js");
+	k.on(k.$(".open"), "pointerenter", load, { once: true });
+	k.on(k.$(".open"), "click", async () => {
+		const { mountResults } = await load();
+		restart ??= mountResults(result, toggle);
+		if (!isOpen) toggle();
+	});
 	paint(0);
-	k.progress(k.$(narrow ? ".window" : ".track"), (p) => paint(k.reduced ? 1 : narrow ? clamp((p - 0.2) / 0.4) : p), narrow ? "pass" : "pin");
+	k.progress(k.$(narrow ? ".window" : ".track"), (p) => !isOpen && paint(k.reduced ? 1 : narrow ? clamp((p - 0.2) / 0.4) : p), narrow ? "pass" : "pin");
 };

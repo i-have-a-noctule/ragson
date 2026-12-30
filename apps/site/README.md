@@ -10,9 +10,11 @@ The landing is option 7, "The pipeline", with the "Marble stage" hero from the d
 | --- | --- |
 | `src/pages/index.astro` | The landing page: the hero, the stage rail, What you get, then one section for each stage |
 | `src/landing/` | The sections with a scene. `sections/<name>.js` exports `markup()`, which the page renders on the server, and `mount(k)`, which starts it in the browser; `<name>.css` beside it applies only inside that section. `kit.js` and `kit.css` hold what they share |
+| `src/landing/results/` | The results of the sample experiment, which See results opens in the run window: the eight tabs, the Compare answers drawer and the audit of one answer, with the markup of `apps/console/src/features/experiments/ui`. They load on the first click. `console.css` is generated: after a change to the results of the console or to this folder, run `node apps/site/scripts/copy-console-css.mjs` |
 | `src/content/docs/` | The documentation pages (Markdown). `running-locally/` holds the admin account and the upgrade notes. No page may be `index.md`, because the landing owns `/` |
 | `src/icons/` | The Ragson icons of the site (`icon-drawings.ts`) and their SVG renderer |
 | `src/data/sample.ts` | The one sample experiment that the whole page shows, and the lists of product facts (embedding models, rerankers, architectures, metrics) |
+| `src/data/sample-questions.ts`, `src/data/sample-results.ts` | The 40 questions of the sample experiment, and the runs that every tab of its results counts from |
 | `src/data/logos.ts` | The vendor marks (providers, stores, agent hosts) and their tone |
 | `src/scripts/landing.js` | The nav, the provider rows and the reveal on scroll; it starts the sections of `src/landing/` |
 | `src/styles/landing.css` | The hero, the rail and the shared landing styles; `docs.css` themes Starlight with the same tokens |

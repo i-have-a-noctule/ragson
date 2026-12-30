@@ -85,39 +85,12 @@ export const SAMPLE_CONTENDERS: readonly SampleContender[] = [
 	},
 ];
 
-export const LATENCY_STAGES = [
-	{ stage: "retrieve", label: "Retrieve" },
-	{ stage: "rerank", label: "Rerank" },
-	{ stage: "agent", label: "Agent turns" },
-	{ stage: "answer", label: "Answer" },
-] as const;
-
 export const totalSeconds = (contender: SampleContender) => contender.stages.reduce((sum, part) => sum + part.seconds, 0);
-export const SLOWEST_SECONDS = Math.max(...SAMPLE_CONTENDERS.map(totalSeconds));
-export const MOST_EXPENSIVE = Math.max(...SAMPLE_CONTENDERS.map((contender) => contender.cost));
 export const SAMPLE_BASELINE = SAMPLE_CONTENDERS.find((contender) => contender.baseline) ?? SAMPLE_CONTENDERS[0];
 export const SAMPLE_FASTEST = SAMPLE_CONTENDERS.reduce((best, contender) => (totalSeconds(contender) < totalSeconds(best) ? contender : best));
 export const SAMPLE_CHEAPEST = SAMPLE_CONTENDERS.reduce((best, contender) => (contender.cost < best.cost ? contender : best));
 export const formatSeconds = (seconds: number) => `${seconds.toFixed(1)} s`;
 export const formatCost = (cost: number) => `$${cost.toFixed(2)}`;
-
-/* Head to head: the share of the cases where the row contender beats the column one. 45% to 55% is even. */
-export const HEAD_TO_HEAD: readonly (readonly (number | null)[])[] = [
-	[null, 58, 63, 74],
-	[42, null, 54, 71],
-	[37, 46, null, 66],
-	[26, 29, 34, null],
-];
-export const pairingOf = (share: number) => (share > 55 ? "win" : share < 45 ? "loss" : "even");
-
-/* The scoreboard: the judge scores and the retrieval metrics of each contender, in contender order. A phone leaves out the extra ones. */
-export const SCOREBOARD: readonly { group: string; label: string; values: readonly number[]; extra?: true }[] = [
-	{ group: "Judge", label: "Correct", values: SAMPLE_CONTENDERS.map((contender) => contender.correct) },
-	{ group: "Judge", label: "Complete", values: [82, 77, 79, 64], extra: true },
-	{ group: "Judge", label: "Faithful", values: [94, 93, 88, 90], extra: true },
-	{ group: "Retrieval", label: "Source recall", values: [91, 84, 87, 68] },
-	{ group: "Retrieval", label: "MRR", values: [78, 76, 71, 54], extra: true },
-];
 
 /*
  * The answers of the run, by question number. MISSES holds the questions each contender got wrong, the
@@ -130,14 +103,6 @@ export const MISSES: readonly (readonly number[])[] = [
 	[12, 6, 31, 19, 37, 3, 27, 15, 34, 9, 22, 23],
 ];
 export const isRight = (contender: number, question: number) => !MISSES[contender].includes(question);
-export const rightCount = (contender: number) => SAMPLE_CASES - MISSES[contender].length;
-
-export const CATEGORIES: readonly { label: string; count: number; hard: readonly number[] }[] = [
-	{ label: "Several documents", count: 10, hard: [12, 6, 31, 19, 37, 3] },
-	{ label: "Tables", count: 10, hard: [27, 15, 34, 23] },
-	{ label: "Single fact", count: 12, hard: [9, 39] },
-	{ label: "No answer in the documents", count: 8, hard: [22, 17] },
-];
 
 /* A failed case and its cause, as the audit names it. */
 export const FAILED_CASE = {
@@ -148,16 +113,6 @@ export const FAILED_CASE = {
 	stage: "Retrieve",
 	cause: "The expected source finance/invoices-q3.csv ranked #14, below top_k 5, so the answer model never read it.",
 };
-
-/* Some questions of the run in full, with the judge score of each contender. A right answer scores 50% or more. */
-export const QUESTIONS: readonly { id: number; question: string; scores: readonly number[] }[] = [
-	{ id: 12, question: "How did travel spend per person in Lisbon change from Q2 to Q3?", scores: [38, 31, 24, 9] },
-	{ id: 6, question: "Which approvers signed expense reports for more than one office?", scores: [29, 22, 41, 12] },
-	{ id: 31, question: "Which offices went over budget in Q3, and who approved it?", scores: [44, 27, 83, 15] },
-	{ id: 19, question: "Which trips were approved before their receipts arrived?", scores: [88, 36, 33, 18] },
-	{ id: 37, question: "Who replaced the finance lead that approved the Porto conference?", scores: [42, 71, 28, 11] },
-	{ id: FAILED_CASE.id, question: FAILED_CASE.question, scores: [96, 93, 90, FAILED_CASE.correct] },
-];
 
 /* The passage of case 17 that the reranker drops: the fusion put it first, the reranker ninth. */
 export const FAILED_PASSAGE = { file: "people/org-chart.md", rank: 9, score: 21 };
