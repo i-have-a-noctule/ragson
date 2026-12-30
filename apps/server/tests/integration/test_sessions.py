@@ -61,9 +61,12 @@ def routes_that_answer_without_a_session(server: RunningServer, visitor: httpx.C
 
 
 def test_every_route_needs_a_session_except_the_health_and_the_sign_in(
-    server: RunningServer, new_browser: Callable[[], httpx.Client]
+    running_server: RunningServer,
 ):
-    assert sorted(routes_that_answer_without_a_session(server, new_browser())) == [
+    with httpx.Client(base_url=running_server.base_url) as visitor:
+        open_routes = routes_that_answer_without_a_session(running_server, visitor)
+
+    assert sorted(open_routes) == [
         "GET /auth/session",
         "GET /health",
         "POST /auth/setup",

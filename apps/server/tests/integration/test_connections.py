@@ -21,7 +21,7 @@ SECOND_KEY = "sk-second-secret-9b2e"
 
 @pytest.fixture
 def server(start_server: Callable[..., RunningServer]) -> RunningServer:
-    return start_server({"EMBEDDING_BATCH_SIZE": "1"})
+    return start_server({})
 
 
 @pytest.fixture

@@ -35,9 +35,13 @@ FILES = {
 
 
 @pytest.fixture
-def server(start_server: Callable[..., RunningServer]) -> RunningServer:
-    # One text in each request, so a provider can fail after a part of the index is written.
-    return start_server({"EMBEDDING_BATCH_SIZE": "1"})
+def lane(running_lane: Lane) -> Lane:
+    return running_lane
+
+
+@pytest.fixture
+def server(running_server: RunningServer) -> RunningServer:
+    return running_server
 
 
 @pytest.fixture

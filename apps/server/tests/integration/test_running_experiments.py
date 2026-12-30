@@ -49,8 +49,17 @@ ANSWER = completion("It takes five days.")
 
 
 @pytest.fixture
-def server(start_server: Callable[..., RunningServer]) -> RunningServer:
-    return start_server({})
+def lane(running_lane: Lane) -> Lane:
+    return running_lane
+
+
+@pytest.fixture
+def server(request: pytest.FixtureRequest, running_server: RunningServer) -> RunningServer:
+    needs_its_own = getattr(request, "param", None) == "private"
+    return request.getfixturevalue("start_server")({}) if needs_its_own else running_server
+
+
+stops_the_server = pytest.mark.parametrize("server", ["private"], indirect=True)
 
 
 @pytest.fixture
@@ -92,11 +101,12 @@ def run_statuses(experiment: dict[str, Any]) -> list[str]:
 async def test_a_cancelled_experiment_keeps_its_answers_and_has_no_winner_until_a_re_score(
     server: RunningServer, lane: Lane, comparison: dict[str, Any]
 ):
+    asked = len(lane.requests_to("chat/completions"))
     lane.answer_next("chat/completions", WRONG_ANSWER)
     lane.answer_next("chat/completions", ANSWER)
     lane.answer_next("chat/completions", ANSWER, delay_seconds=25)
     experiment_id = server.start_experiment(**comparison)
-    await lane.wait_for_requests("chat/completions", 3)
+    await lane.wait_for_requests("chat/completions", asked + 3)
 
     server.client.post(f"/experiments/{experiment_id}/cancel").raise_for_status()
 
@@ -111,7 +121,7 @@ async def test_a_cancelled_experiment_keeps_its_answers_and_has_no_winner_until_
     rescored: dict[str, Any] = server.settled_experiment(experiment_id)
     assert len(rescored["scorecards"]) == 2
     assert report_of(server, experiment_id)["verdict"]["best_contender_id"] == "challenger"
-    assert len(lane.requests_to("chat/completions")) == 3
+    assert len(lane.requests_to("chat/completions")) == asked + 3
 
 
 async def test_one_failed_run_shows_its_cause_and_the_others_finish(
@@ -188,20 +198,23 @@ def test_a_new_name_shows_in_the_list_and_a_deleted_experiment_leaves_it(
     server.client.patch(f"/experiments/{kept}", json={"name": "Refunds, round 2"})
     server.client.delete(f"/experiments/{deleted}").raise_for_status()
 
-    listed = server.client.get("/experiments").json()
-    assert [(row["experiment_id"], row["name"]) for row in listed] == [(kept, "Refunds, round 2")]
+    names = {row["experiment_id"]: row["name"] for row in server.client.get("/experiments").json()}
+    assert names[kept] == "Refunds, round 2"
+    assert deleted not in names
     assert server.client.get(f"/experiments/{deleted}").status_code == 404
 
 
+@stops_the_server
 async def test_an_experiment_reads_as_failed_and_keeps_its_saved_answers_after_a_kill(
     server: RunningServer, lane: Lane, comparison: dict[str, Any]
 ):
+    asked = len(lane.requests_to("chat/completions"))
     # The server saves the finished answers every five seconds.
     lane.answer_next("chat/completions", ANSWER)
     lane.answer_next("chat/completions", ANSWER, delay_seconds=6)
     lane.answer_next("chat/completions", ANSWER, delay_seconds=25)
     experiment_id = server.start_experiment(**comparison)
-    await lane.wait_for_requests("chat/completions", 3)
+    await lane.wait_for_requests("chat/completions", asked + 3)
     await wait_for_saved_answers(server, experiment_id, 2)
 
     server.kill()
@@ -213,6 +226,7 @@ async def test_an_experiment_reads_as_failed_and_keeps_its_saved_answers_after_a
     assert interrupted["cases"][0]["runs"][0]["result"]["answer"] == "It takes five days."
 
 
+@stops_the_server
 def test_a_saved_experiment_keeps_its_report_and_its_audits_after_a_restart(
     server: RunningServer, comparison: dict[str, Any]
 ):

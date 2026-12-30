@@ -359,6 +359,8 @@ def server_environment(*, stack: TestStack, lane: Lane) -> dict[str, str]:
         "DECISION_MODEL": "topic-judge",
         "RERANK_MODEL": "topic-rerank",
         "PROVIDER_MAX_ATTEMPTS": "2",
+        # One text in each request, so a provider can fail after a part of an index is written.
+        "EMBEDDING_BATCH_SIZE": "1",
     }
 
 
