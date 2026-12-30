@@ -13,7 +13,7 @@
  */
 import Icon from "../components/Icon.astro";
 import Logo from "../components/Logo.astro";
-import { HEAD_TO_HEAD, LATENCY_STAGES, LICENSE_URL, MCP_HOSTS, MOST_EXPENSIVE, PROVIDERS, REPOSITORY, SAMPLE_BASELINE, SAMPLE_CASES, SAMPLE_CHEAPEST, SAMPLE_CONTENDERS, SAMPLE_FASTEST, SAMPLE_KNOWLEDGE_BASE, SLOWEST_SECONDS, STAGES, STORES, formatCost, formatSeconds, pairingOf, stageImage, totalSeconds } from "../data/sample";
+import { MCP_HOSTS, PROVIDERS, REPOSITORY, SAMPLE_CASES, SAMPLE_CONTENDERS, SAMPLE_KNOWLEDGE_BASE, STAGES, STORES, stageImage, totalSeconds } from "../data/sample";
 import { markup as answer } from "../landing/sections/answer.js";
 import { markup as audit } from "../landing/sections/audit.js";
 import { markup as documents } from "../landing/sections/documents.js";
@@ -37,6 +37,7 @@ import "../landing/sections/judge.css";
 import "../landing/sections/rerank.css";
 import "../landing/sections/retrieve.css";
 import "../landing/sections/run.css";
+import "../landing/sections/run-results.css";
 import "../landing/sections/verdict.css";
 
 /* The hero title and lede are also the title and the description of every search result and link preview. */
@@ -285,92 +286,9 @@ const SECTIONS = [
 			<section class="wrap results" id="results" aria-labelledby="results-title">
 				<div class="results-intro stack-16" data-reveal>
 					<h2 class="h2" id="results-title">What you get: one verdict, and the evidence behind it.</h2>
-					<p class="body">This is one sample experiment: four contenders on the {SAMPLE_CASES} cases of the <span class="mono nowrap">{SAMPLE_KNOWLEDGE_BASE}</span> test set. Watch it run, then read its verdict. The console shows both for every experiment you run.</p>
+					<p class="body">This is one sample experiment: four contenders on the {SAMPLE_CASES} cases of the <span class="mono nowrap">{SAMPLE_KNOWLEDGE_BASE}</span> test set. Watch it run, then open its results. The console shows both for every experiment you run.</p>
 				</div>
 				<div class="rs s-run" data-section="run" set:html={run()} />
-				<div class="results-grid" data-reveal>
-					<div class="canvas results-verdict">
-						<div class="canvas-head"><Icon name="gauge" /><span>Verdict</span><span class="chip chip-sample">Sample data</span><span class="meta">correct · {SAMPLE_CASES} cases</span></div>
-						<ol class="verdict-list">
-							{
-								SAMPLE_CONTENDERS.map((contender, index) => (
-									<li class:list={["verdict-row", { "is-best": index === 0 }]}>
-										<span class="verdict-rank">{index === 0 ? <Icon name="trophy" /> : <span class="mono">{index + 1}</span>}</span>
-										<span class="verdict-name">
-											{contender.name}
-											{contender.baseline && <span class="verdict-tag">baseline</span>}
-										</span>
-										<span class:list={["meter", { best: index === 0 }]}><i style={`--value:${contender.correct}%`} /></span>
-										<span class:list={["score", { best: index === 0 }]}>{contender.correct}%</span>
-									</li>
-								))
-							}
-						</ol>
-						<dl class="verdict-facts">
-							<div><dt><Icon name="trophy" />Best</dt><dd><b>{SAMPLE_CONTENDERS[0].name}</b>, {SAMPLE_CONTENDERS[0].correct - SAMPLE_BASELINE.correct} points over the baseline</dd></div>
-							<div><dt><Icon name="clock" />Fastest</dt><dd><b>{SAMPLE_FASTEST.name}</b>, {formatSeconds(totalSeconds(SAMPLE_FASTEST))} per answer</dd></div>
-							<div><dt><Icon name="coins" />Cheapest</dt><dd><b>{SAMPLE_CHEAPEST.name}</b>, {formatCost(SAMPLE_CHEAPEST.cost)} for {SAMPLE_CASES} answers</dd></div>
-						</dl>
-					</div>
-					<div class="canvas results-matrix">
-						<div class="canvas-head"><Icon name="scale" /><span>Head to head</span><span class="meta">row beats column</span></div>
-						<div class="matrix-scroll">
-							<table class="matrix">
-								<thead>
-									<tr>
-										<th scope="col"><span class="sr-only">Contender</span></th>
-										{SAMPLE_CONTENDERS.map((contender) => <th scope="col">{contender.name}</th>)}
-									</tr>
-								</thead>
-								<tbody>
-									{
-										SAMPLE_CONTENDERS.map((contender, row) => (
-											<tr>
-												<th scope="row">{contender.name}</th>
-												{HEAD_TO_HEAD[row].map((share) =>
-													share === null ? (
-														<td class="is-self" aria-label="Same contender" />
-													) : (
-														<td class={`is-${pairingOf(share)}`}>
-															{share}%{pairingOf(share) === "even" && <span class="matrix-even">even</span>}
-														</td>
-													),
-												)}
-											</tr>
-										))
-									}
-								</tbody>
-							</table>
-						</div>
-						<p class="footnote"><Icon name="scale" />A pairing between 45% and 55% is even. Only a clear win is violet.</p>
-					</div>
-					<div class="canvas results-latency">
-						<div class="canvas-head"><Icon name="clock" /><span>Latency by stage and cost</span><span class="meta">mean per answer</span></div>
-						<ul class="latency-legend" aria-label="Stages">
-							{LATENCY_STAGES.map((part) => <li><i class={`latency-${part.stage}`} />{part.label}</li>)}
-						</ul>
-						<ul class="latency-list">
-							{
-								SAMPLE_CONTENDERS.map((contender) => (
-									<li>
-										<span class="latency-name">{contender.name}</span>
-										<span class="latency-bar" style={`--total:${(totalSeconds(contender) / SLOWEST_SECONDS) * 100}%`}>
-											{contender.stages.map((part) => (
-												<i class={`latency-${part.stage}`} style={`--share:${(part.seconds / totalSeconds(contender)) * 100}%`} title={`${LATENCY_STAGES.find((item) => item.stage === part.stage)?.label}: ${part.seconds} s`} />
-											))}
-										</span>
-										<span class="latency-time mono">{formatSeconds(totalSeconds(contender))}</span>
-										<span class="latency-cost mono">
-											<span class="cost-bar" style={`--value:${(contender.cost / MOST_EXPENSIVE) * 100}%`} />
-											{formatCost(contender.cost)}
-										</span>
-									</li>
-								))
-							}
-						</ul>
-						<p class="footnote"><Icon name="coins" />Cost is the provider cost of the {SAMPLE_CASES} answers and their judge calls.</p>
-					</div>
-				</div>
 			</section>
 
 			{

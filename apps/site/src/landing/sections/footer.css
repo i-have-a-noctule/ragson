@@ -184,6 +184,13 @@
 	.top {
 		padding-top: clamp(56px, 6.4vw, 96px);
 	}
+	.top {
+		position: relative;
+		display: grid;
+		gap: 24px;
+		align-content: start;
+		justify-items: center;
+	}
 	.top .h2 {
 		margin-inline: auto;
 		text-align: center;

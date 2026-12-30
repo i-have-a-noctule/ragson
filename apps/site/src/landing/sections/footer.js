@@ -2,7 +2,7 @@
 import * as DATA from "../../data/sample";
 import { clamp, icon, img, lerp, logo } from "../kit";
 
-const TAGLINE = "Compare RAG pipelines on one test set.";
+const TAGLINE = "Start comparing RAG pipelines now.";
 /** How much of a closing scene is in view, from 0 to 1. It reaches 1 at the end of any page. */
 const shown = (element, p) => clamp((p * (innerHeight + element.clientHeight)) / element.clientHeight / 0.75 - 0.33);
 const mark = '<img class="mark" src="/brand/ragson-logo-horizontal-on-dark.svg" alt="Ragson" width="103" height="26">';
@@ -22,7 +22,7 @@ const rimAt = (u) => {
 };
 
 export const markup = () =>
-	`<footer><div class="sky" aria-hidden="true"><div class="dome"><div class="behind"><i class="sun"></i></div><img src="${img("eclipse")}" alt="" loading="lazy"><img class="lit" src="${img("eclipse")}" alt="" loading="lazy"></div></div><div class="wrap top"><p class="h2">${TAGLINE}</p></div>${base}</footer>`;
+	`<footer><div class="sky" aria-hidden="true"><div class="dome"><div class="behind"><i class="sun"></i></div><img src="${img("eclipse")}" alt="" loading="lazy"><img class="lit" src="${img("eclipse")}" alt="" loading="lazy"></div></div><div class="wrap top"><p class="h2">${TAGLINE}</p><a class="btn btn-primary" href="#install">${icon("play")}Get started</a></div>${base}</footer>`;
 
 export const mount = (k) => {
 	const dome = k.$(".dome");

@@ -110,6 +110,35 @@ export const HEAD_TO_HEAD: readonly (readonly (number | null)[])[] = [
 ];
 export const pairingOf = (share: number) => (share > 55 ? "win" : share < 45 ? "loss" : "even");
 
+/* The scoreboard: the judge scores and the retrieval metrics of each contender, in contender order. A phone leaves out the extra ones. */
+export const SCOREBOARD: readonly { group: string; label: string; values: readonly number[]; extra?: true }[] = [
+	{ group: "Judge", label: "Correct", values: SAMPLE_CONTENDERS.map((contender) => contender.correct) },
+	{ group: "Judge", label: "Complete", values: [82, 77, 79, 64], extra: true },
+	{ group: "Judge", label: "Faithful", values: [94, 93, 88, 90], extra: true },
+	{ group: "Retrieval", label: "Source recall", values: [91, 84, 87, 68] },
+	{ group: "Retrieval", label: "MRR", values: [78, 76, 71, 54], extra: true },
+];
+
+/*
+ * The answers of the run, by question number. MISSES holds the questions each contender got wrong, the
+ * hardest first. Every view of the run and of its results counts from these.
+ */
+export const MISSES: readonly (readonly number[])[] = [
+	[12, 6, 31, 37, 27, 9],
+	[12, 6, 31, 19, 3, 15, 34, 9],
+	[12, 6, 19, 37, 3, 27, 34, 39, 17],
+	[12, 6, 31, 19, 37, 3, 27, 15, 34, 9, 22, 23],
+];
+export const isRight = (contender: number, question: number) => !MISSES[contender].includes(question);
+export const rightCount = (contender: number) => SAMPLE_CASES - MISSES[contender].length;
+
+export const CATEGORIES: readonly { label: string; count: number; hard: readonly number[] }[] = [
+	{ label: "Several documents", count: 10, hard: [12, 6, 31, 19, 37, 3] },
+	{ label: "Tables", count: 10, hard: [27, 15, 34, 23] },
+	{ label: "Single fact", count: 12, hard: [9, 39] },
+	{ label: "No answer in the documents", count: 8, hard: [22, 17] },
+];
+
 /* A failed case and its cause, as the audit names it. */
 export const FAILED_CASE = {
 	id: 23,
@@ -120,18 +149,53 @@ export const FAILED_CASE = {
 	cause: "The expected source finance/invoices-q3.csv ranked #14, below top_k 5, so the answer model never read it.",
 };
 
+/* Some questions of the run in full, with the judge score of each contender. A right answer scores 50% or more. */
+export const QUESTIONS: readonly { id: number; question: string; scores: readonly number[] }[] = [
+	{ id: 12, question: "How did travel spend per person in Lisbon change from Q2 to Q3?", scores: [38, 31, 24, 9] },
+	{ id: 6, question: "Which approvers signed expense reports for more than one office?", scores: [29, 22, 41, 12] },
+	{ id: 31, question: "Which offices went over budget in Q3, and who approved it?", scores: [44, 27, 83, 15] },
+	{ id: 19, question: "Which trips were approved before their receipts arrived?", scores: [88, 36, 33, 18] },
+	{ id: 37, question: "Who replaced the finance lead that approved the Porto conference?", scores: [42, 71, 28, 11] },
+	{ id: FAILED_CASE.id, question: FAILED_CASE.question, scores: [96, 93, 90, FAILED_CASE.correct] },
+];
+
 /* The passage of case 17 that the reranker drops: the fusion put it first, the reranker ninth. */
 export const FAILED_PASSAGE = { file: "people/org-chart.md", rank: 9, score: 21 };
 
 /* The vendors count once; the generic endpoints are connection types, not vendors. */
 export const PROVIDER_VENDORS = PROVIDERS.filter((provider) => !provider.endpoint).length;
 
-export const EMBEDDINGS: readonly { label: string; logo: LogoKey }[] = [
-	{ label: "BGE-M3", logo: "baai" },
-	{ label: "Qwen3 Embedding 0.6B", logo: "qwen" },
-	{ label: "nomic-embed-text v1.5", logo: "huggingFace" },
-	{ label: "multilingual-e5-large", logo: "microsoft" },
-	{ label: "mxbai-embed-large v1", logo: "huggingFace" },
+/*
+ * Where an embedding model can come from: some provider types of the server catalog that serve embeddings,
+ * each with ids of models it offers. The full count includes Local and the OpenAI-compatible endpoint.
+ */
+export const EMBEDDING_PROVIDER_COUNT = 17;
+export const EMBEDDING_PROVIDERS: readonly { label: string; logo: LogoKey; note: string; models: readonly string[] }[] = [
+	{
+		label: "OpenRouter",
+		logo: "openrouter",
+		note: "One key for every embedding model that OpenRouter lists.",
+		models: ["qwen/qwen3-embedding-8b", "openai/text-embedding-3-large", "google/gemini-embedding-001"],
+	},
+	{ label: "OpenAI", logo: "openai", note: "Shorter vectors are an option of the index.", models: ["text-embedding-3-small", "text-embedding-3-large"] },
+	{
+		label: "Cohere",
+		logo: "cohere",
+		note: "The same key also serves the Cohere rerankers.",
+		models: ["embed-v4.0", "embed-multilingual-v3.0", "embed-english-v3.0"],
+	},
+	{ label: "Google AI Studio", logo: "gemini", note: "Vertex AI is a connection of its own.", models: ["gemini-embedding-2", "gemini-embedding-001"] },
+	{ label: "Voyage AI", logo: "voyage", note: "The same key also serves the Voyage rerankers.", models: ["voyage-3-large", "voyage-3.5", "voyage-code-3"] },
+	{ label: "Jina AI", logo: "jina", note: "The same key also serves the Jina rerankers.", models: ["jina-embeddings-v4", "jina-embeddings-v3"] },
+	{ label: "Mistral", logo: "mistral", note: "One model for text and one for code.", models: ["mistral-embed", "codestral-embed"] },
+	{ label: "AWS Bedrock", logo: "bedrock", note: "It uses the AWS account you already have.", models: ["amazon.titan-embed-text-v2:0"] },
+	{ label: "Ollama", logo: "ollama", note: "Any embedding model you pulled into Ollama.", models: ["bge-m3", "nomic-embed-text"] },
+	{
+		label: "Local, no key",
+		logo: "huggingFace",
+		note: "Ragson downloads the model and runs it on your machine.",
+		models: ["BAAI/bge-m3", "Qwen/Qwen3-Embedding-0.6B", "nomic-ai/nomic-embed-text-v1.5"],
+	},
 ];
 
 export const LOCAL_RERANKERS: readonly { label: string; logo: LogoKey }[] = [

@@ -57,10 +57,12 @@ const callsOf = (on) => {
 const detailOf = (id) => LIST.find((technique) => technique.id === id).detail;
 
 const FIRST = new Set(["decomposition"]);
-/** The switches that turn by themselves, once, so the reader sees that techniques add up. */
-const TOUR = ["routing", "expansion", "hypothetical_answer", "hypothetical_answer", "expansion"];
+/** The switches that the ghost pointer turns, again and again, until the reader takes over. It ends where it began. */
+const TOUR = ["routing", "expansion", "hypothetical_answer", "hypothetical_answer", "expansion", "routing"];
+const ghost =
+	'<span class="ghost" aria-hidden="true"><i class="ring"></i><svg viewBox="0 0 20 20"><path d="M3 2.2 17 8.6l-6 2.1-2.4 6z"/></svg><b>Try me</b></span>';
 
-const switches = `<div class="switches" role="group" aria-label="Query enrichment techniques">${LIST.map((technique) => `<button type="button" class="technique" role="switch" data-technique="${technique.id}" aria-checked="${FIRST.has(technique.id)}">${icon(technique.icon)}<span>${technique.label}</span><i class="track"></i></button>`).join("")}</div>`;
+const switches = `<div class="switches" role="group" aria-label="Query enrichment techniques">${LIST.map((technique) => `<button type="button" class="technique" role="switch" data-technique="${technique.id}" aria-checked="${FIRST.has(technique.id)}">${icon(technique.icon)}<span>${technique.label}</span><i class="track"></i></button>`).join("")}${ghost}</div>`;
 const facts = `<dl class="facts"><div><dt>Retrieval gets</dt><dd data-result>${resultOf(FIRST)}</dd></div><div><dt>The answer and the judge get</dt><dd>The original question</dd></div><div><dt>Extra calls for each question</dt><dd data-calls>${callsOf(FIRST)}</dd></div></dl>`;
 
 export const markup = () => `
@@ -70,7 +72,7 @@ export const markup = () => `
 	<div class="ask"><span class="rs-caption">The question</span><p>${QUESTION}</p></div>
 	<div class="outs"><span class="rs-caption">What retrieval searches</span><ul class="lines" data-outs>${linesOf(FIRST).map(lineHtml).join("")}</ul></div>
 </div><div class="wrap over">${HEAD}<h2 class="h2">${TITLE}</h2></div></div>
-<div class="wrap low"><div class="pickbar">${switches}<p data-detail aria-live="polite">${detailOf("decomposition")}</p></div><div class="two"><p class="body">${BODY}</p>${facts}</div></div>`;
+<div class="wrap low"><div class="pickbar">${switches}<p data-detail>${detailOf("decomposition")}</p></div><div class="two"><p class="body">${BODY}</p>${facts}</div></div>`;
 
 export const mount = (k) => {
 	const canvas = k.$("canvas");
@@ -94,16 +96,37 @@ export const mount = (k) => {
 		burst = 0;
 		if (k.reduced) k.redraw();
 	};
-	const turns = [...TOUR];
-	const rest = k.every(3200, () => {
-		if (turns.length) flip(turns.shift());
-		else rest();
+	/* The ghost pointer shows that the switches work: it moves to one, presses it and goes on to the next. */
+	const pointer = k.$(".ghost");
+	const point = (id) => {
+		const track = k.$(`[data-technique="${id}"] .track`);
+		const [to, from] = [track.getBoundingClientRect(), pointer.parentElement.getBoundingClientRect()];
+		pointer.style.transform = `translate(${to.left - from.left + to.width * 0.55}px, ${to.top - from.top + to.height * 0.55}px)`;
+	};
+	let turn = 0;
+	let beat = 0;
+	point(TOUR[0]);
+	const stop = k.every(1400, () => {
+		beat += 1;
+		if (beat % 2) {
+			point(TOUR[turn]);
+			pointer.classList.remove("press");
+			return;
+		}
+		pointer.classList.add("press");
+		flip(TOUR[turn]);
+		turn = (turn + 1) % TOUR.length;
 	});
-	for (const button of buttons)
-		k.on(button, "click", () => {
-			rest();
-			flip(button.dataset.technique);
-		});
+	/** The reader is here: the ghost leaves for good, and from now on a change is announced. */
+	const handOver = () => {
+		stop();
+		pointer.classList.add("gone");
+		k.$("[data-detail]").setAttribute("aria-live", "polite");
+	};
+	const group = k.$(".switches");
+	k.on(group, "pointerover", handOver, { once: true });
+	k.on(group, "focusin", handOver, { once: true });
+	for (const button of buttons) k.on(button, "click", () => flip(button.dataset.technique));
 
 	k.canvas(canvas, (c, w, h, time, delta) => {
 		// The canvas and the render share one frame; on a phone the render moves, so the canvas follows it.

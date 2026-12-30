@@ -1,15 +1,17 @@
 /** Every point is a chunk. Close subjects sit together, so you see what an embedding model does. */
 import * as DATA from "../../data/sample";
-import { clamp, lerp, logo, range, sampleChip, seeded, stageHead } from "../kit";
+import { clamp, icon, lerp, logo, range, sampleChip, seeded, stageHead } from "../kit";
 
 const HEAD = stageHead("02", "Chunk and index");
 const TITLE = "Index it six ways, in the store you already run.";
 const BODY =
-	"Pick a chunker, an embedding model and a store. Local embedding models run on your machine with no key. One index can live in two stores, so the store is a contender too.";
+	"Pick a chunker, an embedding model and a store. Embed with a provider you already pay, or with a local model and no key. One index can live in two stores, so the store is a contender too.";
 const DOCKER = "Docker starts Qdrant, Memgraph and PostgreSQL locally. Point a connection at your cloud instance when you are ready.";
 const STORES = DATA.STORES;
 const ROLES = ["Vector", "Graph", "BM25"];
-const MODELS = DATA.EMBEDDINGS;
+const PROVIDERS = DATA.EMBEDDING_PROVIDERS;
+/** Every model of the picker, with the number of its provider. */
+const MODELS = PROVIDERS.flatMap((provider, p) => provider.models.map((id) => ({ id, provider: p })));
 /* The sample passage, in sentences. A heading starts a section; topic marks what a sentence is about. */
 const PASSAGE = [
 	{ text: "# Lisbon travel, Q3", heading: true, topic: 0 },
@@ -57,46 +59,28 @@ const items = (list) => `<ul>${list.map(([key, label]) => `<li>${logo(key)}<span
 const facts = (...rows) => {
 	const all = {
 		chunkers: ["Chunkers", `<p>${NAMES.join(", ")}</p>`],
-		models: ["Embedding models", items(MODELS.map((model) => [model.logo, model.label]))],
 		...Object.fromEntries(
 			ROLES.map((role) => [role, [`${role} stores`, items(STORES.filter((store) => store.role === role).map((store) => [store.key, store.label]))]]),
 		),
-		local: ["On your machine", `<p>11 embedding models run locally. ${DOCKER}</p>`],
+		local: [
+			"On your machine",
+			`<p>11 embedding models run locally, beside the hosted ones: ${DATA.EMBEDDING_PROVIDER_COUNT} connection types serve embeddings. ${DOCKER}</p>`,
+		],
 	};
 	return `<dl class="facts">${rows.map((row) => `<div><dt>${all[row][0]}</dt><dd>${all[row][1]}</dd></div>`).join("")}</dl>`;
 };
-const tabs = (labels, label, name = "tab") =>
-	`<div class="rs-tabs" role="group" aria-label="${label}">${labels.map((text, i) => `<button class="rs-tab" type="button" data-${name}="${i}" aria-pressed="${!i}">${text}</button>`).join("")}</div>`;
-const press = (k, name, index) => {
-	for (const button of k.$$(`[data-${name}]`)) button.setAttribute("aria-pressed", String(Number(button.dataset[name]) === index));
-};
-/** Shows each entry of a list once, then rests. The first choice of the reader ends it at once. */
-const autoplay = (k, { name, count, ms, show, start = 0 }) => {
-	let index = start;
-	let left = count;
-	const stop = k.every(ms, () => {
-		show((index = (index + 1) % count));
-		left -= 1;
-		if (!left) stop();
-	});
-	k.on(k.root, "click", (event) => {
-		const button = event.target.closest(`[data-${name}]`);
-		if (!button) return;
-		stop();
-		show((index = Number(button.dataset[name])));
-	});
-	show(index);
-	return stop;
-};
+const choice = (kind, i, label) => `<button class="rs-tab" type="button" data-${kind}="${i}" aria-pressed="${!i}">${label}</button>`;
+const modelsOf = (p) =>
+	MODELS.map((model, i) => (model.provider === p ? choice("model", i, `<span class="mono">${model.id}</span>${icon("check")}`) : "")).join("");
+const picker = `<div class="pick"><h3 class="rs-label">Embedding model</h3>
+<div class="providers" role="group" aria-label="Embedding providers">${PROVIDERS.map((provider, p) => choice("provider", p, logo(provider.logo) + provider.label)).join("")}</div>
+<div class="models" role="group" aria-label="Embedding models" data-models>${modelsOf(0)}</div>
+<p class="rs-caption" data-note>${PROVIDERS[0].note}</p></div>`;
 
 export const markup = () => `
 <div class="space"><canvas tabindex="0" role="img" aria-label="Sample chunks as points in a space. Chunks about one subject sit close together. Arrow keys turn it."></canvas>
 <div class="wrap lay"><div class="side">${stacked}
-<div class="pick"><h3 class="rs-label">Embedding model</h3>${tabs(
-	MODELS.map((model) => logo(model.logo) + model.label),
-	"Embedding models",
-	"model",
-)}</div>
+${picker}
 <p class="rs-caption tip"><span data-tip></span>${sampleChip}</p></div></div></div>
 <div class="wrap low">${facts("chunkers", "Vector", "Graph", "BM25", "local")}</div>`;
 
@@ -144,22 +128,43 @@ export const mount = (k) => {
 			.map((item) => item.p);
 		tip.textContent = `${topics[point.topic]}: one chunk and its 5 nearest`;
 	};
-	/** The outer point of a subject that faces the reader, so its lines have some length. */
-	const front = (topic) => points.filter((p) => p.topic === topic && Math.hypot(...p.off) > 0.42).sort((a, b) => b.near - a.near)[0] ?? points[topic];
-	autoplay(k, {
-		name: "model",
-		count: 5,
-		ms: 6500,
-		show: (i) => {
-			model = i;
-			press(k, "model", i);
-			look(focus);
-		},
+	/** A point near the edge of a subject that faces the reader: its lines have some length, and its neighbours are real ones. */
+	const front = (topic) =>
+		points.filter((p) => p.topic === topic && Math.hypot(...p.off) > 0.26 && Math.hypot(...p.off) < 0.4).sort((a, b) => b.near - a.near)[0] ?? points[topic];
+	const press = (kind, index) => {
+		for (const button of k.$$(`[data-${kind}]`)) button.setAttribute("aria-pressed", String(Number(button.dataset[kind]) === index));
+	};
+	/** Embeds the sample chunks with another model, so every point moves to its new place. */
+	const embed = (index) => {
+		const { provider } = MODELS[index];
+		if (provider !== MODELS[model].provider) {
+			k.$("[data-models]").innerHTML = modelsOf(provider);
+			k.$("[data-note]").textContent = PROVIDERS[provider].note;
+			press("provider", provider);
+		}
+		model = index;
+		press("model", index);
+		look(focus);
+	};
+	const firstOf = (provider) => MODELS.findIndex((item) => item.provider === provider);
+	// Shows each provider once, then rests on the first. The first choice of the reader ends it.
+	let left = PROVIDERS.length;
+	const stop = k.every(4500, () => {
+		embed(firstOf((MODELS[model].provider + 1) % PROVIDERS.length));
+		left -= 1;
+		if (!left) stop();
+	});
+	k.on(k.$(".pick"), "click", (event) => {
+		const button = event.target.closest("button");
+		if (!button) return;
+		stop();
+		embed(button.dataset.model ? Number(button.dataset.model) : firstOf(Number(button.dataset.provider)));
 	});
 	let shown = 1;
 	look(front(2));
 	k.every(4200, () => !mouse && look(front((shown = (shown + 1) % 6))));
 	const canvas = k.$("canvas");
+	const side = k.$(".side");
 	k.canvas(canvas, (c, w, h, time, delta) => {
 		if (!drag) yaw += 0.045 * delta;
 		yaw += turn.yaw * 0.1;
@@ -170,6 +175,8 @@ export const mount = (k) => {
 		const cy = h * (wide ? 0.52 : 0.5);
 		const scale = wide ? Math.min(w * 0.19, h * 0.35) : Math.min(w, h) * 0.33;
 		c.clearRect(0, 0, w, h);
+		// On a wide screen the text stands left of the space, so a point that drifts over it fades out.
+		const edge = wide ? side.getBoundingClientRect().right - canvas.getBoundingClientRect().left : -1e4;
 		const [sy, oy, sp, op] = [Math.sin(yaw), Math.cos(yaw), Math.sin(pitch), Math.cos(pitch)];
 		const project = (x, y, z) => {
 			const x1 = x * oy + z * sy;
@@ -215,7 +222,9 @@ export const mount = (k) => {
 			c.fillStyle = pass ? "#b6abff" : "#cfcfd3";
 			for (const p of points) {
 				if ((p.topic === focus.topic) !== Boolean(pass)) continue;
-				c.globalAlpha = clamp((p.near - 0.66) * (pass ? 2.2 : 1.5), 0.14, 1);
+				const clear = clamp((p.x - edge) / 80);
+				if (!clear) continue;
+				c.globalAlpha = clamp((p.near - 0.66) * (pass ? 2.2 : 1.5), 0.14, 1) * clear;
 				const size = p.size * p.near * 1.25;
 				c.fillRect(p.x - size / 2, p.y - size / 2, size, size);
 			}

@@ -97,21 +97,58 @@
 		pointer-events: none;
 	}
 	.side {
-		width: min(100%, 430px);
+		width: min(100%, 440px);
 	}
 	.side button {
 		pointer-events: auto;
 	}
 	.pick {
-		margin-top: 36px;
+		margin-top: 28px;
 	}
 	.pick h3 {
 		margin: 0 0 8px;
 	}
-	.pick .rs-tabs {
+	.providers {
 		display: grid;
-		justify-items: start;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 0 8px;
 		margin-left: -12px;
+	}
+	.providers .rs-tab {
+		justify-content: flex-start;
+		min-height: 36px;
+		white-space: nowrap;
+	}
+	/* The ids of the chosen provider. The height fits the longest list, so the page never jumps. */
+	.models {
+		display: grid;
+		align-content: start;
+		min-height: 113px;
+		margin: 8px 0 6px -12px;
+		padding-top: 8px;
+		border-top: 1px solid var(--rs-line);
+	}
+	.models .rs-tab {
+		justify-content: space-between;
+		min-height: 34px;
+		background: none;
+		font-size: 13px;
+		animation: model-in var(--base) var(--ease) backwards;
+	}
+	.models .rs-tab:nth-child(2) {
+		animation-delay: 50ms;
+	}
+	.models .rs-tab:nth-child(3) {
+		animation-delay: 100ms;
+	}
+	.models .rs-tab:hover {
+		background: var(--surface-nested);
+	}
+	.models .rs-tab .icon {
+		color: var(--accent-brand);
+	}
+	.models .rs-tab[aria-pressed="false"] .icon {
+		visibility: hidden;
 	}
 	.tip {
 		display: flex;
@@ -119,6 +156,13 @@
 		gap: 6px;
 		min-height: 24px;
 		margin-top: 20px;
+	}
+	@media (min-width: 1001px) {
+		.tip {
+			position: absolute;
+			right: 0;
+			bottom: 40px;
+		}
 	}
 	.low {
 		padding-bottom: var(--rs-pad);
@@ -143,12 +187,21 @@
 		.side {
 			width: auto;
 		}
-		.pick .rs-tabs {
-			display: flex;
-			flex-wrap: wrap;
+		.pick .rs-tab {
+			min-height: 42px;
+		}
+		.models {
+			min-height: 135px;
 		}
 		.low {
 			padding-top: 24px;
 		}
+	}
+}
+
+@keyframes model-in {
+	from {
+		opacity: 0;
+		transform: translateX(-12px);
 	}
 }
