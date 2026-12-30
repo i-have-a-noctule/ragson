@@ -39,23 +39,36 @@ jobs:
       - name: Install
         run: make install
       - name: Lint, type checks, import contracts, unit tests and the console build
-        run: make check
+        run: make --jobs --output-sync=target check
       - name: Biome
         run: pnpm --filter console check
 
   integration:
-    name: Integration tests
+    name: Integration tests (${{ matrix.name }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: server 1/4, target: test-integration-server SHARD=1/4 }
+          - { name: server 2/4, target: test-integration-server SHARD=2/4 }
+          - { name: server 3/4, target: test-integration-server SHARD=3/4 }
+          - { name: server 4/4, target: test-integration-server SHARD=4/4 }
+          - { name: agent, target: test-integration-agent }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
         with:
-          enable-cache: true
+          # The direct download is faster than the cache of 600 MB.
+          enable-cache: false
       - name: Integration tests, on real stores in Docker
-        run: make test-integration
+        run: |
+          make test-up
+          uv sync
+          make ${{ matrix.target }}
 
   e2e:
     name: Browser tests

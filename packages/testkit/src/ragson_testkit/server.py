@@ -314,7 +314,7 @@ class RunningServer:
         deadline = monotonic() + START_DEADLINE_SECONDS
         while process.poll() is None and monotonic() < deadline:
             try:
-                httpx.get(f"{self.base_url}/health").raise_for_status()
+                httpx.get(f"{self.base_url}/auth/session").raise_for_status()
             except httpx.HTTPError:
                 sleep(POLL_SECONDS)
             else:

@@ -35,8 +35,8 @@ CONTENDERS = [
 
 
 @pytest.fixture
-def server(start_server: Callable[..., RunningServer]) -> RunningServer:
-    return start_server({})
+def lane(running_lane: Lane) -> Lane:
+    return running_lane
 
 
 @pytest.fixture
@@ -76,13 +76,17 @@ async def comparison(agent: Any, index: dict[str, Any]) -> dict[str, Any]:
 
 
 async def test_the_status_names_the_models_and_the_files_after_the_user_creates_the_admin(
-    agent: Any, server: RunningServer, tmp_path: Path
+    agent_of: Callable[[RunningServer], Any],
+    start_server: Callable[..., RunningServer],
+    tmp_path: Path,
 ):
     (tmp_path / "refunds.md").write_text("A refund takes five days.")
-    before = await agent.call("get_status")
-    server.create_admin(username="admin", password="correct horse battery staple")
+    server = start_server({})
+    async with agent_of(server) as agent:
+        before = await agent.call("get_status")
+        server.create_admin(username="admin", password="correct horse battery staple")
 
-    status = await agent.call("get_status", catalog=["architectures"])
+        status = await agent.call("get_status", catalog=["architectures"])
 
     assert before["setup_required"] is True
     assert "setup link" in before["next_steps"][0]
@@ -168,10 +172,11 @@ async def test_a_metric_of_the_agent_scores_the_stored_answers_again(
 async def test_an_agent_stops_an_experiment_that_it_started(
     agent: Any, lane: Lane, comparison: dict[str, Any]
 ):
+    asked = len(lane.requests_to("chat/completions"))
     lane.answer_next("chat/completions", {"error": {"message": "late"}}, delay_seconds=25)
 
     job = await agent.call("create_experiment", experiment=comparison)
-    await lane.wait_for_requests("chat/completions")
+    await lane.wait_for_requests("chat/completions", asked + 1)
     stopped = await agent.call("cancel_experiment", experiment_id=job["job_id"])
 
     assert (stopped["status"], stopped["is_finished"]) == ("cancelled", True)
@@ -223,6 +228,7 @@ async def test_an_agent_corrects_a_testset(agent: Any, comparison: dict[str, Any
 async def test_an_agent_finds_the_facts_so_the_graph_pays_no_language_model(
     agent: Any, lane: Lane, index: dict[str, Any]
 ):
+    asked = len(lane.requests_to("chat/completions"))
     batch = await agent.call("get_entity_graph_batch", index=index)
     receipt = await agent.call(
         "save_entity_graph_batch",
@@ -251,4 +257,4 @@ async def test_an_agent_finds_the_facts_so_the_graph_pays_no_language_model(
 
     assert (receipt["saved"], receipt["rejected"], receipt["remaining"]) == (2, [], 0)
     assert (graphs[-1]["entities"], graphs[-1]["facts"]) == (3, 2)
-    assert lane.requests_to("chat/completions") == []
+    assert len(lane.requests_to("chat/completions")) == asked
