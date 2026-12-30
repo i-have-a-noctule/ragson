@@ -71,7 +71,7 @@ export const markup = () => `
 	<canvas aria-hidden="true"></canvas>
 	<div class="ask"><span class="rs-caption">The question</span><p>${QUESTION}</p></div>
 	<div class="outs"><span class="rs-caption">What retrieval searches</span><ul class="lines" data-outs>${linesOf(FIRST).map(lineHtml).join("")}</ul></div>
-</div><div class="wrap over">${HEAD}<h3 class="h2">${TITLE}</h3></div></div>
+</div><div class="wrap over">${HEAD}<h2 class="h2">${TITLE}</h2></div></div>
 <div class="wrap low"><div class="pickbar">${switches}<p data-detail>${detailOf("decomposition")}</p></div><div class="two"><p class="body">${BODY}</p>${facts}</div></div>`;
 
 export const mount = (k) => {

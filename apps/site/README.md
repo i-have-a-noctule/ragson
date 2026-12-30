@@ -8,8 +8,8 @@ The landing is option 7, "The pipeline", and its hero is a duel of two contender
 
 | Path | Holds |
 | --- | --- |
-| `src/pages/index.astro` | The landing page: the hero, the stage rail, What you get, the parts of the pipeline (one tab each), what leaves the machine, and the install |
-| `src/landing/` | The sections with a scene. `sections/<name>.js` exports `markup()`, which the page renders on the server, and `mount(k)`, which starts it in the browser. A part of the pipeline starts when its tab first opens, because its scene measures its own box; `<name>.css` beside it applies only inside that section. `kit.js` and `kit.css` hold what they share, with `startLink()`: every start button is this one link to the repository |
+| `src/pages/index.astro` | The landing page: the hero, the stage rail, What you get, one section for each part of the pipeline, the local and hosted models, and the install |
+| `src/landing/` | The sections with a scene. `sections/<name>.js` exports `markup()`, which the page renders on the server, and `mount(k)`, which starts it in the browser. `<name>.css` beside it applies only inside that section. `kit.js` and `kit.css` hold what they share, with `startLink()`: every start button is this one link to the repository |
 | `src/landing/results/` | The results of the sample experiment, which See results opens in the run window: the eight tabs, the Compare answers drawer and the audit of one answer, with the markup of `apps/console/src/features/experiments/ui`. They load on the first click. `console.css` is generated: after a change to the results of the console or to this folder, run `node apps/site/scripts/copy-console-css.mjs` |
 | `src/content/docs/` | The documentation pages (Markdown). `running-locally/` holds the admin account and the upgrade notes. No page may be `index.md`, because the landing owns `/` |
 | `src/icons/` | The Ragson icons of the site (`icon-drawings.ts`) and their SVG renderer |

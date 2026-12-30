@@ -3,8 +3,8 @@
  * The Ragson landing, option 7 "The pipeline". The hero is a duel: two contenders answer the same
  * questions, one bar for each (src/landing/sections/duel.js). A second section holds the nine stages on one wire, then the providers, the stores
  * and the coding agents that work with them. Then "What you get": the result of one sample
- * experiment, first while it runs and then its verdict. Below, one section shows the parts of the
- * pipeline, one at a time (src/landing/sections). Teal is used only for the diagram. Every icon is a Ragson drawing (src/icons) and
+ * experiment, first while it runs and then its verdict. Below, each part of the
+ * pipeline has its own section (src/landing/sections). Teal is used only for the diagram. Every icon is a Ragson drawing (src/icons) and
  * every vendor shows its official mark.
  *
  * Every sample on the page is one experiment: the finance-docs knowledge base, 40 cases, the four
@@ -101,7 +101,7 @@ const NAV_LINKS = [
 	{ label: "Install", sections: ["verdict"] },
 ];
 
-/* The parts of the pipeline, in the order a question takes. The page shows one at a time, under its tab. */
+/* The parts of the pipeline, in the order a question takes: one section each. */
 const PARTS = [
 	{ id: "documents", className: "s-documents", markup: documents },
 	{ id: "index", className: "s-index-stage", markup: indexStage },
@@ -112,7 +112,6 @@ const PARTS = [
 	{ id: "judge", className: "s-judge", markup: judge },
 	{ id: "audit", className: "s-audit", markup: audit },
 ];
-const labelOf = (id: string) => STAGES.find((stage) => stage.id === id)?.label;
 ---
 
 <!doctype html>
@@ -283,28 +282,11 @@ const labelOf = (id: string) => STAGES.find((stage) => stage.id === id)?.label;
 				<div class="rs s-run" data-section="run" set:html={run()} />
 			</section>
 
-			<section class="parts" aria-labelledby="parts-title" data-parts>
-				<div class="wrap parts-intro">
-					<h2 class="h2" id="parts-title">Change one part, keep the rest the same.</h2>
-					<p class="body">Every part of a RAG pipeline is a setting. Pick a part to see how it works and what you can compare.</p>
-				</div>
-				<div class="rs wrap">
-					<div class="rs-tabs parts-tabs" data-parts-tabs role="tablist" aria-label="Parts of the pipeline">
-						{
-							PARTS.map(({ id }, index) => (
-								<button class="rs-tab" type="button" role="tab" id={`tab-${id}`} aria-controls={id} aria-selected={index === 0 ? "true" : "false"} tabindex={index === 0 ? 0 : -1}>
-									{labelOf(id)}
-								</button>
-							))
-						}
-					</div>
-				</div>
-				{
-					PARTS.map(({ id, className, markup }, index) => (
-						<div class={`rs part ${className}${index === 0 ? " is-open" : ""}`} id={id} data-section={id} role="tabpanel" aria-labelledby={`tab-${id}`} set:html={markup()} />
-					))
-				}
-			</section>
+			{
+				PARTS.map(({ id, className, markup }) => (
+					<section class={`rs ${className}`} id={id} data-section={id} set:html={markup()} />
+				))
+			}
 
 			<section class="rs s-data" id="models" data-section="data" aria-labelledby="data-title" set:html={data()} />
 

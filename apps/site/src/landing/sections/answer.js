@@ -48,7 +48,7 @@ const TITLE = "Use the providers you already pay for.";
 const BODY = `Connect any of ${PROVIDER_VENDORS} model providers, or any OpenAI- or <span class="nb">Anthropic-compatible</span> endpoint. Keys stay encrypted on your machine.`;
 const ROLE_LINE = "Choose a default model for each role. A contender can override any of them, except the judge: one judge scores every contender.";
 const head = (stacked = false, body = BODY) =>
-	`<header class="rs-head${stacked ? " is-stacked" : ""}"><div>${stageHead("06", "Answer", "with your own keys")}<h3 class="h2">${TITLE}</h3></div><p class="body">${body}</p></header>`;
+	`<header class="rs-head${stacked ? " is-stacked" : ""}"><div>${stageHead("06", "Answer", "with your own keys")}<h2 class="h2">${TITLE}</h2></div><p class="body">${body}</p></header>`;
 /** A short demonstration: it plays a few steps, then rests. The first touch of the reader ends it. */
 const tour = (k, ms, next, times = 3) => {
 	let left = times;
