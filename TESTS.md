@@ -11,7 +11,7 @@ A test of Ragson earns its place: it names the defect that it catches, and it fa
 | Browser | `e2e/tests/` | The images that users install, on the test stores and WireMock, in Chromium | `make test-e2e`, on a promotion to `qa` or `main` | 5 minutes, without the build of the images |
 | Nightly | The same integration files, with the mark `nightly` | One optional store at a time | `make test-stores STORE=chroma`, each night and on a promotion to `main` | 5 minutes for each store |
 
-`make test` runs the first two tiers. CI deals the integration tests to four machines: `make test-integration-server SHARD=2/3` runs one part of the server tests, and `make test-integration-agent` runs the agent tests. `make test-up` starts the containers of this checkout and `make test-down` removes them with their data. Docker picks the ports, so the tests run beside `make dev` and beside another worktree.
+`make test` runs the first two tiers. CI deals the integration tests to several machines: `make test-integration-server SHARD=2/5` runs one part of the server tests, and `make test-integration-agent` runs the agent tests. `make test-up` starts the containers of this checkout and `make test-down` removes them with their data. Docker picks the ports, so the tests run beside `make dev` and beside another worktree.
 
 ## The rules
 

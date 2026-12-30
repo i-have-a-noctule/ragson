@@ -51,10 +51,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: server 1/3, target: test-integration-server SHARD=1/3 }
-          - { name: server 2/3, target: test-integration-server SHARD=2/3 }
-          - { name: server 3/3, target: test-integration-server SHARD=3/3 }
+          - { name: server 1/5, target: test-integration-server SHARD=1/5 }
+          - { name: server 2/5, target: test-integration-server SHARD=2/5 }
+          - { name: server 3/5, target: test-integration-server SHARD=3/5 }
+          - { name: server 4/5, target: test-integration-server SHARD=4/5 }
+          - { name: server 5/5, target: test-integration-server SHARD=5/5 }
           - { name: agent, target: test-integration-agent }
+    env:
+      # Compiles the packages while the containers start, and not at the first import of the tests.
+      UV_COMPILE_BYTECODE: "1"
     steps:
       - uses: actions/checkout@v7
         with:
