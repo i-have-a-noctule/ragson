@@ -17,8 +17,11 @@ async function chooseModel(page: Page, position: number, model: string) {
 	await contender.getByLabel("Language model").click();
 	await page.getByRole("dialog").getByLabel("Language model").click();
 	await page.getByRole("option", { name: "OpenAI-compatible" }).click();
-	await page.getByRole("dialog").getByRole("combobox").last().fill(model);
-	await page.getByRole("option", { name: model }).click();
+	const modelField = page.getByRole("dialog").getByRole("combobox").last();
+	await modelField.fill(model);
+	await expect(page.getByRole("option", { name: model })).toBeVisible();
+	// The pointer can rest on a label whose concept card covers the option, so no click here.
+	await modelField.press("Enter");
 	await page.keyboard.press("Escape");
 }
 
