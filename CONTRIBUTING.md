@@ -65,7 +65,7 @@ The rules of the project are in these files. A pull request must follow them:
 | `make format` | Seconds | To fix the lint and the format of the Python code |
 | `make test-down` | Seconds | To remove the test containers and their data |
 
-A new setting also goes into its group in `.env.example`, with an empty value and its default in the comment; a test fails without it. CI runs the first three on every pull request, adds the browser tests on a promotion to `qa` or `main`, and tests every optional store each night and on a promotion to `main`. A new behavior needs a test, and [`TESTS.md`](TESTS.md) says how to write one.
+A new setting also goes into its group in `.env.example`, with an empty value and its default in the comment; a test fails without it. CI runs the first three on every pull request, adds the browser tests and a full install with `docker compose up` on a promotion to `qa` or `main`, and tests every optional store each night and on a promotion to `main`. A new behavior needs a test, and [`TESTS.md`](TESTS.md) says how to write one.
 
 ## Pull requests
 

@@ -1,6 +1,6 @@
 # The test tiers of TESTS.md, in parallel. A pull request into develop runs the checks and the
-# integration tests. A promotion into qa or main adds the browser tests, and one into main adds
-# every optional store.
+# integration tests. A promotion into qa or main adds the browser tests and the install test, and one
+# into main adds every optional store.
 name: CI
 
 on:
@@ -42,6 +42,11 @@ jobs:
         run: make --jobs --output-sync=target check
       - name: Biome
         run: pnpm --filter console check
+      # After the build, because it writes the wire types that the build reads.
+      - name: The console types match the API of the server
+        run: make check-api-contract
+      - name: Build the public site
+        run: pnpm --filter site build
 
   integration:
     name: Integration tests (${{ matrix.name }})
@@ -102,12 +107,17 @@ jobs:
     if: github.base_ref == 'main'
     uses: ./.github/workflows/nightly.yml
 
+  install:
+    name: Install
+    if: github.base_ref == 'qa' || github.base_ref == 'main'
+    uses: ./.github/workflows/install.yml
+
   # The rulesets of develop, qa and main require the name of this job.
   gate:
     name: Lint, test and build
     # GitHub reads a skipped required check as a success, so this job runs also after a failure.
     if: always()
-    needs: [checks, integration, e2e, stores]
+    needs: [checks, integration, e2e, stores, install]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
