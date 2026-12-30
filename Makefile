@@ -6,7 +6,7 @@ AGENT_DIRECTORY := apps/cli
 AGENT := PYTHONPATH= uv run --project $(AGENT_DIRECTORY)
 AGENT_TOOLS := cd $(AGENT_DIRECTORY) && PYTHONPATH= uv run
 
-.PHONY: install logo infra-up infra-down dev dev-server dev-web dev-mcp dev-ready build-web admin-reset-password test test-unit test-up test-down test-integration test-integration-server test-integration-agent test-stores test-e2e bench-experiments lint format check-api-contract check-judge refresh-model-benchmarks build-benchmarks check
+.PHONY: install logo infra-up infra-down dev dev-server dev-web dev-mcp dev-ready build-web admin-reset-password test test-unit test-up test-down test-integration test-integration-server test-integration-agent test-durations test-stores test-e2e bench-experiments lint format check-api-contract check-judge refresh-model-benchmarks build-benchmarks check
 
 install:
 	uv sync
@@ -68,9 +68,15 @@ test-down:
 
 test-integration: test-integration-server test-integration-agent
 
-# SHARD=2/3 runs the second of three parts: CI runs each part on its own machine.
+# SHARD=2/4 runs the second of four parts of equal time, by the times of .test_durations.
+SERVER_TESTS := uv run pytest -m "integration and not nightly" -n 4 --dist worksteal
+SHARD_PARTS = $(subst /, ,$(SHARD))
 test-integration-server: test-up
-	uv run pytest -m "integration and not nightly" -n 4 --dist worksteal $(if $(SHARD),--shard $(SHARD))
+	$(SERVER_TESTS) $(if $(SHARD),--group $(word 1,$(SHARD_PARTS)) --splits $(word 2,$(SHARD_PARTS)) --splitting-algorithm least_duration)
+
+# Run it when the parts in CI no longer take the same time.
+test-durations: test-up
+	$(SERVER_TESTS) --store-durations --clean-durations
 
 test-integration-agent: test-up
 	$(AGENT_TOOLS) pytest -m integration -n 4 --dist worksteal

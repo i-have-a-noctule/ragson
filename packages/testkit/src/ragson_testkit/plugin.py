@@ -1,7 +1,7 @@
 import os
 import secrets
 import sys
-from collections.abc import AsyncIterator, Callable, Generator, Iterator, Mapping, Sequence
+from collections.abc import AsyncIterator, Callable, Iterator, Mapping
 from importlib import import_module
 from pathlib import Path
 
@@ -50,10 +50,6 @@ class NetworkGuard:
 NETWORK_GUARD = NetworkGuard()
 
 
-def pytest_addoption(parser: pytest.Parser) -> None:
-    parser.addoption("--shard", help="`2/3` runs the second of three parts, for parallel CI jobs")
-
-
 def pytest_configure(config: pytest.Config) -> None:
     config.addinivalue_line("markers", "integration: needs the containers of `make test-up`")
     config.addinivalue_line("markers", "nightly: needs an optional store, so it runs at night")
@@ -62,26 +58,10 @@ def pytest_configure(config: pytest.Config) -> None:
     sys.addaudithook(NETWORK_GUARD.audit)
 
 
-@pytest.hookimpl(wrapper=True)
-def pytest_collection_modifyitems(
-    config: pytest.Config, items: list[pytest.Item]
-) -> Generator[None]:
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
     for item in items:
         if INTEGRATION_FOLDER in item.path.parts:
             item.add_marker(pytest.mark.integration)
-    # The other plugins apply `-m` and `-k` here, so each part gets its share of the chosen tests.
-    yield
-    # Without the option nothing is cut, or a defect of the cut could drop its own test.
-    if shard := config.getoption("--shard"):
-        items[:] = shard_of(items, str(shard))
-
-
-def shard_of[Item](items: Sequence[Item], shard: str) -> Sequence[Item]:
-    """Deals the items like cards, so the slow tests of one file go to different parts."""
-    number, count = map(int, shard.split("/"))
-    if not 1 <= number <= count:
-        raise pytest.UsageError(f"--shard {shard}: the part must be from 1 to {count}")
-    return items[number - 1 :: count]
 
 
 @pytest.fixture(autouse=True)

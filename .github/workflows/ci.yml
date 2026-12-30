@@ -51,14 +51,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: server 1/5, target: test-integration-server SHARD=1/5 }
-          - { name: server 2/5, target: test-integration-server SHARD=2/5 }
-          - { name: server 3/5, target: test-integration-server SHARD=3/5 }
-          - { name: server 4/5, target: test-integration-server SHARD=4/5 }
-          - { name: server 5/5, target: test-integration-server SHARD=5/5 }
+          - { name: server 1/4, target: test-integration-server SHARD=1/4 }
+          - { name: server 2/4, target: test-integration-server SHARD=2/4 }
+          - { name: server 3/4, target: test-integration-server SHARD=3/4 }
+          - { name: server 4/4, target: test-integration-server SHARD=4/4 }
           - { name: agent, target: test-integration-agent }
     env:
-      # Compiles the packages while the containers start, and not at the first import of the tests.
+      # All cores compile the packages once, and not each test worker at its first import.
       UV_COMPILE_BYTECODE: "1"
     steps:
       - uses: actions/checkout@v7
@@ -66,12 +65,12 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@v7
         with:
-          enable-cache: true
+          # The direct download is faster than the cache of 600 MB.
+          enable-cache: false
       - name: Integration tests, on real stores in Docker
         run: |
-          uv sync --quiet &
           make test-up
-          wait $!
+          uv sync --quiet
           make ${{ matrix.target }}
 
   e2e:
