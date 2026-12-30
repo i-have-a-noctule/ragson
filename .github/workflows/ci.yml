@@ -1,5 +1,6 @@
 # The test tiers of TESTS.md, in parallel. A pull request into develop runs the checks and the
-# integration tests. A promotion into qa or main adds the browser tests.
+# integration tests. A promotion into qa or main adds the browser tests, and one into main adds
+# every optional store.
 name: CI
 
 on:
@@ -83,12 +84,17 @@ jobs:
           name: browser-tests
           path: e2e/test-results/
 
+  stores:
+    name: Optional stores
+    if: github.base_ref == 'main'
+    uses: ./.github/workflows/nightly.yml
+
   # The rulesets of develop, qa and main require the name of this job.
   gate:
     name: Lint, test and build
     # GitHub reads a skipped required check as a success, so this job runs also after a failure.
     if: always()
-    needs: [checks, integration, e2e]
+    needs: [checks, integration, e2e, stores]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
