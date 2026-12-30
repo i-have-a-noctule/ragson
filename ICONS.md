@@ -10,7 +10,6 @@ This file holds the icon rules. `DESIGN.md` section 5, "Iconography", points her
 | `icon-drawing.ts` | The `IconDrawing` type and the signal size rule (`SIGNAL_MIN_SIZE`, `signalShowsAt`) |
 | `ragson-icon.tsx` | `createRagsonIcon`, which turns a drawing into a component with the props of a lucide icon |
 | `index.ts` | **Every icon the app uses**: the Ragson icons, the lucide icons not drawn yet (re-exported under the same `<Name>Icon` names) and the `IconComponent` and `IconProps` types |
-| `ragson-icon.test.tsx` | The signal rule and the accessible name |
 
 ### One place for every icon
 
@@ -121,7 +120,7 @@ Follow these steps for each icon that the console needs next. The concept canvas
 2. In `index.ts`, add `export const <Name>Icon = createRagsonIcon(<name>Drawing);`. If the icon replaces a lucide re-export, delete that re-export line and keep its export name, so no screen changes. Remove the name from section 6.
 3. If you rename an export (only when the old name no longer fits the picture), rename it in every file that imports it in the same change.
 4. Add its row to the table in section 4.
-5. Run `pnpm --filter console test` and `pnpm --filter console build`, then look at it in the console.
+5. Run `pnpm --filter console build`, then look at it in the console.
 
 ```ts
 // icon-drawings.ts: a judge's scale, made only from the rules

@@ -1,3 +1,5 @@
+import { useId } from "react";
+import { LoopLabel } from "@/shared/ui/explainer/LoopCard";
 import {
 	BinaryIcon,
 	HashIcon,
@@ -13,6 +15,7 @@ import {
 	vectorFormatsOf,
 } from "../model/index-options";
 import type { IndexInfo } from "../model/knowledge-base-types";
+import { INDEX_LOOPS } from "./index-loops";
 import { PickCard } from "./PickCard";
 
 const FORMATS: readonly {
@@ -66,12 +69,15 @@ export function VectorFormatField({
 	size,
 	onChange,
 }: VectorFormatFieldProps) {
+	const titleId = useId();
 	const formats = vectorFormatsOf(catalog, storeType);
 	return (
-		<fieldset className="vector-format">
+		<fieldset className="vector-format" aria-labelledby={titleId}>
 			<legend className="field-label">
 				<BinaryIcon className="field-label-icon" aria-hidden="true" />
-				Vector format
+				<LoopLabel loop={INDEX_LOOPS.vectorFormat} id={titleId}>
+					Vector format
+				</LoopLabel>
 			</legend>
 			<div className="pick-grid pick-grid-thirds">
 				{FORMATS.map(({ quantization, title, summary, icon: Icon }) => {

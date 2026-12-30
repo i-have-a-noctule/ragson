@@ -1,17 +1,18 @@
 /* The index builder: its step tabs, its option cards and its explorer. The option cards also serve
    the Organise and Chunking steps of the knowledge base wizard. */
 
-/* Step tabs: they take the place of the heading in the step bar, so the bar is their baseline. */
-.step-bar:has(.index-step-tabs) {
+/* Step tabs (shared/ui/StepTabs), also in the metric form: they take the place of the heading in the
+   step bar, so the bar is their baseline. */
+.step-bar:has(.step-tabs) {
 	align-items: stretch;
 	padding: 0;
 }
 
-.step-bar:has(.index-step-tabs) .step-bar-actions {
+.step-bar:has(.step-tabs) .step-bar-actions {
 	padding-block: var(--spacing-12);
 }
 
-.index-step-tabs {
+.step-tabs {
 	display: flex;
 	height: 100%;
 	margin: 0;
@@ -19,13 +20,13 @@
 	list-style: none;
 }
 
-.index-step-tabs li {
+.step-tabs li {
 	display: flex;
 	align-items: center;
 	min-width: 0;
 }
 
-.index-step-tabs li + li::before {
+.step-tabs li + li::before {
 	content: "";
 	flex: none;
 	width: 32px;
@@ -34,7 +35,7 @@
 	background: var(--border-strong);
 }
 
-.index-step-tab {
+.step-tab {
 	position: relative;
 	display: flex;
 	align-items: center;
@@ -50,7 +51,7 @@
 	cursor: pointer;
 }
 
-.index-step-tab::after {
+.step-tab::after {
 	content: "";
 	position: absolute;
 	inset: auto 0 0;
@@ -61,20 +62,20 @@
 	transition: transform 200ms ease;
 }
 
-.index-step-tab[aria-current="step"]::after {
+.step-tab[aria-current="step"]::after {
 	transform: none;
 }
 
-.index-step-tab:focus-visible {
+.step-tab:focus-visible {
 	outline: var(--focus-ring);
 	outline-offset: -2px;
 }
 
-.index-step-tab:disabled {
+.step-tab:disabled {
 	cursor: not-allowed;
 }
 
-.index-step-tab-number {
+.step-tab-number {
 	display: grid;
 	flex: none;
 	place-items: center;
@@ -88,23 +89,23 @@
 	color: var(--text-muted);
 }
 
-.index-step-tab[aria-current="step"] .index-step-tab-number {
+.step-tab[aria-current="step"] .step-tab-number {
 	background: var(--accent-brand);
 	color: var(--text-inverse);
 }
 
-.index-step-tab[data-done] .index-step-tab-number {
+.step-tab[data-done] .step-tab-number {
 	background: var(--tint-brand);
 	color: var(--accent-brand);
 }
 
-.index-step-tab-text {
+.step-tab-text {
 	display: grid;
 	gap: 2px;
 	min-width: 0;
 }
 
-.index-step-tab-name {
+.step-tab-name {
 	font-size: var(--text-body-sm);
 	line-height: var(--leading-body-sm);
 	font-weight: var(--font-weight-medium);
@@ -112,12 +113,12 @@
 	transition: color 150ms ease;
 }
 
-.index-step-tab[aria-current="step"] .index-step-tab-name,
-.index-step-tab:hover:not(:disabled) .index-step-tab-name {
+.step-tab[aria-current="step"] .step-tab-name,
+.step-tab:hover:not(:disabled) .step-tab-name {
 	color: var(--text-strong);
 }
 
-.index-step-tab-summary {
+.step-tab-summary {
 	display: flex;
 	align-items: center;
 	gap: var(--spacing-12);
@@ -129,7 +130,7 @@
 	text-overflow: ellipsis;
 }
 
-.index-step-tab-summary .brand-logo {
+.step-tab-summary .brand-logo {
 	width: 14px;
 	height: 14px;
 }
@@ -736,27 +737,38 @@
 }
 
 @media (max-width: 899px) {
-	.index-step-tabs li + li::before {
+	.step-tabs li + li::before {
 		width: 12px;
 		margin: 0 var(--spacing-12);
 	}
 
-	.index-step-tab-summary {
+	.step-tab-summary {
 		display: none;
 	}
 }
 
 @media (max-width: 599px) {
-	.index-step-tab-name {
+	.step-tab-name {
 		font-size: var(--text-label);
 	}
 
-	.index-step-tabs li + li::before {
+	.step-tabs li + li::before {
 		display: none;
 	}
 
-	.index-step-tabs li + li {
+	.step-tabs li + li {
 		margin-left: var(--spacing-20);
+	}
+
+	/* Three steps or more do not fit with their names: the others keep their number, and their name for a screen reader. */
+	.step-tabs:has(li:nth-child(3))
+		.step-tab:not([aria-current="step"])
+		.step-tab-text {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
 	}
 
 	.chunk-map,

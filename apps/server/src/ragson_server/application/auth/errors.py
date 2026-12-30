@@ -16,7 +16,7 @@ class InvalidSetupTokenError(AuthError):
 
 class AdminNotSetUpError(AuthError):
     def __init__(self) -> None:
-        super().__init__("no admin account exists yet; open /setup first")
+        super().__init__("no admin account exists yet; open the setup link first")
 
 
 class InvalidCredentialsError(AuthError):

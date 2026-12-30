@@ -1,0 +1,27 @@
+# The title of a pull request follows Conventional Commits, so the list of merged pull requests
+# reads like a changelog.
+name: Pull request title
+
+on:
+  pull_request:
+    branches: [develop, qa, main]
+    # "edited" runs the check again when the title changes.
+    types: [opened, edited, reopened, synchronize]
+
+permissions: {}
+
+jobs:
+  title:
+    name: Conventional title
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check the title
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          types="build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test"
+          if ! printf '%s\n' "$TITLE" | grep -qE "^($types)(\([^()]+\))?!?: [^ ]"; then
+            echo "::error::Write the title as 'type(scope): what changes', for example 'feat(experiments): show the cost of each stage'. The scope is optional. Types: ${types//|/, }."
+            exit 1
+          fi

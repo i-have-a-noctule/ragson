@@ -1,10 +1,7 @@
 # Publishes ragson-cli (the `ragson` command and the MCP server of apps/cli) to PyPI, so anyone
 # can run the MCP server locally with `uvx --from ragson-cli ragson mcp`.
-# It runs when a stable release is published: release-please publishes it on main when its
-# release pull request merges, with AUTOMATION_PUSH_TOKEN, so this event fires (an event made
-# with GITHUB_TOKEN would not). The release candidates of qa are pre-releases and are skipped.
-# A PyPI version can be uploaded once, so a plain merge into main publishes nothing: only a
-# release bumps the version. Run it by hand with a tag to publish a release that was missed.
+# It runs only by hand, with the tag of a stable release, because the project is not registered on
+# PyPI yet. A PyPI version can be uploaded once.
 # PyPI trusts this workflow through OIDC (trusted publishing), so there is no PyPI token. Setup,
 # once: on PyPI add a trusted publisher for project ragson-cli with owner i-have-a-noctule,
 # repository ragson, workflow publish-cli.yml and environment pypi; on GitHub create the
@@ -12,8 +9,6 @@
 name: Publish ragson-cli
 
 on:
-  release:
-    types: [published]
   workflow_dispatch:
     inputs:
       tag:
@@ -31,18 +26,17 @@ concurrency:
 jobs:
   build:
     name: Build and check the package
-    if: github.event_name == 'workflow_dispatch' || !github.event.release.prerelease
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.tag || github.event.release.tag_name }}
+          ref: ${{ inputs.tag }}
           persist-credentials: false
-      - uses: astral-sh/setup-uv@v7
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
       - name: The package version matches the tag
         env:
-          TAG: ${{ inputs.tag || github.event.release.tag_name }}
+          TAG: ${{ inputs.tag }}
         run: |
           version=$(uv version --project apps/cli --short)
           if [ "v$version" != "$TAG" ]; then
@@ -53,7 +47,7 @@ jobs:
         run: uv build apps/cli --out-dir dist
       - name: The wheel runs on its own
         run: uvx --isolated --from dist/*.whl ragson --help
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: dist
           path: dist/
@@ -69,8 +63,8 @@ jobs:
     permissions:
       id-token: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: dist
           path: dist/
-      - uses: pypa/gh-action-pypi-publish@release/v1
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3

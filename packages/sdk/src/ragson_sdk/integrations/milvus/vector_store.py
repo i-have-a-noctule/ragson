@@ -295,11 +295,6 @@ class MilvusVectorStore(VectorStore):
         return tuple([_chunk_from_row(row) async for row in rows])
 
     @override
-    async def _fetch_vectors(self, collection: str) -> tuple[StoredVector, ...]:
-        rows = self._rows(collection, [CHUNK_FIELD, VECTOR_FIELD])
-        return tuple([_stored_vector(row) async for row in rows])
-
-    @override
     async def _vectors_of(self, request: ChunkVectorsRequest) -> tuple[StoredVector, ...]:
         rows = self._rows(
             request.collection,

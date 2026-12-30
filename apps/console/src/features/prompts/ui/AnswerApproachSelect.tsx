@@ -13,6 +13,7 @@ import {
 import { usePrompts } from "../api/prompt-queries";
 import { DIRECT_APPROACH_ID, isSavedPrompt } from "../model/prompt-form";
 import type { PromptEntry } from "../model/prompt-types";
+import { ANSWER_APPROACH_LOOP } from "./answer-approach-loop";
 
 interface AnswerApproachSelectProps {
 	id: string;
@@ -50,6 +51,7 @@ export function AnswerApproachSelect({
 			icon={ScrollTextIcon}
 			guidance="How the answer model works toward its answer. Direct keeps the answer prompt as it was; the answer rules never change."
 			isChanged={value !== null}
+			loop={ANSWER_APPROACH_LOOP}
 		>
 			<Select value={selectedId} onValueChange={choose}>
 				<SelectTrigger id={id} className="compact-setting-select">

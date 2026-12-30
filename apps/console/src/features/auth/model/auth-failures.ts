@@ -18,7 +18,7 @@ function serverFailure(error: unknown, title: string): AuthFailure {
 		detail:
 			error instanceof ApiError
 				? error.message
-				: "Check that rag-backend is running and try again.",
+				: "Check that Ragson is running and try again.",
 	};
 }
 
@@ -39,13 +39,18 @@ export function signInFailure(error: unknown): AuthFailure {
 	}
 }
 
+/** The server answers 403 only when the token of the setup link is wrong or from before a restart. */
+export function isRejectedSetupLink(error: unknown): boolean {
+	return statusOf(error) === HTTP_FORBIDDEN;
+}
+
 export function setupFailure(error: unknown): AuthFailure {
 	switch (statusOf(error)) {
 		case HTTP_FORBIDDEN:
 			return {
 				title: "This setup link no longer works",
 				detail:
-					"Open the newest setup link in the terminal. Each restart prints a new one.",
+					"Open the newest setup link. Each restart of Ragson prints a new one.",
 			};
 		case HTTP_CONFLICT:
 			return {

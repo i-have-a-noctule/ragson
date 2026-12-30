@@ -337,6 +337,7 @@ export function TestsetEditorPage({
 			to: "/testsets/$testsetId",
 			params: { testsetId },
 			search: tab === "cases" ? {} : { tab },
+			resetScroll: false,
 		});
 
 	const testset = testsetQuery.data;

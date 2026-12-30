@@ -30,6 +30,7 @@ ROOT_INDEX_FILENAME = "index.md"
 UNKNOWN_TYPE = "unknown"
 RESERVED_FILENAMES = frozenset({ROOT_INDEX_FILENAME, "log.md"})
 HUMAN_VERIFIER_PREFIX = "human:"
+RESOURCE_FIELD = "resource"
 
 frontmatter_list_adapter = TypeAdapter(list[object])
 
@@ -285,8 +286,10 @@ def metadata_paths_by_asset(bundle_root: Path) -> dict[str, str]:
     """Each original that a metadata file names in `resource`, with that metadata file."""
     claimed: dict[str, str] = {}
     for file_path in sorted(_markdown_files(bundle_root)):
-        metadata = frontmatter.loads(file_path.read_text(encoding="utf-8", errors="replace"))
-        resource = metadata.metadata.get("resource")
+        text = file_path.read_text(encoding="utf-8", errors="replace")
+        if RESOURCE_FIELD not in text:
+            continue
+        resource = frontmatter.loads(text).metadata.get(RESOURCE_FIELD)
         concept_path = file_path.relative_to(bundle_root).as_posix()
         asset_path = asset_path_of(
             concept_path, resource if isinstance(resource, str) else None, bundle_root

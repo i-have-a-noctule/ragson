@@ -86,12 +86,6 @@ class S3VectorsVectorStore(VectorStore):
         return await run_blocking(BlockingPool.SYNC_STORE, self._vector_bucket.fetch, request)
 
     @override
-    async def _fetch_vectors(self, collection: str) -> tuple[StoredVector, ...]:
-        return await run_blocking(
-            BlockingPool.SYNC_STORE, self._vector_bucket.fetch_vectors, collection
-        )
-
-    @override
     async def _vectors_of(self, request: ChunkVectorsRequest) -> tuple[StoredVector, ...]:
         return await run_blocking(BlockingPool.SYNC_STORE, self._vector_bucket.vectors_of, request)
 

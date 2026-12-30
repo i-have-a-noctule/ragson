@@ -295,16 +295,6 @@ class WeaviateVectorStore(VectorStore):
             page_offset += FETCH_PAGE_SIZE
 
     @override
-    async def _fetch_vectors(self, collection: str) -> tuple[StoredVector, ...]:
-        chunk_collection = await self._existing_collection(collection)
-        return tuple(
-            [
-                _stored_vector(stored_object)
-                async for stored_object in chunk_collection.iterator(include_vector=True)
-            ]
-        )
-
-    @override
     async def _vectors_of(self, request: ChunkVectorsRequest) -> tuple[StoredVector, ...]:
         chunk_collection = await self._existing_collection(request.collection)
         found = await chunk_collection.query.fetch_objects(

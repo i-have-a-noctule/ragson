@@ -14,7 +14,7 @@ export function ExplainButton({ subject, onExplain }: ExplainButtonProps) {
 			type="button"
 			variant="text"
 			aria-haspopup="dialog"
-			aria-label={`See how ${subject.toLowerCase()} works`}
+			aria-label={`See how it works: ${subject.toLowerCase()}`}
 			onClick={onExplain}
 		>
 			<EyeIcon size={14} aria-hidden="true" />

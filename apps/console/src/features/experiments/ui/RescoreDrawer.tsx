@@ -38,7 +38,7 @@ export function RescoreDrawer({
 		<SideDrawer
 			isOpen={isOpen}
 			title="Re-score answers"
-			description="The judge and the evaluators score every stored answer again. The answers stay."
+			description="The judge and your metrics score every stored answer again. The answers stay."
 			onClose={onClose}
 		>
 			{isOpen && (

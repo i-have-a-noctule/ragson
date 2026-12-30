@@ -145,7 +145,7 @@ export function ProvidersPage({ search }: ProvidersPageProps) {
 	const navigate = useNavigate();
 	const section = search.section ?? "defaults";
 	const showSearch = (nextSearch: ProvidersSearch) =>
-		void navigate({ to: "/providers", search: nextSearch });
+		void navigate({ to: "/providers", search: nextSearch, resetScroll: false });
 
 	return (
 		<div className="workspace-section">

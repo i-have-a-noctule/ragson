@@ -33,7 +33,7 @@ def _reset_password(auth: AdminAuthService) -> int:
     try:
         username = asyncio.run(auth.reset_password(SecretStr(password)))
     except AdminNotSetUpError:
-        return _fail("No admin exists yet. Start the server and open /setup.")
+        return _fail("No admin exists yet. Start Ragson and open the setup link that it prints.")
     except (PasswordPolicyError, AdminAccountStoreError) as error:
         return _fail(f"{_as_sentence(error)}. {NOTHING_CHANGED}")
     sys.stdout.write(f'Password changed for "{username}". Every browser is signed out.\n')

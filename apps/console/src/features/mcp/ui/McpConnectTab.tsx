@@ -1,3 +1,4 @@
+import { CodeSnippet } from "@/shared/ui/CodeSnippet";
 import { CableIcon, ListIcon } from "@/shared/ui/icons";
 import { Section } from "@/shared/ui/Section";
 import {
@@ -9,7 +10,6 @@ import {
 import type { McpHostId } from "../model/mcp-hosts";
 import type { McpSearch } from "../model/mcp-search";
 import type { McpStatus } from "../model/mcp-types";
-import { CodeSnippet } from "./CodeSnippet";
 import { McpHostDetail } from "./McpHostDetail";
 import { McpHostList } from "./McpHostList";
 

@@ -188,6 +188,9 @@ class EvaluationView(ApiReadModel):
     reference_metrics: dict[str, float | None] = Field(default_factory=dict[str, float | None])
     reference_free_metrics: dict[str, float | None] = Field(default_factory=dict[str, float | None])
     metric_reasons: dict[str, str] = Field(default_factory=dict[str, str])
+    custom_metrics: dict[str, float | None] = Field(default_factory=dict[str, float | None])
+    custom_metric_reasons: dict[str, str] = Field(default_factory=dict[str, str])
+    custom_metric_errors: dict[str, str] = Field(default_factory=dict[str, str])
 
 
 class RunView(ApiReadModel):
@@ -252,6 +255,10 @@ class ContenderAnswer(ToolOutput):
     answer: str | None
     error: str | None
     judge_scores: dict[str, float | None]
+    evaluator_scores: dict[str, float | None] = Field(
+        description="The score of each custom evaluator, by custom:<evaluator_id>. None when the "
+        "evaluator does not apply or its call failed: metric_reasons says which."
+    )
     metric_reasons: dict[str, str]
     passages: list[PassageView]
     latency_ms: float | None

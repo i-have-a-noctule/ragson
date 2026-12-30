@@ -248,14 +248,6 @@ class S3VectorsBucket:
         wanted_paths = set(request.concept_paths)
         return tuple(chunk for chunk in stored_chunks if chunk.concept_path in wanted_paths)
 
-    def fetch_vectors(self, collection: str) -> tuple[StoredVector, ...]:
-        return tuple(
-            _stored_vector(stored_vector)
-            for stored_vector in self._vectors_of_collection(
-                collection, with_metadata=True, with_data=True
-            )
-        )
-
     def vectors_of(self, request: ChunkVectorsRequest) -> tuple[StoredVector, ...]:
         with _existing_collection(request.collection):
             return tuple(
@@ -344,21 +336,21 @@ class S3VectorsBucket:
             yield from page["vectors"]
 
     def _vectors_of_collection(
-        self, collection: str, *, with_metadata: bool = False, with_data: bool = False
+        self, collection: str, *, with_metadata: bool = False
     ) -> Iterator[Mapping[str, Any]]:
         with _existing_collection(collection):
             yield from self._vectors_of_index(
-                index_name_of(collection), with_metadata=with_metadata, with_data=with_data
+                index_name_of(collection), with_metadata=with_metadata
             )
 
     def _vectors_of_index(
-        self, index_name: str, *, with_metadata: bool = False, with_data: bool = False
+        self, index_name: str, *, with_metadata: bool = False
     ) -> Iterator[Mapping[str, Any]]:
         pages = self._client.get_paginator("list_vectors").paginate(
             vectorBucketName=self._bucket,
             indexName=index_name,
             returnMetadata=with_metadata,
-            returnData=with_data,
+            returnData=False,
             PaginationConfig={"PageSize": LIST_PAGE_SIZE},
         )
         for page in pages:

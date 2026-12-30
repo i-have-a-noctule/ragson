@@ -283,10 +283,6 @@ class PgvectorVectorStore(VectorStore):
         return await run_blocking(BlockingPool.FILES_AND_CPU, _chunks_from_rows, rows)
 
     @override
-    async def _fetch_vectors(self, collection: str) -> tuple[StoredVector, ...]:
-        return await self._vectors_where(collection)
-
-    @override
     async def _vectors_of(self, request: ChunkVectorsRequest) -> tuple[StoredVector, ...]:
         return await self._vectors_where(
             request.collection, VECTOR_CHUNKS.c.chunk_id.in_(request.chunk_ids)

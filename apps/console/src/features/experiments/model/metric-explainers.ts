@@ -22,8 +22,6 @@ import {
 	QUALITY_MARGIN,
 } from "./win-rate-matrix";
 
-export type MetricSceneKey = "judge" | "retrieval" | "rouge" | "winner";
-
 export interface MetricExplainer {
 	/** The question the metric answers, in one sentence. */
 	summary: string;
@@ -34,7 +32,6 @@ export interface MetricExplainer {
 	goodFor: readonly string[];
 	watchOutFor: readonly string[];
 	needsTestset: boolean;
-	scene: MetricSceneKey | null;
 }
 
 export const EVEN_WIN_RATE = 0.5;
@@ -84,7 +81,6 @@ const EXPLAINERS = {
 			...JUDGE_WATCH_OUT,
 		],
 		needsTestset: true,
-		scene: "judge",
 	},
 	answer_completeness: {
 		summary: "Does the answer include every key fact of the expected answer?",
@@ -104,7 +100,6 @@ const EXPLAINERS = {
 			...JUDGE_WATCH_OUT,
 		],
 		needsTestset: true,
-		scene: "judge",
 	},
 	context_faithfulness: {
 		summary: "Do the retrieved passages support every claim of the answer?",
@@ -124,7 +119,6 @@ const EXPLAINERS = {
 			...JUDGE_WATCH_OUT,
 		],
 		needsTestset: false,
-		scene: "judge",
 	},
 	question_relevance: {
 		summary: "Does the answer respond to the question that was asked?",
@@ -141,7 +135,6 @@ const EXPLAINERS = {
 		],
 		watchOutFor: ["An answer can be relevant and wrong", ...JUDGE_WATCH_OUT],
 		needsTestset: false,
-		scene: "judge",
 	},
 	rouge_l_f1: {
 		summary:
@@ -164,7 +157,6 @@ const EXPLAINERS = {
 			"A wrong answer that copies the expected wording scores high",
 		],
 		needsTestset: true,
-		scene: "rouge",
 	},
 	token_recall: {
 		summary:
@@ -187,7 +179,6 @@ const EXPLAINERS = {
 			"A long answer finds more words by chance",
 		],
 		needsTestset: true,
-		scene: null,
 	},
 	sentence_support: {
 		summary:
@@ -210,7 +201,6 @@ const EXPLAINERS = {
 			"A sentence can reuse the words of a passage and still change its meaning",
 		],
 		needsTestset: false,
-		scene: null,
 	},
 	hit_rate_at_k: {
 		summary: "Did at least one expected source reach the model?",
@@ -230,7 +220,6 @@ const EXPLAINERS = {
 			"It ignores the rank of the hit",
 		],
 		needsTestset: true,
-		scene: "retrieval",
 	},
 	precision_at_k: {
 		summary: "Of the sources the search sent, how many were useful?",
@@ -250,7 +239,6 @@ const EXPLAINERS = {
 			"A question with one expected source can never pass 1 ÷ k",
 		],
 		needsTestset: true,
-		scene: "retrieval",
 	},
 	source_recall: {
 		summary: "Of the sources the answer needed, how many did the search find?",
@@ -270,7 +258,6 @@ const EXPLAINERS = {
 			"It ignores the rank of each source",
 		],
 		needsTestset: true,
-		scene: "retrieval",
 	},
 	mean_reciprocal_rank: {
 		summary: "How high does the first expected source sit in the ranking?",
@@ -290,7 +277,6 @@ const EXPLAINERS = {
 			"A move from rank 1 to 2 costs as much as a move from rank 2 to infinity",
 		],
 		needsTestset: true,
-		scene: "retrieval",
 	},
 	normalized_discounted_cumulative_gain: {
 		summary: "Are all the expected sources found, and how near the top?",
@@ -311,7 +297,6 @@ const EXPLAINERS = {
 			"Every expected source counts the same",
 		],
 		needsTestset: true,
-		scene: "retrieval",
 	},
 	gate_pass_rate: {
 		summary: "How many answers passed every grounding check?",
@@ -330,7 +315,6 @@ const EXPLAINERS = {
 			"A passed answer can still be wrong; the checks look for made-up content only",
 		],
 		needsTestset: false,
-		scene: null,
 	},
 	unsupported_figure_count: {
 		summary: "How many numbers and names in the answer come from nowhere?",
@@ -351,7 +335,6 @@ const EXPLAINERS = {
 			"A figure that the model computed, such as a total, counts as unsupported",
 		],
 		needsTestset: false,
-		scene: null,
 	},
 	hallucinated_character_fraction: {
 		summary: "How much of the answer text does the detector flag as made up?",
@@ -369,7 +352,6 @@ const EXPLAINERS = {
 		],
 		watchOutFor: ["The detector is a model and can flag a correct paraphrase"],
 		needsTestset: false,
-		scene: null,
 	},
 	latency_ms: {
 		summary: "How long does the pipeline take to answer?",
@@ -391,7 +373,6 @@ const EXPLAINERS = {
 			"Provider load changes it between runs",
 		],
 		needsTestset: false,
-		scene: null,
 	},
 	total_tokens: {
 		summary: "How many tokens does the pipeline spend on one answer?",
@@ -410,7 +391,6 @@ const EXPLAINERS = {
 			"Tokens of different models have different prices; read Cost too",
 		],
 		needsTestset: false,
-		scene: null,
 	},
 	cost_usd: {
 		summary: "How much does one answer cost?",
@@ -430,7 +410,6 @@ const EXPLAINERS = {
 			"Local models cost nothing here but use your hardware",
 		],
 		needsTestset: false,
-		scene: null,
 	},
 	citations_outside_context_count: {
 		summary: "How many cited sources were not among the retrieved passages?",
@@ -445,7 +424,6 @@ const EXPLAINERS = {
 		goodFor: ["Finding invented citations"],
 		watchOutFor: ["An answer with no citations always scores 0"],
 		needsTestset: false,
-		scene: null,
 	},
 	question_context_similarity: {
 		summary: "How near is the best passage to the question?",
@@ -462,7 +440,6 @@ const EXPLAINERS = {
 		],
 		watchOutFor: ["Similar words do not mean a passage holds the answer"],
 		needsTestset: false,
-		scene: null,
 	},
 	over_refusal: {
 		summary: "Did the model refuse although the passages were relevant?",
@@ -480,7 +457,6 @@ const EXPLAINERS = {
 			"A relevant passage can still miss the answer, so a refusal can be right",
 		],
 		needsTestset: false,
-		scene: null,
 	},
 	cross_strategy_agreement: {
 		summary: "Do the other contenders give the same figures for this question?",
@@ -495,7 +471,6 @@ const EXPLAINERS = {
 		goodFor: ["Finding the odd answer when there is no expected answer"],
 		watchOutFor: ["The contenders can agree on the same wrong figure"],
 		needsTestset: false,
-		scene: null,
 	},
 	tool_call_count: {
 		summary: "How many tools did the agent call?",
@@ -508,7 +483,6 @@ const EXPLAINERS = {
 		goodFor: ["Seeing why an agentic answer is slow or costly"],
 		watchOutFor: ["Only the agentic architecture reports it"],
 		needsTestset: false,
-		scene: null,
 	},
 	duplicate_search_count: {
 		summary: "How many times did the agent repeat a search?",
@@ -522,7 +496,6 @@ const EXPLAINERS = {
 		goodFor: ["Finding an agent that loops"],
 		watchOutFor: ["Only the agentic architecture reports it"],
 		needsTestset: false,
-		scene: null,
 	},
 	evidence_path_score: {
 		summary: "Did the agent read the sources it cites?",
@@ -539,7 +512,6 @@ const EXPLAINERS = {
 			"An answer with no citations gets no score",
 		],
 		needsTestset: false,
-		scene: null,
 	},
 	winner: {
 		summary: "How does the experiment decide which contender is better?",
@@ -560,7 +532,6 @@ const EXPLAINERS = {
 			"Without a judge, the duels use Passed checks instead of Correct",
 		],
 		needsTestset: true,
-		scene: "winner",
 	},
 } satisfies Record<string, MetricExplainer>;
 
@@ -600,9 +571,6 @@ export const EXPLAINED_TOPIC_GROUPS: readonly ExplainedTopicGroup[] = [
 	},
 	{ id: "verdict", label: "Verdict", topics: ["winner"] },
 ];
-
-export const EXPLAINED_TOPIC_ORDER: readonly ExplainedTopic[] =
-	EXPLAINED_TOPIC_GROUPS.flatMap((group) => group.topics);
 
 export const explainedTopicOf = (value: string | undefined): ExplainedTopic =>
 	value !== undefined && isExplainedTopic(value) ? value : DEFAULT_TOPIC;

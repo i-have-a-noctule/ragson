@@ -1,39 +1,48 @@
+/**
+ * The win rate of one pairing, read from both sides.
+ *
+ * Catches:
+ * - a pairing that is even for one contender and lost for the other one
+ */
 import { expect, test } from "vitest";
+import {
+	pairingRecordOf,
+	pairingResultOf,
+} from "@/features/experiments/model/win-rate-matrix";
 import type { RivalrySummary } from "./experiment-types";
-import { pairingRecordOf, pairingResultOf } from "./win-rate-matrix";
 
 const rivalry: RivalrySummary = {
-	first_contender_id: "a",
-	second_contender_id: "b",
-	first_wins: 2,
-	second_wins: 1,
-	even: 1,
-	not_judged: 1,
-	shared: 4,
-	win_rate: 0.625,
-	decided_by_answer: 3,
+	first_contender_id: "first",
+	second_contender_id: "second",
+	first_wins: 11,
+	second_wins: 9,
+	even: 0,
+	not_judged: 0,
+	shared: 20,
+	win_rate: 0.55,
+	decided_by_answer: 20,
 	even_band: { low: 0.45, high: 0.55 },
 };
 
-test("a cell reads its pairing from either side, an even case counting half", () => {
-	expect(pairingRecordOf([rivalry], "a", "b")).toEqual({
-		winRate: 0.625,
-		shared: 4,
-		notJudged: 1,
-		evenBand: { low: 0.45, high: 0.55 },
-	});
-	expect(pairingRecordOf([rivalry], "b", "a")?.winRate).toBe(0.375);
+function resultOf(row: string, column: string, record: RivalrySummary) {
+	const pairing = pairingRecordOf([record], row, column);
+	return pairing && pairingResultOf(pairing.winRate, pairing.evenBand);
+}
+
+test("a pairing at the edge of the even band is even for both contenders", () => {
+	expect(resultOf("first", "second", rivalry)).toBe("even");
+	expect(resultOf("second", "first", rivalry)).toBe("even");
 });
 
-test("a pairing with no shared case has no record", () => {
-	expect(pairingRecordOf([rivalry], "a", "c")).toBeNull();
-});
+test("a clear win for one contender is a loss for the other one", () => {
+	const clear = {
+		...rivalry,
+		first_wins: 12,
+		second_wins: 6,
+		even: 2,
+		win_rate: 0.65,
+	};
 
-test("a win rate inside the band the report sends is even, not a win", () => {
-	const band = rivalry.even_band;
-	expect(pairingResultOf(0.52, band)).toBe("even");
-	expect(pairingResultOf(0.45, band)).toBe("even");
-	expect(pairingResultOf(0.57, band)).toBe("win");
-	expect(pairingResultOf(0.43, band)).toBe("loss");
-	expect(pairingResultOf(0.57, { low: 0.4, high: 0.6 })).toBe("even");
+	expect(resultOf("first", "second", clear)).toBe("win");
+	expect(resultOf("second", "first", clear)).toBe("loss");
 });

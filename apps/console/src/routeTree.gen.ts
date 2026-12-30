@@ -34,15 +34,13 @@ import { Route as TestsetsIndexRouteImport } from './routes/testsets/index'
 import { Route as TestsetsTestsetIdRouteImport } from './routes/testsets/$testsetId'
 import { Route as TestsetsGenerateRouteImport } from './routes/testsets/generate'
 import { Route as TestsetsNewRouteImport } from './routes/testsets/new'
-import { Route as EvalsEvaluatorIdIndexRouteImport } from './routes/evals/$evaluatorId/index'
-import { Route as EvalsEvaluatorIdEditRouteImport } from './routes/evals/$evaluatorId/edit'
+import { Route as EvalsMetricIdIndexRouteImport } from './routes/evals/$metricId/index'
+import { Route as EvalsMetricIdEditRouteImport } from './routes/evals/$metricId/edit'
 import { Route as InfrastructureConnectionsNewRouteImport } from './routes/infrastructure/connections/new'
 import { Route as InfrastructureStoresKindRouteImport } from './routes/infrastructure/stores/$kind'
 import { Route as KnowledgeBasesBenchmarksBenchmarkIdRouteImport } from './routes/knowledge-bases/benchmarks.$benchmarkId'
 import { Route as ProvidersConnectionsNewRouteImport } from './routes/providers/connections/new'
 import { Route as ProvidersRolesRoleRouteImport } from './routes/providers/roles/$role'
-import { Route as EvalsJudgeCriterionIndexRouteImport } from './routes/evals/judge/$criterion/index'
-import { Route as EvalsJudgeCriterionEditRouteImport } from './routes/evals/judge/$criterion/edit'
 import { Route as ExperimentsExperimentIdCasesCaseIdRouteImport } from './routes/experiments/$experimentId_.cases.$caseId'
 import { Route as InfrastructureConnectionsConnectionIdIndexRouteImport } from './routes/infrastructure/connections/$connectionId/index'
 import { Route as InfrastructureConnectionsConnectionIdEditRouteImport } from './routes/infrastructure/connections/$connectionId/edit'
@@ -176,14 +174,14 @@ const TestsetsNewRoute = TestsetsNewRouteImport.update({
   path: '/testsets/new',
   getParentRoute: () => rootRouteImport,
 } as any)
-const EvalsEvaluatorIdIndexRoute = EvalsEvaluatorIdIndexRouteImport.update({
-  id: '/evals/$evaluatorId/',
-  path: '/evals/$evaluatorId/',
+const EvalsMetricIdIndexRoute = EvalsMetricIdIndexRouteImport.update({
+  id: '/evals/$metricId/',
+  path: '/evals/$metricId/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const EvalsEvaluatorIdEditRoute = EvalsEvaluatorIdEditRouteImport.update({
-  id: '/evals/$evaluatorId/edit',
-  path: '/evals/$evaluatorId/edit',
+const EvalsMetricIdEditRoute = EvalsMetricIdEditRouteImport.update({
+  id: '/evals/$metricId/edit',
+  path: '/evals/$metricId/edit',
   getParentRoute: () => rootRouteImport,
 } as any)
 const InfrastructureConnectionsNewRoute =
@@ -212,17 +210,6 @@ const ProvidersConnectionsNewRoute = ProvidersConnectionsNewRouteImport.update({
 const ProvidersRolesRoleRoute = ProvidersRolesRoleRouteImport.update({
   id: '/providers/roles/$role',
   path: '/providers/roles/$role',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const EvalsJudgeCriterionIndexRoute =
-  EvalsJudgeCriterionIndexRouteImport.update({
-    id: '/evals/judge/$criterion/',
-    path: '/evals/judge/$criterion/',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const EvalsJudgeCriterionEditRoute = EvalsJudgeCriterionEditRouteImport.update({
-  id: '/evals/judge/$criterion/edit',
-  path: '/evals/judge/$criterion/edit',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ExperimentsExperimentIdCasesCaseIdRoute =
@@ -282,18 +269,16 @@ export interface FileRoutesByFullPath {
   '/knowledge-bases/': typeof KnowledgeBasesIndexRoute
   '/providers/': typeof ProvidersIndexRoute
   '/testsets/': typeof TestsetsIndexRoute
-  '/evals/$evaluatorId/edit': typeof EvalsEvaluatorIdEditRoute
+  '/evals/$metricId/edit': typeof EvalsMetricIdEditRoute
   '/infrastructure/connections/new': typeof InfrastructureConnectionsNewRoute
   '/infrastructure/stores/$kind': typeof InfrastructureStoresKindRoute
   '/knowledge-bases/benchmarks/$benchmarkId': typeof KnowledgeBasesBenchmarksBenchmarkIdRoute
   '/providers/connections/new': typeof ProvidersConnectionsNewRoute
   '/providers/roles/$role': typeof ProvidersRolesRoleRoute
-  '/evals/$evaluatorId/': typeof EvalsEvaluatorIdIndexRoute
-  '/evals/judge/$criterion/edit': typeof EvalsJudgeCriterionEditRoute
+  '/evals/$metricId/': typeof EvalsMetricIdIndexRoute
   '/experiments/$experimentId/cases/$caseId': typeof ExperimentsExperimentIdCasesCaseIdRoute
   '/infrastructure/connections/$connectionId/edit': typeof InfrastructureConnectionsConnectionIdEditRoute
   '/providers/connections/$connectionId/edit': typeof ProvidersConnectionsConnectionIdEditRoute
-  '/evals/judge/$criterion/': typeof EvalsJudgeCriterionIndexRoute
   '/infrastructure/connections/$connectionId/': typeof InfrastructureConnectionsConnectionIdIndexRoute
   '/providers/connections/$connectionId/': typeof ProvidersConnectionsConnectionIdIndexRoute
 }
@@ -323,18 +308,16 @@ export interface FileRoutesByTo {
   '/knowledge-bases': typeof KnowledgeBasesIndexRoute
   '/providers': typeof ProvidersIndexRoute
   '/testsets': typeof TestsetsIndexRoute
-  '/evals/$evaluatorId/edit': typeof EvalsEvaluatorIdEditRoute
+  '/evals/$metricId/edit': typeof EvalsMetricIdEditRoute
   '/infrastructure/connections/new': typeof InfrastructureConnectionsNewRoute
   '/infrastructure/stores/$kind': typeof InfrastructureStoresKindRoute
   '/knowledge-bases/benchmarks/$benchmarkId': typeof KnowledgeBasesBenchmarksBenchmarkIdRoute
   '/providers/connections/new': typeof ProvidersConnectionsNewRoute
   '/providers/roles/$role': typeof ProvidersRolesRoleRoute
-  '/evals/$evaluatorId': typeof EvalsEvaluatorIdIndexRoute
-  '/evals/judge/$criterion/edit': typeof EvalsJudgeCriterionEditRoute
+  '/evals/$metricId': typeof EvalsMetricIdIndexRoute
   '/experiments/$experimentId/cases/$caseId': typeof ExperimentsExperimentIdCasesCaseIdRoute
   '/infrastructure/connections/$connectionId/edit': typeof InfrastructureConnectionsConnectionIdEditRoute
   '/providers/connections/$connectionId/edit': typeof ProvidersConnectionsConnectionIdEditRoute
-  '/evals/judge/$criterion': typeof EvalsJudgeCriterionIndexRoute
   '/infrastructure/connections/$connectionId': typeof InfrastructureConnectionsConnectionIdIndexRoute
   '/providers/connections/$connectionId': typeof ProvidersConnectionsConnectionIdIndexRoute
 }
@@ -365,18 +348,16 @@ export interface FileRoutesById {
   '/knowledge-bases/': typeof KnowledgeBasesIndexRoute
   '/providers/': typeof ProvidersIndexRoute
   '/testsets/': typeof TestsetsIndexRoute
-  '/evals/$evaluatorId/edit': typeof EvalsEvaluatorIdEditRoute
+  '/evals/$metricId/edit': typeof EvalsMetricIdEditRoute
   '/infrastructure/connections/new': typeof InfrastructureConnectionsNewRoute
   '/infrastructure/stores/$kind': typeof InfrastructureStoresKindRoute
   '/knowledge-bases/benchmarks/$benchmarkId': typeof KnowledgeBasesBenchmarksBenchmarkIdRoute
   '/providers/connections/new': typeof ProvidersConnectionsNewRoute
   '/providers/roles/$role': typeof ProvidersRolesRoleRoute
-  '/evals/$evaluatorId/': typeof EvalsEvaluatorIdIndexRoute
-  '/evals/judge/$criterion/edit': typeof EvalsJudgeCriterionEditRoute
+  '/evals/$metricId/': typeof EvalsMetricIdIndexRoute
   '/experiments/$experimentId_/cases/$caseId': typeof ExperimentsExperimentIdCasesCaseIdRoute
   '/infrastructure/connections/$connectionId/edit': typeof InfrastructureConnectionsConnectionIdEditRoute
   '/providers/connections/$connectionId/edit': typeof ProvidersConnectionsConnectionIdEditRoute
-  '/evals/judge/$criterion/': typeof EvalsJudgeCriterionIndexRoute
   '/infrastructure/connections/$connectionId/': typeof InfrastructureConnectionsConnectionIdIndexRoute
   '/providers/connections/$connectionId/': typeof ProvidersConnectionsConnectionIdIndexRoute
 }
@@ -408,18 +389,16 @@ export interface FileRouteTypes {
     | '/knowledge-bases/'
     | '/providers/'
     | '/testsets/'
-    | '/evals/$evaluatorId/edit'
+    | '/evals/$metricId/edit'
     | '/infrastructure/connections/new'
     | '/infrastructure/stores/$kind'
     | '/knowledge-bases/benchmarks/$benchmarkId'
     | '/providers/connections/new'
     | '/providers/roles/$role'
-    | '/evals/$evaluatorId/'
-    | '/evals/judge/$criterion/edit'
+    | '/evals/$metricId/'
     | '/experiments/$experimentId/cases/$caseId'
     | '/infrastructure/connections/$connectionId/edit'
     | '/providers/connections/$connectionId/edit'
-    | '/evals/judge/$criterion/'
     | '/infrastructure/connections/$connectionId/'
     | '/providers/connections/$connectionId/'
   fileRoutesByTo: FileRoutesByTo
@@ -449,18 +428,16 @@ export interface FileRouteTypes {
     | '/knowledge-bases'
     | '/providers'
     | '/testsets'
-    | '/evals/$evaluatorId/edit'
+    | '/evals/$metricId/edit'
     | '/infrastructure/connections/new'
     | '/infrastructure/stores/$kind'
     | '/knowledge-bases/benchmarks/$benchmarkId'
     | '/providers/connections/new'
     | '/providers/roles/$role'
-    | '/evals/$evaluatorId'
-    | '/evals/judge/$criterion/edit'
+    | '/evals/$metricId'
     | '/experiments/$experimentId/cases/$caseId'
     | '/infrastructure/connections/$connectionId/edit'
     | '/providers/connections/$connectionId/edit'
-    | '/evals/judge/$criterion'
     | '/infrastructure/connections/$connectionId'
     | '/providers/connections/$connectionId'
   id:
@@ -490,18 +467,16 @@ export interface FileRouteTypes {
     | '/knowledge-bases/'
     | '/providers/'
     | '/testsets/'
-    | '/evals/$evaluatorId/edit'
+    | '/evals/$metricId/edit'
     | '/infrastructure/connections/new'
     | '/infrastructure/stores/$kind'
     | '/knowledge-bases/benchmarks/$benchmarkId'
     | '/providers/connections/new'
     | '/providers/roles/$role'
-    | '/evals/$evaluatorId/'
-    | '/evals/judge/$criterion/edit'
+    | '/evals/$metricId/'
     | '/experiments/$experimentId_/cases/$caseId'
     | '/infrastructure/connections/$connectionId/edit'
     | '/providers/connections/$connectionId/edit'
-    | '/evals/judge/$criterion/'
     | '/infrastructure/connections/$connectionId/'
     | '/providers/connections/$connectionId/'
   fileRoutesById: FileRoutesById
@@ -532,18 +507,16 @@ export interface RootRouteChildren {
   KnowledgeBasesIndexRoute: typeof KnowledgeBasesIndexRoute
   ProvidersIndexRoute: typeof ProvidersIndexRoute
   TestsetsIndexRoute: typeof TestsetsIndexRoute
-  EvalsEvaluatorIdEditRoute: typeof EvalsEvaluatorIdEditRoute
+  EvalsMetricIdEditRoute: typeof EvalsMetricIdEditRoute
   InfrastructureConnectionsNewRoute: typeof InfrastructureConnectionsNewRoute
   InfrastructureStoresKindRoute: typeof InfrastructureStoresKindRoute
   KnowledgeBasesBenchmarksBenchmarkIdRoute: typeof KnowledgeBasesBenchmarksBenchmarkIdRoute
   ProvidersConnectionsNewRoute: typeof ProvidersConnectionsNewRoute
   ProvidersRolesRoleRoute: typeof ProvidersRolesRoleRoute
-  EvalsEvaluatorIdIndexRoute: typeof EvalsEvaluatorIdIndexRoute
-  EvalsJudgeCriterionEditRoute: typeof EvalsJudgeCriterionEditRoute
+  EvalsMetricIdIndexRoute: typeof EvalsMetricIdIndexRoute
   ExperimentsExperimentIdCasesCaseIdRoute: typeof ExperimentsExperimentIdCasesCaseIdRoute
   InfrastructureConnectionsConnectionIdEditRoute: typeof InfrastructureConnectionsConnectionIdEditRoute
   ProvidersConnectionsConnectionIdEditRoute: typeof ProvidersConnectionsConnectionIdEditRoute
-  EvalsJudgeCriterionIndexRoute: typeof EvalsJudgeCriterionIndexRoute
   InfrastructureConnectionsConnectionIdIndexRoute: typeof InfrastructureConnectionsConnectionIdIndexRoute
   ProvidersConnectionsConnectionIdIndexRoute: typeof ProvidersConnectionsConnectionIdIndexRoute
 }
@@ -725,18 +698,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TestsetsNewRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/evals/$evaluatorId/': {
-      id: '/evals/$evaluatorId/'
-      path: '/evals/$evaluatorId'
-      fullPath: '/evals/$evaluatorId/'
-      preLoaderRoute: typeof EvalsEvaluatorIdIndexRouteImport
+    '/evals/$metricId/': {
+      id: '/evals/$metricId/'
+      path: '/evals/$metricId'
+      fullPath: '/evals/$metricId/'
+      preLoaderRoute: typeof EvalsMetricIdIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/evals/$evaluatorId/edit': {
-      id: '/evals/$evaluatorId/edit'
-      path: '/evals/$evaluatorId/edit'
-      fullPath: '/evals/$evaluatorId/edit'
-      preLoaderRoute: typeof EvalsEvaluatorIdEditRouteImport
+    '/evals/$metricId/edit': {
+      id: '/evals/$metricId/edit'
+      path: '/evals/$metricId/edit'
+      fullPath: '/evals/$metricId/edit'
+      preLoaderRoute: typeof EvalsMetricIdEditRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/infrastructure/connections/new': {
@@ -772,20 +745,6 @@ declare module '@tanstack/react-router' {
       path: '/providers/roles/$role'
       fullPath: '/providers/roles/$role'
       preLoaderRoute: typeof ProvidersRolesRoleRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/evals/judge/$criterion/': {
-      id: '/evals/judge/$criterion/'
-      path: '/evals/judge/$criterion'
-      fullPath: '/evals/judge/$criterion/'
-      preLoaderRoute: typeof EvalsJudgeCriterionIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/evals/judge/$criterion/edit': {
-      id: '/evals/judge/$criterion/edit'
-      path: '/evals/judge/$criterion/edit'
-      fullPath: '/evals/judge/$criterion/edit'
-      preLoaderRoute: typeof EvalsJudgeCriterionEditRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/experiments/$experimentId_/cases/$caseId': {
@@ -852,22 +811,20 @@ const rootRouteChildren: RootRouteChildren = {
   KnowledgeBasesIndexRoute: KnowledgeBasesIndexRoute,
   ProvidersIndexRoute: ProvidersIndexRoute,
   TestsetsIndexRoute: TestsetsIndexRoute,
-  EvalsEvaluatorIdEditRoute: EvalsEvaluatorIdEditRoute,
+  EvalsMetricIdEditRoute: EvalsMetricIdEditRoute,
   InfrastructureConnectionsNewRoute: InfrastructureConnectionsNewRoute,
   InfrastructureStoresKindRoute: InfrastructureStoresKindRoute,
   KnowledgeBasesBenchmarksBenchmarkIdRoute:
     KnowledgeBasesBenchmarksBenchmarkIdRoute,
   ProvidersConnectionsNewRoute: ProvidersConnectionsNewRoute,
   ProvidersRolesRoleRoute: ProvidersRolesRoleRoute,
-  EvalsEvaluatorIdIndexRoute: EvalsEvaluatorIdIndexRoute,
-  EvalsJudgeCriterionEditRoute: EvalsJudgeCriterionEditRoute,
+  EvalsMetricIdIndexRoute: EvalsMetricIdIndexRoute,
   ExperimentsExperimentIdCasesCaseIdRoute:
     ExperimentsExperimentIdCasesCaseIdRoute,
   InfrastructureConnectionsConnectionIdEditRoute:
     InfrastructureConnectionsConnectionIdEditRoute,
   ProvidersConnectionsConnectionIdEditRoute:
     ProvidersConnectionsConnectionIdEditRoute,
-  EvalsJudgeCriterionIndexRoute: EvalsJudgeCriterionIndexRoute,
   InfrastructureConnectionsConnectionIdIndexRoute:
     InfrastructureConnectionsConnectionIdIndexRoute,
   ProvidersConnectionsConnectionIdIndexRoute:

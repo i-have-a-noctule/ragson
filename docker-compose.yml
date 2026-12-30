@@ -204,14 +204,16 @@ services:
   # ---------------------------------------------------------------------------
   # Ragson itself: API, web UI and MCP server
   # ---------------------------------------------------------------------------
+  # Each release publishes these images (publish-images.yml). Compose builds one from this folder
+  # when it cannot download it, or with `docker compose up --build`.
   server:
+    image: ghcr.io/i-have-a-noctule/ragson-server:${RAGSON_VERSION:-latest}
     build:
       context: .
       dockerfile: docker/server.Dockerfile
       pull: true
     container_name: ragson-server
     attach: false
-    image: rag-backend-server
     # The shutdown stops the jobs and saves them before it closes the clients.
     stop_grace_period: 45s
     # 0 is no limit.
@@ -281,6 +283,7 @@ services:
         required: false
 
   web:
+    image: ghcr.io/i-have-a-noctule/ragson-web:${RAGSON_VERSION:-latest}
     build:
       context: .
       dockerfile: docker/web.Dockerfile
@@ -294,6 +297,7 @@ services:
         condition: service_healthy
 
   mcp:
+    image: ghcr.io/i-have-a-noctule/ragson-mcp:${RAGSON_VERSION:-latest}
     build:
       context: .
       dockerfile: docker/cli.Dockerfile

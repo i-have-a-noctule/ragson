@@ -8,6 +8,11 @@ export const JUDGE_CRITERION_LABELS: Record<JudgeCriterion, string> = {
 	question_relevance: "Relevant",
 };
 
+export const isJudgeCriterion = (
+	metricId: string,
+): metricId is JudgeCriterion =>
+	Object.hasOwn(JUDGE_CRITERION_LABELS, metricId);
+
 export const JUDGE_CRITERION_SUMMARIES: Record<JudgeCriterion, string> = {
 	correctness_probability: "The judge finds the answer correct.",
 	answer_completeness: "The answer has every key fact of the expected answer.",

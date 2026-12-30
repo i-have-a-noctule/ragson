@@ -71,11 +71,6 @@
 	color: var(--status-error);
 }
 
-.auth-token-input {
-	font-family: var(--font-code);
-	font-size: var(--text-label);
-}
-
 .password-input {
 	position: relative;
 }
@@ -99,17 +94,34 @@
 	margin-top: var(--spacing-8);
 }
 
-.auth-footnote {
-	display: flex;
-	gap: var(--spacing-8);
-	font-size: var(--text-label-sm);
+.setup-link-steps {
+	display: grid;
+	gap: var(--spacing-20);
+	margin: 0;
+	padding-left: var(--spacing-20);
+	list-style: decimal;
+	font-size: var(--text-body-sm);
 	line-height: var(--leading-body-sm);
+	color: var(--text-body);
+}
+
+.setup-link-steps li::marker {
+	font-family: var(--font-code);
 	color: var(--text-subtle);
 }
 
-.auth-footnote svg {
-	flex: none;
-	margin-top: 1px;
+.setup-link-steps p {
+	margin: 0 0 var(--spacing-8);
+}
+
+.setup-link-steps li:last-child p {
+	margin-bottom: 0;
+}
+
+.setup-link-example {
+	font-size: var(--text-label);
+	color: var(--text-strong);
+	overflow-wrap: anywhere;
 }
 
 @media (max-width: 760px) {
@@ -140,6 +152,11 @@
 	color: var(--text-body);
 	font-size: var(--text-label);
 	font-weight: var(--font-weight-medium);
+}
+
+/* Drawn, not text: the accessible name of the button must hold every word that the button shows. */
+.account-avatar::before {
+	content: attr(data-initial);
 }
 
 .account-trigger-name {

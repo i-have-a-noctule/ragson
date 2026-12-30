@@ -1,5 +1,6 @@
 from collections.abc import AsyncIterator, Sequence
 from typing import override
+from urllib.parse import urlsplit
 
 from qdrant_client import AsyncQdrantClient
 from qdrant_client.http.exceptions import ResponseHandlingException, UnexpectedResponse
@@ -163,6 +164,14 @@ def _stored_vector(record: Record) -> StoredVector:
     return StoredVector(chunk=_chunk_from_payload(record.payload), vector=tuple(dense_components))
 
 
+def transport_headers(url: str) -> dict[str, str]:
+    """Uncompressed responses over plain HTTP, the transport of a Qdrant on the same network.
+
+    On a reused connection, Qdrant 1.19 holds the end of a small gzip response for about 40 ms.
+    """
+    return {"accept-encoding": "identity"} if urlsplit(url).scheme == "http" else {}
+
+
 class QdrantVectorStore(VectorStore):
     name = VectorStoreName.QDRANT
     quantization_support = QUANTIZATION_SUPPORT[name]
@@ -178,6 +187,7 @@ class QdrantVectorStore(VectorStore):
             api_key=api_key,
             timeout=CLIENT_TIMEOUT_SECONDS,
             check_compatibility=False,
+            headers=transport_headers(url),
         )
 
     @override
@@ -249,13 +259,6 @@ class QdrantVectorStore(VectorStore):
                 _chunk_from_payload(record.payload)
                 async for record in self._scroll(request.collection, scroll_filter=concept_filter)
             ]
-        )
-
-    @override
-    async def _fetch_vectors(self, collection: str) -> tuple[StoredVector, ...]:
-        await self._ensure_collection_exists(collection)
-        return tuple(
-            [_stored_vector(record) async for record in self._scroll(collection, with_vectors=True)]
         )
 
     @override
@@ -379,7 +382,7 @@ class QdrantVectorStore(VectorStore):
         await self._client.upsert(CATALOG_NAME, points=[catalog_point])
 
     async def _scroll(
-        self, collection: str, scroll_filter: Filter | None = None, *, with_vectors: bool = False
+        self, collection: str, scroll_filter: Filter | None = None
     ) -> AsyncIterator[Record]:
         next_offset = None
         while True:
@@ -389,7 +392,7 @@ class QdrantVectorStore(VectorStore):
                 limit=SCROLL_PAGE_SIZE,
                 offset=next_offset,
                 with_payload=True,
-                with_vectors=with_vectors,
+                with_vectors=False,
             )
             for record in records:
                 yield record

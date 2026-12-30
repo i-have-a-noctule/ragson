@@ -27,7 +27,7 @@ export function knowledgeBaseState(
 	if (indexes.some((index) => index.status === "building")) return "building";
 	if (
 		knowledgeBase.last_ingestion_error ||
-		indexes.some((index) => index.status === "failed")
+		indexes.some((index) => index.status === "failed" || index.error)
 	)
 		return "needs_attention";
 	if (indexes.length === 0 && !knowledgeBase.ingested) return "not_indexed";
@@ -90,7 +90,7 @@ export function attentionReasons(
 			isKeyRejected: false,
 		});
 	for (const index of indexes) {
-		if (index.status !== "failed") continue;
+		if (index.status !== "failed" && !index.error) continue;
 		const detail = index.error ?? MISSING_REASON;
 		const isKeyRejected = isKeyRejectedError(detail);
 		reasons.push({
@@ -98,7 +98,9 @@ export function attentionReasons(
 			stage: "vectors",
 			summary: isKeyRejected
 				? `Index ${index.index_id} failed: the API key was rejected.`
-				: `Index ${index.index_id} failed to build.`,
+				: index.status === "failed"
+					? `Index ${index.index_id} failed to build.`
+					: `The last build of index ${index.index_id} failed. Questions still search the previous chunks.`,
 			detail,
 			isKeyRejected,
 		});

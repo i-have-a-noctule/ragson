@@ -1,0 +1,192 @@
+{
+  "mappings": [
+    {
+      "name": "chat: careful answers from the passages",
+      "priority": 5,
+      "request": {
+        "method": "POST",
+        "urlPathPattern": "/lanes/[^/]+/ok/v1/chat/completions"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"id\":\"chat-1\",\"object\":\"chat.completion\",\"created\":1767000000,\"model\":\"{{jsonPath request.body '$.model'}}\",\"choices\":[{\"index\":0,\"finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"{{#if (contains request.body 'five days')}}Refunds take five days [policies/refunds.md].{{else}}This is not covered by the knowledge base.{{/if}}\"}}],\"usage\":{\"prompt_tokens\":20,\"completion_tokens\":5,\"total_tokens\":25}}"
+      }
+    },
+    {
+      "name": "chat: careless gives a wrong answer",
+      "priority": 4,
+      "request": {
+        "method": "POST",
+        "urlPathPattern": "/lanes/[^/]+/ok/v1/chat/completions",
+        "bodyPatterns": [
+          {
+            "matchesJsonPath": {
+              "expression": "$.model",
+              "equalTo": "careless"
+            }
+          }
+        ]
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"id\":\"chat-1\",\"object\":\"chat.completion\",\"created\":1767000000,\"model\":\"{{jsonPath request.body '$.model'}}\",\"choices\":[{\"index\":0,\"finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"Refunds take two weeks [policies/refunds.md].\"}}],\"usage\":{\"prompt_tokens\":20,\"completion_tokens\":5,\"total_tokens\":25}}"
+      }
+    },
+    {
+      "name": "chat: a model with a search tool searches first",
+      "priority": 3,
+      "request": {
+        "method": "POST",
+        "urlPathPattern": "/lanes/[^/]+/ok/v1/chat/completions",
+        "bodyPatterns": [
+          {
+            "matchesJsonPath": "$.tools[?(@.function.name == 'search')]"
+          },
+          {
+            "not": {
+              "matchesJsonPath": "$.messages[?(@.role == 'tool')]"
+            }
+          }
+        ]
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"id\":\"chat-1\",\"object\":\"chat.completion\",\"created\":1767000000,\"model\":\"{{jsonPath request.body '$.model'}}\",\"choices\":[{\"index\":0,\"finish_reason\":\"tool_calls\",\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"id\":\"call-1\",\"type\":\"function\",\"function\":{\"name\":\"search\",\"arguments\":\"{\\\"query\\\": \\\"refund time\\\"}\"}}]}}],\"usage\":{\"prompt_tokens\":20,\"completion_tokens\":5,\"total_tokens\":25}}"
+      }
+    },
+    {
+      "name": "chat: the entities of a passage",
+      "priority": 3,
+      "request": {
+        "method": "POST",
+        "urlPathPattern": "/lanes/[^/]+/ok/v1/chat/completions",
+        "bodyPatterns": [
+          {
+            "contains": "You list the named entities"
+          }
+        ]
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"id\":\"chat-1\",\"object\":\"chat.completion\",\"created\":1767000000,\"model\":\"{{jsonPath request.body '$.model'}}\",\"choices\":[{\"index\":0,\"finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"{{#if (contains request.body 'five days')}}[\\\"refund\\\", \\\"five days\\\"]{{else}}[\\\"shipping cost\\\"]{{/if}}\"}}],\"usage\":{\"prompt_tokens\":20,\"completion_tokens\":5,\"total_tokens\":25}}"
+      }
+    },
+    {
+      "name": "chat: the facts of a passage",
+      "priority": 3,
+      "request": {
+        "method": "POST",
+        "urlPathPattern": "/lanes/[^/]+/ok/v1/chat/completions",
+        "bodyPatterns": [
+          {
+            "contains": "You write the facts of one passage"
+          }
+        ]
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"id\":\"chat-1\",\"object\":\"chat.completion\",\"created\":1767000000,\"model\":\"{{jsonPath request.body '$.model'}}\",\"choices\":[{\"index\":0,\"finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"{{#if (contains request.body 'five days')}}[[\\\"refund\\\", \\\"takes\\\", \\\"five days\\\"]]{{else}}[[\\\"shipping cost\\\", \\\"is\\\", \\\"flat\\\"]]{{/if}}\"}}],\"usage\":{\"prompt_tokens\":20,\"completion_tokens\":5,\"total_tokens\":25}}"
+      }
+    },
+    {
+      "name": "chat: the first fact helps",
+      "priority": 3,
+      "request": {
+        "method": "POST",
+        "urlPathPattern": "/lanes/[^/]+/ok/v1/chat/completions",
+        "bodyPatterns": [
+          {
+            "contains": "You choose the facts that help"
+          }
+        ]
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"id\":\"chat-1\",\"object\":\"chat.completion\",\"created\":1767000000,\"model\":\"{{jsonPath request.body '$.model'}}\",\"choices\":[{\"index\":0,\"finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"[1]\"}}],\"usage\":{\"prompt_tokens\":20,\"completion_tokens\":5,\"total_tokens\":25}}"
+      }
+    },
+    {
+      "name": "chat: a rewritten question asks about another topic",
+      "priority": 3,
+      "request": {
+        "method": "POST",
+        "urlPathPattern": "/lanes/[^/]+/ok/v1/chat/completions",
+        "bodyPatterns": [
+          {
+            "contains": "You rewrite a user question"
+          }
+        ]
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"id\":\"chat-1\",\"object\":\"chat.completion\",\"created\":1767000000,\"model\":\"{{jsonPath request.body '$.model'}}\",\"choices\":[{\"index\":0,\"finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"[\\\"The shipping cost\\\"]\"}}],\"usage\":{\"prompt_tokens\":20,\"completion_tokens\":5,\"total_tokens\":25}}"
+      }
+    },
+    {
+      "name": "embeddings by topic",
+      "priority": 5,
+      "request": {
+        "method": "POST",
+        "urlPathPattern": "/lanes/[^/]+/ok/v1/embeddings"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"object\":\"list\",\"model\":\"topic-embedding\",\"data\":[{{#each (jsonPath request.body '$.input') as |text|}}{{#unless @first}},{{/unless}}{\"object\":\"embedding\",\"index\":{{@index}},\"embedding\":[{{#if (contains text 'refund')}}1{{else}}0{{/if}},{{#if (contains text 'shipping')}}1{{else}}0{{/if}},0.1]}{{/each}}],\"usage\":{\"prompt_tokens\":3,\"total_tokens\":3}}"
+      }
+    },
+    {
+      "name": "rerank: a passage scores high when it shares a topic with the question",
+      "priority": 5,
+      "request": {
+        "method": "POST",
+        "urlPathPattern": "/lanes/[^/]+/ok/v1/rerank"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"id\":\"rerank-1\",\"results\":[{{#each (jsonPath request.body '$.documents') as |document|}}{{#unless @first}},{{/unless}}{\"index\":{{@index}},\"relevance_score\":{{#if (or (and (contains (jsonPath request.body '$.query') 'refund') (contains document 'refund')) (and (contains (jsonPath request.body '$.query') 'shipping') (contains document 'shipping')))}}0.9{{else}}0.1{{/if}} }{{/each}}],\"usage\":{\"total_tokens\":3}}"
+      }
+    },
+    {
+      "name": "judge: high when the answer holds the right fact",
+      "priority": 5,
+      "request": {
+        "method": "POST",
+        "urlPathPattern": "/lanes/[^/]+/ok/v1/systemone"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"id\":\"decision-1\",\"model\":\"topic-judge\",\"answers\":{ {{#each (jsonPath request.body '$.questions')}}{{#unless @first}},{{/unless}}\"{{@key}}\":{\"type\":\"noul\",\"noul\":{{#if (contains (jsonPath request.body '$.state.answer') 'five days')}}0.95{{else}}0.05{{/if}} }{{/each}} },\"usage\":{\"input_tokens\":5,\"output_tokens\":1}}"
+      }
+    }
+  ]
+}

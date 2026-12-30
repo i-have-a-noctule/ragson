@@ -35,11 +35,11 @@ export function EvaluatorChecklist({
 	const isFull = chosen.length >= MAXIMUM_EVALUATORS;
 
 	if (evaluators.isPending)
-		return <Loader size="inline" label="Loading the evaluators" />;
+		return <Loader size="inline" label="Loading your metrics" />;
 	if (evaluators.isError)
 		return (
 			<Alert>
-				{messageOf(evaluators.error, "Could not load the evaluators.")}
+				{messageOf(evaluators.error, "Could not load your metrics.")}
 			</Alert>
 		);
 
@@ -60,7 +60,7 @@ export function EvaluatorChecklist({
 						disabled={isBlocked}
 						tooltip={
 							isFull && !isChecked
-								? `An experiment takes at most ${MAXIMUM_EVALUATORS} evaluators`
+								? `An experiment takes at most ${MAXIMUM_EVALUATORS} of your metrics`
 								: undefined
 						}
 						onCheckedChange={(isNowChecked) =>
@@ -71,7 +71,7 @@ export function EvaluatorChecklist({
 			})}
 			<Button asChild variant="text">
 				<Link to="/evals">
-					Manage evaluators
+					Open Evals
 					<ArrowRightIcon size={14} aria-hidden="true" />
 				</Link>
 			</Button>

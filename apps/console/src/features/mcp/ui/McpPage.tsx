@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Tabs as TabsPrimitive } from "radix-ui";
+import type { ReactNode } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
@@ -15,6 +16,7 @@ import {
 	type McpTab,
 } from "../model/mcp-search";
 import type { McpStatus } from "../model/mcp-types";
+import type { ToolsByName } from "./CapabilityTile";
 import { McpCapabilitiesTab } from "./McpCapabilitiesTab";
 import { McpConnectTab } from "./McpConnectTab";
 import { McpStatTiles } from "./McpStatTiles";
@@ -27,9 +29,17 @@ interface McpTabsProps {
 	status: McpStatus;
 	search: McpSearch;
 	onSearchChange: (search: McpSearch) => void;
+	renderStoreCapability: RenderStoreCapability;
 }
 
-function McpTabs({ status, search, onSearchChange }: McpTabsProps) {
+type RenderStoreCapability = (toolsByName: ToolsByName) => ReactNode;
+
+function McpTabs({
+	status,
+	search,
+	onSearchChange,
+	renderStoreCapability,
+}: McpTabsProps) {
 	return (
 		<TabsPrimitive.Root
 			value={search.tab ?? DEFAULT_MCP_TAB}
@@ -56,17 +66,27 @@ function McpTabs({ status, search, onSearchChange }: McpTabsProps) {
 				/>
 			</TabsPrimitive.Content>
 			<TabsPrimitive.Content value="capabilities" className="mcp-tab">
-				<McpCapabilitiesTab tools={status.tools} />
+				<McpCapabilitiesTab
+					tools={status.tools}
+					renderStoreCapability={renderStoreCapability}
+				/>
 			</TabsPrimitive.Content>
 		</TabsPrimitive.Root>
 	);
 }
 
-export function McpPage({ search }: { search: McpSearch }) {
+export function McpPage({
+	search,
+	renderStoreCapability,
+}: {
+	search: McpSearch;
+	/** The capability of Storage, which depends on this feature, so the route passes it in. */
+	renderStoreCapability: RenderStoreCapability;
+}) {
 	const statusQuery = useQuery(mcpStatusQueryOptions());
 	const navigate = useNavigate();
 	const showSearch = (nextSearch: McpSearch) =>
-		void navigate({ to: "/mcp", search: nextSearch });
+		void navigate({ to: "/mcp", search: nextSearch, resetScroll: false });
 	const retry = () => void statusQuery.refetch();
 
 	return (
@@ -99,6 +119,7 @@ export function McpPage({ search }: { search: McpSearch }) {
 						status={statusQuery.data}
 						search={search}
 						onSearchChange={showSearch}
+						renderStoreCapability={renderStoreCapability}
 					/>
 				</>
 			)}

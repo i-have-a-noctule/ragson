@@ -21,6 +21,7 @@ from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.embeddings.base import EmbeddingModel
 from ragson_sdk.embeddings.errors import (
     EmbeddingDimensionsUnsupportedError,
+    EmbeddingError,
     LateChunkingUnsupportedError,
 )
 from ragson_sdk.graph_stores.base import GraphStore
@@ -31,6 +32,7 @@ from ragson_sdk.ingestion.schemas import IngestionReport
 from ragson_sdk.knowledge.base import KnowledgeBaseLoader
 from ragson_sdk.knowledge.errors import UnknownKnowledgeBaseError
 from ragson_sdk.knowledge.schemas import KnowledgeBundle
+from ragson_sdk.language_models.errors import LanguageModelError
 from ragson_sdk.lexical_stores.base import LexicalStore
 from ragson_sdk.lexical_stores.errors import LexicalStoreOperationError
 from ragson_sdk.vector_stores.errors import (
@@ -162,6 +164,8 @@ router = APIRouter(prefix="/knowledge-bases", tags=["knowledge-bases"])
 
 logger = get_logger(__name__)
 
+INDEXING_MODEL_ERRORS = (EmbeddingError, LanguageModelError)
+
 
 @router.get("", response_model=list[KnowledgeBaseInfo])
 async def list_knowledge_bases(
@@ -229,6 +233,9 @@ async def ingest_knowledge_base(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
     except LocalModelNotDownloadedError as error:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
+    except INDEXING_MODEL_ERRORS as error:
+        logger.warning("ingestion_failed", knowledge_base_id=knowledge_base_id, error=str(error))
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(error)) from error
     try:
         await defaults.record(
             knowledge_base_id, pipeline.vector_store_connection_id, pipeline.embedding_model_name
@@ -536,6 +543,8 @@ async def preview_knowledge_base_chunking(
         )
     except UnknownPreviewDocumentError as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
+    except INDEXING_MODEL_ERRORS as error:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(error)) from error
 
 
 @router.post(

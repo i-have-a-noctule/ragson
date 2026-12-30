@@ -112,11 +112,9 @@ function RunDetails({ inspected }: { inspected: InspectedRun }) {
 			)}
 			{inspected.evaluatorRows.length > 0 && (
 				<div className="inspector-part">
-					<DetailHeading icon={ListChecksIcon}>Evaluators</DetailHeading>
+					<DetailHeading icon={ListChecksIcon}>Your metrics</DetailHeading>
 					<ScoreRows rows={inspected.evaluatorRows} />
-					<p className="hint">
-						Hover an evaluator for the reason of its score.
-					</p>
+					<p className="hint">Hover a metric for the reason of its score.</p>
 				</div>
 			)}
 			{inspected.metricRows.length > 0 && (
