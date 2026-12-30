@@ -8,7 +8,7 @@ const CONSOLE = "localhost:8080";
 const MCP = `localhost:${DATA.MCP_PORT}`;
 const HEAD = stageHead("09", "Verdict", "on your own documents");
 const TITLE = "Get your own verdict.<br>Four commands away.";
-const BODY = "You need Docker, and your models: local ones, or a key such as OpenRouter or OpenAI. No documents ready? Ragson comes with a demo handbook and 40 test questions.";
+const BODY = "You need Docker and your models, local or hosted. Demo documents and questions are included.";
 /** What to do after the four commands, as the README says it. */
 const NEXT = [
 	["Open the setup link", "The terminal prints it. Create your account there."],

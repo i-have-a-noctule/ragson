@@ -5,8 +5,7 @@ import { clamp, esc, hat, icon, lerp, logo, range, sampleChip, stageHead } from 
 const HOSTS = DATA.MCP_HOSTS;
 const HEAD = stageHead("01", "Documents", "and the agent that brings them");
 const TITLE = "Let your coding agent feed the pipeline.";
-const BODY =
-	"Ragson ships an MCP server. Your agent uploads documents, builds indexes, writes a test set and starts the experiment from the editor or the terminal you already use, with the model provider you already use.";
+const BODY = "Ragson has an MCP server, so your agent runs every step from your editor or terminal.";
 const FOOT = `<p class="rs-caption foot"><span class="mono">docker compose up</span> serves MCP on port <span class="mono">${DATA.MCP_PORT}</span>. Change it in the command if you moved the server.</p>`;
 const PROMPT = DATA.CHAT[0].text;
 /** One job for each part of the request, with the tool calls of the sample chat. */

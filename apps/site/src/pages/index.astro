@@ -13,7 +13,7 @@
  */
 import Icon from "../components/Icon.astro";
 import Logo from "../components/Logo.astro";
-import { MCP_HOSTS, PROVIDERS, REPOSITORY, SAMPLE_CASES, SAMPLE_CONTENDERS, SAMPLE_KNOWLEDGE_BASE, STAGES, STORES, stageImage, totalSeconds } from "../data/sample";
+import { MCP_HOSTS, PROVIDERS, REPOSITORY, SAMPLE_CASES, SAMPLE_CONTENDERS, STAGES, STORES, stageImage, totalSeconds } from "../data/sample";
 import { startLink } from "../landing/kit.js";
 import { markup as answer } from "../landing/sections/answer.js";
 import { markup as audit } from "../landing/sections/audit.js";
@@ -277,7 +277,7 @@ const PARTS = [
 			<section class="wrap results" id="results" aria-labelledby="results-title">
 				<div class="results-intro stack-16" data-reveal>
 					<h2 class="h2" id="results-title">What you get: one verdict, and the evidence behind it.</h2>
-					<p class="body">This is one sample experiment: four contenders on the {SAMPLE_CASES} cases of the <span class="mono nowrap">{SAMPLE_KNOWLEDGE_BASE}</span> test set. Watch it run, then open its results. The console shows both for every experiment you run.</p>
+					<p class="body">A sample experiment: four contenders, {SAMPLE_CASES} questions. Watch it run, then open the results.</p>
 				</div>
 				<div class="rs s-run" data-section="run" set:html={run()} />
 			</section>

@@ -3,7 +3,7 @@ import { ALWAYS_HERE, FLOW_PARTS, WAYS } from "../../data/data-flow";
 import { clamp, ease, icon, img, lerp, logo, stageHead } from "../kit";
 
 const TITLE = "Run your models locally,<br>or bring your API keys.";
-const BODY = "Ragson itself always runs on your machine. For the models, use Ollama, downloaded models, any OpenAI-compatible server or a hosted API. You can even compare local and hosted in one experiment.";
+const BODY = "Use Ollama, downloaded models, your own server or a hosted API, and compare them.";
 const SIDES = ["local", "hosted"];
 
 const markOf = (place) => (place.logo ? logo(place.logo) : icon("server"));
