@@ -1,135 +1,146 @@
-/** Each part of a pipeline that runs at a service sends one beam from the machine to the cloud. Bring them all home and the line goes dark. */
-import { ALWAYS_HERE, FIRST_SERVICES, FLOW_PARTS } from "../../data/data-flow";
-import { clamp, ease, icon, img, lerp, logo } from "../kit";
+/** Six parts, two places. A local part lights up inside the machine; a hosted one sends its text over the edge to the cloud. */
+import { ALWAYS_HERE, FLOW_PARTS, WAYS } from "../../data/data-flow";
+import { clamp, ease, icon, img, lerp, logo, stageHead } from "../kit";
 
-export const TITLE = "Ragson runs on your machine.<br>You choose what leaves it.";
-const BODY = "Only a part that runs at a service sends something out. Every port of Ragson opens only on <code>127.0.0.1</code>.";
+const TITLE = "Run your models locally,<br>or bring your API keys.";
+const BODY = "Ragson itself always runs on your machine. The models are your choice: local, hosted, or some of each. You can even compare a local model with a hosted one in the same experiment.";
+const SIDES = ["local", "hosted"];
 
 const markOf = (place) => (place.logo ? logo(place.logo) : icon("server"));
-const placeOf = (part, out) => (out ? part.service : part.here);
-const noteOf = (part, out) => (out ? part.sends : (part.here.needs ?? "Sends nothing out"));
-const homeOf = (out) => (out.size ? `${icon("shield")}<span>Keep everything here</span>` : `${icon("cloud")}<span>Use hosted models</span>`);
-const summaryOf = (out) => {
-	if (!out.size) return "Nothing leaves your machine. Every part runs here.";
-	if (out.size === FLOW_PARTS.length) return "Every part runs at a service. Test sets, results and saved keys still stay here.";
-	return `${out.size} of ${FLOW_PARTS.length} parts ${out.size === 1 ? "sends" : "send"} text out. The rest runs here.`;
+const sideOf = (part, hosted) => (hosted.has(part.id) ? "hosted" : "local");
+/** No hosted part is the local way, every hosted model is the hosted way, and all the rest is a mix. */
+const wayOf = (hosted) => {
+	const [local, mix, allHosted] = WAYS;
+	if (!hosted.size) return local;
+	return allHosted.hosted.every((id) => hosted.has(id)) ? allHosted : mix;
 };
-const itemHtml = (place) => `<li>${markOf(place)}<span>${place.label}</span></li>`;
-const hereHtml = (out) => FLOW_PARTS.filter((part) => !out.has(part.id)).map((part) => itemHtml(part.here)).join("");
-const thereHtml = (out) => FLOW_PARTS.filter((part) => out.has(part.id)).map((part) => itemHtml(part.service)).join("") || '<li class="none">Nothing sent</li>';
-const partHtml = (part, out) =>
-	`<button type="button" class="part-switch" role="switch" aria-checked="${out}" aria-label="${part.name} at a service" data-part="${part.id}"><span class="part-name">${icon(part.icon)}${part.name}<small>${out ? "At a service" : "Here"}</small><i class="track"></i></span><span class="place">${markOf(placeOf(part, out))}${placeOf(part, out).label}</span><span class="sends">${noteOf(part, out)}</span></button>`;
+const lineHtml = (part, side) => (side === "local" ? `${markOf(part.local)}${part.local.line}` : part.hosted.line);
+const thereHtml = (hosted) =>
+	FLOW_PARTS.filter((part) => hosted.has(part.id))
+		.map(({ hosted: place }) => `<li>${markOf(place)}<span>${place.label}</span></li>`)
+		.join("") || '<li class="none">Nothing sent</li>';
 
-const FIRST = new Set(FIRST_SERVICES);
+const START = new Set(WAYS[0].hosted);
+const ways = `<div class="ways" role="group" aria-label="Where your models run">${WAYS.map((way) => `<button type="button" class="way" data-way="${way.id}" aria-pressed="${wayOf(START) === way}">${icon(way.icon, 20)}<span><b>${way.label}</b>${way.text}</span></button>`).join("")}</div>`;
+const partHtml = (part) => {
+	const side = sideOf(part, START);
+	return `<fieldset class="part-choice" data-part="${part.id}"><legend>${icon(part.icon)}${part.name}${part.kind ? `<small>${part.kind}</small>` : ""}</legend><div class="pair">${SIDES.map((key) => `<label><input type="radio" name="runs-${part.id}" value="${key}"${key === side ? " checked" : ""}><span>${markOf(part[key])}<span>${part[key].label}<small>${key === "local" ? "Local" : "Hosted"}</small></span></span></label>`).join("")}</div><p data-note>${part[side].note}</p></fieldset>`;
+};
 
 export const markup = () => `
-<div class="wrap top"><h2 class="h2" id="data-title">${TITLE}</h2><p class="body">${BODY}</p></div>
+<div class="wrap top"><header class="rs-head"><div>${stageHead("", "Your models", "local or hosted")}<h2 class="h2" id="data-title">${TITLE}</h2></div><p class="body">${BODY}</p></header></div>
 <div class="set"><div class="scene">
 	<img class="photo" src="${img("machine-cloud")}" alt="" loading="lazy" decoding="async"><i class="night" aria-hidden="true"></i>
 	<canvas aria-hidden="true"></canvas>
-	<div class="tags" aria-hidden="true">${FLOW_PARTS.map((part) => `<span class="tag${FIRST.has(part.id) ? " on" : ""}" data-tag="${part.id}">${part.short}</span>`).join("")}</div>
-	<p class="ends" aria-hidden="true"><span>Your machine</span><span>Services</span></p>
-	<div class="side here"><h3 class="rs-caption">On your machine</h3><ul>${ALWAYS_HERE.map((item) => `<li class="always">${icon(item.icon)}<span>${item.label}</span></li>`).join("")}</ul><ul data-here>${hereHtml(FIRST)}</ul></div>
-	<div class="side there"><h3 class="rs-caption">At a service</h3><ul data-there>${thereHtml(FIRST)}</ul></div>
+	<p class="edge" aria-hidden="true"><span>Edge of your machine</span></p>
+	<div class="tags" aria-hidden="true">${FLOW_PARTS.map((part) => `<span class="tag on" data-tag="${part.id}">${lineHtml(part, sideOf(part, START))}</span>`).join("")}</div>
+	<p class="ends" aria-hidden="true"><span>Your machine</span><span>Hosted services</span></p>
+	<div class="side here"><h3 class="rs-caption">Always here</h3><ul>${ALWAYS_HERE.map((item) => `<li>${icon(item.icon)}<span>${item.label}</span></li>`).join("")}</ul></div>
+	<div class="side there"><h3 class="rs-caption">Hosted services</h3><ul data-there>${thereHtml(START)}</ul></div>
 </div></div>
-<div class="wrap low"><div class="say"><p data-say>${summaryOf(FIRST)}</p><button type="button" class="btn btn-secondary" data-home>${homeOf(FIRST)}</button></div>
-<div class="parts-grid" role="group" aria-label="Where each part runs">${FLOW_PARTS.map((part) => partHtml(part, FIRST.has(part.id))).join("")}</div></div>`;
+<div class="wrap low">${ways}<div class="choices">${FLOW_PARTS.map(partHtml).join("")}</div></div>`;
 
 export const mount = (k) => {
-	const canvas = k.$("canvas");
-	const out = new Set(FIRST);
-	const parts = FLOW_PARTS.map((part) => ({ ...part, tag: k.$(`[data-tag="${part.id}"]`), button: k.$(`[data-part="${part.id}"]`), light: 0 }));
-	const say = k.$("[data-say]");
-	const home = k.$("[data-home]");
+	const hosted = new Set(START);
+	const parts = FLOW_PARTS.map((part) => ({ ...part, tag: k.$(`[data-tag="${part.id}"]`), box: k.$(`[data-part="${part.id}"]`), side: sideOf(part, hosted), light: 0 }));
+	const wayButtons = k.$$("[data-way]");
 	let shown = k.reduced;
 
 	const paint = () => {
+		const way = wayOf(hosted);
+		for (const button of wayButtons) button.setAttribute("aria-pressed", String(button.dataset.way === way.id));
 		for (const part of parts) {
-			const isOut = out.has(part.id);
-			const place = placeOf(part, isOut);
-			part.button.setAttribute("aria-checked", String(isOut));
-			part.button.children[1].innerHTML = `${markOf(place)}${place.label}`;
-			part.button.children[2].textContent = noteOf(part, isOut);
-			k.$("small", part.button).textContent = isOut ? "At a service" : "Here";
-			part.tag.classList.toggle("on", isOut && shown);
+			const side = sideOf(part, hosted);
+			k.$(`[value="${side}"]`, part.box).checked = true;
+			k.$("[data-note]", part.box).textContent = part[side].note;
+			part.tag.classList.toggle("on", shown);
+			if (side === part.side) continue;
+			part.side = side;
+			part.light = 0;
+			part.tag.innerHTML = lineHtml(part, side);
 		}
-		k.$("[data-here]").innerHTML = hereHtml(out);
-		k.$("[data-there]").innerHTML = thereHtml(out);
-		k.root.classList.toggle("is-dark", out.size === 0);
-		say.textContent = summaryOf(out);
-		home.innerHTML = homeOf(out);
+		k.$("[data-there]").innerHTML = thereHtml(hosted);
+		k.root.classList.toggle("is-dark", hosted.size === 0);
 		if (k.reduced) k.redraw?.();
 	};
-	for (const part of parts)
-		k.on(part.button, "click", () => {
-			if (!out.delete(part.id)) out.add(part.id);
-			say.setAttribute("aria-live", "polite");
+	for (const button of wayButtons)
+		k.on(button, "click", () => {
+			hosted.clear();
+			for (const id of WAYS.find((way) => way.id === button.dataset.way).hosted) hosted.add(id);
 			paint();
 		});
-	k.on(home, "click", () => {
-		const next = out.size ? [] : FIRST_SERVICES;
-		out.clear();
-		for (const id of next) out.add(id);
-		say.setAttribute("aria-live", "polite");
-		paint();
-	});
-	// The beams light when the reader arrives.
+	for (const part of parts)
+		k.on(part.box, "change", (event) => {
+			if (event.target.value === "hosted") hosted.add(part.id);
+			else hosted.delete(part.id);
+			paint();
+		});
+	// The lines light when the reader arrives.
 	if (!shown) for (const part of parts) part.tag.classList.remove("on");
 	k.visible(k.$(".scene"), () => {
 		shown = true;
 		paint();
 	}, 0.35);
 
-	k.canvas(canvas, (c, w, h, time, delta) => {
+	k.canvas(k.$("canvas"), (c, w, h, time, delta) => {
 		c.clearRect(0, 0, w, h);
 		c.globalCompositeOperation = "lighter";
 		c.lineCap = "round";
 		const x0 = w * 0.3585;
+		const edge = w * 0.578;
 		const x1 = w * 0.668;
 		parts.forEach((part, i) => {
-			const goal = shown && out.has(part.id) ? 1 : 0;
-			part.light = k.reduced ? goal : clamp(part.light + (goal ? delta / 0.9 : -delta / 0.35));
+			const local = part.side === "local";
+			part.light = k.reduced ? 1 : shown ? clamp(part.light + delta / (local ? 0.6 : 0.9)) : 0;
 			if (!part.light) return;
-			const reach = goal ? ease.inOut(part.light) : 1;
-			const alpha = goal ? 1 : part.light;
 			const y0 = h * lerp(0.232, 0.56, i / 5);
 			const y1 = h * lerp(0.395, 0.475, i / 5);
-			const bend = lerp(x0, x1, 0.68);
+			const end = local ? edge - w * 0.018 : x1;
 			const path = new Path2D();
 			path.moveTo(x0, y0);
-			path.lineTo(bend, y0);
-			path.bezierCurveTo(lerp(bend, x1, 0.45), y0, lerp(bend, x1, 0.55), y1, x1, y1);
+			if (local) path.lineTo(end, y0);
+			else {
+				path.lineTo(edge, y0);
+				path.bezierCurveTo(lerp(edge, x1, 0.45), y0, lerp(edge, x1, 0.55), y1, x1, y1);
+			}
 			c.save();
 			c.beginPath();
-			c.rect(0, 0, lerp(x0, x1 + 4, reach), h);
+			c.rect(0, 0, lerp(x0, end + 4, ease.inOut(part.light)), h);
 			c.clip();
-			const color = c.createLinearGradient(x0, 0, x1, 0);
-			color.addColorStop(0, "#00cbaa");
-			color.addColorStop(0.62, "#5fe6cf");
-			color.addColorStop(1, "#b6abff");
+			let color = "#b6abff";
+			if (!local) {
+				color = c.createLinearGradient(x0, 0, x1, 0);
+				color.addColorStop(0, "#00cbaa");
+				color.addColorStop(0.62, "#5fe6cf");
+				color.addColorStop(1, "#b6abff");
+			}
 			c.strokeStyle = color;
-			for (const [size, glow] of [[9, 0.05], [4, 0.13], [1.4, 0.9]]) {
-				c.globalAlpha = alpha * glow;
+			for (const [size, glow] of [[9, 0.06], [4, 0.15], [1.4, 0.9]]) {
+				c.globalAlpha = glow;
 				c.lineWidth = size;
 				c.stroke(path);
 			}
-			// The text on its way out, one packet after the other.
+			// Hosted: the text leaves, one packet after the other. Local: it goes to the model and comes back.
 			if (!k.reduced && part.light === 1) {
-				const length = x1 - x0 + Math.abs(y1 - y0) * 0.5;
-				c.setLineDash([18, length]);
-				c.lineDashOffset = -(((time * 0.24 + i * 0.37) % 1) * (length + 18)) + 18;
-				c.strokeStyle = "#eafffb";
+				const length = local ? end - x0 : x1 - x0 + Math.abs(y1 - y0) * 0.5;
+				const turn = (time * (local ? 0.3 : 0.24) + i * 0.37) % 1;
+				const at = local ? 1 - Math.abs(turn * 2 - 1) : turn;
+				c.setLineDash([18, length + 40]);
+				c.lineDashOffset = -at * (length - (local ? 18 : -18)) + (local ? 0 : 18);
+				c.strokeStyle = local ? "#fff" : "#eafffb";
 				c.globalAlpha = 0.95;
 				c.lineWidth = 2.4;
 				c.stroke(path);
 				c.setLineDash([]);
 			}
 			c.restore();
-			c.globalAlpha = alpha;
-			c.fillStyle = "#5fe6cf";
-			c.beginPath();
-			c.arc(x0, y0, 2.6, 0, 7);
-			c.fill();
+			c.globalAlpha = 1;
+			c.fillStyle = local ? "#b6abff" : "#5fe6cf";
+			for (const x of local && part.light === 1 ? [x0, end] : [x0]) {
+				c.beginPath();
+				c.arc(x, y0, x === end ? 4 : 2.6, 0, 7);
+				c.fill();
+			}
 		});
 		c.globalAlpha = 1;
 		c.globalCompositeOperation = "source-over";

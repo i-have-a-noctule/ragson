@@ -15,7 +15,7 @@ The landing is option 7, "The pipeline", and its hero is a duel of two contender
 | `src/icons/` | The Ragson icons of the site (`icon-drawings.ts`) and their SVG renderer |
 | `src/data/sample.ts` | The one sample experiment that the whole page shows, and the lists of product facts (embedding models, rerankers, architectures, metrics) |
 | `src/data/sample-questions.ts`, `src/data/sample-results.ts` | The 40 questions of the sample experiment, and the runs that every tab of its results counts from |
-| `src/data/data-flow.ts` | What each part of a pipeline sends to a service, and where it can run on the machine. The scene of `sections/data.js` shows it; keep it equal to "Your data, your machine" in the root README |
+| `src/data/data-flow.ts` | Where each part of a pipeline can run, local or hosted, and what a hosted part sends out. The scene of `sections/data.js` shows it; keep it equal to "Your data, your machine" in the root README |
 | `src/data/logos.ts` | The vendor marks (providers, stores, agent hosts) and their tone |
 | `src/scripts/landing.js` | The nav, the provider rows and the reveal on scroll; it starts the sections of `src/landing/` |
 | `src/styles/landing.css` | The hero, the rail and the shared landing styles; `docs.css` themes Starlight with the same tokens |

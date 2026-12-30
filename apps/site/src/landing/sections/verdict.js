@@ -8,11 +8,11 @@ const CONSOLE = "localhost:8080";
 const MCP = `localhost:${DATA.MCP_PORT}`;
 const HEAD = stageHead("09", "Verdict", "on your own documents");
 const TITLE = "Get your own verdict.<br>Four commands away.";
-const BODY = "You need Docker and a key for one model provider, such as OpenRouter or OpenAI. No documents ready? Ragson comes with a demo handbook and 40 test questions.";
+const BODY = "You need Docker, and your models: local ones, or a key such as OpenRouter or OpenAI. No documents ready? Ragson comes with a demo handbook and 40 test questions.";
 /** What to do after the four commands, as the README says it. */
 const NEXT = [
 	["Open the setup link", "The terminal prints it. Create your account there."],
-	["Add your model provider", "Paste its key on the Models screen."],
+	["Add your models", "Connect Ollama or your own server, or paste an API key."],
 	["Run your first comparison", "Use the demo handbook, or your own documents."],
 ];
 const intro = `<header class="rs-head"><div>${HEAD}<h2 class="h2">${TITLE}</h2></div><p class="body">${BODY}</p></header>`;
