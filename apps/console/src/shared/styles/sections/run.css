@@ -59,7 +59,7 @@
 	background: var(--surface-raised);
 }
 
-.view-tab:has(svg) {
+.view-tab:has(svg, .view-tab-count) {
 	display: inline-flex;
 	align-items: center;
 	gap: var(--spacing-8);
