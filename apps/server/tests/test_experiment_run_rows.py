@@ -3,11 +3,14 @@ from sqlalchemy import create_engine, inspect, text
 
 from ragson_server.application.connections.client_leases import ClientLeases
 from ragson_server.application.jobs import service as jobs_service
+from ragson_server.application.jobs.audit import run_audit, without_stages
 from ragson_server.application.jobs.registry import JobRegistry
 from ragson_server.application.jobs.schemas import Experiment, RunStatus
 from ragson_server.application.jobs.service import (
     ExperimentCheckpoint,
     load_experiment,
+    load_experiment_to_audit,
+    load_experiment_to_read,
     rename_experiment,
     stored_experiment,
     submit_experiment_job,
@@ -116,6 +119,39 @@ async def test_a_finished_experiment_reads_back_equal(tmp_path):
     )
 
     assert loaded == experiment
+
+
+async def test_reading_an_experiment_leaves_out_only_the_stages(tmp_path):
+    harness = build_harness(tmp_path)
+    store = harness.app_database.experiments
+    experiment = await finished_run_of(harness, SavedRunsStore(store))
+
+    read = await load_experiment_to_read(JobRegistry(), store, experiment.experiment_id)
+
+    assert experiment.cases[0].runs[0].result.trace
+    assert read.model_dump_json() == without_stages(experiment).model_dump_json()
+
+
+@pytest.mark.parametrize("has_inline_runs", [False, True])
+async def test_the_audit_of_a_stored_answer_equals_the_audit_of_the_whole_experiment(
+    tmp_path, has_inline_runs
+):
+    harness = build_harness(tmp_path)
+    store = harness.app_database.experiments
+    experiment = await finished_run_of(harness, SavedRunsStore(store))
+    if has_inline_runs:
+        await store.save(with_inline_runs(experiment))
+    answer = {
+        "case_id": experiment.cases[1].case.case_id,
+        "contender_id": experiment.contenders[0].contender_id,
+    }
+
+    audited = await load_experiment_to_audit(
+        JobRegistry(), store, experiment.experiment_id, **answer
+    )
+
+    assert run_audit(audited, **answer) == run_audit(experiment, **answer)
+    assert run_audit(audited, **answer).stages
 
 
 async def test_an_experiment_with_inline_answers_opens_and_moves_to_rows(tmp_path):
