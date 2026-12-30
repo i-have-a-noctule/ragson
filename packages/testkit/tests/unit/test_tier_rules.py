@@ -41,18 +41,18 @@ def test_a_test_file_follows_the_rules(path: Path) -> None:
 @pytest.mark.parametrize(
     ("path", "source", "broken_rule"),
     [
-        (UNIT_FILE, '"""Refunds."""\n', "rule 1"),
-        (UNIT_FILE, '"""Refunds.\n\nCatches:\n"""\n', "rule 1"),
-        (Path("packages/sdk/tests/test_refunds.py"), GOOD_DOCSTRING, "rule 2"),
+        (UNIT_FILE, '"""Refunds."""\n', "rule 2"),
+        (UNIT_FILE, '"""Refunds.\n\nCatches:\n"""\n', "rule 2"),
+        (Path("packages/sdk/tests/test_refunds.py"), GOOD_DOCSTRING, "rule 4"),
         (
             UNIT_FILE,
             GOOD_DOCSTRING + "def test_a():\n    with b:\n        for c in d: pass\n",
-            "rule 11",
+            "rule 9",
         ),
-        (UNIT_FILE, GOOD_DOCSTRING + "async def test_a():\n    if b: assert c\n", "rule 11"),
-        (INTEGRATION_FILE, GOOD_DOCSTRING + "def wait():\n    time.sleep(1)\n", "rule 13"),
-        (INTEGRATION_FILE, GOOD_DOCSTRING + "async def wait():\n    await sleep(1)\n", "rule 13"),
-        (INTEGRATION_FILE, GOOD_DOCSTRING + "from hypothesis import given\n", "rule 17"),
+        (UNIT_FILE, GOOD_DOCSTRING + "async def test_a():\n    if b: assert c\n", "rule 9"),
+        (INTEGRATION_FILE, GOOD_DOCSTRING + "def wait():\n    time.sleep(1)\n", "rule 11"),
+        (INTEGRATION_FILE, GOOD_DOCSTRING + "async def wait():\n    await sleep(1)\n", "rule 11"),
+        (INTEGRATION_FILE, GOOD_DOCSTRING + "from hypothesis import given\n", "rule 10"),
     ],
 )
 def test_a_broken_rule_is_named(path: Path, source: str, broken_rule: str) -> None:
@@ -71,7 +71,7 @@ def test_a_network_connection_is_refused_and_remembered() -> None:
     guard = NetworkGuard()
     guard.is_active = True
 
-    with pytest.raises(NetworkInUnitTestError, match=r"TESTS\.md rule 2"):
+    with pytest.raises(NetworkInUnitTestError, match=r"TESTS\.md rule 11"):
         guard.audit("socket.connect", (socket.socket, ("127.0.0.1", 5432)))
 
     assert len(guard.blocked) == 1

@@ -20,15 +20,15 @@ def rule_violations(path: Path, source: str) -> list[str]:
 def _violations(path: Path, module: ast.Module) -> Iterator[str]:
     tier = _tier_of(path)
     if not _states_its_reasons(module):
-        yield f"rule 1: {path} has no '{REASONS_HEADING}' list"
+        yield f"rule 2: {path} has no '{REASONS_HEADING}' list"
     if tier not in TIERS:
-        yield f"rule 2: {path} is not in tests/unit or tests/integration"
+        yield f"rule 4: {path} is not in tests/unit or tests/integration"
     for line in _lines_of_logic(module):
-        yield f"rule 11: {path}:{line} has logic in the body of a test"
+        yield f"rule 9: {path}:{line} has logic in the body of a test"
     for line in _lines_of_waits(module):
-        yield f"rule 13: {path}:{line} waits for a fixed time"
+        yield f"rule 11: {path}:{line} waits for a fixed time"
     if tier != "unit" and _imports_property_library(module):
-        yield f"rule 17: {path} uses {PROPERTY_LIBRARY} outside the unit tier"
+        yield f"rule 10: {path} uses {PROPERTY_LIBRARY} outside the unit tier"
 
 
 def _tier_of(path: Path) -> str | None:

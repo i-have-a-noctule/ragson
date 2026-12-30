@@ -27,7 +27,7 @@ settings.register_profile("ci", max_examples=200, deadline=None, print_blob=True
 class NetworkInUnitTestError(RuntimeError):
     def __init__(self, event: str) -> None:
         super().__init__(
-            f"TESTS.md rule 2: a unit test opened the network ({event}). "
+            f"TESTS.md rule 11: a unit test opened the network ({event}). "
             "Move it to tests/integration/, or remove the call."
         )
 
@@ -168,12 +168,18 @@ def start_server(
 
 
 @pytest.fixture(scope="session")
+def running_lane(stack: TestStack) -> Lane:
+    """The provider of `running_server`. Every test of the worker uses it, one after the other."""
+    return _new_lane(stack)
+
+
+@pytest.fixture(scope="session")
 def running_server(
-    stack: TestStack, tmp_path_factory: pytest.TempPathFactory
+    stack: TestStack, running_lane: Lane, tmp_path_factory: pytest.TempPathFactory
 ) -> Iterator[RunningServer]:
     directory: Path = tmp_path_factory.mktemp("server")
     server = RunningServer(
-        directory=directory, environment=server_environment(stack=stack, lane=_new_lane(stack))
+        directory=directory, environment=server_environment(stack=stack, lane=running_lane)
     )
     yield server
     server.close()

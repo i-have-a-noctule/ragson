@@ -89,13 +89,13 @@ ignore = [
 ban-relative-imports = "all"
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
-"mock".msg = "TESTS.md rule 7: use the real dependency or a WireMock lane."
-"unittest.mock".msg = "TESTS.md rule 7: use the real dependency or a WireMock lane."
-"httpx.MockTransport".msg = "TESTS.md rule 7: use a WireMock lane, so the wire format is tested too."
-"pytest.skip".msg = "TESTS.md rule 14: fix the test or delete it."
-"pytest.mark.skip".msg = "TESTS.md rule 14: fix the test or delete it."
-"pytest.mark.skipif".msg = "TESTS.md rule 14: fix the test or delete it."
-"pytest.mark.xfail".msg = "TESTS.md rule 14: fix the test or delete it."
+"mock".msg = "TESTS.md rule 6: use the real dependency or a WireMock lane."
+"unittest.mock".msg = "TESTS.md rule 6: use the real dependency or a WireMock lane."
+"httpx.MockTransport".msg = "TESTS.md rule 6: use a WireMock lane, so the wire format is tested too."
+"pytest.skip".msg = "TESTS.md rule 11: fix the test or delete it."
+"pytest.mark.skip".msg = "TESTS.md rule 11: fix the test or delete it."
+"pytest.mark.skipif".msg = "TESTS.md rule 11: fix the test or delete it."
+"pytest.mark.xfail".msg = "TESTS.md rule 11: fix the test or delete it."
 
 [tool.ruff.lint.per-file-ignores]
 "**/tests/*" = [
