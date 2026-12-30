@@ -69,7 +69,7 @@ test-down:
 test-integration: test-integration-server test-integration-agent
 
 # SHARD=2/4 runs the second of four parts of equal time, by the times of .test_durations.
-SERVER_TESTS := uv run pytest -m "integration and not nightly" -n 4 --dist worksteal
+SERVER_TESTS := uv run pytest -m "integration and not nightly" -n 4 --dist worksteal --durations 10
 SHARD_PARTS = $(subst /, ,$(SHARD))
 test-integration-server: test-up
 	$(SERVER_TESTS) $(if $(SHARD),--group $(word 1,$(SHARD_PARTS)) --splits $(word 2,$(SHARD_PARTS)) --splitting-algorithm least_duration)

@@ -56,9 +56,6 @@ jobs:
           - { name: server 3/4, target: test-integration-server SHARD=3/4 }
           - { name: server 4/4, target: test-integration-server SHARD=4/4 }
           - { name: agent, target: test-integration-agent }
-    env:
-      # All cores compile the packages once, and not each test worker at its first import.
-      UV_COMPILE_BYTECODE: "1"
     steps:
       - uses: actions/checkout@v7
         with:
@@ -70,7 +67,7 @@ jobs:
       - name: Integration tests, on real stores in Docker
         run: |
           make test-up
-          uv sync --quiet
+          uv sync
           make ${{ matrix.target }}
 
   e2e:
