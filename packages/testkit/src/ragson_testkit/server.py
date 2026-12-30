@@ -70,6 +70,8 @@ class RunningServer:
             base_url=self.base_url,
             headers={"Authorization": f"Bearer {self.admin_token}"},
             timeout=REQUEST_TIMEOUT_SECONDS,
+            # Uvicorn closes a connection after 5 idle seconds, the default limit of httpx too.
+            limits=httpx.Limits(keepalive_expiry=2.0),
         )
         self._process = self._started_process()
 
@@ -185,6 +187,20 @@ class RunningServer:
         if graph["status"] != "ready":
             raise JobFailedError(f"the entity graph is {graph['status']}: {graph.get('error')}")
         return graph
+
+    def ask(
+        self, knowledge_base_id: str, *, strategy: str = "simple", **options: JsonValue
+    ) -> httpx.Response:
+        """Asks how long a refund takes. The caller reads the status, because some ask in vain."""
+        return self.client.post(
+            "/rag/execute",
+            json={
+                "query": "How long does a refund take?",
+                "strategy": strategy,
+                "knowledge_base_ids": [knowledge_base_id],
+                **options,
+            },
+        )
 
     def create_testset(self, knowledge_base_id: str, cases: Sequence[JsonObject]) -> str:
         testset = self._json(

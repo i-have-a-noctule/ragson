@@ -45,6 +45,33 @@ def graph_names_of(knowledge_base_id: str) -> EntityGraphNames:
     return entity_graph_names_for(f"old_{knowledge_base_id[-8:]}")
 
 
+async def leave_an_old_graph(
+    server: RunningServer, vector_store: QdrantVectorStore, knowledge_base_id: str
+) -> None:
+    """Stores the entity graph that an older version built, under the cut name of its index."""
+    graph = graph_names_of(knowledge_base_id)
+    await vector_store.copy_collection(
+        CollectionCopyRequest(
+            source=collection_name_for(knowledge_base_id, EMBEDDING_MODEL, INDEX_ID),
+            target=graph.facts_collection,
+            index_id=INDEX_ID,
+        )
+    )
+    app_database = SqlAppDatabase.for_sqlite(database_path=server.data_directory / "rag.sqlite3")
+    await app_database.connect()
+    await app_database.entity_graphs.save_graph(
+        EntityGraphRecord(
+            graph_id=graph.graph_id,
+            knowledge_base_id=knowledge_base_id,
+            index_id=INDEX_ID,
+            embedding_model=EMBEDDING_MODEL,
+            vector_store_connection_id=VECTOR_STORE,
+            graph_store_connection_id="env:memgraph",
+        )
+    )
+    await app_database.close()
+
+
 @pytest.fixture
 def knowledge_base_id(unique_name: Callable[[str], str]) -> str:
     """37 characters, so the name of an index keeps one character of the model digest."""
@@ -76,11 +103,10 @@ async def old_collection(
     server.stop()
     current = collection_name_for(knowledge_base_id, EMBEDDING_MODEL, INDEX_ID)
     old = f"{collection_name_for(knowledge_base_id, EMBEDDING_MODEL)[:54]}_{OLD_INDEX_DIGEST}"
-    old_graph = graph_names_of(knowledge_base_id)
-    for copy in (old, old_graph.facts_collection):
-        await vector_store.copy_collection(
-            CollectionCopyRequest(source=current, target=copy, index_id=INDEX_ID)
-        )
+    await leave_an_old_graph(server, vector_store, knowledge_base_id)
+    await vector_store.copy_collection(
+        CollectionCopyRequest(source=current, target=old, index_id=INDEX_ID)
+    )
     await vector_store.delete_collection(current)
     lexical_store = SqliteFts5LexicalStore(database_path=server.data_directory / "lexical.sqlite3")
     await lexical_store.connect()
@@ -92,19 +118,6 @@ async def old_collection(
     )
     await lexical_store.delete_collection(current_lexical)
     await lexical_store.close()
-    app_database = SqlAppDatabase.for_sqlite(database_path=server.data_directory / "rag.sqlite3")
-    await app_database.connect()
-    await app_database.entity_graphs.save_graph(
-        EntityGraphRecord(
-            graph_id=old_graph.graph_id,
-            knowledge_base_id=knowledge_base_id,
-            index_id=INDEX_ID,
-            embedding_model=EMBEDDING_MODEL,
-            vector_store_connection_id=VECTOR_STORE,
-            graph_store_connection_id="env:memgraph",
-        )
-    )
-    await app_database.close()
     return old
 
 
@@ -132,15 +145,7 @@ async def wait_until_gone(vector_store: QdrantVectorStore, collection: str) -> N
 
 
 def sources_of(server: RunningServer, knowledge_base_id: str) -> list[str]:
-    answer = server.client.post(
-        "/rag/execute",
-        json={
-            "query": "How long does a refund take?",
-            "strategy": "hybrid_bm25",
-            "knowledge_base_ids": [knowledge_base_id],
-            "index_id": INDEX_ID,
-        },
-    )
+    answer = server.ask(knowledge_base_id, strategy="hybrid_bm25", index_id=INDEX_ID)
     answer.raise_for_status()
     return [chunk["concept_path"] for chunk in answer.json()["chunks"]]
 
@@ -194,8 +199,12 @@ async def test_a_second_start_changes_nothing(
 ):
     await restart_and_wait_for_the_move(server, vector_store, old_collection)
     collections = await collections_of(vector_store, knowledge_base_id)
+    server.stop()
+    # A start deletes the old graphs after its last move, so this one shows that it finished.
+    await leave_an_old_graph(server, vector_store, knowledge_base_id)
 
-    await restart_and_wait_for_the_move(server, vector_store, old_collection)
+    server.restart()
+    await wait_until_gone(vector_store, graph_names_of(knowledge_base_id).facts_collection)
 
     assert await collections_of(vector_store, knowledge_base_id) == collections
     assert sources_of(server, knowledge_base_id) == ["refunds.md.md"]

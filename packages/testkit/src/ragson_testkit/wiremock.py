@@ -1,9 +1,12 @@
 import re
 from collections import Counter
 from collections.abc import Mapping
+from datetime import UTC, datetime
 
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, TypeAdapter
+
+from ragson_testkit.waiting import wait_until
 
 LANES_PATH = "/lanes"
 API_VERSION_PATH = "/v1"
@@ -67,11 +70,15 @@ class Lane:
 
     def requests_to(self, route: str) -> list[RecordedRequest]:
         """The requests of this lane to one route, such as `embeddings`, the oldest first."""
-        found = self._admin(
-            "/requests/find", {"method": "ANY", "urlPathPattern": self._path_pattern(route)}
-        )
-        requests = RECORDED_REQUESTS.validate_python(found.json()["requests"])
-        return sorted(requests, key=lambda request: request.logged_at)
+        return self._recorded(self._path_pattern(route))
+
+    async def wait_for_requests(self, route: str, count: int = 1) -> None:
+        """Waits until the provider received this many requests to the route."""
+
+        async def have_arrived() -> bool:
+            return len(self.requests_to(route)) >= count
+
+        await wait_until(have_arrived, waits_for=f"request {count} to {route}")
 
     def fail_once(
         self, route: str, *, status: int, headers: Mapping[str, str] = RETRY_AT_ONCE
@@ -140,7 +147,14 @@ class Lane:
 
     def call_times(self) -> list[tuple[float, float]]:
         """When each answered request of this lane started and ended, in ms, the oldest first."""
-        listed = httpx.get(f"{self._server_url}/__admin/requests").raise_for_status()
+        requests = self._recorded(f"{LANES_PATH}/{self.lane_id}/.*")
+        if not requests:
+            return []
+        # Only the full journal holds the end of a request, and it holds every lane of the run.
+        first_second = datetime.fromtimestamp(requests[0].logged_at // 1000, UTC)
+        listed = httpx.get(
+            f"{self._server_url}/__admin/requests", params={"since": first_second.isoformat()}
+        ).raise_for_status()
         events = SERVED_REQUESTS.validate_python(listed.json()["requests"])
         return sorted(
             (event.request.logged_at, event.request.logged_at + event.timing.total_time)
@@ -148,6 +162,11 @@ class Lane:
             if event.timing.total_time is not None
             and event.request.url.startswith(f"{LANES_PATH}/{self.lane_id}/")
         )
+
+    def _recorded(self, path_pattern: str) -> list[RecordedRequest]:
+        found = self._admin("/requests/find", {"method": "ANY", "urlPathPattern": path_pattern})
+        requests = RECORDED_REQUESTS.validate_python(found.json()["requests"])
+        return sorted(requests, key=lambda request: request.logged_at)
 
     def _queue(self, route: str, response: JsonValue) -> None:
         position = self._queued_answers[route]

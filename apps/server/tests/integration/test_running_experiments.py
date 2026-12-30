@@ -15,6 +15,7 @@ from typing import Any
 
 import pytest
 
+from ragson_server.infrastructure.app_database.sql.app_database import SqlAppDatabase
 from ragson_testkit.server import JsonObject, RunningServer
 from ragson_testkit.waiting import wait_until
 from ragson_testkit.wiremock import Lane
@@ -65,11 +66,18 @@ def comparison(server: RunningServer, unique_name: Callable[[str], str]) -> dict
     }
 
 
-async def wait_for_answers(lane: Lane, count: int) -> None:
-    async def are_asked() -> bool:
-        return len(lane.requests_to("chat/completions")) >= count
+async def wait_for_saved_answers(server: RunningServer, experiment_id: str, count: int) -> None:
+    """Reads the database, because the API answers from memory while the experiment runs."""
+    app_database = SqlAppDatabase.for_sqlite(database_path=server.data_directory / "rag.sqlite3")
+    await app_database.connect()
 
-    await wait_until(are_asked, waits_for=f"answer {count}")
+    async def are_saved() -> bool:
+        return len((await app_database.experiments.get(experiment_id)).runs) >= count
+
+    try:
+        await wait_until(are_saved, waits_for=f"the save of answer {count}")
+    finally:
+        await app_database.close()
 
 
 def report_of(server: RunningServer, experiment_id: str) -> dict[str, Any]:
@@ -87,7 +95,7 @@ async def test_a_cancelled_experiment_keeps_its_answers_and_has_no_winner_until_
     lane.answer_next("chat/completions", ANSWER)
     lane.answer_next("chat/completions", ANSWER, delay_seconds=25)
     experiment_id = server.start_experiment(**comparison)
-    await wait_for_answers(lane, 3)
+    await lane.wait_for_requests("chat/completions", 3)
 
     server.client.post(f"/experiments/{experiment_id}/cancel").raise_for_status()
 
@@ -192,7 +200,8 @@ async def test_an_experiment_reads_as_failed_and_keeps_its_saved_answers_after_a
     lane.answer_next("chat/completions", ANSWER, delay_seconds=6)
     lane.answer_next("chat/completions", ANSWER, delay_seconds=25)
     experiment_id = server.start_experiment(**comparison)
-    await wait_for_answers(lane, 3)
+    await lane.wait_for_requests("chat/completions", 3)
+    await wait_for_saved_answers(server, experiment_id, 2)
 
     server.kill()
     server.restart()

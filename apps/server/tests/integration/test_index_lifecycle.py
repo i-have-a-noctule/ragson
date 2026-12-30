@@ -65,15 +65,8 @@ BREADCRUMB_INDEX_ID = "whole-doc-breadcrumb"
 
 
 def ask(server: RunningServer, knowledge_base_id: str, **options: Any) -> httpx.Response:
-    return server.client.post(
-        "/rag/execute",
-        json={
-            "query": "How long does a refund take?",
-            "strategy": "hybrid_bm25",
-            "knowledge_base_ids": [knowledge_base_id],
-            **options,
-        },
-    )
+    """This architecture reads the vector copy and the keyword copy of the index."""
+    return server.ask(knowledge_base_id, strategy="hybrid_bm25", **options)
 
 
 def rebuild(server: RunningServer, knowledge_base_id: str) -> httpx.Response:

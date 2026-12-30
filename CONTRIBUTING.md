@@ -60,7 +60,7 @@ The rules of the project are in these files. A pull request must follow them:
 | `make test-integration` | 5 minutes | Before a pull request: the tests on real stores, in Docker |
 | `make test-e2e` | 2 minutes, and more for the first build of the images | After a change to a flow of the console: the browser tests |
 | `make test-stores STORE=chroma` | 1 minute | After a change to one optional store: `chroma`, `weaviate`, `milvus`, `elasticsearch`, `opensearch`, `neo4j` or `falkordb` |
-| `make bench-experiments` | 20 seconds | Before and after a change to the speed of experiments, on the same machine |
+| `make bench-experiments` | 20 seconds | Before and after a change to the speed of experiments, on the same machine. Two equal runs can differ by 25%, so repeat it or use more cases (`ARGS="--cases 48"`) |
 | `make format` | Seconds | To fix the lint and the format of the Python code |
 | `make test-down` | Seconds | To remove the test containers and their data |
 

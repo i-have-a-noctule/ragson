@@ -61,14 +61,7 @@ def test_a_question_that_reads_no_graph_gets_its_answer(
 
     health = client.get("/health")
     indexes = client.get(f"/knowledge-bases/{knowledge_base_id}/indexes")
-    answer = client.post(
-        "/rag/execute",
-        json={
-            "query": "How long does a refund take?",
-            "strategy": "simple",
-            "knowledge_base_ids": [knowledge_base_id],
-        },
-    )
+    answer = server_without_its_graph_store.ask(knowledge_base_id)
 
     assert (health.json()["status"], health.json()["graph_store"]) == ("degraded", False)
     assert [index["status"] for index in indexes.json()] == ["ready"]

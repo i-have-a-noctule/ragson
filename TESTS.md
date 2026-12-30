@@ -79,6 +79,7 @@ A lane is a private path of the WireMock container: `/lanes/<lane id>/<scenario>
 | `lane.answer_next("embeddings", {...})` | The next request gets this answer. Several calls queue up in their order. `delay_seconds` makes it slow |
 | `lane.drop_next("batches")` | The provider receives the next request and closes the connection |
 | `lane.requests_to("batches")` | The requests that arrived, the oldest first |
+| `await lane.wait_for_requests("batches", 2)` | Waits until the second request arrived |
 | `lane.pace("embeddings", median_milliseconds=60, sigma=0.3)` | Each healthy answer waits a random time, as a real provider does. The benchmark uses it |
 | `lane.call_times()` | When each answered request started and ended |
 

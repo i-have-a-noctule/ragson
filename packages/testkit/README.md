@@ -11,5 +11,7 @@ The pytest plugin of the Ragson tests. The rules are in [`TESTS.md`](../../TESTS
 | `running_server` | One real Ragson server for each test worker |
 | `start_server` | A private server for a test that restarts it or changes its stores |
 | `relay_to` | A TCP relay that a test can stop, to copy a store that goes down |
+| `closed_address` | The address of a service that is down |
+| `http_client` | An HTTP client for the adapters that take one |
 
 `store_backends.py` lists the stores of the contract tests. `tier_rules.py` holds the checks behind the guard.

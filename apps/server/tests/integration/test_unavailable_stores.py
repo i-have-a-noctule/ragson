@@ -38,14 +38,7 @@ async def test_a_stopped_vector_store_leaves_the_list_and_returns_with_no_restar
     relay.stop()
 
     health = server.client.get("/health").json()
-    question = server.client.post(
-        "/rag/execute",
-        json={
-            "query": "How long does a refund take?",
-            "strategy": "simple",
-            "knowledge_base_ids": [knowledge_base_id],
-        },
-    )
+    question = server.ask(knowledge_base_id)
     assert (health["status"], health["vector_store"], health["database"]) == (
         "degraded",
         False,

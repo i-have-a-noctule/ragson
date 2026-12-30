@@ -13,7 +13,6 @@ import pytest
 
 from ragson_testkit.server import RunningServer
 from ragson_testkit.stack import TestStack
-from ragson_testkit.waiting import wait_until
 from ragson_testkit.wiremock import Lane
 
 FIRST_KEY = "sk-first-secret-4f1c"
@@ -50,13 +49,6 @@ def provider_connection_id(server: RunningServer, lane: Lane) -> str:
     return str(created.raise_for_status().json()["connection_id"])
 
 
-async def wait_for_embeddings(lane: Lane) -> None:
-    async def are_asked() -> bool:
-        return len(lane.requests_to("embeddings")) > 0
-
-    await wait_until(are_asked, waits_for="the first embedding")
-
-
 async def test_a_build_finishes_when_the_user_edits_its_connections(
     server: RunningServer,
     lane: Lane,
@@ -83,7 +75,7 @@ async def test_a_build_finishes_when_the_user_edits_its_connections(
         embedding={"connection_id": provider_connection_id, "model": "topic-embedding"},
         vector_store_connection_id=store_connection_id,
     )
-    await wait_for_embeddings(lane)
+    await lane.wait_for_requests("embeddings")
 
     server.client.patch(
         f"/providers/connections/{provider_connection_id}",

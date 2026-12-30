@@ -7,7 +7,7 @@ Catches:
 - pages that return in another order
 """
 
-from collections.abc import AsyncIterator, Callable
+from collections.abc import Callable
 from pathlib import Path
 
 import httpx
@@ -92,12 +92,6 @@ every_submit = pytest.mark.parametrize(
         (mistral_ocr, "ocr"),
     ],
 )
-
-
-@pytest.fixture
-async def http_client() -> AsyncIterator[httpx.AsyncClient]:
-    async with httpx.AsyncClient() as client:
-        yield client
 
 
 @pytest.fixture

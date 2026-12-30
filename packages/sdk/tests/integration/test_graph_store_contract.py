@@ -341,13 +341,8 @@ async def test_a_copy_of_no_entity_graph_removes_the_target(
 
 @pytest.mark.parametrize("backend", every_server(GRAPH_STORES))
 async def test_a_store_that_is_down_never_reads_as_empty(
-    backend: StoreBackend, stack, relay_to, tmp_path: Path
+    backend: StoreBackend, closed_address: AddressOf, tmp_path: Path
 ) -> None:
-    def closed_address(service: str, port: int) -> str:
-        relay = relay_to(stack.address(service, port))
-        relay.stop()
-        return relay.address
-
     client = CLIENTS[backend.name](closed_address, tmp_path)
 
     with pytest.raises(GraphStoreOperationError):

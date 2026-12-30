@@ -41,14 +41,7 @@ async def test_the_start_indexes_the_knowledge_bases_on_disk_and_forgets_deleted
         }
     )
     await wait_for_the_bootstrap(server)
-    answer = server.client.post(
-        "/rag/execute",
-        json={
-            "query": "How long does a refund take?",
-            "strategy": "simple",
-            "knowledge_base_ids": ["refunds"],
-        },
-    ).json()
+    answer = server.ask("refunds").json()
     assert answer["chunks"][0]["concept_path"] == "refunds.md.md"
 
     server.stop()

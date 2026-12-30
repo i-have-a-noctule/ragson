@@ -371,13 +371,8 @@ async def test_a_search_reads_only_its_own_collection(
 
 @pytest.mark.parametrize("backend", every_server(LEXICAL_STORES))
 async def test_a_connection_to_a_store_that_is_down_fails(
-    backend: StoreBackend, stack, relay_to, tmp_path: Path
+    backend: StoreBackend, closed_address: AddressOf, tmp_path: Path
 ) -> None:
-    def closed_address(service: str, port: int) -> str:
-        relay = relay_to(stack.address(service, port))
-        relay.stop()
-        return relay.address
-
     client = CLIENTS[backend.name](closed_address, tmp_path)
 
     with pytest.raises(LexicalStoreOperationError):

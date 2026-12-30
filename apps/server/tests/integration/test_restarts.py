@@ -41,13 +41,10 @@ async def test_a_paid_batch_is_finished_and_not_paid_again_after_a_kill(
         embedding={"connection_id": "env:openai", "model": "text-embedding-3-small"},
     )
 
-    async def is_polled() -> bool:
-        return len(lane.requests_to("batches/batch-1")) > 0
-
     async def is_ready() -> bool:
         return [index["status"] for index in server.indexes(knowledge_base_id)] == ["ready"]
 
-    await wait_until(is_polled, waits_for="the first question about the batch")
+    await lane.wait_for_requests("batches/batch-1")
     server.kill()
     server.restart()
     await wait_until(is_ready, waits_for="the index of the paid batch")

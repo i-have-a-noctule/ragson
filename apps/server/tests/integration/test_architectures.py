@@ -8,10 +8,8 @@ Catches:
 """
 
 from collections.abc import Callable
-from typing import Any
 from uuid import uuid4
 
-import httpx
 import pytest
 
 from ragson_testkit.server import RunningServer
@@ -41,25 +39,11 @@ def knowledge_base_id(running_server: RunningServer) -> str:
     return knowledge_base_id
 
 
-def ask(
-    server: RunningServer, knowledge_base_id: str, strategy: str, **options: Any
-) -> httpx.Response:
-    return server.client.post(
-        "/rag/execute",
-        json={
-            "query": "How long does a refund take?",
-            "strategy": strategy,
-            "knowledge_base_ids": [knowledge_base_id],
-            **options,
-        },
-    )
-
-
 @pytest.mark.parametrize("strategy", ARCHITECTURES)
 def test_an_architecture_answers_from_the_right_passage(
     running_server: RunningServer, knowledge_base_id: str, strategy: str
 ):
-    result = ask(running_server, knowledge_base_id, strategy).json()
+    result = running_server.ask(knowledge_base_id, strategy=strategy).json()
 
     assert result["answer"] == "Refunds take five days [policies/refunds.md]."
     assert result["chunks"][0]["concept_path"] == "refunds.md.md"
@@ -70,10 +54,9 @@ def test_an_architecture_answers_from_the_right_passage(
 def test_an_architecture_with_no_evidence_marks_its_answer_as_refused(
     running_server: RunningServer, knowledge_base_id: str, strategy: str
 ):
-    result = ask(
-        running_server,
+    result = running_server.ask(
         knowledge_base_id,
-        strategy,
+        strategy=strategy,
         concept_filter={"tags": ["a tag that no document has"]},
     ).json()
 
@@ -89,7 +72,7 @@ def test_an_entity_graph_question_waits_for_the_graph(
     running_server.publish_documents(knowledge_base_id, FILES)
     running_server.build_index(knowledge_base_id)
 
-    response = ask(running_server, knowledge_base_id, "entity_graph")
+    response = running_server.ask(knowledge_base_id, strategy="entity_graph")
 
     assert response.status_code == 409
     assert "entity graph" in response.json()["detail"].lower()

@@ -8,7 +8,7 @@ Catches:
 """
 
 import json
-from collections.abc import AsyncIterator, Callable
+from collections.abc import Callable
 
 import httpx
 import pytest
@@ -131,12 +131,6 @@ def verdicts(**scores: float) -> JsonValue:
 
 def order_of(result: RerankResult) -> list[str]:
     return [chunk.chunk_id for chunk in result.chunks]
-
-
-@pytest.fixture
-async def http_client() -> AsyncIterator[httpx.AsyncClient]:
-    async with httpx.AsyncClient() as client:
-        yield client
 
 
 @every_rerank_api

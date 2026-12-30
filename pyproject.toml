@@ -99,13 +99,7 @@ ban-relative-imports = "all"
 
 [tool.ruff.lint.per-file-ignores]
 "**/tests/*" = [
-    "PLR2004", # comparisons against literals are the point of assertions
-    "N802",    # fake helpers may mirror domain names
-    "A002",    # the recording runtime fake mirrors the TracingRuntime `input` kwarg
-    "ANN",     # fixtures and fakes stay unannotated
-    "FBT",     # test helpers take boolean flags positionally
-    "ASYNC109", # HTTP client fakes mirror the `timeout` argument of httpx
-    "ASYNC110", # tests poll the state that a job shows
+    "ANN", # pytest passes the fixtures by name, so their types stay out of most tests
 ]
 "apps/server/src/ragson_server/okf_check.py" = [
     "T201", # console command: stdout is its user interface, not application logging

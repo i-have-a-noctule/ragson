@@ -171,11 +171,7 @@ async def test_an_agent_stops_an_experiment_that_it_started(
     lane.answer_next("chat/completions", {"error": {"message": "late"}}, delay_seconds=25)
 
     job = await agent.call("create_experiment", experiment=comparison)
-
-    async def is_asked() -> bool:
-        return len(lane.requests_to("chat/completions")) > 0
-
-    await wait_until(is_asked, waits_for="the first answer")
+    await lane.wait_for_requests("chat/completions")
     stopped = await agent.call("cancel_experiment", experiment_id=job["job_id"])
 
     assert (stopped["status"], stopped["is_finished"]) == ("cancelled", True)

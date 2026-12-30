@@ -1,16 +1,18 @@
 import os
 import secrets
 import sys
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import AsyncIterator, Callable, Iterator, Mapping
 from importlib import import_module
 from pathlib import Path
 
+import httpx
 import pytest
 from hypothesis import settings
 
 from ragson_testkit.relay import TcpRelay
 from ragson_testkit.server import RunningServer, server_environment
 from ragson_testkit.stack import TestStack
+from ragson_testkit.store_backends import AddressOf
 from ragson_testkit.wiremock import Lane
 
 INTEGRATION_FOLDER = "integration"
@@ -124,6 +126,24 @@ def relay_to() -> Iterator[Callable[[str], TcpRelay]]:
     yield open_relay
     for relay in relays:
         relay.stop()
+
+
+@pytest.fixture
+def closed_address(stack: TestStack, relay_to: Callable[[str], TcpRelay]) -> AddressOf:
+    """Gives each service an address where nothing listens, as a store that is down."""
+
+    def address(service: str, container_port: int) -> str:
+        relay = relay_to(stack.address(service, container_port))
+        relay.stop()
+        return relay.address
+
+    return address
+
+
+@pytest.fixture
+async def http_client() -> AsyncIterator[httpx.AsyncClient]:
+    async with httpx.AsyncClient() as client:
+        yield client
 
 
 @pytest.fixture

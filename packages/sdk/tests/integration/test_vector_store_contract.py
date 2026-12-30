@@ -565,13 +565,8 @@ async def test_a_store_that_goes_down_gives_the_error_of_the_port(
 
 @pytest.mark.parametrize("backend", every_server(VECTOR_STORES))
 async def test_a_connection_to_a_store_that_is_down_fails(
-    backend: StoreBackend, stack, relay_to, tmp_path: Path, postgres_database_url: str
+    backend: StoreBackend, closed_address: AddressOf, tmp_path: Path, postgres_database_url: str
 ) -> None:
-    def closed_address(service: str, port: int) -> str:
-        relay = relay_to(stack.address(service, port))
-        relay.stop()
-        return relay.address
-
     client = CLIENTS[backend.name](Location(closed_address, tmp_path, postgres_database_url))
 
     with pytest.raises(VectorStoreOperationError):

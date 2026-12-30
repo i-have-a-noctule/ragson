@@ -8,7 +8,8 @@ Catches:
 - a vector that lands on another text, or a missing vector that nobody embeds again
 """
 
-from collections.abc import AsyncIterator
+import gc
+from collections.abc import Iterator
 
 import httpx
 import pytest
@@ -50,6 +51,24 @@ SUBMITTED_BATCH = EmbeddingBatchHandle(
     item_ids=("refunds", "shipping", "plants"),
     items_per_request=2,
 )
+BATCH_ANSWER: dict[str, JsonValue] = {
+    "id": "batch-1",
+    "object": "batch",
+    "endpoint": "/v1/embeddings",
+    "input_file_id": "file-input",
+    "completion_window": "24h",
+    "created_at": 1767000000,
+}
+
+
+@pytest.fixture(autouse=True)
+def no_garbage_collection_during_a_test() -> Iterator[None]:
+    """LiteLLM drops one OpenAI client for each call. A collection closes the socket of that client
+    and then its transport, which can cut a new connection that got the same file descriptor."""
+    gc.disable()
+    yield
+    gc.collect()
+    gc.enable()
 
 
 def openai_batches(
@@ -100,10 +119,14 @@ async def vectors_from(client: EmbeddingBatchClient) -> dict[str, tuple[float, .
     }
 
 
-@pytest.fixture
-async def http_client() -> AsyncIterator[httpx.AsyncClient]:
-    async with httpx.AsyncClient() as client:
-        yield client
+async def openai_vectors(lane: Lane, *, attempts: int = 1) -> dict[str, tuple[float, ...]]:
+    # LiteLLM downloads the file of a "completed" batch once more in the background, to log its
+    # cost, and that request can take the one-time answer of a test.
+    lane.answer_next(
+        "batches/batch-1",
+        {**BATCH_ANSWER, "status": "finalizing", "output_file_id": "file-output"},
+    )
+    return await vectors_from(openai_batches(lane, attempts=attempts))
 
 
 async def test_a_file_upload_sends_one_request_for_each_attempt(lane: Lane):
@@ -111,6 +134,23 @@ async def test_a_file_upload_sends_one_request_for_each_attempt(lane: Lane):
         await openai_batches(lane, scenario="server-error", attempts=2).submit(SUBMISSION)
 
     assert len(lane.requests_to("files")) == 2
+
+
+async def test_a_poll_sends_one_request_for_each_attempt(lane: Lane):
+    with pytest.raises(EmbeddingBatchUnavailableError):
+        await openai_batches(lane, scenario="server-error", attempts=2).poll(SUBMITTED_BATCH)
+
+    assert len(lane.requests_to("batches/batch-1")) == 2
+
+
+async def test_a_result_download_sends_one_request_for_each_attempt(lane: Lane):
+    lane.fail_once("files/file-output/content", status=500)
+    lane.fail_once("files/file-output/content", status=500)
+
+    with pytest.raises(EmbeddingBatchUnavailableError):
+        await openai_vectors(lane, attempts=2)
+
+    assert len(lane.requests_to("files/file-output/content")) == 2
 
 
 async def test_a_lost_answer_never_submits_a_second_openai_batch(lane: Lane):
@@ -163,12 +203,7 @@ async def test_a_batch_that_the_provider_refused_gives_its_reason(lane: Lane):
     lane.answer_next(
         "batches/batch-1",
         {
-            "id": "batch-1",
-            "object": "batch",
-            "endpoint": "/v1/embeddings",
-            "input_file_id": "file-input",
-            "completion_window": "24h",
-            "created_at": 1767000000,
+            **BATCH_ANSWER,
             "status": "failed",
             "errors": {"object": "list", "data": [{"message": "Token limit reached"}]},
         },
@@ -204,7 +239,7 @@ async def test_a_temporary_error_does_not_end_an_openrouter_batch(
 async def test_a_partial_result_gives_each_vector_to_its_text_and_none_to_the_rest(lane: Lane):
     lane.answer_next("files/file-output/content", result_row("0", (1, [0, 1]), (0, [1, 0])))
 
-    vectors = await vectors_from(openai_batches(lane))
+    vectors = await openai_vectors(lane)
 
     assert vectors == {"refunds": (1.0, 0.0), "shipping": (0.0, 1.0)}
 
@@ -212,7 +247,7 @@ async def test_a_partial_result_gives_each_vector_to_its_text_and_none_to_the_re
 async def test_a_request_that_misses_one_vector_gives_none(lane: Lane):
     lane.answer_next("files/file-output/content", result_row("0", (1, [0, 1])))
 
-    assert await vectors_from(openai_batches(lane)) == {}
+    assert await openai_vectors(lane) == {}
 
 
 async def test_the_second_page_of_openrouter_results_is_read(
