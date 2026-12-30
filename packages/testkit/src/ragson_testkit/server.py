@@ -135,7 +135,7 @@ class RunningServer:
         """Builds one index and returns it. `replace_default` builds the default one."""
         index_id = self.start_index_build(knowledge_base_id, chunking=chunking, **options)
         index = self.settled_index(knowledge_base_id, index_id)
-        if index["status"] != "ready":
+        if index["status"] != "ready" or index.get("error"):
             raise JobFailedError(f"the index is {index['status']}: {index.get('error')}")
         return index
 

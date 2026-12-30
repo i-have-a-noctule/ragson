@@ -215,6 +215,16 @@ def _with_build_state(
     *,
     is_default_model: bool,
 ) -> IndexInfo:
+    if (
+        build.status is IndexStatus.FAILED
+        and stored is not None
+        and stored.status is IndexStatus.READY
+    ):
+        # A failed rebuild leaves the old index in place, and a later ingest clears the error.
+        was_ingested_since = (
+            stored.last_ingested_at is not None and stored.last_ingested_at > build.started_at
+        )
+        return stored if was_ingested_since else stored.model_copy(update={"error": build.error})
     base = stored or IndexInfo(
         knowledge_base_id=build.knowledge_base_id,
         index_id=build.index_id,

@@ -3,6 +3,7 @@
 Catches:
 - a provider failure during a rebuild that leaves a knowledge base with no index
 - a provider failure that the user reads as "Internal Server Error"
+- a failed rebuild that takes a working index out of the pickers, or shows the cut of the new one
 - a rebuild that leaves its temporary collections in the stores
 - an added document that no search finds, or that pays for the old documents again
 - a default index that is still the old one after Make default
@@ -104,6 +105,24 @@ async def test_a_failed_rebuild_keeps_the_old_index(
     assert answer.status_code == 200, answer.text
     assert answer.json()["chunks"][0]["concept_path"] == "refunds.md.md"
     assert await collections_of(vector_store, knowledge_base_id) == before
+
+
+def test_a_failed_rebuild_shows_its_error_on_the_old_index_until_a_rebuild_succeeds(
+    server: RunningServer, lane: Lane, knowledge_base_id: str
+):
+    lane.fail_once("embeddings", status=500)
+    lane.fail_once("embeddings", status=500)
+
+    server.start_index_build(
+        knowledge_base_id, chunking={"chunker": "whole_doc"}, replace_default=True
+    )
+    failed: dict[str, Any] = server.settled_index(knowledge_base_id, "default")
+    rebuild(server, knowledge_base_id).raise_for_status()
+    rebuilt: dict[str, Any] = server.settled_index(knowledge_base_id, "default")
+
+    assert (failed["status"], failed["chunker"]) == ("ready", "recursive")
+    assert "one-time fault" in failed["error"]
+    assert (rebuilt["status"], rebuilt["error"]) == ("ready", None)
 
 
 async def test_a_rebuild_leaves_only_the_new_index(
