@@ -4,6 +4,7 @@ Catches:
 - a document outside the filter that the agent reads whole
 - a table outside the filter that the agent queries, joins, counts or finds in the schema,
   also through a USING or a NATURAL join, which the permission check of SQLite does not see
+- a large table that a filtered query copies past its time limit
 - a filter that also hides the tables and the queries that it allows
 """
 
@@ -20,7 +21,12 @@ from ragson_sdk.strategies.agent_tools.query_table import QueryTableTool
 from ragson_sdk.strategies.agent_tools.read_document import ReadDocumentTool
 from ragson_sdk.strategies.agent_tools.visible_concepts import visible_concepts, visible_table_ids
 from ragson_sdk.tables.extraction import asset_table_identifier
-from ragson_sdk.tables.schemas import ColumnType, StoredTable, TableColumn
+from ragson_sdk.tables.schemas import (
+    ColumnType,
+    SqliteTableStoreConfig,
+    StoredTable,
+    TableColumn,
+)
 from ragson_sdk.tables.stores.sqlite import SqliteTableStore
 from ragson_sdk.tables.writing import write_tables
 
@@ -170,3 +176,23 @@ async def test_a_question_with_no_filter_still_joins_every_table(query_table: Qu
     output = await query_table.run({"table_id": PRICES, "sql": sql}, EVERY_FILE)
 
     assert output.text == "| amount |\n| --- |\n| 99 |"
+
+
+async def test_the_time_limit_covers_the_copy_of_a_large_table(tmp_path: Path):
+    large = amounts(PRICES, "10").model_copy(update={"rows": (("10",),) * 50_000})
+    write_tables(tmp_path / "tables.sqlite3", [large])
+    query_table = QueryTableTool(
+        table_store=SqliteTableStore(
+            database_path_of=lambda _: tmp_path / "tables.sqlite3",
+            config=SqliteTableStoreConfig(timeout_seconds=0.0001),
+        ),
+        table_ids={"shop": (PRICES,)},
+        max_rows=10,
+    )
+
+    # The query itself reads no row, so only the copy can reach the limit.
+    output = await query_table.run(
+        {"table_id": PRICES, "sql": f"SELECT 1 FROM {PRICES} LIMIT 0"}, PUBLIC_ONLY
+    )
+
+    assert output.text == "the query took longer than 0.0001 seconds"
