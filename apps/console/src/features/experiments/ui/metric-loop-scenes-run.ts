@@ -207,7 +207,7 @@ const agentLoop = (
 };
 
 export const toolCallsLoop: ExplainerScene = (root, timeline) => {
-	agentLoop(root, timeline, ["search", "search", "read_concept"]);
+	agentLoop(root, timeline, ["grep", "grep", "read_file"]);
 	timeline.show(
 		hidden(
 			text(root, 12, 138, "each call adds time and tokens", {
@@ -236,15 +236,10 @@ export const toolCallsLoop: ExplainerScene = (root, timeline) => {
 };
 
 export const duplicateSearchesLoop: ExplainerScene = (root, timeline) => {
-	agentLoop(
-		root,
-		timeline,
-		["unused vacation days", "the unused days of vacation"],
-		1,
-	);
+	agentLoop(root, timeline, ['grep "unused days"', 'grep "unused days"'], 1);
 	timeline.show(
 		hidden(
-			text(root, 116, 92, "same words: days, unused, vacation", {
+			text(root, 116, 92, "same pattern, same files", {
 				size: 11,
 				color: REPEATED,
 			}),

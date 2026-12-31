@@ -27,7 +27,7 @@ import { scoreReadout } from "./metric-scene-parts";
 const STAGE_LEFT = 24;
 
 export const tokenRecallScene: ExplainerScene = (root, timeline) => {
-	const { prose, recall } = sampleScores("agentic");
+	const { prose, recall } = sampleScores("just_grep");
 	const threads = group(root);
 	timeline.step(
 		0,

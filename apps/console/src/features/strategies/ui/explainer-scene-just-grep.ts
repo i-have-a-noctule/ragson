@@ -18,8 +18,8 @@ const LOOP_START_ANGLE = -150;
 const PHASE_GAP_DEGREES = 4;
 const TURN_MS = 2700;
 const PHASE_MS = TURN_MS / 3;
-// Mirrors the agentic default max_iterations in ragson_sdk/strategies/schemas.py.
-const MAX_ITERATIONS = 5;
+// Mirrors the just_grep default max_iterations in ragson_sdk/strategies/schemas.py.
+const MAX_ITERATIONS = 8;
 const NOTEBOOK = { x: 460, wrap: 66 };
 
 type Phase = "think" | "act" | "observe";
@@ -56,28 +56,28 @@ const PHASES: {
 
 const TURNS = [
 	{
-		tool: "search",
-		call: 'search("vacation carryover unused days")',
+		tool: "grep",
+		call: 'grep("carry.?over|roll.?over")',
 		result:
-			"5 passages: PTO carryover, PTO 2024, Benefits, PTO entitlement, Valencia holidays.",
-		title: "Turn 1: search",
-		body: "The model reads the question and its three tools, then asks for a hybrid search. The toolbox runs it and the five passages go into the notebook, clipped to 4,000 characters.",
+			"3 lines in 2 files: paid-time-off-policy.md:42, paid-time-off-policy.md:44, fiscal-calendar.md:18.",
+		title: "Turn 1: grep",
+		body: "The model guesses the words that the files may use and writes them as one pattern. The toolbox searches the text of every file, and the matching lines go into the notebook, clipped to 4,000 characters.",
 	},
 	{
-		tool: "read_concept",
-		call: 'read_concept("policies/paid-time-off-policy.md")',
+		tool: "read_file",
+		call: 'read_file("policies/paid-time-off-policy.md", offset 40)',
 		result:
 			"Carryover: up to 5 unused vacation days carry over to the next fiscal year and must be used by 31 March.",
-		title: "Turn 2: read_concept",
-		body: "Snippets are not enough, so the model asks for the whole current policy. Each turn is a new model call over everything gathered so far.",
+		title: "Turn 2: read_file",
+		body: "Single lines are not enough, so the model opens the file near the match. Each turn is a new model call over everything gathered so far.",
 	},
 	{
-		tool: "follow_links",
-		call: 'follow_links("policies/paid-time-off-policy.md")',
+		tool: "grep",
+		call: 'grep("unused days", "policies/**")',
 		result:
-			"Linked: PTO 2024 (deprecated), Fiscal calendar (year ends 31 March), Valencia holidays, Parental leave, Benefits.",
-		title: "Turn 3: follow_links",
-		body: "The model walks the concept's graph links. It learns that the 2024 policy is deprecated and that the fiscal year ends on 31 March.",
+			"2 lines in 2 files: the 2024 policy, marked deprecated, and the current policy.",
+		title: "Turn 3: grep in one folder",
+		body: "The model checks that no other policy says something else. The second argument keeps the search inside the policies folder.",
 	},
 ];
 
@@ -93,7 +93,7 @@ const arcPath = (startDegrees: number, endDegrees: number) => {
 	return `M${start.x.toFixed(1)} ${start.y.toFixed(1)} A${DIAL.radius} ${DIAL.radius} 0 ${largeArc} 1 ${end.x.toFixed(1)} ${end.y.toFixed(1)}`;
 };
 
-export const agenticScene: ExplainerScene = (root, timeline) => {
+export const justGrepScene: ExplainerScene = (root, timeline) => {
 	const dial = group(root);
 	svg(
 		"circle",
@@ -157,7 +157,7 @@ export const agenticScene: ExplainerScene = (root, timeline) => {
 		svg(
 			"circle",
 			{
-				cx: DIAL.x - 48 + index * 24,
+				cx: DIAL.x + (index - (MAX_ITERATIONS - 1) / 2) * 22,
 				cy: DIAL.y + 80,
 				r: 5,
 				fill: COLOR.raised,
@@ -252,7 +252,7 @@ export const agenticScene: ExplainerScene = (root, timeline) => {
 	timeline.step(
 		time,
 		"Turn 4: the model answers",
-		"With enough evidence, the model replies without calling a tool. That ends the loop after 4 of the 5 allowed turns. Had it reached the cap, a forced answer prompt would have used the evidence gathered so far.",
+		"With enough evidence, the model replies without calling a tool. That ends the loop after 4 of the 8 allowed turns. Had it reached the cap, a forced answer prompt would have used the evidence gathered so far.",
 	);
 	timeline.to(turnNumber, { text: [null, "4"] }, time, 0);
 	timeline.to(ticks[3], { fill: [COLOR.raised, COLOR.answer] }, time, 300);
@@ -301,6 +301,6 @@ export const agenticScene: ExplainerScene = (root, timeline) => {
 	timeline.step(
 		typed.end + 400,
 		"What to remember",
-		"An agent chooses its own retrieval steps. It costs more model calls, but it can read whole concepts, follow links and stop when the evidence is enough.",
+		"Just grep needs no index: the agent searches the words of the files, reads and searches again. It costs more model calls, and it can miss a passage that uses other words than its patterns.",
 	);
 };

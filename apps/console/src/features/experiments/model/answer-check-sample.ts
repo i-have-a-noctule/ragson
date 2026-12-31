@@ -51,7 +51,7 @@ export const QUESTION =
 export const EXPECTED =
 	"26 vacation days per fiscal year. Up to 5 unused days carry over, and they must be used by 31 March.";
 
-export type SampleContender = "simple" | "hybrid" | "rerank" | "agentic";
+export type SampleContender = "simple" | "hybrid" | "rerank" | "just_grep";
 
 export interface SampleAnswer {
 	contenderId: SampleContender;
@@ -87,9 +87,9 @@ const ANSWERS_BY_CONTENDER: Record<SampleContender, SampleAnswer> = {
 		passages: CURRENT_POLICY,
 		flagged: [],
 	},
-	agentic: {
-		contenderId: "agentic",
-		name: "◆ Agentic",
+	just_grep: {
+		contenderId: "just_grep",
+		name: "◆ Just grep",
 		answer:
 			"You get 26 vacation days per fiscal year. [policies/paid-time-off-policy.md] You can move at most 5 of them to the following year, before 31 March. [policies/paid-time-off-policy.md]",
 		passages: CURRENT_POLICY,

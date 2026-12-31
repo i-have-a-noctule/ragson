@@ -40,7 +40,7 @@ const DOCUMENTS_COPY: RouteCopy = {
 		"The organiser you choose puts it in a folder and writes its metadata.",
 	],
 	storedIn: "The original in the knowledge base, its chunks in each index",
-	agentAccess: "Search finds its chunks. Agentic also reads the whole parse.",
+	agentAccess: "Search finds its chunks. Just grep reads the whole text.",
 };
 
 const TABLES_COPY: RouteCopy = {
