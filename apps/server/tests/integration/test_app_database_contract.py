@@ -6,8 +6,11 @@ Catches:
 - a saved experiment that comes back changed, or that keeps the runs of an earlier save
 - a paid embedding batch that a restart forgets
 - an upgrade that loses the testsets of an older version, or that refuses the new sources
+- an upgrade that leaves a saved Agentic experiment under a name that no screen can open
+- an upgrade that renames the words of an answer or the parser tier with the same name
 """
 
+import json
 import sqlite3
 from collections.abc import AsyncIterator, Callable
 from datetime import UTC, datetime, timedelta
@@ -18,6 +21,7 @@ import pytest
 
 from ragson_sdk.embedding_batches.schemas import EmbeddingBatchClientName, EmbeddingBatchHandle
 from ragson_sdk.ingestion.schemas import EmbeddingBatchCheckpoint
+from ragson_sdk.strategies.schemas import StrategyParameterSet
 from ragson_server.infrastructure.app_database.base import AppDatabase
 from ragson_server.infrastructure.app_database.errors import (
     SavedPromptNameTakenError,
@@ -55,7 +59,24 @@ OLDER_TESTSET_TABLES = (
     """INSERT INTO testset_cases VALUES
         ('old', 'c1', 0, 'How long does a refund take?', 'Five days.', NULL, '["refunds.md"]')""",
 )
+# An experiment that a version with the Agentic architecture saved.
+AGENTIC_EXPERIMENT = {
+    "contenders": [
+        {
+            "strategy": "agentic",
+            "name": "Agentic · Top k 8",
+            "parameters": {
+                "simple": {"top_k": 8},
+                "agentic": {"max_iterations": 3, "search_result_count": 9},
+            },
+        },
+        {"strategy": "simple", "name": "Agentic parser", "parser_model": "agentic"},
+    ],
+    "scorecards": [{"strategy": "agentic"}, {"strategy": "simple"}],
+}
+AGENTIC_RUN = {"strategy": "agentic", "answer": 'The "agentic" way.', "found_by": "search"}
 OpenDatabase = Callable[[], SqlAppDatabase]
+RunStatements = Callable[[tuple[str, ...]], None]
 
 
 @pytest.fixture(params=["sqlite", "postgres"])
@@ -318,19 +339,49 @@ async def test_a_paid_batch_is_known_after_a_restart(open_database: OpenDatabase
 
 
 @pytest.fixture
-def older_database(
-    database_name: str, tmp_path: Path, request: pytest.FixtureRequest, open_database: OpenDatabase
-) -> OpenDatabase:
+def run_statements(
+    database_name: str, tmp_path: Path, request: pytest.FixtureRequest
+) -> RunStatements:
+    """Writes to the database file or the Postgres database without Ragson."""
+
+    def run_all(statements: tuple[str, ...]) -> None:
+        connection = (
+            sqlite3.connect(tmp_path / "app.sqlite3")
+            if database_name == "sqlite"
+            else psycopg.connect(request.getfixturevalue("postgres_database_url"))
+        )
+        for statement in statements:
+            connection.execute(statement)
+        connection.commit()
+        connection.close()
+
+    return run_all
+
+
+@pytest.fixture
+def older_database(open_database: OpenDatabase, run_statements: RunStatements) -> OpenDatabase:
     """A database that an older version of Ragson wrote."""
-    connection = (
-        sqlite3.connect(tmp_path / "app.sqlite3")
-        if database_name == "sqlite"
-        else psycopg.connect(request.getfixturevalue("postgres_database_url"))
+    run_statements(OLDER_TESTSET_TABLES)
+    return open_database
+
+
+@pytest.fixture
+async def agentic_database(
+    open_database: OpenDatabase, run_statements: RunStatements
+) -> OpenDatabase:
+    """A database with one experiment of the Agentic architecture."""
+    current_tables = open_database()
+    await current_tables.connect()
+    await current_tables.close()
+    run_statements(
+        (
+            f"""INSERT INTO experiments (experiment_id, name, testset_id, status, strategies,
+                contender_names, created_at, payload) VALUES ('old', 'Old', 'refunds', 'completed',
+                '["agentic", "simple"]', '["Agentic · Top k 8", "Agentic parser"]',
+                '2026-01-05T12:00:00+00:00', '{json.dumps(AGENTIC_EXPERIMENT)}')""",
+            f"INSERT INTO experiment_runs VALUES ('old', 0, 0, '{json.dumps(AGENTIC_RUN)}')",
+        )
     )
-    for statement in OLDER_TESTSET_TABLES:
-        connection.execute(statement)
-    connection.commit()
-    connection.close()
     return open_database
 
 
@@ -361,4 +412,41 @@ async def test_a_second_start_changes_nothing(older_database: OpenDatabase) -> N
     await second_start.connect()
 
     assert await second_start.testsets.get("old") == after_the_first_start
+    await second_start.close()
+
+
+async def test_an_upgrade_opens_an_agentic_experiment_as_just_grep(
+    agentic_database: OpenDatabase,
+) -> None:
+    database = agentic_database()
+    await database.connect()
+
+    upgraded = await database.experiments.get("old")
+    payload = json.loads(upgraded.payload_json)
+    opened, other = payload["contenders"]
+
+    assert upgraded.summary.strategies == ("just_grep", "simple")
+    assert upgraded.summary.contender_names == ("Just grep · Top k 8", "Agentic parser")
+    assert (opened["strategy"], opened["name"]) == ("just_grep", "Just grep · Top k 8")
+    assert opened["parameters"] == {"simple": {"top_k": 8}, "just_grep": {"max_iterations": 3}}
+    parameters = StrategyParameterSet.model_validate(opened["parameters"])
+    assert parameters.parameters_of("just_grep").max_iterations == 3
+    assert other == AGENTIC_EXPERIMENT["contenders"][1]
+    assert payload["scorecards"] == [{"strategy": "just_grep"}, {"strategy": "simple"}]
+    assert json.loads(upgraded.runs[0].payload_json) == {**AGENTIC_RUN, "strategy": "just_grep"}
+    await database.close()
+
+
+async def test_a_second_start_leaves_a_renamed_experiment_alone(
+    agentic_database: OpenDatabase,
+) -> None:
+    first_start = agentic_database()
+    await first_start.connect()
+    after_the_first_start = await first_start.experiments.get("old")
+    await first_start.close()
+
+    second_start = agentic_database()
+    await second_start.connect()
+
+    assert await second_start.experiments.get("old") == after_the_first_start
     await second_start.close()

@@ -7,6 +7,9 @@ from sqlalchemy.schema import CreateTable
 from ragson_server.infrastructure.app_database.errors import AppDatabaseOperationError
 from ragson_server.infrastructure.app_database.legacy_testsets import testset_from_legacy
 from ragson_server.infrastructure.app_database.schemas import LegacyEvaluationDataset
+from ragson_server.infrastructure.app_database.sql.just_grep_rename import (
+    rename_agentic_in_experiments,
+)
 from ragson_server.infrastructure.app_database.sql.tables import (
     EXPERIMENTS,
     LEGACY_EVALUATION_DATASETS,
@@ -38,6 +41,9 @@ def migrate_sql_app_database(connection: Connection) -> None:
             _allow_every_testset_source(connection)
         _add_testset_generation_column(connection)
         migrated_testset_count = _migrate_legacy_evaluation_datasets(connection)
+        renamed_experiment_count = rename_agentic_in_experiments(connection)
+    if renamed_experiment_count:
+        logger.info("agentic_experiments_renamed", count=renamed_experiment_count)
     if migrated_testset_count:
         logger.info("legacy_evaluation_datasets_migrated", count=migrated_testset_count)
 
