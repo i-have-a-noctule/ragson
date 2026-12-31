@@ -12,6 +12,7 @@ from ragson_sdk.knowledge.concept_lookup import ConceptLookup
 from ragson_sdk.language_models.schemas import ToolSpec
 from ragson_sdk.strategies.agent_tools.base import AgentTool, AgentToolContext, AgentToolOutput
 from ragson_sdk.strategies.agent_tools.results import cut_text
+from ragson_sdk.strategies.agent_tools.visible_concepts import visible_concepts
 
 FOLLOW_LINKS_TOOL_NAME: AgentToolName = "follow_links"
 FOLLOW_LINKS_MAX_HOPS = 1
@@ -52,7 +53,12 @@ class FollowLinksTool(AgentTool):
         self, arguments: Mapping[str, JsonValue], context: AgentToolContext
     ) -> AgentToolOutput:
         path = FollowLinksArguments.model_validate(arguments).path
-        located_concept = await self._concept_lookup.find(context.knowledge_base_ids, path)
+        visible = await visible_concepts(
+            self._concept_lookup, context.knowledge_base_ids, context.concept_filter
+        )
+        located_concept = next(
+            (located for located in visible if located.concept.path == path), None
+        )
         if located_concept is None:
             return AgentToolOutput(text=f"no such file: {path}")
         with measure_latency("graph_traversal"):
@@ -63,10 +69,15 @@ class FollowLinksTool(AgentTool):
                     max_hops=FOLLOW_LINKS_MAX_HOPS,
                 )
             )
+        visible_paths = {
+            located.concept.path
+            for located in visible
+            if located.knowledge_base_id == located_concept.knowledge_base_id
+        }
         result_lines = [
             f"{node.path} — {node.title} ({node.hops} hop(s))"
             for node in neighborhood.nodes
-            if node.path != path
+            if node.path != path and node.path in visible_paths
         ]
         if not result_lines:
             return AgentToolOutput(text=NO_LINKED_FILES)

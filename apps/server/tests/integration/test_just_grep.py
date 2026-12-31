@@ -5,6 +5,7 @@ Catches:
 - a file with no parsed text that disappears from the search with no message
 - a file of an imported bundle that no converter reads, which blocks Just grep for ever
 - a spreadsheet that the agent can not query, because its index stores no table profiles
+- a tool that shows a file or a table outside the filter of the question
 - a strategy that needs an index and runs without one
 """
 
@@ -14,11 +15,13 @@ from collections.abc import Callable
 
 import pytest
 
+from ragson_sdk.tables.extraction import asset_table_identifier
 from ragson_server.application.jobs.schemas import Experiment
 from ragson_testkit.server import JsonObject, RunningServer
 from ragson_testkit.wiremock import Lane
 
 FILES = {"refunds.md": "A refund takes five days.", "shipping.md": "The shipping cost is flat."}
+CHAT_ROUTE = "chat/completions"
 QUESTION: JsonObject = {
     "question": "How long does a refund take?",
     "expected_answer": "Five days.",
@@ -126,3 +129,79 @@ def test_the_agent_gets_the_tables_of_a_spreadsheet_whatever_the_index_holds(
         "query_table",
     ]
     assert descriptions["query_table"].endswith("Tables: sales_csv_ff0ebb.")
+
+
+def tool_calls(*calls: tuple[str, JsonObject]) -> JsonObject:
+    """The answer of a model that calls these tools."""
+    return {
+        "id": "chat-1",
+        "object": "chat.completion",
+        "created": 1767000000,
+        "model": "careful",
+        "choices": [
+            {
+                "index": 0,
+                "finish_reason": "tool_calls",
+                "message": {
+                    "role": "assistant",
+                    "content": None,
+                    "tool_calls": [
+                        {
+                            "id": f"call-{position}",
+                            "type": "function",
+                            "function": {"name": name, "arguments": json.dumps(arguments)},
+                        }
+                        for position, (name, arguments) in enumerate(calls)
+                    ],
+                },
+            }
+        ],
+    }
+
+
+def test_every_tool_stays_inside_the_filter_of_the_question(
+    running_server: RunningServer, running_lane: Lane, unique_name: Callable[[str], str]
+):
+    knowledge_base_id = unique_name("filtered")
+    running_server.publish_documents(
+        knowledge_base_id,
+        {
+            "refunds.md": "See [shipping](shipping.md.md) and [salaries](salaries.csv.md).",
+            "shipping.md": "The shipping cost is flat.",
+            "prices.csv": "item,amount\nbox,10\n",
+            "salaries.csv": "person,amount\nana,99\n",
+        },
+    )
+    bundle = running_server.data_directory / "knowledge_bases" / knowledge_base_id
+    salaries = bundle / "salaries.csv.md"
+    salaries.write_text(
+        salaries.read_text(encoding="utf-8").replace("status: stable", "status: draft"),
+        encoding="utf-8",
+    )
+    running_server.build_index(knowledge_base_id)
+    requests_before = len(running_lane.requests_to(CHAT_ROUTE))
+    running_lane.answer_next(
+        CHAT_ROUTE,
+        tool_calls(
+            ("follow_links", {"path": "refunds.md.md"}),
+            ("follow_links", {"path": "salaries.csv.md"}),
+            ("read_document", {"file_name": "salaries.csv"}),
+        ),
+    )
+
+    response = running_server.ask(
+        knowledge_base_id, strategy="just_grep", concept_filter={"statuses": ["stable"]}
+    )
+
+    first_turn, second_turn = (
+        json.loads(request.body)
+        for request in running_lane.requests_to(CHAT_ROUTE)[requests_before:][:2]
+    )
+    listed_tables = first_turn["tools"][-1]["function"]["description"].rpartition("Tables: ")[2]
+    assert response.status_code == 200
+    assert listed_tables == f"{asset_table_identifier('prices.csv')}."
+    assert [message["content"] for message in second_turn["messages"][-3:]] == [
+        "shipping.md.md — Shipping (1 hop(s))",
+        "no such file: salaries.csv.md",
+        "document not found: salaries.csv",
+    ]

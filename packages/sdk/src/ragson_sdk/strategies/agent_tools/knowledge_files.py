@@ -9,7 +9,6 @@ from ragson_sdk.chunks.building import concept_attributes_of, text_content_hash
 from ragson_sdk.chunks.schemas import (
     AgentToolName,
     ConceptAttributes,
-    ConceptFilter,
     RetrievedChunk,
 )
 from ragson_sdk.core.blocking import BlockingPool, run_blocking
@@ -17,6 +16,7 @@ from ragson_sdk.knowledge.concept_lookup import ConceptLookup
 from ragson_sdk.knowledge.schemas import ConceptDoc, LocatedConcept
 from ragson_sdk.strategies.agent_tools.base import AgentToolContext
 from ragson_sdk.strategies.agent_tools.results import synthetic_chunk
+from ragson_sdk.strategies.agent_tools.visible_concepts import visible_concepts
 
 PATH_SEPARATOR = "/"
 ANY_FOLDERS = "**"
@@ -52,28 +52,17 @@ def _front_matter(concept: ConceptDoc, now: datetime) -> tuple[str, ...]:
     return ("---", *(f"{name}: {_one_line(text)}" for name, text in fields if text), "---")
 
 
-def _visible_files(
-    concepts: Sequence[LocatedConcept], concept_filter: ConceptFilter | None
-) -> tuple[KnowledgeFile, ...]:
+def _as_files(concepts: Sequence[LocatedConcept]) -> tuple[KnowledgeFile, ...]:
     now = datetime.now(UTC)
-    files: list[KnowledgeFile] = []
-    for located in concepts:
-        concept = located.concept
-        attributes = concept_attributes_of(concept)
-        is_outside_filter = concept_filter is not None and not concept_filter.allows(
-            attributes, concept.path, now=now
+    return tuple(
+        KnowledgeFile(
+            knowledge_base_id=located.knowledge_base_id,
+            path=located.concept.path,
+            concept=concept_attributes_of(located.concept),
+            lines=(*_front_matter(located.concept, now), *located.concept.body.splitlines()),
         )
-        if is_outside_filter:
-            continue
-        files.append(
-            KnowledgeFile(
-                knowledge_base_id=located.knowledge_base_id,
-                path=concept.path,
-                concept=attributes,
-                lines=(*_front_matter(concept, now), *concept.body.splitlines()),
-            )
-        )
-    return tuple(files)
+        for located in concepts
+    )
 
 
 class KnowledgeFiles:
@@ -83,10 +72,10 @@ class KnowledgeFiles:
         self._concept_lookup = concept_lookup
 
     async def visible(self, context: AgentToolContext) -> tuple[KnowledgeFile, ...]:
-        concepts = await self._concept_lookup.concepts_of(context.knowledge_base_ids)
-        return await run_blocking(
-            BlockingPool.FILES_AND_CPU, _visible_files, concepts, context.concept_filter
+        concepts = await visible_concepts(
+            self._concept_lookup, context.knowledge_base_ids, context.concept_filter
         )
+        return await run_blocking(BlockingPool.FILES_AND_CPU, _as_files, concepts)
 
 
 def _segments_match(segments: Sequence[str], patterns: Sequence[str]) -> bool:

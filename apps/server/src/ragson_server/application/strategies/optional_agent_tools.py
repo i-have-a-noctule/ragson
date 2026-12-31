@@ -10,6 +10,10 @@ from ragson_sdk.source_documents.readers.converted_markdown import ConvertedMark
 from ragson_sdk.strategies.agent_tools.base import AgentTool
 from ragson_sdk.strategies.agent_tools.query_table import QueryTableTool
 from ragson_sdk.strategies.agent_tools.read_document import ReadDocumentTool
+from ragson_sdk.strategies.agent_tools.visible_concepts import (
+    visible_concepts,
+    visible_table_ids,
+)
 from ragson_sdk.strategies.schemas import JustGrepParameters, RAGQuery
 from ragson_sdk.tables.base import TableStore
 from ragson_sdk.tables.stores.sqlite import SqliteTableStore
@@ -55,9 +59,7 @@ class OptionalAgentTools:
     ) -> tuple[AgentTool, ...]:
         tools: list[AgentTool] = []
         queryable_table_ids = (
-            await run_blocking(
-                BlockingPool.FILES_AND_CPU, self._stored_table_ids, query.knowledge_base_ids
-            )
+            await self._queryable_table_ids(query, concept_lookup)
             if parameters.query_table_tool
             else {}
         )
@@ -82,6 +84,19 @@ class OptionalAgentTools:
                 )
             )
         return tuple(tools)
+
+    async def _queryable_table_ids(
+        self, query: RAGQuery, concept_lookup: ConceptLookup
+    ) -> dict[str, tuple[str, ...]]:
+        stored_table_ids = await run_blocking(
+            BlockingPool.FILES_AND_CPU, self._stored_table_ids, query.knowledge_base_ids
+        )
+        if query.concept_filter is None:
+            return stored_table_ids
+        concepts = await visible_concepts(
+            concept_lookup, query.knowledge_base_ids, query.concept_filter
+        )
+        return visible_table_ids(stored_table_ids, concepts)
 
     def _stored_table_ids(self, knowledge_base_ids: Sequence[str]) -> dict[str, tuple[str, ...]]:
         stored_table_ids = {

@@ -1,4 +1,4 @@
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from itertools import chain
 from typing import ClassVar, override
 
@@ -55,14 +55,15 @@ class QueryTableTool(AgentTool):
         self, *, table_store: TableStore, table_ids: Mapping[str, tuple[str, ...]], max_rows: int
     ) -> None:
         self._table_store = table_store
-        self._table_ids = tuple(chain.from_iterable(table_ids.values()))
+        self._table_ids = table_ids
         self._max_rows = max_rows
 
     @override
     def spec(self) -> ToolSpec:
+        listed = known_values_text(tuple(chain.from_iterable(self._table_ids.values())))
         return ToolSpec(
             name=self.name,
-            description=f"{self.guidance} Tables: {known_values_text(self._table_ids)}.",
+            description=f"{self.guidance} Tables: {listed}.",
             parameters_schema={
                 "type": "object",
                 "properties": {
@@ -82,11 +83,13 @@ class QueryTableTool(AgentTool):
     ) -> AgentToolOutput:
         query_arguments = QueryTableArguments.model_validate(arguments)
         table_id = query_arguments.table_id.strip().lower()
-        knowledge_base_id = await run_blocking(
-            BlockingPool.FILES_AND_CPU,
-            self._knowledge_base_holding,
-            table_id,
-            context.knowledge_base_ids,
+        knowledge_base_id = next(
+            (
+                knowledge_base_id
+                for knowledge_base_id in context.knowledge_base_ids
+                if table_id in self._table_ids.get(knowledge_base_id, ())
+            ),
+            None,
         )
         if knowledge_base_id is None:
             return AgentToolOutput(text=f"table not found: {table_id}")
@@ -100,6 +103,11 @@ class QueryTableTool(AgentTool):
                         table_id=table_id,
                         sql=query_arguments.sql,
                         max_rows=self._max_rows,
+                        readable_table_ids=(
+                            None
+                            if context.concept_filter is None
+                            else self._table_ids[knowledge_base_id]
+                        ),
                     ),
                 )
         except TableError as error:
@@ -110,16 +118,4 @@ class QueryTableTool(AgentTool):
             touched_chunks=(
                 _query_chunk(knowledge_base_id, table_id, query_arguments.sql, rows_text),
             ),
-        )
-
-    def _knowledge_base_holding(
-        self, table_id: str, knowledge_base_ids: Sequence[str]
-    ) -> str | None:
-        return next(
-            (
-                knowledge_base_id
-                for knowledge_base_id in knowledge_base_ids
-                if table_id in self._table_store.table_ids(knowledge_base_id)
-            ),
-            None,
         )

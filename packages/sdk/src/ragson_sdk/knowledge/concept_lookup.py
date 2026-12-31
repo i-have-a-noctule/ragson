@@ -1,4 +1,3 @@
-import posixpath
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -8,7 +7,6 @@ from ragson_sdk.knowledge.base import KnowledgeBaseLoader
 from ragson_sdk.knowledge.schemas import (
     ConceptDoc,
     KnowledgeBaseSource,
-    LocatedAsset,
     LocatedConcept,
 )
 
@@ -31,15 +29,6 @@ class ConceptLookup:
         self._knowledge_bases_directory = knowledge_bases_directory
         self._concepts_by_knowledge_base: dict[str, tuple[float, dict[str, ConceptDoc]]] = {}
 
-    async def find(
-        self, knowledge_base_ids: Sequence[str], concept_path: str
-    ) -> LocatedConcept | None:
-        for knowledge_base_id in knowledge_base_ids:
-            concept = (await self._concepts(knowledge_base_id)).get(concept_path)
-            if concept is not None:
-                return LocatedConcept(knowledge_base_id=knowledge_base_id, concept=concept)
-        return None
-
     async def concepts_of(self, knowledge_base_ids: Sequence[str]) -> tuple[LocatedConcept, ...]:
         """Every concept, in path order inside each knowledge base."""
         return tuple(
@@ -49,23 +38,6 @@ class ConceptLookup:
                 for _, concept in sorted((await self._concepts(knowledge_base_id)).items())
             ]
         )
-
-    async def assets_named(
-        self, knowledge_base_ids: Sequence[str], name: str
-    ) -> tuple[LocatedAsset, ...]:
-        """The originals whose path or file name is `name`, in the order of the knowledge bases."""
-        matches: list[LocatedAsset] = []
-        for knowledge_base_id in knowledge_base_ids:
-            concepts = await self._concepts(knowledge_base_id)
-            asset_paths = {
-                concept.asset_path for concept in concepts.values() if concept.asset_path
-            }
-            matches.extend(
-                LocatedAsset(knowledge_base_id=knowledge_base_id, asset_path=asset_path)
-                for asset_path in sorted(asset_paths)
-                if name in (asset_path, posixpath.basename(asset_path))
-            )
-        return tuple(matches)
 
     async def _concepts(self, knowledge_base_id: str) -> dict[str, ConceptDoc]:
         knowledge_base_root = self._knowledge_bases_directory / knowledge_base_id
