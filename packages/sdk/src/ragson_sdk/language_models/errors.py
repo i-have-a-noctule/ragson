@@ -1,4 +1,10 @@
-from ragson_sdk.core.errors import ProviderAuthenticationError, ProviderRateLimitError, RagSdkError
+from ragson_sdk.core.errors import (
+    ProviderAuthenticationError,
+    ProviderPlanLimitError,
+    ProviderRateLimitError,
+    ProviderSignInExpiredError,
+    RagSdkError,
+)
 
 
 class LanguageModelError(RagSdkError):
@@ -14,6 +20,14 @@ class LanguageModelRateLimitError(LanguageModelRequestError, ProviderRateLimitEr
 
 
 class LanguageModelAuthenticationError(LanguageModelError, ProviderAuthenticationError):
+    pass
+
+
+class LanguageModelPlanLimitError(LanguageModelRateLimitError, ProviderPlanLimitError):
+    pass
+
+
+class LanguageModelSignInExpiredError(LanguageModelAuthenticationError, ProviderSignInExpiredError):
     pass
 
 
