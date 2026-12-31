@@ -314,6 +314,20 @@ async def test_a_copy_replaces_the_target_and_keeps_the_manifest(
     assert (copied.manifest, copied.chunk_count) == (MANIFEST, 2)
 
 
+async def test_a_copy_of_a_large_index_keeps_every_passage(
+    store: LexicalStore, new_collection: Callable[[], str]
+) -> None:
+    source, target = new_collection(), new_collection()
+    await write(store, source, [passage(f"a#{number}", "A refund.") for number in range(300)])
+
+    await store.copy_collection(LexicalCopyRequest(source=source, target=target))
+
+    copied = await store.describe_collection(target)
+    assert copied is not None
+    assert (copied.manifest, copied.chunk_count) == (MANIFEST, 300)
+    assert len(await found_ids(store, target, "refund", top_k=300)) == 300
+
+
 async def test_an_unfinished_build_has_no_manifest(store: LexicalStore, collection: str) -> None:
     await write(store, collection, [passage("a#0", "A refund.")])
 
