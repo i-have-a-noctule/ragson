@@ -10,15 +10,25 @@ Catches:
 - an experiment that says "running" for ever after the server dies
 - a saved experiment that loses its report, or the steps of an answer, after a restart
 - a server that keeps each finished experiment in its memory
+- an experiment that the list shows as failed for a moment when its run ends during the read
 - a new name that is lost because the experiment still ran
 - a trial of a metric that scores the stored answer of another contender, or none
 """
 
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 import pytest
 
+from ragson_server.application.jobs.registry import JobRegistry
+from ragson_server.application.jobs.schemas import (
+    ExecutionTuning,
+    Experiment,
+    JobStatus,
+)
+from ragson_server.application.jobs.service import list_experiment_summaries, stored_experiment
+from ragson_server.application.providers.role_schemas import ProviderSelections
 from ragson_server.infrastructure.app_database.sql.app_database import SqlAppDatabase
 from ragson_testkit.server import JsonObject, RunningServer
 from ragson_testkit.waiting import wait_until
@@ -223,6 +233,43 @@ async def test_a_finished_experiment_is_read_from_the_database(
 
     assert server.client.get(f"/experiments/{finished}").status_code == 404
     assert server.client.get(f"/experiments/{rescored}").status_code == 404
+
+
+async def test_a_run_that_ends_while_the_list_is_read_does_not_show_as_failed(tmp_path: Path):
+    app_database = SqlAppDatabase.for_sqlite(database_path=tmp_path / "app.sqlite3")
+    await app_database.connect()
+    experiment = Experiment(
+        experiment_id="e1",
+        name="Refunds",
+        testset_id="refunds",
+        testset_name="Refunds",
+        knowledge_base_id="refund_kb",
+        contenders=[],
+        provider_selections=ProviderSelections(),
+        execution_tuning=ExecutionTuning(
+            max_concurrent_runs=1,
+            provider_max_attempts=1,
+            request_timeout_seconds=30,
+            random_seed=1,
+        ),
+        baseline_contender_id="baseline",
+        correctness_judge_configured=False,
+        cases=[],
+        status=JobStatus.RUNNING,
+    )
+    await app_database.experiments.save(stored_experiment(experiment))
+    registry: JobRegistry[Experiment] = JobRegistry()
+
+    async def end_the_run() -> None:
+        registry.forget("e1")
+
+    # The task runs at the first request to the database, after the list started.
+    registry.track(experiment, end_the_run())
+    summaries = await list_experiment_summaries(registry, app_database.experiments, limit=5)
+    await app_database.close()
+
+    assert registry.tracked_jobs() == ()
+    assert [(summary.experiment_id, summary.status) for summary in summaries] == [("e1", "running")]
 
 
 async def test_a_new_name_given_during_the_run_stays_after_the_end(
