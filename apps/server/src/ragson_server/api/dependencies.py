@@ -34,8 +34,14 @@ from ragson_server.application.infrastructure.errors import (
     InfrastructureUnavailableError,
     MissingInfrastructureConnectionError,
 )
-from ragson_server.application.knowledge_bases.errors import KnowledgeBaseNotIngestedError
-from ragson_server.application.knowledge_bases.service import ensure_knowledge_bases_ready
+from ragson_server.application.knowledge_bases.errors import (
+    KnowledgeBaseNotIngestedError,
+    KnowledgeBaseNotParsedError,
+)
+from ragson_server.application.knowledge_bases.service import (
+    ensure_knowledge_base_files_ready,
+    ensure_knowledge_bases_ready,
+)
 from ragson_server.application.providers.errors import (
     CapabilityNotEnabledError,
     MissingEmbeddingConnectionError,
@@ -194,6 +200,17 @@ async def ensure_knowledge_bases_ready_or_http(
                 error=error, knowledge_base_id=error.knowledge_base_id
             ),
         ) from error
+
+
+async def ensure_knowledge_base_files_ready_or_http(
+    knowledge_base_ids: Sequence[str], settings: Settings
+) -> None:
+    try:
+        await ensure_knowledge_base_files_ready(knowledge_base_ids, settings)
+    except UnknownKnowledgeBaseError as error:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
+    except KnowledgeBaseNotParsedError as error:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
 
 
 def ensure_query_enrichment_possible_or_http(

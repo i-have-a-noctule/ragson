@@ -6146,6 +6146,11 @@ export interface components {
             strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "entity_graph" | "just_grep";
             /** Unavailable Reason */
             unavailable_reason?: string | null;
+            /**
+             * Uses Index
+             * @default true
+             */
+            uses_index: boolean;
         };
         /** StrategyParameterSet */
         StrategyParameterSet: {

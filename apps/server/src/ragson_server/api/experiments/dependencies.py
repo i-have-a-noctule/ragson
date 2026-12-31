@@ -19,7 +19,7 @@ from ragson_server.application.experiment_reports.errors import ExperimentReport
 from ragson_server.application.indexes.defaults import DefaultIndexes
 from ragson_server.application.indexes.stores import VectorStoreTargets
 from ragson_server.application.infrastructure.schemas import StoreProvenance
-from ragson_server.application.jobs.contenders import plan_experiment_execution
+from ragson_server.application.jobs.contenders import plan_experiment_execution, uses_index
 from ragson_server.application.jobs.errors import (
     ContenderCannotCallToolsError,
     CustomEvaluatorsNeedDecisionModelError,
@@ -116,9 +116,14 @@ async def _with_default_index_embeddings(
     contenders: list[ContenderRequest] = []
     for contender in request.contenders:
         names_embedding = (contender.providers.embedding or request.providers.embedding) is not None
+        searches_default_index = (
+            uses_index(contender.strategy)
+            and not names_embedding
+            and contender.index_id == DEFAULT_INDEX_ID
+        )
         search = (
             None
-            if names_embedding or contender.index_id != DEFAULT_INDEX_ID
+            if not searches_default_index
             else await default_index_search_or_http(
                 [request.knowledge_base_id], targets, defaults, resolver
             )

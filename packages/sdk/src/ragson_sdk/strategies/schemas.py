@@ -984,6 +984,7 @@ class StrategyParameterCatalog(FrozenModel):
     enrichment_techniques: list[EnrichmentTechnique] = Field(
         default_factory=list[EnrichmentTechnique]
     )
+    uses_index: bool = True
     available: bool = True
     unavailable_reason: str | None = None
 

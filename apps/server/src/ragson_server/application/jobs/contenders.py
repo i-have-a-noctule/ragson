@@ -1,6 +1,7 @@
 from collections.abc import Iterable
 
 from ragson_sdk.answering.schemas import AnswerApproach
+from ragson_sdk.core.schemas import DEFAULT_INDEX_ID
 from ragson_sdk.evaluation.schemas import JudgePrompt, ScoringSwitches
 from ragson_sdk.strategies.catalog import STRATEGY_CLASSES
 from ragson_sdk.strategies.rag_strategies.just_grep import JustGrepRAGStrategy
@@ -67,7 +68,7 @@ def _contender(
         contender_id=request.contender_id,
         name=request.name,
         strategy=request.strategy,
-        index_id=request.index_id,
+        index_id=request.index_id if uses_index(request.strategy) else DEFAULT_INDEX_ID,
         parameters=parameters,
         temperatures=applied_temperatures(
             parameters.parameters_of(request.strategy), execution.components
@@ -154,6 +155,10 @@ def custom_scoring_for(
     return CustomScoring(evaluators=evaluators, custom_evaluator=shared_execution.custom_evaluator)
 
 
+def uses_index(strategy: StrategyName) -> bool:
+    return STRATEGY_CLASSES[strategy].uses_index
+
+
 def answers_through_tools(contender: Contender) -> bool:
     parameters = contender.parameters.parameters_of(contender.strategy)
     answers_with_search_tool = (
@@ -230,7 +235,10 @@ def unique_strategies(contenders: Iterable[Contender]) -> tuple[StrategyName, ..
 
 
 def contender_name(contender: Contender) -> str:
-    return contender.name or f"{STRATEGY_CLASSES[contender.strategy].label} · {contender.index_id}"
+    if contender.name:
+        return contender.name
+    label = STRATEGY_CLASSES[contender.strategy].label
+    return f"{label} · {contender.index_id}" if uses_index(contender.strategy) else label
 
 
 def contender_names(contenders: Iterable[Contender]) -> tuple[str, ...]:

@@ -11,6 +11,17 @@ class KnowledgeBaseNotIngestedError(Exception):
         super().__init__(f"knowledge base not ingested: {knowledge_base_id} ({location})")
 
 
+class KnowledgeBaseNotParsedError(Exception):
+    def __init__(self, *, knowledge_base_id: str, missing_count: int) -> None:
+        self.knowledge_base_id = knowledge_base_id
+        self.missing_count = missing_count
+        files = "1 file has" if missing_count == 1 else f"{missing_count} files have"
+        super().__init__(
+            f"{files} no parsed text in the knowledge base {knowledge_base_id}. "
+            "Build an index: the build parses the files"
+        )
+
+
 class UnknownKnowledgeBaseFileError(Exception):
     def __init__(self, *, knowledge_base_id: str, file_path: str) -> None:
         self.knowledge_base_id = knowledge_base_id

@@ -70,6 +70,7 @@ def _catalog_entry(
             for technique in ENRICHMENT_ORDER
             if technique in strategy_class.supported_enrichments
         ],
+        uses_index=strategy_class.uses_index,
         available=reason is None,
         unavailable_reason=reason,
     )

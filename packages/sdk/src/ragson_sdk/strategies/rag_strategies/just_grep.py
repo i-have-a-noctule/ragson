@@ -77,6 +77,7 @@ class JustGrepRAGStrategy(RAGStrategy):
         "also follow links, read an original document and query tables with SQL."
     )
     pipeline = ((AGENT_TURN,), (AGENT_TOOLS,), (FORCED_ANSWER,))
+    uses_index = False
     supported_enrichments: ClassVar[frozenset[EnrichmentTechnique]] = frozenset(
         {EnrichmentTechnique.REWRITING}
     )
