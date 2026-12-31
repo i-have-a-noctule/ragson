@@ -1,7 +1,12 @@
 from collections.abc import Sequence
 
 from ragson_sdk.chunks.building import text_content_hash
-from ragson_sdk.chunks.schemas import AgentToolName, ChunkSignals, RetrievedChunk
+from ragson_sdk.chunks.schemas import (
+    AgentToolName,
+    ChunkSignals,
+    ConceptAttributes,
+    RetrievedChunk,
+)
 from ragson_sdk.tables.schemas import TableCell, TableQueryResult
 
 SYNTHETIC_CHUNK_SCORE = 1.0
@@ -18,6 +23,16 @@ def cut_text(text: str, max_characters: int) -> str:
     return f"{text[:max_characters]}\n\n(cut at {max_characters} characters)"
 
 
+def count_that_fit(outputs: Sequence[str], max_characters: int) -> int:
+    """How many output lines fit the limit; the first one always shows."""
+    length = 0
+    for position, output in enumerate(outputs):
+        length += len(output) + 1
+        if position and length > max_characters:
+            return position
+    return len(outputs)
+
+
 def synthetic_chunk(
     *,
     chunk_id: str,
@@ -25,6 +40,7 @@ def synthetic_chunk(
     concept_path: str,
     text: str,
     found_by: AgentToolName,
+    concept: ConceptAttributes | None = None,
 ) -> RetrievedChunk:
     return RetrievedChunk(
         chunk_id=chunk_id,
@@ -33,6 +49,7 @@ def synthetic_chunk(
         ordinal=SYNTHETIC_CHUNK_ORDINAL,
         text=text,
         content_hash=text_content_hash(text),
+        concept=concept or ConceptAttributes(),
         score=SYNTHETIC_CHUNK_SCORE,
         signals=ChunkSignals(found_by=found_by),
     )

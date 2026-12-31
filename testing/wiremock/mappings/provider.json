@@ -64,6 +64,31 @@
       }
     },
     {
+      "name": "chat: a model with a grep tool greps first",
+      "priority": 3,
+      "request": {
+        "method": "POST",
+        "urlPathPattern": "/lanes/[^/]+/ok/v1/chat/completions",
+        "bodyPatterns": [
+          {
+            "matchesJsonPath": "$.tools[?(@.function.name == 'grep')]"
+          },
+          {
+            "not": {
+              "matchesJsonPath": "$.messages[?(@.role == 'tool')]"
+            }
+          }
+        ]
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"id\":\"chat-1\",\"object\":\"chat.completion\",\"created\":1767000000,\"model\":\"{{jsonPath request.body '$.model'}}\",\"choices\":[{\"index\":0,\"finish_reason\":\"tool_calls\",\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"id\":\"call-1\",\"type\":\"function\",\"function\":{\"name\":\"grep\",\"arguments\":\"{\\\"pattern\\\": \\\"refund\\\"}\"}}]}}],\"usage\":{\"prompt_tokens\":20,\"completion_tokens\":5,\"total_tokens\":25}}"
+      }
+    },
+    {
       "name": "chat: the entities of a passage",
       "priority": 3,
       "request": {

@@ -5,6 +5,7 @@ Catches:
 - a retriever that returns the passage of another subject first
 - an answer with no evidence that reads as a normal answer
 - an Entity graph question that runs before its graph is ready
+- a Just grep run that still searches the vectors
 """
 
 from collections.abc import Callable
@@ -21,7 +22,7 @@ ARCHITECTURES = [
     "evidence_judge",
     "knowledge_graph",
     "entity_graph",
-    "agentic",
+    "just_grep",
 ]
 FILES = {
     "refunds.md": "# Refunds\n\nA refund takes five days.",
@@ -63,6 +64,15 @@ def test_an_architecture_with_no_evidence_marks_its_answer_as_refused(
     assert result["refused"]
     assert result["chunks"] == []
     assert result["answer"] == "This is not covered by the knowledge base."
+
+
+def test_just_grep_searches_the_text_and_no_index(
+    running_server: RunningServer, knowledge_base_id: str
+):
+    result = running_server.ask(knowledge_base_id, strategy="just_grep").json()
+
+    assert [step["step"] for step in result["trace"]] == ["agent.tool:grep", "agent.done"]
+    assert result["chunks"][0]["text"].splitlines()[-1] == "A refund takes five days."
 
 
 def test_an_entity_graph_question_waits_for_the_graph(

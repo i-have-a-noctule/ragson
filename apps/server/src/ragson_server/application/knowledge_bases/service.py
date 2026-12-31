@@ -23,12 +23,16 @@ from ragson_sdk.vector_stores.naming import collection_name_for, lexical_collect
 from ragson_sdk.vector_stores.schemas import CollectionManifest, VectorCollection
 from ragson_server.application.indexes.defaults import DefaultIndexes
 from ragson_server.application.indexes.stores import VectorStoreTarget
+from ragson_server.application.knowledge_base_drafts.parse_cache import assets_without_parse
 from ragson_server.application.knowledge_base_drafts.storage import (
     origin_of,
     read_upload_manifest,
     upload_paths,
 )
-from ragson_server.application.knowledge_bases.errors import KnowledgeBaseNotIngestedError
+from ragson_server.application.knowledge_bases.errors import (
+    KnowledgeBaseNotIngestedError,
+    KnowledgeBaseNotParsedError,
+)
 from ragson_server.application.knowledge_bases.registry import available_knowledge_bases
 from ragson_server.application.knowledge_bases.schemas import (
     KnowledgeBaseInfo,
@@ -106,6 +110,23 @@ def is_index_ready(
         lexical_manifest is not None
         and lexical_manifest.last_ingested_at == manifest.last_ingested_at
     )
+
+
+async def ensure_knowledge_base_files_ready(
+    knowledge_base_ids: Sequence[str], settings: Settings
+) -> None:
+    """A strategy without an index reads the parses, so every original needs one."""
+    for knowledge_base_id in knowledge_base_ids:
+        ensure_knowledge_base_exists(knowledge_base_id, settings)
+        missing_parses = await run_blocking(
+            BlockingPool.FILES_AND_CPU,
+            assets_without_parse,
+            settings.knowledge_bases_directory / knowledge_base_id,
+        )
+        if missing_parses:
+            raise KnowledgeBaseNotParsedError(
+                knowledge_base_id=knowledge_base_id, missing_count=len(missing_parses)
+            )
 
 
 async def ensure_knowledge_bases_ready(

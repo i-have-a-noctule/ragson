@@ -74,7 +74,7 @@ StrategyName = Literal[
     "evidence_judge",
     "knowledge_graph",
     "entity_graph",
-    "agentic",
+    "just_grep",
 ]
 
 
@@ -85,8 +85,6 @@ class StrategyRequirement(StrEnum):
 
 
 DEFAULT_TOP_K = 5
-DEFAULT_AGENT_SEARCH_RESULT_COUNT = 5
-DEFAULT_AGENT_SEARCH_CANDIDATE_COUNT = 20
 DEFAULT_AGENT_MAX_TOOL_RESULT_CHARACTERS = 4000
 DEFAULT_AGENT_MAX_QUERY_ROWS = 50
 MAXIMUM_TEMPERATURE = 2.0
@@ -145,7 +143,7 @@ HIPPORAG_SOURCE = ParameterSource(
     label="Gutiérrez et al. 2025, HippoRAG 2",
     url="https://arxiv.org/abs/2502.14802",
 )
-AGENTIC_FAILURE_MODES_SOURCE = ParameterSource(
+AGENT_FAILURE_MODES_SOURCE = ParameterSource(
     label="Agentic RAG failure modes: retrieval thrash and tool storms",
     url="https://towardsdatascience.com/agentic-rag-failure-modes-retrieval-thrash-tool-storms-and-context-bloat-and-how-to-spot-them-early",
 )
@@ -253,18 +251,6 @@ class StrategyParameters(FrozenModel):
             recommended_range="0-0.5", sources=(TEMPERATURE_SOURCE,)
         ),
     )
-    rescore_quantized: bool = Field(
-        default=True,
-        title="Rescore quantized vectors",
-        description=(
-            "Reads more candidates with the int8 or binary vectors, then orders them with the "
-            "full vectors. It changes nothing on a float32 index. Off is faster and shows what "
-            "the smaller vectors lose."
-        ),
-        json_schema_extra=parameter_guidance(
-            recommended_range="on", sources=(QUANTIZATION_RESCORE_SOURCE,)
-        ),
-    )
 
 
 class AnsweringParameters(StrategyParameters):
@@ -352,7 +338,7 @@ class RankedRetrievalParameters(AnsweringParameters):
         json_schema_extra=choice_guidance(
             options=CONTEXT_DELIVERY_OPTIONS,
             recommended_range="Inject passages",
-            sources=(AGENTIC_FAILURE_MODES_SOURCE,),
+            sources=(AGENT_FAILURE_MODES_SOURCE,),
         ),
     )
     max_searches: int = Field(
@@ -368,6 +354,19 @@ class RankedRetrievalParameters(AnsweringParameters):
             recommended_range="2-5",
             sources=(LANGGRAPH_AGENT_LIMITS_SOURCE,),
             shown_when=SEARCH_TOOL_ONLY,
+        ),
+    )
+
+    rescore_quantized: bool = Field(
+        default=True,
+        title="Rescore quantized vectors",
+        description=(
+            "Reads more candidates with the int8 or binary vectors, then orders them with the "
+            "full vectors. It changes nothing on a float32 index. Off is faster and shows what "
+            "the smaller vectors lose."
+        ),
+        json_schema_extra=parameter_guidance(
+            recommended_range="on", sources=(QUANTIZATION_RESCORE_SOURCE,)
         ),
     )
 
@@ -510,9 +509,7 @@ LIST_DEPTH_RANGE = "0, or 20-50"
 SAME_LIST_DEPTH = 0
 
 
-def _list_depth_field(
-    *, title: str, list_name: str, minimum_title: str, at_least_parameter: str
-) -> int:
+def _list_depth_field(*, title: str, list_name: str) -> int:
     return Field(
         default=SAME_LIST_DEPTH,
         ge=SAME_LIST_DEPTH,
@@ -521,50 +518,35 @@ def _list_depth_field(
         description=(
             f"How deep the {list_name} list goes before fusion, apart from the other list. "
             f"0 uses the same depth as the other list; any other value must be at least the "
-            f"{minimum_title}."
+            f"passages per answer."
         ),
         # The console reads a minimum of 0 as an off value that the floor does not apply to.
         json_schema_extra=parameter_guidance(
-            at_least_parameter=at_least_parameter,
+            at_least_parameter="top_k",
             recommended_range=LIST_DEPTH_RANGE,
             sources=(ELASTICSEARCH_RANK_FUSION_SOURCE,),
         ),
     )
 
 
-def _list_depths_cover(
-    vector_depth: int, lexical_depth: int, *, minimum: int, minimum_name: str
-) -> None:
-    for name, depth in (
-        ("vector_candidate_count", vector_depth),
-        ("lexical_candidate_count", lexical_depth),
-    ):
-        if depth != SAME_LIST_DEPTH and depth < minimum:
-            raise ValueError(f"{name} must be 0 or at least {minimum_name}")
-
-
 class HybridRetrievalParameters(RankedRetrievalParameters, HybridSearchParameters):
     vector_candidate_count: int = _list_depth_field(
         title="Vector candidates",
         list_name="vector",
-        minimum_title="passages per answer",
-        at_least_parameter="top_k",
     )
     lexical_candidate_count: int = _list_depth_field(
         title="BM25 candidates",
         list_name="BM25",
-        minimum_title="passages per answer",
-        at_least_parameter="top_k",
     )
 
     @model_validator(mode="after")
     def list_depths_cover_answer(self) -> Self:
-        _list_depths_cover(
-            self.vector_candidate_count,
-            self.lexical_candidate_count,
-            minimum=self.top_k,
-            minimum_name="top_k",
-        )
+        for name, depth in (
+            ("vector_candidate_count", self.vector_candidate_count),
+            ("lexical_candidate_count", self.lexical_candidate_count),
+        ):
+            if depth != SAME_LIST_DEPTH and depth < self.top_k:
+                raise ValueError(f"{name} must be 0 or at least top_k")
         return self
 
 
@@ -802,7 +784,7 @@ class EntityGraphParameters(RankedRetrievalParameters):
         )
 
 
-class AgenticParameters(AnsweringParameters, HybridSearchParameters):
+class JustGrepParameters(AnsweringParameters):
     agent_turn_temperature: float = Field(
         default=DEFAULT_AGENT_TURN_TEMPERATURE,
         ge=0,
@@ -817,7 +799,7 @@ class AgenticParameters(AnsweringParameters, HybridSearchParameters):
         ),
     )
     max_iterations: int = Field(
-        default=5,
+        default=8,
         ge=1,
         le=15,
         title="Maximum agent turns",
@@ -826,46 +808,9 @@ class AgenticParameters(AnsweringParameters, HybridSearchParameters):
             "each turn may run several tools."
         ),
         json_schema_extra=parameter_guidance(
-            recommended_range="3-6",
-            sources=(AGENTIC_FAILURE_MODES_SOURCE, LANGGRAPH_AGENT_LIMITS_SOURCE),
+            recommended_range="5-10",
+            sources=(AGENT_FAILURE_MODES_SOURCE, LANGGRAPH_AGENT_LIMITS_SOURCE),
         ),
-    )
-    search_result_count: int = Field(
-        default=DEFAULT_AGENT_SEARCH_RESULT_COUNT,
-        ge=1,
-        le=20,
-        title="Results per search",
-        description="Passages the search tool returns when the agent does not ask for a number.",
-        json_schema_extra=parameter_guidance(
-            recommended_range="3-10", sources=(TOP_K_TUNING_SOURCE,)
-        ),
-    )
-    retriever_candidate_count: int = Field(
-        default=DEFAULT_AGENT_SEARCH_CANDIDATE_COUNT,
-        ge=1,
-        le=100,
-        title="Candidates per search",
-        description=(
-            "How deep the vector and BM25 lists of the search tool go before fusion. Deeper "
-            "lists give fusion more overlap to reward; it must be at least the results per search."
-        ),
-        json_schema_extra=parameter_guidance(
-            at_least_parameter="search_result_count",
-            recommended_range="20-50",
-            sources=(ELASTICSEARCH_RANK_FUSION_SOURCE,),
-        ),
-    )
-    vector_candidate_count: int = _list_depth_field(
-        title="Vector candidates",
-        list_name="vector",
-        minimum_title="results per search",
-        at_least_parameter="search_result_count",
-    )
-    lexical_candidate_count: int = _list_depth_field(
-        title="BM25 candidates",
-        list_name="BM25",
-        minimum_title="results per search",
-        at_least_parameter="search_result_count",
     )
     max_tool_result_characters: int = Field(
         default=DEFAULT_AGENT_MAX_TOOL_RESULT_CHARACTERS,
@@ -874,21 +819,18 @@ class AgenticParameters(AnsweringParameters, HybridSearchParameters):
         title="Characters per tool result",
         description=(
             "Each tool result is cut to this length before it enters the agent's context, "
-            "which keeps long concepts from bloating every later turn."
+            "which keeps long files from bloating every later turn."
         ),
         json_schema_extra=parameter_guidance(
-            recommended_range="2000-8000", sources=(AGENTIC_FAILURE_MODES_SOURCE,)
+            recommended_range="2000-8000", sources=(AGENT_FAILURE_MODES_SOURCE,)
         ),
     )
     read_document_tool: bool = Field(
         default=True,
         title="Read whole documents",
-        description=(
-            "Lets the agent read the full text of an original document named in a chunk "
-            "breadcrumb. It works only on an index built with breadcrumbs."
-        ),
+        description="Lets the agent read the full text of an original document by its file name.",
         json_schema_extra=parameter_guidance(
-            recommended_range="on", sources=(AGENTIC_FAILURE_MODES_SOURCE,)
+            recommended_range="on", sources=(AGENT_FAILURE_MODES_SOURCE,)
         ),
     )
     query_table_tool: bool = Field(
@@ -899,7 +841,7 @@ class AgenticParameters(AnsweringParameters, HybridSearchParameters):
             "It works only when the knowledge base stores tables."
         ),
         json_schema_extra=parameter_guidance(
-            recommended_range="on", sources=(AGENTIC_FAILURE_MODES_SOURCE,)
+            recommended_range="on", sources=(AGENT_FAILURE_MODES_SOURCE,)
         ),
     )
     max_query_rows: int = Field(
@@ -909,21 +851,9 @@ class AgenticParameters(AnsweringParameters, HybridSearchParameters):
         title="Rows per table query",
         description="A table query returns at most this many rows to the agent.",
         json_schema_extra=parameter_guidance(
-            recommended_range="20-100", sources=(AGENTIC_FAILURE_MODES_SOURCE,)
+            recommended_range="20-100", sources=(AGENT_FAILURE_MODES_SOURCE,)
         ),
     )
-
-    @model_validator(mode="after")
-    def candidates_cover_results(self) -> Self:
-        if self.retriever_candidate_count < self.search_result_count:
-            raise ValueError("retriever_candidate_count must be at least search_result_count")
-        _list_depths_cover(
-            self.vector_candidate_count,
-            self.lexical_candidate_count,
-            minimum=self.search_result_count,
-            minimum_name="search_result_count",
-        )
-        return self
 
 
 STRATEGY_PARAMETER_MODELS: Mapping[StrategyName, type[StrategyParameters]] = {
@@ -933,7 +863,7 @@ STRATEGY_PARAMETER_MODELS: Mapping[StrategyName, type[StrategyParameters]] = {
     "evidence_judge": EvidenceJudgeParameters,
     "knowledge_graph": KnowledgeGraphParameters,
     "entity_graph": EntityGraphParameters,
-    "agentic": AgenticParameters,
+    "just_grep": JustGrepParameters,
 }
 
 _raw_parameter_set_adapter = TypeAdapter(dict[str, object])
@@ -1037,6 +967,7 @@ class StrategyParameterCatalog(FrozenModel):
     enrichment_techniques: list[EnrichmentTechnique] = Field(
         default_factory=list[EnrichmentTechnique]
     )
+    uses_index: bool = True
     available: bool = True
     unavailable_reason: str | None = None
 

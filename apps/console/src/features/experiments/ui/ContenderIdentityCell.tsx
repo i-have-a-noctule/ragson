@@ -2,7 +2,10 @@ import { STORAGE_LOGOS } from "@/features/infrastructure";
 import { IndexName, indexLabelOf } from "@/features/knowledge-bases";
 import { isProviderType, ModelName } from "@/features/providers";
 import { BrandLogo } from "@/shared/ui/BrandLogo";
-import type { ContenderIdentity } from "../model/contender-identity";
+import type {
+	ContenderIdentity,
+	SearchedIndex,
+} from "../model/contender-identity";
 
 /** The Baseline tag, or the count of settings a contender changes against the baseline. */
 export function ContenderChangeTag({
@@ -19,11 +22,19 @@ export function ContenderChangeTag({
 
 /** One quiet line with the embedding model, the vector store and the index, each with its mark. */
 export function ContenderFacts({ identity }: { identity: ContenderIdentity }) {
-	const { embedding, vectorStore } = identity;
+	return identity.searchedIndex ? (
+		<IndexFactsLine searched={identity.searchedIndex} />
+	) : (
+		<span className="contender-identity-facts">Reads the files, no index</span>
+	);
+}
+
+function IndexFactsLine({ searched }: { searched: SearchedIndex }) {
+	const { embedding, vectorStore, indexId, chunking, options } = searched;
 	const facts = [
 		embedding?.model,
 		vectorStore?.name,
-		indexLabelOf(identity.indexId, identity.chunking, identity.options).text,
+		indexLabelOf(indexId, chunking, options).text,
 	].filter(Boolean);
 	return (
 		<span className="contender-identity-facts" title={facts.join(" · ")}>
@@ -43,11 +54,7 @@ export function ContenderFacts({ identity }: { identity: ContenderIdentity }) {
 					{vectorStore.name}
 				</span>
 			)}
-			<IndexName
-				indexId={identity.indexId}
-				chunking={identity.chunking}
-				options={identity.options}
-			/>
+			<IndexName indexId={indexId} chunking={chunking} options={options} />
 		</span>
 	);
 }

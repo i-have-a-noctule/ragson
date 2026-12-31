@@ -3916,6 +3916,7 @@ dependencies = [
     { name = "pydantic" },
     { name = "python-frontmatter" },
     { name = "pyyaml" },
+    { name = "regex" },
     { name = "structlog" },
     { name = "typing-extensions" },
 ]
@@ -4064,6 +4065,7 @@ requires-dist = [
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "qdrant-client", marker = "extra == 'qdrant'", specifier = ">=1.19.1" },
     { name = "ragson-sdk", extras = ["anydoc", "chroma", "elasticsearch", "falkordb", "html", "ladybug", "lancedb", "lettucedetect", "litellm", "local-models", "memgraph", "milvus", "neo4j", "okf-validation", "openrouter", "opensearch", "pdf-pages", "pgvector", "pinecone", "pydantic-ai", "qdrant", "s3-vectors", "topic-clustering", "vercel-ai-gateway", "weaviate"], marker = "extra == 'all'", editable = "packages/sdk" },
+    { name = "regex", specifier = ">=2026.9.29" },
     { name = "scikit-learn", marker = "extra == 'topic-clustering'", specifier = ">=1.9.1,<2" },
     { name = "sentence-transformers", marker = "extra == 'local-models'", specifier = ">=6.1.0" },
     { name = "sqlalchemy", extras = ["asyncio"], marker = "extra == 'pgvector'", specifier = ">=2.1.5" },

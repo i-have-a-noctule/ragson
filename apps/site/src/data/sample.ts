@@ -64,11 +64,10 @@ export const SAMPLE_CONTENDERS: readonly SampleContender[] = [
 		],
 	},
 	{
-		name: "Agentic",
+		name: "Just grep",
 		correct: 78,
 		cost: 0.74,
 		stages: [
-			{ stage: "retrieve", seconds: 0.2 },
 			{ stage: "agent", seconds: 2.1 },
 			{ stage: "answer", seconds: 1.9 },
 		],
@@ -296,7 +295,7 @@ export const ARCHITECTURES = [
 	{ id: "evidence_judge", label: "Evidence judge", stages: ["query", "index", "retrieve", "judge", "answer"] },
 	{ id: "knowledge_graph", label: "Knowledge graph", stages: ["query", "index", "retrieve", "graph", "answer"] },
 	{ id: "entity_graph", label: "Entity graph", stages: ["query", "index", "facts", "entities", "answer"] },
-	{ id: "agentic", label: "Agentic", stages: ["query", "index", "agent", "answer"] },
+	{ id: "just_grep", label: "Just grep", stages: ["query", "agent", "answer"] },
 ];
 
 /* Case 17 of the sample test set, answered by the baseline contender (no query enrichment). */
@@ -328,7 +327,7 @@ export const TRACE = [
 export const CHAT = [
 	{
 		who: "you",
-		text: "Turn the PDFs in my inbox into a knowledge base, index it, write a test set and compare Hybrid BM25 + rerank with Agentic. Send me the results.",
+		text: "Turn the PDFs in my inbox into a knowledge base, index it, write a test set and compare Hybrid BM25 + rerank with Just grep. Send me the results.",
 	},
 	{
 		who: "agent",

@@ -52,6 +52,7 @@ from ragson_server.application.jobs.contenders import (
     providers_used_by,
     runs_the_same_configuration,
     unique_strategies,
+    uses_index,
 )
 from ragson_server.application.jobs.errors import (
     ExperimentNotRescorableError,
@@ -249,6 +250,7 @@ def _distinct_embedding_models(execution: ExperimentExecution) -> list[Embedding
             contender_execution.components.embedding_model
         )
         for contender_execution in execution.contenders
+        if uses_index(contender_execution.contender.strategy)
     }
     return list(embedding_models_by_name.values())
 

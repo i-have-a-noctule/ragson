@@ -475,40 +475,40 @@ const EXPLAINERS = {
 	tool_call_count: {
 		summary: "How many tools did the agent call?",
 		howItWorks: [
-			"The agentic architecture calls tools: search, read a concept, follow links and more.",
+			"The Just grep architecture calls tools: grep, glob, read a file, follow links and more.",
 			"The score is the number of tool calls in the trace of one answer.",
 		],
 		formula: "tool calls in the trace",
-		example: "The agent searches twice and reads one concept: 3 tool calls.",
-		goodFor: ["Seeing why an agentic answer is slow or costly"],
-		watchOutFor: ["Only the agentic architecture reports it"],
+		example: "The agent runs grep twice and reads one file: 3 tool calls.",
+		goodFor: ["Seeing why a Just grep answer is slow or costly"],
+		watchOutFor: ["Only the Just grep architecture reports it"],
 		needsTestset: false,
 	},
 	duplicate_search_count: {
 		summary: "How many times did the agent repeat a search?",
 		howItWorks: [
-			"Each search query of the agent becomes its set of content words.",
-			"A search with the same set as an earlier search is a duplicate.",
+			"Each grep of the agent has a pattern and the files that it searches.",
+			"A grep with the same pattern on the same files as an earlier one is a duplicate.",
 		],
-		formula: "searches whose content words equal an earlier search",
+		formula: "searches with the pattern and files of an earlier search",
 		example:
-			"The agent searches meal allowance, then allowance meal: 1 duplicate search.",
+			"The agent runs grep for meal allowance two times on the same folder: 1 duplicate search.",
 		goodFor: ["Finding an agent that loops"],
-		watchOutFor: ["Only the agentic architecture reports it"],
+		watchOutFor: ["Only the Just grep architecture reports it"],
 		needsTestset: false,
 	},
 	evidence_path_score: {
 		summary: "Did the agent read the sources it cites?",
 		howItWorks: [
 			"The answer cites sources by their path.",
-			"The score is the share of cited paths that the agent opened with its read concept tool.",
+			"The score is the share of cited paths that the agent opened with its read file tool.",
 		],
 		formula: "cited paths the agent read ÷ cited paths",
 		example:
 			"The answer cites 4 paths and the agent read 3: Evidence path is 0.750.",
-		goodFor: ["Checking that an agentic answer cites what it read"],
+		goodFor: ["Checking that a Just grep answer cites what it read"],
 		watchOutFor: [
-			"Only the agentic architecture reports it",
+			"Only the Just grep architecture reports it",
 			"An answer with no citations gets no score",
 		],
 		needsTestset: false,

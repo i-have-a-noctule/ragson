@@ -1,9 +1,9 @@
 import type { ExplainerSceneEntry } from "@/shared/ui/explainer/explainer-drawing";
 import type { StrategyName } from "../model/strategy-types";
-import { agenticScene } from "./explainer-scene-agentic";
 import { entityGraphScene } from "./explainer-scene-entity-graph";
 import { evidenceJudgeScene } from "./explainer-scene-evidence-judge";
 import { hybridScene } from "./explainer-scene-hybrid";
+import { justGrepScene } from "./explainer-scene-just-grep";
 import { knowledgeGraphScene } from "./explainer-scene-knowledge-graph";
 import { rerankScene } from "./explainer-scene-rerank";
 import { simpleScene } from "./explainer-scene-simple";
@@ -19,5 +19,5 @@ export const EXPLAINER_SCENES: Partial<
 	evidence_judge: { scene: evidenceJudgeScene, approach: "Inspection gate" },
 	knowledge_graph: { scene: knowledgeGraphScene, approach: "Concept network" },
 	entity_graph: { scene: entityGraphScene, approach: "Walk through facts" },
-	agentic: { scene: agenticScene, approach: "Think, act, observe" },
+	just_grep: { scene: justGrepScene, approach: "Grep, read, repeat" },
 };

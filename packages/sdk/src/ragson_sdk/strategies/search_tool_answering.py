@@ -22,7 +22,7 @@ from ragson_sdk.strategies.agent_tools.search_filters import (
 )
 from ragson_sdk.strategies.answering_step import ANSWER_STEP_NAME
 from ragson_sdk.strategies.audit import answer_stage
-from ragson_sdk.strategies.rag_strategies.agentic_prompts import ForcedAnswerPrompt
+from ragson_sdk.strategies.rag_strategies.just_grep_prompts import ForcedAnswerPrompt
 from ragson_sdk.strategies.run import StrategyRun
 from ragson_sdk.strategies.schemas import RAGQuery, StrategyOutcome
 from ragson_sdk.strategies.tool_loop import ToolLoop, run_tool_loop

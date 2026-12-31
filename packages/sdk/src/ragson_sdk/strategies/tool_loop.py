@@ -10,7 +10,7 @@ from ragson_sdk.language_models.errors import MalformedToolArgumentsError
 from ragson_sdk.language_models.schemas import ChatMessage, CompletionRequest, ToolCall, ToolSpec
 from ragson_sdk.strategies.agent_tools.base import AgentToolOutput
 from ragson_sdk.strategies.audit import prompt_stage
-from ragson_sdk.strategies.rag_strategies.agentic_prompts import (
+from ragson_sdk.strategies.rag_strategies.just_grep_prompts import (
     ForcedAnswerPrompt,
     ForcedAnswerRequest,
 )
@@ -114,9 +114,7 @@ async def _answer_tool_calls(
         if position >= MAXIMUM_TOOL_CALLS_PER_TURN:
             reply_text = TOO_MANY_TOOL_CALLS
         else:
-            tool_output = await tools.reply(call)
-            run.add_usage(tool_output.usage)
-            reply_text = tool_output.text
+            reply_text = (await tools.reply(call)).text
         messages.append(ChatMessage(role="tool", tool_call_id=call.call_id, content=reply_text))
 
 

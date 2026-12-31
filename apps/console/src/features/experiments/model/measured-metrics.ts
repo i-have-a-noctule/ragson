@@ -102,7 +102,7 @@ const COST_OF_SOURCE: Record<MetricSource, string> = {
 };
 
 const runOf = (stage: MetricStage, source: MetricSource): MetricRun => {
-	if (stage === "agent") return "agentic";
+	if (stage === "agent") return "just_grep";
 	return source === "Code" ? "always" : "by_default";
 };
 
@@ -377,7 +377,7 @@ const METRIC_FACTS: Record<string, MetricFacts> = {
 		good: "Each search looks for something new.",
 		scores: {
 			good: score(0, "It searched only once"),
-			weak: score(1, "One search repeats the words of another"),
+			weak: score(1, "One search repeats another one"),
 		},
 	},
 	evidence_path_score: {

@@ -74,6 +74,8 @@ class TableQueryRequest(FrozenModel):
     table_id: str = Field(min_length=1)
     sql: str = Field(min_length=1)
     max_rows: int = Field(default=DEFAULT_MAXIMUM_QUERY_ROWS, ge=1, le=MAXIMUM_QUERY_ROWS)
+    # The only tables that the SQL may read, also in a join; None allows every table.
+    readable_table_ids: frozenset[str] | None = None
 
 
 class TableQueryResult(FrozenModel):

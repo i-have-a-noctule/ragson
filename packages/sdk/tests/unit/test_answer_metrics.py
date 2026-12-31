@@ -6,6 +6,8 @@ Catches:
 - a stage that disappears from the latency of a contender
 - a difference from the baseline that compares two different questions
 - an answer that the judge could not score and that counts as a wrong one
+- a saved Agentic run that loses its tool metrics when it is scored again
+- a second grep in another folder that counts as a repeated search
 """
 
 from datetime import UTC, datetime
@@ -14,8 +16,8 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from ragson_sdk.chunks.schemas import RetrievedChunk
-from ragson_sdk.core.schemas import TokenUsage
+from ragson_sdk.chunks.schemas import AgentToolName, ChunkSignals, RetrievedChunk
+from ragson_sdk.core.schemas import JsonObject, TokenUsage
 from ragson_sdk.evaluation.aggregation import (
     area_under_roc_curve,
     best_youden_threshold,
@@ -32,6 +34,7 @@ from ragson_sdk.evaluation.metrics.retrieval import (
     SourceRecall,
     TokenRecall,
 )
+from ragson_sdk.evaluation.metrics.tool_use import DuplicateSearchCount, EvidencePathScore
 from ragson_sdk.evaluation.schemas import (
     AnswerEvaluation,
     EvaluationCase,
@@ -39,7 +42,7 @@ from ragson_sdk.evaluation.schemas import (
     ScoredAnswer,
     StrategyScorecard,
 )
-from ragson_sdk.strategies.schemas import RAGResult
+from ragson_sdk.strategies.schemas import RAGResult, TraceStep
 
 EXPECTED = ("refund.md", "shipping.md")
 RANK_METRICS = [
@@ -236,3 +239,55 @@ def test_how_well_a_signal_finds_the_wrong_answers(
 ):
     assert area_under_roc_curve(wrong, right) == area
     assert best_youden_threshold(wrong, right) == threshold
+
+
+def agent_run(
+    *calls: tuple[str, JsonObject], opened_with: AgentToolName = "read_file"
+) -> EvaluationEvidence:
+    """A run that opened refund.md and cites it beside shipping.md."""
+    evidence = evidence_of((), answer="Five days [refund.md]. Flat [shipping.md].")
+    opened = source(0, "refund.md").model_copy(
+        update={"signals": ChunkSignals(found_by=opened_with)}
+    )
+    trace = tuple(
+        TraceStep(step=f"agent.tool:{tool}", detail={"arguments": arguments}, latency_ms=1)
+        for tool, arguments in calls
+    )
+    result = evidence.result.model_copy(
+        update={"strategy": "just_grep", "trace": trace, "tool_reads": (opened,)}
+    )
+    return evidence.model_copy(update={"result": result})
+
+
+@pytest.mark.parametrize(
+    ("calls", "repeated"),
+    [
+        ([("grep", {"pattern": "a"}), ("grep", {"pattern": "a"})], 1.0),
+        ([("grep", {"pattern": "a", "glob": "x/**"}), ("grep", {"pattern": "a"})], 0.0),
+        (
+            [
+                ("grep", {"pattern": "a"}),
+                ("grep", {"pattern": "a", "ignore_case": False, "output": "files"}),
+            ],
+            1.0,
+        ),
+        ([("search", {"query": "a"}), ("search", {"query": "a"})], 1.0),
+        ([("glob", {"pattern": "a"}), ("glob", {"pattern": "a"})], 0.0),
+    ],
+    ids=[
+        "same grep",
+        "grep in another folder",
+        "same grep shown in another way",
+        "search of a saved run",
+        "glob",
+    ],
+)
+def test_only_a_search_for_the_same_text_in_the_same_files_is_a_repeated_one(
+    calls: list[tuple[str, JsonObject]], repeated: float
+):
+    assert score(DuplicateSearchCount(), agent_run(*calls)) == repeated
+
+
+@pytest.mark.parametrize("opened_with", ["read_file", "read_concept"])
+def test_a_cited_file_counts_when_the_agent_opened_it(opened_with: AgentToolName):
+    assert score(EvidencePathScore(), agent_run(opened_with=opened_with)) == 0.5

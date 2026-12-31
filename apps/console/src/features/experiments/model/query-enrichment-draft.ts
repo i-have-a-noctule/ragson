@@ -132,7 +132,7 @@ export const canTurnOnTechnique = (
 	supportedTechniques.includes(technique) &&
 	enrichment[technique] === undefined;
 
-/** Drops the techniques an architecture does not support, for example all but rewriting on agentic. */
+/** Drops the techniques an architecture does not support, for example all but rewriting on Just grep. */
 export function supportedEnrichment(
 	enrichment: EnrichmentDraft,
 	supportedTechniques: readonly EnrichmentTechnique[],
