@@ -2,11 +2,13 @@ from typing import override
 
 from ragson_sdk.strategies.agent_tools.base import AgentTool
 from ragson_sdk.strategies.agent_tools.follow_links import FollowLinksTool
-from ragson_sdk.strategies.agent_tools.read_concept import ReadConceptTool
-from ragson_sdk.strategies.agent_tools.search import SearchTool
+from ragson_sdk.strategies.agent_tools.glob import GlobTool
+from ragson_sdk.strategies.agent_tools.grep import GrepTool
+from ragson_sdk.strategies.agent_tools.knowledge_files import KnowledgeFiles
+from ragson_sdk.strategies.agent_tools.read_file import ReadFileTool
 from ragson_sdk.strategies.base import RAGStrategy
-from ragson_sdk.strategies.rag_strategies.agentic import AgenticRAGStrategy
-from ragson_sdk.strategies.schemas import AgenticParameters
+from ragson_sdk.strategies.rag_strategies.just_grep import JustGrepRAGStrategy
+from ragson_sdk.strategies.schemas import JustGrepParameters
 from ragson_server.application.strategies.builders.base import (
     StrategyBuildContext,
     StrategyBuilder,
@@ -14,23 +16,19 @@ from ragson_server.application.strategies.builders.base import (
 )
 
 
-class AgenticStrategyBuilder(StrategyBuilder):
-    strategy = "agentic"
+class JustGrepStrategyBuilder(StrategyBuilder):
+    strategy = "just_grep"
 
     @override
     async def build(self, context: StrategyBuildContext) -> RAGStrategy:
-        parameters = strategy_parameters(context.query, AgenticParameters)
+        parameters = strategy_parameters(context.query, JustGrepParameters)
         parts = context.parts
         concept_lookup = parts.resources.concept_lookup
+        files = KnowledgeFiles(concept_lookup=concept_lookup)
         tools: list[AgentTool] = [
-            SearchTool(
-                search_retriever=parts.hybrid_retriever(
-                    parameters=parameters, candidate_count=parameters.retriever_candidate_count
-                ),
-                search_result_count=parameters.search_result_count,
-                vocabulary=await parts.vocabulary(context.query.knowledge_base_ids),
-            ),
-            ReadConceptTool(concept_lookup=concept_lookup),
+            GrepTool(files=files),
+            GlobTool(files=files),
+            ReadFileTool(files=files),
         ]
         if parts.components.graph_store is not None:
             tools.append(
@@ -40,10 +38,10 @@ class AgenticStrategyBuilder(StrategyBuilder):
             )
         tools.extend(
             await parts.resources.optional_agent_tools.for_query(
-                context.query, parts.components, parameters, concept_lookup
+                context.query, parameters, concept_lookup
             )
         )
-        return AgenticRAGStrategy(
+        return JustGrepRAGStrategy(
             language_model=parts.components.language_model,
             tools=tools,
             parameters=parameters,

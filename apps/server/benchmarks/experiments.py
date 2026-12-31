@@ -187,7 +187,7 @@ def parsed_arguments() -> argparse.Namespace:
     parser.add_argument(
         "--contenders",
         type=lambda names: names.split(","),
-        default=["simple", "hybrid_bm25", "hybrid_bm25_rerank", "agentic"],
+        default=["simple", "hybrid_bm25", "hybrid_bm25_rerank", "just_grep"],
         help="architectures, separated by commas",
     )
     parser.add_argument("--parallel-experiments", type=int, default=1)

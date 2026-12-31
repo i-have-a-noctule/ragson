@@ -1,4 +1,5 @@
 from collections.abc import AsyncIterator, Sequence
+from http import HTTPStatus
 from typing import override
 from urllib.parse import urlsplit
 
@@ -323,10 +324,15 @@ class QdrantVectorStore(VectorStore):
     async def _ensure_catalog(self) -> None:
         if await self._client.collection_exists(CATALOG_NAME):
             return
-        await self._client.create_collection(
-            CATALOG_NAME,
-            vectors_config=VectorParams(size=CATALOG_VECTOR_SIZE, distance=Distance.DOT),
-        )
+        try:
+            await self._client.create_collection(
+                CATALOG_NAME,
+                vectors_config=VectorParams(size=CATALOG_VECTOR_SIZE, distance=Distance.DOT),
+            )
+        except UnexpectedResponse as error:
+            # Another server that started at the same time created it first.
+            if error.status_code != HTTPStatus.CONFLICT:
+                raise
 
     async def _ensure_collection_exists(self, collection: str) -> None:
         if not await self._client.collection_exists(collection):

@@ -18,6 +18,7 @@ import {
 	type StrategyDirectory,
 	type StrategyParameterCatalog,
 	strategyLabelOf,
+	strategyUsesIndex,
 } from "@/features/strategies";
 import { formatInt } from "@/shared/lib/format";
 import type { Contender } from "./experiment-types";
@@ -190,7 +191,18 @@ function indexGroup(
 	input: ContenderSetupInput,
 	baselinePosition: number,
 ): SetupGroup {
-	const { contenders, indexes } = input;
+	const { contenders, indexes, directory } = input;
+	const searchesIndex = contenders.map((contender) =>
+		strategyUsesIndex(directory, contender.strategy),
+	);
+	/** A contender that searches no index has none of these settings. */
+	const indexRowOf = (id: string, label: string, texts: readonly CellText[]) =>
+		rowOf(
+			id,
+			label,
+			texts.map((text, position) => (searchesIndex[position] ? text : null)),
+			baselinePosition,
+		);
 	const contenderIndexes = contenders.map((contender) =>
 		contenderIndexOf(indexes, contender),
 	);
@@ -199,13 +211,12 @@ function indexGroup(
 		label: string,
 		textOf: (index: IndexInfo) => string,
 	) =>
-		rowOf(
+		indexRowOf(
 			id,
 			label,
 			contenderIndexes.map((index) =>
 				index ? textOf(index) : INDEX_NOT_FOUND,
 			),
-			baselinePosition,
 		);
 	const namingRows = [
 		optionRow("chunking", "Chunking", describeIndex),
@@ -223,7 +234,7 @@ function indexGroup(
 			(index) => VECTOR_FORMAT_LABELS[index.options.quantization],
 		),
 	];
-	const indexRow = rowOf(
+	const indexRow = indexRowOf(
 		"index-id",
 		"Index",
 		contenders.map((contender, position) =>
@@ -233,35 +244,31 @@ function indexGroup(
 				contenderIndexes[position]?.options,
 			),
 		),
-		baselinePosition,
 	);
 	return {
 		id: "index",
 		label: "Index",
 		rows: [
 			withoutExplainedChanges(indexRow, namingRows),
-			rowOf(
+			indexRowOf(
 				"embedding-model",
 				"Embedding model",
 				contenders.map((contender) => usedModelOf(contender, "embedding")),
-				baselinePosition,
 			),
-			rowOf(
+			indexRowOf(
 				"vector-store",
 				"Vector store",
 				contenders.map(
 					(contender) => contender.vector_store?.display_name ?? NOT_RECORDED,
 				),
-				baselinePosition,
 			),
 			...namingRows,
-			rowOf(
+			indexRowOf(
 				"chunks",
 				"Chunks",
 				contenderIndexes.map((index) =>
 					index ? formatInt(index.chunks) : INDEX_NOT_FOUND,
 				),
-				baselinePosition,
 			),
 		],
 	};

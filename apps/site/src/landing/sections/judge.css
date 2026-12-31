@@ -3,16 +3,18 @@
  * its own animation once, and a line over it counts its turn.
  */
 :where(.s-judge) {
+	/* The two kinds of evidence sit side by side: eight metrics in four columns, four criteria in two. */
 	.panel {
 		display: grid;
-		gap: clamp(40px, 4.4vw, 64px);
-		margin-top: clamp(36px, 4vw, 56px);
+		grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+		gap: 32px 56px;
+		margin-top: 36px;
 	}
 	h3 {
 		display: flex;
 		gap: 8px;
 		align-items: center;
-		margin: 0 0 14px;
+		margin: 0 0 12px;
 	}
 	h3 :is(.icon, .logo) {
 		width: 16px;
@@ -21,14 +23,17 @@
 	ul {
 		display: grid;
 		grid-template-columns: repeat(4, minmax(0, 1fr));
-		gap: 0 clamp(20px, 2.6vw, 36px);
+		gap: 0 24px;
 		margin: 0;
 		padding: 0;
 		list-style: none;
 	}
+	.group + .group ul {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
 	.instrument {
 		position: relative;
-		padding: 28px 0 30px;
+		padding: 18px 0 20px;
 		border-top: 1px solid var(--rs-line);
 		outline-offset: 6px;
 	}
@@ -44,12 +49,15 @@
 		transform-origin: left;
 	}
 	h4 {
-		display: flex;
-		justify-content: space-between;
-		gap: 10px;
-		margin: 20px 0 3px;
+		margin: 12px 0 2px;
 		color: var(--text-strong);
 		font: 500 15px / 1.4 var(--font-ui);
+	}
+	/* The reading sits beside the drawing, so a long name keeps the whole column. */
+	h4 :is(b, small) {
+		position: absolute;
+		top: 18px;
+		right: 0;
 	}
 	h4 b {
 		color: var(--text-body);
@@ -58,20 +66,22 @@
 	}
 	h4 small {
 		color: var(--text-subtle);
-		font: 400 13px / 1.6 var(--font-ui);
+		width: min-content;
+		font: 400 13px / 1.2 var(--font-ui);
+		text-align: right;
 	}
 	.instrument p {
 		margin: 0;
 		color: var(--text-subtle);
-		font-size: 13px;
-		line-height: 1.5;
+		font-size: 14px;
+		line-height: 1.4;
 		text-wrap: pretty;
 	}
 
 	/* The drawing */
 	svg {
-		width: 100%;
-		max-width: 240px;
+		display: block;
+		width: 112px;
 		height: auto;
 		overflow: visible;
 		fill: none;
@@ -222,12 +232,18 @@
 		color: var(--text-subtle);
 	}
 
-	@media (max-width: 900px) {
-		ul {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
+	@media (max-width: 1200px) {
+		.panel {
+			grid-template-columns: minmax(0, 1fr);
 		}
-		.instrument {
-			padding-block: 22px 24px;
+		.group + .group ul {
+			grid-template-columns: repeat(4, minmax(0, 1fr));
+		}
+	}
+	@media (max-width: 800px) {
+		ul,
+		.group + .group ul {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
 		}
 	}
 }

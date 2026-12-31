@@ -32,7 +32,7 @@ export const TEMPERATURE_STEPS: readonly TemperatureStep[] = [
 	{
 		name: "agent_turn_temperature",
 		label: "Agent turn temperature",
-		hint: "Each turn of the agentic architecture, where the agent picks its next tool.",
+		hint: "Each turn of the Just grep architecture, where the agent picks its next tool.",
 	},
 	{
 		name: "enrichment_temperature",

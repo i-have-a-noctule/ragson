@@ -46,7 +46,7 @@ export const METRIC_LEGEND: readonly LegendItem[] = [
 
 const HANDBOOK =
 	"One question on the Acme Corp handbook, scored with the same formula as the server.";
-const AGENT_RUN = "One example run of an agentic contender.";
+const AGENT_RUN = "One example run of a Just grep contender.";
 
 const judge = (criterion: JudgeCriterion): MetricSceneEntry => ({
 	scene: judgeScene(criterion),

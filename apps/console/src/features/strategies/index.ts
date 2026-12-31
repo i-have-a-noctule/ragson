@@ -43,6 +43,7 @@ export {
 	strategyLabelOf,
 	strategyNamesOf,
 	strategyShortLabelOf,
+	strategyUsesIndex,
 } from "./model/strategy-directory";
 export type {
 	ParameterSpec,

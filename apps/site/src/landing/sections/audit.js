@@ -18,8 +18,7 @@ const STEPS = DATA.TRACE.map((step) => ({ ...step, ms: msOf(step), detail: step.
 const mark = (step) => (step.logo ? logo(step.logo) : icon(step.icon));
 const HEAD = stageHead("08", "Audit", "every execution");
 const TITLE = "Open any answer and walk back up the pipeline.";
-const BODY =
-	'Ragson keeps the search queries, the ranked passages, what each stage dropped and why, the prompt, the answer and the time of every stage. You read it in the console; your agent reads it with <span class="mono violet">get_run_audit</span>.';
+const BODY = "See what every stage found, what it dropped and how long it took.";
 const heading = `<div>${HEAD}<h2 class="h2">${TITLE}</h2></div>`;
 const intro = `<div class="rs-head">${heading}<p class="body">${BODY}</p></div>`;
 

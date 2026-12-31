@@ -191,7 +191,7 @@ The Ragson brand files live in `apps/console/public/brand/`, and the app loads t
 │               │ │ ...                       │ │ ...           │        │
 │ DATA ...      │ └───────────────────────────┘ └───────────────┘        │
 │ RUNNING NOW   │                                                          │
-│ ⚗ Agentic ▬▬  │                                                          │
+│ ⚗ Just grep ▬ │                                                          │
 │ ● Backend ok  │                                                          │
 └───────────────┴──────────────────────────────────────────────────────────┘
 ```

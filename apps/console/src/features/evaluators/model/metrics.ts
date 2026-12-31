@@ -18,7 +18,7 @@ export type MetricScorer =
 	"judge" | "written_by_you" | "ready_made" | "formula" | "small_model";
 
 /** When an experiment uses the metric. */
-export type MetricRun = "always" | "by_default" | "when_picked" | "agentic";
+export type MetricRun = "always" | "by_default" | "when_picked" | "just_grep";
 
 export interface MetricScore {
 	value: number;
@@ -77,7 +77,10 @@ export const METRIC_RUN_TEXTS: Record<
 		label: "Only if you pick it",
 		hint: "Pick it in New experiment",
 	},
-	agentic: { label: "Only with Agentic", hint: "The architecture with tools" },
+	just_grep: {
+		label: "Only with Just grep",
+		hint: "The architecture that searches the files with tools",
+	},
 };
 
 const EVALUATOR_COST = "1 AI call per answer";

@@ -3,8 +3,7 @@ import { FAILED_PASSAGE, HOSTED_RERANKERS, LOCAL_RERANKERS } from "../../data/sa
 import { clamp, ease, icon, lerp, logo, range, seeded, stageHead } from "../kit";
 
 const TITLE = "Rerank locally, or with the model you pay for.";
-const BODY =
-	"Three rerankers download from the console and run on your machine at no cost. Compare them with a hosted reranker from Cohere, Voyage AI or Jina AI on the same candidates, and see if the paid one earns its price.";
+const BODY = "Compare three free local rerankers with Cohere, Voyage&nbsp;AI or Jina&nbsp;AI.";
 const FUSED = 31;
 const SENT = 5;
 const MINIMUM = 30;

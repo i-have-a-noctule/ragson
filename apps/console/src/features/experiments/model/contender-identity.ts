@@ -1,5 +1,8 @@
 import type { IndexInfo } from "@/features/knowledge-bases";
-import type { StrategyDirectory } from "@/features/strategies";
+import {
+	type StrategyDirectory,
+	strategyUsesIndex,
+} from "@/features/strategies";
 import {
 	contenderLabel,
 	contenderShortLabel,
@@ -25,6 +28,11 @@ export interface ContenderIdentity {
 	fullName: string;
 	isBaseline: boolean;
 	changedCount: number;
+	/** The index it searched; null for an architecture that reads the files. */
+	searchedIndex: SearchedIndex | null;
+}
+
+export interface SearchedIndex {
 	/** The embedding model it searched with; null for an experiment that did not record it. */
 	embedding: { model: string; providerType: string | null } | null;
 	vectorStore: {
@@ -37,13 +45,30 @@ export interface ContenderIdentity {
 	options: IndexInfo["options"] | undefined;
 }
 
-function embeddingOf(contender: Contender): ContenderIdentity["embedding"] {
+function embeddingOf(contender: Contender): SearchedIndex["embedding"] {
 	const used = contender.providers_used?.find(
 		(provenance) => provenance.role === EMBEDDING_ROLE,
 	);
 	if (used) return { model: used.model, providerType: used.provider_type };
 	const selected = contender.provider_selections.embedding?.model;
 	return selected ? { model: selected, providerType: null } : null;
+}
+
+function searchedIndexOf(
+	contender: Contender,
+	indexes: readonly IndexInfo[],
+): SearchedIndex {
+	const store = contender.vector_store;
+	const index = contenderIndexOf(indexes, contender);
+	return {
+		embedding: embeddingOf(contender),
+		vectorStore: store
+			? { name: store.display_name, storeType: store.store_type }
+			: null,
+		indexId: contender.index_id,
+		chunking: index?.chunking ?? null,
+		options: index?.options,
+	};
 }
 
 export function contenderIdentitiesOf(
@@ -57,9 +82,7 @@ export function contenderIdentitiesOf(
 ): Map<string, ContenderIdentity> {
 	return new Map(
 		experiment.contenders.map((contender, position) => {
-			const store = contender.vector_store;
 			const shortLabel = contenderShortLabel(contender, directory);
-			const index = contenderIndexOf(indexes, contender);
 			return [
 				contender.contender_id,
 				{
@@ -69,13 +92,9 @@ export function contenderIdentitiesOf(
 					isBaseline:
 						contender.contender_id === experiment.baseline_contender_id,
 					changedCount: changedCounts[position] ?? 0,
-					embedding: embeddingOf(contender),
-					vectorStore: store
-						? { name: store.display_name, storeType: store.store_type }
+					searchedIndex: strategyUsesIndex(directory, contender.strategy)
+						? searchedIndexOf(contender, indexes)
 						: null,
-					indexId: contender.index_id,
-					chunking: index?.chunking ?? null,
-					options: index?.options,
 				},
 			];
 		}),

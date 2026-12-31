@@ -1,6 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { IndexName } from "@/features/knowledge-bases";
-import { strategyLabelOf, useStrategyDirectory } from "@/features/strategies";
+import {
+	strategyLabelOf,
+	strategyUsesIndex,
+	useStrategyDirectory,
+} from "@/features/strategies";
 import { isRetryable, messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
@@ -118,7 +122,9 @@ export function ExperimentComparisonView({
 							<TableRow key={difference.contender_id}>
 								<TableHead scope="row" className="sticky-col">
 									{strategyLabelOf(directory, difference.strategy)}
-									<IndexName indexId={difference.index_id} />
+									{strategyUsesIndex(directory, difference.strategy) && (
+										<IndexName indexId={difference.index_id} />
+									)}
 									{difference.configuration_changed && (
 										<span
 											className="tag tag-warn"

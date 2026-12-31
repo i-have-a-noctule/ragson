@@ -64,7 +64,14 @@
 		color: var(--text-strong);
 		font: 500 clamp(28px, 2.8vw, 38px) / 1 var(--font-code);
 		letter-spacing: -0.03em;
+		white-space: nowrap;
 		transition: color var(--slow);
+	}
+	.top .unit {
+		align-self: flex-end;
+		margin-left: -4px;
+		color: var(--text-body);
+		font-size: 17px;
 	}
 	.won {
 		opacity: 0;
@@ -148,7 +155,7 @@
 		align-items: center;
 		margin-top: 18px;
 		color: var(--text-subtle);
-		font-size: 13px;
+		font-size: 14px;
 		line-height: 1.4;
 	}
 	.under > span {
@@ -187,16 +194,28 @@
 			column-gap: 14px;
 		}
 		.side {
-			--hat: 72px;
+			--hat: 60px;
 			gap: 8px;
 		}
 		.face {
 			gap: 4px;
 			padding-bottom: 4px;
-			font-size: 12px;
+			font-size: 14px;
+		}
+		.top {
+			gap: 5px;
+			align-items: baseline;
 		}
 		.top b {
-			font-size: 24px;
+			font-size: 16px;
+		}
+		.top .unit {
+			margin: 0;
+			font-size: 12px;
+		}
+		/* Two lines on each side, so both scores stand on one row. */
+		.who {
+			min-height: 2.6em;
 		}
 		.won {
 			position: absolute;

@@ -4,8 +4,7 @@ import { clamp, icon, lerp, logo, range, sampleChip, seeded, stageHead } from ".
 
 const HEAD = stageHead("02", "Chunk and index");
 const TITLE = "Index it six ways, in the store you already run.";
-const BODY =
-	"Pick a chunker, an embedding model and a store. Embed with a provider you already pay, or with a local model and no key. One index can live in two stores, so the store is a contender too.";
+const BODY = "Pick a chunker, an embedding model and a store. Change one and compare.";
 const DOCKER = "Docker starts Qdrant, Memgraph and PostgreSQL locally. Point a connection at your cloud instance when you are ready.";
 const STORES = DATA.STORES;
 const ROLES = ["Vector", "Graph", "BM25"];

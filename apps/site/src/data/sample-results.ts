@@ -38,7 +38,7 @@ const GROUP_OF: Readonly<Record<string, StageGroup>> = {
 const COMPONENTS: readonly Readonly<Record<string, number>>[] = [
 	{ query_embedding: 12, vector_search: 26, lexical_search: 9, candidate_ranking: 3, reranking: 190, answer_generation: 1860 },
 	{ query_embedding: 12, vector_search: 26, lexical_search: 9, candidate_ranking: 3, reranking: 160, answer_generation: 1690 },
-	{ query_embedding: 40, vector_search: 90, lexical_search: 30, candidate_ranking: 10, tool_read: 30, agent_reasoning: 2100, answer_generation: 1900 },
+	{ tool_read: 30, agent_reasoning: 2070, answer_generation: 1900 },
 	{ query_embedding: 12, vector_search: 26, candidate_ranking: 2, answer_generation: 1160 },
 ];
 
@@ -241,30 +241,32 @@ export const reportCardOf = (measure: MeasureId) =>
 /* Setup: every setting of every contender, group by group, as the Setup tab lists them. null: not used. */
 const HYBRID_ONLY = (value: string): readonly (string | null)[] => [value, value, null, null];
 const EVERY = (value: string) => [value, value, value, value];
+/** Just grep reads the files, so it has no index setting. */
+const INDEXED = (value: string): readonly (string | null)[] => [value, value, null, value];
 export const SETUP: readonly { label: string; rows: readonly { id: string; label: string; values: readonly (string | null)[] }[] }[] = [
-	{ label: "Architecture", rows: [{ id: "strategy", label: "Architecture", values: ["Hybrid + rerank", "Hybrid + rerank", "Agentic", "Simple"] }] },
+	{ label: "Architecture", rows: [{ id: "strategy", label: "Architecture", values: ["Hybrid + rerank", "Hybrid + rerank", "Just grep", "Simple"] }] },
 	{
 		label: "Index",
 		rows: [
-			{ id: "embedding", label: "Embedding model", values: EVERY("BAAI/bge-m3") },
-			{ id: "store", label: "Vector store", values: EVERY("Qdrant") },
-			{ id: "chunking", label: "Chunking", values: ["Recursive", "Recursive", "Recursive", "Semantic · p95"] },
-			{ id: "vector_size", label: "Vector size", values: EVERY("Full size") },
-			{ id: "vector_format", label: "Vector format", values: EVERY("float32") },
-			{ id: "chunks", label: "Chunks", values: ["412", "412", "412", "358"] },
+			{ id: "embedding", label: "Embedding model", values: INDEXED("BAAI/bge-m3") },
+			{ id: "store", label: "Vector store", values: INDEXED("Qdrant") },
+			{ id: "chunking", label: "Chunking", values: ["Recursive", "Recursive", null, "Semantic · p95"] },
+			{ id: "vector_size", label: "Vector size", values: INDEXED("Full size") },
+			{ id: "vector_format", label: "Vector format", values: INDEXED("float32") },
+			{ id: "chunks", label: "Chunks", values: ["412", "412", null, "358"] },
 		],
 	},
 	{ label: "Query enrichment", rows: [{ id: "techniques", label: "Techniques", values: EVERY("None") }] },
 	{
 		label: "Parameters",
 		rows: [
-			{ id: "fusion", label: "Fusion method", values: ["Reciprocal rank", "Reciprocal rank", "Reciprocal rank", null] },
+			{ id: "fusion", label: "Fusion method", values: HYBRID_ONLY("Reciprocal rank") },
 			{ id: "rerank_candidates", label: "Candidates to rerank", values: HYBRID_ONLY("40") },
 			{ id: "top_k", label: "Passages per answer", values: ["10", "5", null, "5"] },
 			{ id: "minimum_score", label: "Minimum passage score", values: ["30%", "30%", null, "0%"] },
 			{ id: "context", label: "Context", values: ["Inject passages", "Inject passages", null, "Inject passages"] },
-			{ id: "agent_turns", label: "Maximum agent turns", values: [null, null, "5", null] },
-			{ id: "results_per_search", label: "Results per search", values: [null, null, "5", null] },
+			{ id: "agent_turns", label: "Maximum agent turns", values: [null, null, "8", null] },
+			{ id: "result_characters", label: "Characters per tool result", values: [null, null, "4,000", null] },
 		],
 	},
 	{
@@ -299,7 +301,7 @@ export const PIPELINES = [
 	HYBRID_PIPELINE,
 	[
 		{ stages: [["Agent turn", "model"]], settings: ["llm", "agent_turns"] },
-		{ stages: [["Search, read, follow links, query tables", "retrieval"]], settings: ["embedding", "store", "chunking", "results_per_search"] },
+		{ stages: [["Grep, list and read files", "retrieval"]], settings: ["result_characters"] },
 		{ stages: [["Forced answer", "model"]], settings: ["approach"] },
 	],
 	[
@@ -447,43 +449,47 @@ export function auditOf(contender: number, id: number): AuditStage[] {
 	};
 
 	if (contender === 2) {
-		const calls = [
-			question,
-			sources.at(-1) && run.right
-				? PASSAGES[sources[sources.length - 1]].split(/[.:\n]/)[0]
-				: `${question.split(" ").slice(-4).join(" ").replace("?", "")} policy`,
-		];
 		const seen: AuditItem[] = [];
-		calls.forEach((query, call) => {
-			const found = [...reached.filter((_, i) => i % 2 === call || reached.length === 1), ...others.slice(call * 5)].slice(0, 5);
-			const output = found.filter((file) => !seen.some((item) => item.id === file)).map((file, i) => passage(file, i + 1, scoreAt(88 - call * 6, 40, i * 2)));
+		const grep = (pattern: string, milliseconds: number) => {
+			const matches = new RegExp(pattern, "i");
+			const found = Object.keys(PASSAGES)
+				.filter((file) => file !== lost && matches.test(PASSAGES[file]))
+				.sort((a, b) => Number(reached.includes(b)) - Number(reached.includes(a)))
+				.slice(0, 5);
+			const output = found.filter((file) => !seen.some((item) => item.id === file)).map((file, i) => passage(file, i + 1, "Matched"));
 			seen.push(...output);
 			stages.push({
-				step: `agent.navigate:search`,
-				label: "Tool call · search",
+				step: "agent.tool:grep",
+				label: "Tool call · grep",
 				does: "The agent called a tool and read what it returned.",
 				tone: "retrieval",
-				milliseconds: 96 - call * 11,
+				milliseconds,
 				unitIn: CALL,
 				unitOut: PASSAGE,
-				input: [{ id: "arguments", label: JSON.stringify({ query }), detail: "arguments" }],
+				input: [{ id: "arguments", label: JSON.stringify({ pattern }), detail: "arguments" }],
 				output,
 				...plain,
 				sizes: { input: 1, output: output.length, dropped: 0 },
 				kindOf: () => "derived",
 			});
-		});
+		};
+		const wordsOf = (words: string) => words.match(/\p{L}{5,}/gu) ?? words.match(/\p{L}{3,}/gu) ?? [];
+		grep(wordsOf(question).slice(-3).join("|"), 13);
+		/* It searches again with other words when the first pattern missed an expected source. */
+		const unseen = reached.find((file) => !seen.some((item) => item.id === file));
+		if (unseen) grep(wordsOf(PASSAGES[unseen]).slice(0, 2).join("|"), 11);
 		const read = seen.find((item) => reached.includes(item.id)) ?? seen[0];
+		if (!read) return finish(seen, 0);
 		stages.push({
-			step: "agent.navigate:read_document",
-			label: "Tool call · read_document",
+			step: "agent.tool:read_file",
+			label: "Tool call · read_file",
 			does: "The agent called a tool and read what it returned.",
 			tone: "retrieval",
-			milliseconds: 19,
+			milliseconds: 6,
 			unitIn: CALL,
 			unitOut: PASSAGE,
 			input: [{ id: "arguments", label: JSON.stringify({ path: read.label }), detail: "arguments" }],
-			output: [{ ...read, rank: 1, detail: "whole file" }],
+			output: [{ ...read, rank: 1, detail: "Read" }],
 			...plain,
 			sizes: { input: 1, output: 1, dropped: 0 },
 			kindOf: () => "derived",

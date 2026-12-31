@@ -9,27 +9,26 @@ from ragson_sdk.language_models.schemas import ChatMessage, CompletionRequest
 from ragson_sdk.prompts.schemas import PromptName
 
 AGENT_RULES = """Stop rule: stop when each part of the question has a cited passage, or when two \
-searches with different words find nothing new. Then answer directly, WITHOUT calling any more \
+greps with different words find nothing new. Then answer directly, WITHOUT calling any more \
 tools.
 Budget: the user message gives the maximum number of tool turns. Answer before you reach the \
 limit."""
 
-NAVIGATION_ROLE_LINE = "You are a research agent navigating an OKF knowledge base."
+NAVIGATION_ROLE_LINE = "You are a research agent that searches a folder of text files."
+
+GREP_MECHANICS = (
+    "You have tools: grep searches the text of the files, glob lists files, read_file reads "
+    "lines of one file.\n"
+    "grep matches only the characters you write. Join synonyms, spellings and word forms with |. "
+    "When a pattern finds nothing, try other words, then use glob to see which files exist.\n"
+    "Read the lines around a match before you use it as evidence.\n"
+)
 
 NAVIGATION_MECHANICS = (
-    "You have tools: hybrid search over chunks, reading a full concept, and following\n"
-    "knowledge-graph links between concepts.\n"
-    "Strategy: search first, then read the most promising concepts and follow links\n"
-    "to related ones when the snippets are not enough.\n"
-    f"{AGENT_RULES}"
+    f"{GREP_MECHANICS}Use follow_links to list the files linked to a file you read.\n{AGENT_RULES}"
 )
 
-NAVIGATION_MECHANICS_NO_GRAPH = (
-    "You have tools: hybrid search over chunks and reading a full concept.\n"
-    "Strategy: search first, then read the most promising concepts when the snippets are not "
-    "enough.\n"
-    f"{AGENT_RULES}"
-)
+NAVIGATION_MECHANICS_NO_GRAPH = f"{GREP_MECHANICS}{AGENT_RULES}"
 
 FORCED_ANSWER_ROLE_LINE = f"""Answer the question with the evidence already gathered in the \
 conversation. If the evidence does not answer the question, write the refusal sentence \
@@ -59,7 +58,7 @@ def _with_tool_guidance(instruction: str, tool_guidance: Sequence[str]) -> str:
 
 
 class AgentNavigationPrompt(AnswerInstructionPrompt):
-    name = PromptName.AGENTIC_NAVIGATE
+    name = PromptName.AGENT_NAVIGATE
     shows_date = True
     role_line = NAVIGATION_ROLE_LINE
     mechanics = NAVIGATION_MECHANICS
@@ -73,7 +72,7 @@ class AgentNavigationPrompt(AnswerInstructionPrompt):
     def _data(self, request: FrozenModel) -> str:
         prompt_request = NavigationRequest.model_validate(request)
         suggested_query_line = (
-            f"Suggested search query: {prompt_request.suggested_query}\n\n"
+            f"Suggested search words: {prompt_request.suggested_query}\n\n"
             if prompt_request.suggested_query
             else ""
         )
@@ -85,7 +84,7 @@ class AgentNavigationPrompt(AnswerInstructionPrompt):
 
 
 class AgentNavigationWithoutGraphPrompt(AgentNavigationPrompt):
-    name = PromptName.AGENTIC_NAVIGATE_WITHOUT_GRAPH
+    name = PromptName.AGENT_NAVIGATE_WITHOUT_GRAPH
     mechanics = NAVIGATION_MECHANICS_NO_GRAPH
 
 

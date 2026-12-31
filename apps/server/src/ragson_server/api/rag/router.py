@@ -12,6 +12,7 @@ from ragson_server.api.dependencies import (
     CONFLICTING_EXECUTION_ERRORS,
     UPSTREAM_PROVIDER_ERRORS,
     ensure_entity_graph_ready_or_http,
+    ensure_knowledge_base_files_ready_or_http,
     ensure_knowledge_bases_ready_or_http,
     ensure_query_enrichment_possible_or_http,
     ensure_rescore_selectable_or_http,
@@ -22,6 +23,7 @@ from ragson_server.api.rag.schemas import ExecuteQueryRequest
 from ragson_server.application.entity_graphs.service import EntityGraphs
 from ragson_server.application.execution.service import execute_query
 from ragson_server.application.infrastructure.resolution import InfrastructureResolver
+from ragson_server.application.jobs.contenders import uses_index
 from ragson_server.application.jobs.post_execution import score_single_execution
 from ragson_server.application.providers.generation_settings import GenerationSettingsService
 from ragson_server.application.providers.resolution import ProviderSelectionResolver
@@ -101,15 +103,18 @@ async def execute_rag(
     )
     ensure_strategy_available_or_http(query.strategy, query.parameters, components)
     ensure_query_enrichment_possible_or_http(query.strategy, query.query_enrichment, components)
-    await ensure_knowledge_bases_ready_or_http(
-        query.knowledge_base_ids,
-        settings,
-        components.vector_store,
-        components.lexical_store,
-        components.embedding_model.model_name,
-        [query.index_id],
-        vector_store_connection_id=components.vector_store_connection_id,
-    )
+    if uses_index(query.strategy):
+        await ensure_knowledge_bases_ready_or_http(
+            query.knowledge_base_ids,
+            settings,
+            components.vector_store,
+            components.lexical_store,
+            components.embedding_model.model_name,
+            [query.index_id],
+            vector_store_connection_id=components.vector_store_connection_id,
+        )
+    else:
+        await ensure_knowledge_base_files_ready_or_http(query.knowledge_base_ids, settings)
     await ensure_rescore_selectable_or_http(
         query.strategy, query.parameters, components, query.knowledge_base_ids, query.index_id
     )

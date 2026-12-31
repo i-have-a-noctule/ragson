@@ -7,7 +7,7 @@ from ragson_sdk.language_models.schemas import ToolCall, ToolSpec
 from ragson_sdk.strategies.agent_tools.base import AgentTool, AgentToolContext, AgentToolOutput
 
 
-class AgenticToolbox:
+class AgentToolbox:
     def __init__(
         self,
         *,

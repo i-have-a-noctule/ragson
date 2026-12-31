@@ -7,6 +7,7 @@ from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_server.api.batch_deletion import BatchDeletion
 from ragson_server.api.dependencies import (
     ensure_entity_graph_ready_or_http,
+    ensure_knowledge_base_files_ready_or_http,
     ensure_knowledge_bases_ready_or_http,
     ensure_query_enrichment_possible_or_http,
     ensure_rescore_selectable_or_http,
@@ -42,7 +43,11 @@ from ragson_server.application.experiment_reports.service import (
     build_experiment_report,
 )
 from ragson_server.application.jobs.audit import run_audit, without_stages
-from ragson_server.application.jobs.contenders import contender_name, ensure_tool_calling
+from ragson_server.application.jobs.contenders import (
+    contender_name,
+    ensure_tool_calling,
+    uses_index,
+)
 from ragson_server.application.jobs.registry import JobRegistry
 from ragson_server.application.jobs.runtime import ConnectionGates
 from ragson_server.application.jobs.schemas import (
@@ -125,7 +130,10 @@ async def submit_experiment(
             contender_execution.components.vector_store_connection_id,
         ): contender_execution
         for contender_execution in execution.contenders
+        if uses_index(contender_execution.contender.strategy)
     }
+    if any(not uses_index(planned.contender.strategy) for planned in execution.contenders):
+        await ensure_knowledge_base_files_ready_or_http([request.knowledge_base_id], settings)
     readiness_checks = [
         ensure_knowledge_bases_ready_or_http(
             [request.knowledge_base_id],

@@ -9,9 +9,7 @@ import {
 } from "@/shared/ui/explainer/explainer-drawing";
 import {
 	ANSWER,
-	type Chip,
 	chip,
-	chips,
 	dim,
 	draw,
 	drop,
@@ -31,32 +29,31 @@ import {
 	stageTitle,
 	text,
 } from "@/shared/ui/explainer/explainer-marks";
-import {
-	contentWords,
-	isStopWord,
-	wordsOf,
-} from "../model/answer-check-formulas";
 import { scoreReadout } from "./metric-scene-parts";
 
 const AGENT_CALLS = [
 	{
-		tool: "search",
-		input: "vacation days per year",
+		tool: "grep",
+		input: "vacation days",
+		files: "every file",
 		output: "paid-time-off-policy.md",
 	},
 	{
-		tool: "read_concept",
+		tool: "read_file",
 		input: "paid-time-off-policy.md",
-		output: "the whole file",
+		files: "",
+		output: "the lines of the file",
 	},
 	{
-		tool: "search",
-		input: "unused vacation days",
+		tool: "grep",
+		input: "unused.*days",
+		files: "policies/**",
 		output: "paid-time-off-policy.md",
 	},
 	{
-		tool: "search",
-		input: "the vacation days unused",
+		tool: "grep",
+		input: "unused.*days",
+		files: "policies/**",
 		output: "paid-time-off-policy.md",
 	},
 ];
@@ -98,7 +95,7 @@ export const toolCallsScene: ExplainerScene = (root, timeline) => {
 	);
 	const calls = agentRun(root, timeline, (index) => {
 		const notes: [string, string][] = [
-			["It searches", "The first call finds a file."],
+			["It runs grep", "The first call finds a file."],
 			["It opens the file", "Reading is a tool call too."],
 			[
 				"It searches again",
@@ -133,94 +130,86 @@ export const toolCallsScene: ExplainerScene = (root, timeline) => {
 };
 
 export const duplicateSearchesScene: ExplainerScene = (root, timeline) => {
-	const queries = AGENT_CALLS.filter(({ tool }) => tool === "search").map(
-		({ input }) => input,
-	);
+	const searches = AGENT_CALLS.filter(({ tool }) => tool === "grep");
 	timeline.step(
 		0,
 		"The searches of one answer",
-		"The agent wrote three queries. Did it learn something new each time?",
+		"The agent ran grep three times. Did it look for something new each time?",
 	);
-	const rows = queries.map((query, index) => {
+	const rows = searches.map(({ input, files }, index) => {
 		const y = 46 + index * 104;
 		const name = text(root, STAGE_LEFT, y + 22, `Search ${index + 1}`, {
 			size: 14,
 			color: COLOR.muted,
 		});
 		timeline.show(name, 100 + index * 200);
-		const words = chips(root, 130, y, wordsOf(query), {
-			size: 14,
-			height: 34,
-			gap: 8,
-		});
-		words.forEach((word, position) => {
-			timeline.show(word.node, 200 + index * 200 + position * 60);
-		});
-		return { words, y, query };
+		const pattern = chip(root, 130, y, input, 14, 34);
+		const scope = chip(root, 430, y, files, 14, 34);
+		timeline.show(pattern.node, 200 + index * 200);
+		return { pattern, scope };
 	});
 	timeline.step(
 		2200,
-		"Drop the small words",
-		"The word the says nothing, so it does not make a query new.",
+		"The pattern",
+		"The second and the third search have the same pattern.",
 	);
-	for (const { words } of rows)
-		for (const word of words)
-			if (isStopWord(word.word)) dim(timeline, word.node, 2500, 0.18);
+	const [, second, third] = rows;
+	if (!second || !third) return;
+	light(timeline, second.pattern, 2500, MODEL, MODEL_TINT);
+	light(timeline, third.pattern, 2900, MODEL, MODEL_TINT);
 	timeline.step(
 		4000,
-		"Put the words in one order",
-		"Sorted, the second and the third query are the same set of words.",
+		"The files",
+		"The same pattern in another folder is a new search, so the files count too.",
 	);
-	const sets = rows.map(({ query, y }, index) => {
-		const words = [...new Set(contentWords(query))].sort();
-		const set = chips(root, 590, y, words, { size: 14, height: 34, gap: 8 });
+	rows.forEach(({ pattern, scope }, index) => {
 		draw(
 			timeline,
-			line(root, 520, y + 17, 576, y + 17, MODEL),
+			line(
+				root,
+				pattern.x + pattern.width + 8,
+				pattern.y + 17,
+				scope.x - 8,
+				pattern.y + 17,
+				MODEL,
+			),
 			4200 + index * 250,
 			300,
 		);
-		set.forEach((word, position) => {
-			timeline.show(word.node, 4400 + index * 250 + position * 70);
-		});
-		return set;
+		timeline.show(scope.node, 4400 + index * 250);
 	});
 	timeline.step(
 		6000,
 		"Seen before",
-		"The third search asks for the same words as the second, so it counts as a duplicate.",
+		"The third search has the pattern and the files of the second, so it is a duplicate.",
 	);
-	const [, second = [], third = []] = sets;
-	second.forEach((word, index) => {
-		light(timeline, word, 6200 + index * 120, MODEL, MODEL_TINT);
-	});
-	third.forEach((word, index) => {
-		light(timeline, word, 6800 + index * 120, REPEATED, REPEATED_TINT);
-	});
-	third.forEach((word: Chip, index) => {
-		const twin = second[index];
-		if (twin)
-			draw(
-				timeline,
-				drop(
-					root,
-					twin.x + twin.width / 2,
-					twin.y + 34,
-					word.x + word.width / 2,
-					word.y,
-					REPEATED,
-				),
-				6600 + index * 120,
-				400,
-			);
-	});
+	for (const [twin, repeated] of [
+		[second.pattern, third.pattern],
+		[second.scope, third.scope],
+	] as const) {
+		light(timeline, twin, 6200, MODEL, MODEL_TINT);
+		draw(
+			timeline,
+			drop(
+				root,
+				twin.x + twin.width / 2,
+				twin.y + 34,
+				repeated.x + repeated.width / 2,
+				repeated.y,
+				REPEATED,
+			),
+			6500,
+			400,
+		);
+		light(timeline, repeated, 6800, REPEATED, REPEATED_TINT);
+	}
 	timeline.step(
 		8000,
 		"Duplicate searches",
 		"Lower is better. A high count is an agent that walks in circles.",
 	);
 	scoreReadout(timeline, root, 8100, {
-		formula: "searches whose content words equal an earlier search",
+		formula: "searches with the pattern and files of an earlier search",
 		equation: "search 3 = search 2",
 		score: 1,
 		formatScore: formatWhole,
@@ -248,9 +237,9 @@ export const evidencePathScene: ExplainerScene = (root, timeline) => {
 	timeline.step(
 		1900,
 		"Did the agent open them?",
-		"A search shows only the start of a passage. The read concept tool opens the whole file.",
+		"Grep shows only the lines that match. The read file tool opens the file.",
 	);
-	stageTitle(root, 560, 40, "Opened with read_concept", FOUND);
+	stageTitle(root, 560, 40, "Opened with read_file", FOUND);
 	files.forEach((file, index) => {
 		const at = 2300 + index * 1000;
 		const target = cited[index];
