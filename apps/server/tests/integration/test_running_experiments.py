@@ -6,6 +6,7 @@ Catches:
 - one failed run that stops the other runs, or that shows no cause
 - a local model that can not be downloaded and that takes the scores of the judge with it
 - a re-score that asks the answer models again
+- a resume that pays again for an answer whose evaluation is missing
 - a re-score that fails and damages the scores that existed
 - an experiment that says "running" for ever after the server dies
 - a saved experiment that loses its report, or the steps of an answer, after a restart
@@ -122,6 +123,24 @@ async def test_a_cancelled_experiment_keeps_its_answers_and_has_no_winner_until_
     assert len(rescored["scorecards"]) == 2
     assert report_of(server, experiment_id)["verdict"]["best_contender_id"] == "challenger"
     assert len(lane.requests_to("chat/completions")) == asked + 3
+
+
+async def test_a_resume_evaluates_an_answer_that_a_cancel_left_without_a_score(
+    server: RunningServer, lane: Lane, comparison: dict[str, Any]
+):
+    asked = len(lane.requests_to("chat/completions"))
+    judged = len(lane.requests_to("systemone"))
+    lane.answer_next("systemone", {}, delay_seconds=25)
+    experiment_id = server.start_experiment(**comparison)
+    await lane.wait_for_requests("systemone", judged + 1)
+    server.client.post(f"/experiments/{experiment_id}/cancel").raise_for_status()
+
+    server.client.post(f"/experiments/{experiment_id}/resume").raise_for_status()
+
+    resumed: dict[str, Any] = server.settled_experiment(experiment_id)
+    assert resumed["status"] == "completed"
+    assert resumed["judge"]["judged_answer_count"] == 4
+    assert len(lane.requests_to("chat/completions")) == asked + 4
 
 
 async def test_one_failed_run_shows_its_cause_and_the_others_finish(

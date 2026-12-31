@@ -56,6 +56,7 @@ from ragson_server.application.jobs.contenders import (
 )
 from ragson_server.application.jobs.errors import (
     ExperimentNotRescorableError,
+    ExperimentNotResumableError,
     ExperimentNotRunningError,
     ExperimentStillRunningError,
     ExperimentStoppedError,
@@ -100,6 +101,8 @@ CHECKPOINT_INTERVAL_SECONDS = 5.0
 UNFINISHED_STATUSES = frozenset({JobStatus.PENDING, JobStatus.RUNNING})
 RESCORABLE_STATUSES = frozenset({JobStatus.COMPLETED, JobStatus.FAILED, JobStatus.CANCELLED})
 UNFINISHED_RUN_STATUSES = frozenset({RunStatus.PENDING, RunStatus.RUNNING})
+# A run that waits for its first answer, or one that a stop or a cancel ended before it answered.
+MISSING_RUN_STATUSES = frozenset({RunStatus.PENDING, RunStatus.CANCELLED})
 RESCORE_CANCELLED_REASON = "the re-score was cancelled"
 INTERRUPTED_RUN_ERROR = "interrupted"
 RESULT_NOT_SAVED_REASON = "the result could not be saved"
@@ -229,9 +232,10 @@ async def _run_and_evaluate(
             recording_usage() as usage_recorder,
         ):
             try:
-                await _execute_run(
-                    run, run_query, contender_execution, execution, scope, experiment_id
-                )
+                if run.result is None:
+                    await _execute_run(
+                        run, run_query, contender_execution, execution, scope, experiment_id
+                    )
                 if run.result is not None:
                     await _evaluate_run(run, run.result, case, execution, experiment_id)
             except ProviderAccountPausedError:
@@ -402,6 +406,11 @@ def _case_session_id(experiment_id: str, case_id: str) -> str:
     return f"{experiment_id}:{case_id}"
 
 
+def _is_missing(run: StrategyRun) -> bool:
+    lacks_evaluation = run.evaluation is None and run.evaluation_error is None
+    return run.status in MISSING_RUN_STATUSES or (run.result is not None and lacks_evaluation)
+
+
 async def _run_case(
     case_result: EvaluationCaseResult,
     experiment: Experiment,
@@ -415,6 +424,8 @@ async def _run_case(
     )
     async with asyncio.TaskGroup() as task_group:
         for run, contender_execution in zip(case_result.runs, execution.contenders, strict=True):
+            if not _is_missing(run):
+                continue
             run_query = _contender_query(
                 contender_execution.contender, case.question, experiment.knowledge_base_id
             )
@@ -532,9 +543,10 @@ async def _run_every_case(
     try:
         async with asyncio.TaskGroup() as task_group:
             for case_result in experiment.cases:
-                task_group.create_task(
-                    _run_case(case_result, experiment, execution, run_slots, checkpoint)
-                )
+                if any(_is_missing(run) for run in case_result.runs):
+                    task_group.create_task(
+                        _run_case(case_result, experiment, execution, run_slots, checkpoint)
+                    )
     except ExceptionGroup as failures:
         paused = failures.subgroup(ProviderAccountPausedError)
         if paused is None:
@@ -1083,6 +1095,51 @@ async def submit_rescore_job(
             _rescore_experiment(rescoring, experiment.status, execution, store, leases.fork()),
         )
     return rescoring
+
+
+def ensure_resumable(experiment: Experiment, experiments_registry: JobRegistry[Experiment]) -> None:
+    is_running = experiments_registry.is_running(experiment.experiment_id)
+    if is_running or experiment.status in UNFINISHED_STATUSES:
+        raise ExperimentNotResumableError(
+            experiment_id=experiment.experiment_id, reason="it is still running"
+        )
+    if not any(_is_missing(run) for case_result in experiment.cases for run in case_result.runs):
+        raise ExperimentNotResumableError(
+            experiment_id=experiment.experiment_id, reason="it has no missing answer"
+        )
+
+
+def submit_resume_job(
+    experiment: Experiment,
+    *,
+    execution: ExperimentExecution,
+    experiments_registry: JobRegistry[Experiment],
+    store: ExperimentStore,
+    leases: ClientLeases,
+) -> Experiment:
+    """Runs only the missing answers. The scores wait until every contender has them all."""
+    resuming = experiment_snapshot(experiment).model_copy(
+        update={
+            "status": JobStatus.PENDING,
+            "stopped_reason": None,
+            "error": None,
+            "rescore_error": None,
+            "finished_at": None,
+            "scorecards": [],
+            "calibration": None,
+            "judge": None,
+        }
+    )
+    for case_result in resuming.cases:
+        for run in case_result.runs:
+            if run.status is RunStatus.CANCELLED:
+                run.status = RunStatus.PENDING
+    logger.info("experiment_resumed", experiment_id=resuming.experiment_id)
+    experiments_registry.track(
+        resuming,
+        _run_and_record_experiment(resuming, execution, store, leases.fork(), experiments_registry),
+    )
+    return resuming
 
 
 class _ResultWithoutStages(RAGResult):

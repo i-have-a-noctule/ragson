@@ -46,6 +46,7 @@ from ragson_server.application.jobs.audit import run_audit, without_stages
 from ragson_server.application.jobs.contenders import (
     contender_name,
     ensure_tool_calling,
+    plan_resume_execution,
     uses_index,
 )
 from ragson_server.application.jobs.registry import JobRegistry
@@ -63,6 +64,7 @@ from ragson_server.application.jobs.service import (
     build_experiment_comparison,
     cancel_experiment,
     delete_experiment,
+    ensure_resumable,
     experiment_snapshot,
     list_experiment_summaries,
     load_experiment,
@@ -71,6 +73,7 @@ from ragson_server.application.jobs.service import (
     rename_experiment,
     submit_experiment_job,
     submit_rescore_job,
+    submit_resume_job,
 )
 from ragson_server.application.judge_prompts.service import JudgePromptService
 from ragson_server.application.providers.call_settings import ModelCallSettingsService
@@ -107,6 +110,27 @@ async def submit_experiment(
     leases: ClientLeases = Depends(get_client_leases),
     entity_graphs: EntityGraphs = Depends(get_entity_graphs),
 ) -> ExperimentSubmission:
+    await _ensure_contenders_ready(execution, request.knowledge_base_id, settings, entity_graphs)
+    with experiment_errors_to_http():
+        testset = await testsets.get_testset(request.testset_id)
+        experiment = submit_experiment_job(
+            experiments_registry,
+            request,
+            testset=testset,
+            knowledge_bases_directory=settings.knowledge_bases_directory,
+            execution=execution,
+            store=store,
+            leases=leases,
+        )
+    return _submission(experiment)
+
+
+async def _ensure_contenders_ready(
+    execution: ExperimentExecution,
+    knowledge_base_id: str,
+    settings: Settings,
+    entity_graphs: EntityGraphs,
+) -> None:
     for contender_execution in execution.contenders:
         ensure_strategy_available_or_http(
             contender_execution.contender.strategy,
@@ -133,10 +157,10 @@ async def submit_experiment(
         if uses_index(contender_execution.contender.strategy)
     }
     if any(not uses_index(planned.contender.strategy) for planned in execution.contenders):
-        await ensure_knowledge_base_files_ready_or_http([request.knowledge_base_id], settings)
+        await ensure_knowledge_base_files_ready_or_http([knowledge_base_id], settings)
     readiness_checks = [
         ensure_knowledge_bases_ready_or_http(
-            [request.knowledge_base_id],
+            [knowledge_base_id],
             settings,
             contender_execution.components.vector_store,
             contender_execution.components.lexical_store,
@@ -159,30 +183,18 @@ async def submit_experiment(
             contender.strategy,
             contender.parameters,
             contender_execution.components,
-            [request.knowledge_base_id],
+            [knowledge_base_id],
             contender.index_id,
             contender_name=contender_name(contender),
         )
         await ensure_entity_graph_ready_or_http(
             contender.strategy,
             contender_execution.components,
-            [request.knowledge_base_id],
+            [knowledge_base_id],
             contender.index_id,
             entity_graphs,
             contender_name=contender_name(contender),
         )
-    with experiment_errors_to_http():
-        testset = await testsets.get_testset(request.testset_id)
-        experiment = submit_experiment_job(
-            experiments_registry,
-            request,
-            testset=testset,
-            knowledge_bases_directory=settings.knowledge_bases_directory,
-            execution=execution,
-            store=store,
-            leases=leases,
-        )
-    return _submission(experiment)
 
 
 def _vector_store_name_of(contender_execution: ContenderExecution) -> str | None:
@@ -338,6 +350,39 @@ async def rescore_experiment(
             leases=leases,
         )
     return _submission(rescoring)
+
+
+@router.post(
+    "/{experiment_id}/resume",
+    status_code=status.HTTP_202_ACCEPTED,
+    response_model=ExperimentSubmission,
+)
+async def resume_experiment(
+    experiment_id: str,
+    settings: Settings = Depends(get_settings),
+    experiments_registry: JobRegistry[Experiment] = Depends(get_experiments_registry),
+    store: ExperimentStore = Depends(get_experiment_store),
+    execution_for: ExecutionForSelections = Depends(get_execution_for_selections),
+    connection_gates: ConnectionGates = Depends(get_connection_gates),
+    leases: ClientLeases = Depends(get_client_leases),
+    entity_graphs: EntityGraphs = Depends(get_entity_graphs),
+) -> ExperimentSubmission:
+    with experiment_errors_to_http():
+        experiment = await load_experiment(experiments_registry, store, experiment_id)
+        ensure_resumable(experiment, experiments_registry)
+        with experiments_registry.reserved(experiment_id):
+            execution = await plan_resume_execution(experiment, execution_for, connection_gates)
+            await _ensure_contenders_ready(
+                execution, experiment.knowledge_base_id, settings, entity_graphs
+            )
+            resuming = submit_resume_job(
+                experiment,
+                execution=execution,
+                experiments_registry=experiments_registry,
+                store=store,
+                leases=leases,
+            )
+    return _submission(resuming)
 
 
 @router.post("/{experiment_id}/cancel", response_model=ExperimentSubmission)
