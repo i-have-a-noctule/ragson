@@ -1273,20 +1273,22 @@ async def rename_experiment(
     experiment_id: str,
     name: str,
 ) -> Experiment:
-    experiment = await load_experiment(experiments_registry, store, experiment_id)
-    # The re-score that reserved it already read the old name and will save it.
+    # The request that reserved it already read the old name and will save it.
     if experiments_registry.is_reserved(experiment_id):
         raise ExperimentStillRunningError(experiment_id=experiment_id)
-    is_tracked = experiments_registry.is_tracked(experiment_id)
-    if is_tracked:
-        # A re-score can start during the read above, and then it holds another copy.
+    is_saved_by_its_job = experiments_registry.is_running(
+        experiment_id
+    ) and experiments_registry.is_tracked(experiment_id)
+    if is_saved_by_its_job:
         experiment = experiments_registry.get(experiment_id)
-    previous_name = experiment.name
-    experiment.name = name
-    # A job that still holds this experiment saves it, so its next save carries the name.
-    is_saved_by_its_job = is_tracked and experiments_registry.is_running(experiment_id)
-    if not is_saved_by_its_job:
+        previous_name = experiment.name
+        experiment.name = name
+    else:
+        # Reserved before the read, or a delete during it would be undone by the save.
         with experiments_registry.reserved(experiment_id):
+            experiment = await load_experiment(experiments_registry, store, experiment_id)
+            previous_name = experiment.name
+            experiment.name = name
             await store.save(
                 await run_blocking(BlockingPool.FILES_AND_CPU, stored_experiment, experiment)
             )
