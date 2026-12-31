@@ -102,7 +102,7 @@ const DRAWINGS = {
 
 const instrument = (metric) => {
 	const value = VALUES[metric.name];
-	return `<li class="instrument" tabindex="0"><svg viewBox="0 0 240 112" aria-hidden="true">${DRAWINGS[metric.name]}</svg><h4>${metric.name}${value ? `<b data-value>${value}</b>` : "<small>Not scored</small>"}</h4><p>${metric.detail}${value ? "" : " Scored only without an expected answer."}</p></li>`;
+	return `<li class="instrument" tabindex="0"><svg viewBox="0 0 240 112" aria-hidden="true">${DRAWINGS[metric.name]}</svg><h4>${metric.name}${value ? `<b data-value>${value}</b>` : "<small>Not scored</small>"}</h4><p>${metric.detail}</p></li>`;
 };
 const group = (glyph, title, list) => `<div class="group"><h3 class="rs-label">${glyph}${title}</h3><ul>${list.map(instrument).join("")}</ul></div>`;
 
