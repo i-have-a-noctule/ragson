@@ -1,11 +1,18 @@
-"""The sign-in of a ChatGPT plan, against a stand-in for OpenAI.
+"""The sign-in of a ChatGPT plan and the life of its session, against a stand-in for OpenAI.
 
 Catches:
 - a sign-in that a stranger forged, that belongs to another attempt or that is used twice
 - a sign-in without plan usage, saved as if it worked
 - a sign-in again with another account, which moves every experiment to that account
+- parallel calls that use one refresh token twice, which ends the session at OpenAI
+- a renewal in flight that writes the old session over a new sign-in
+- a cancelled call that loses the only valid refresh token
+- a short failure at OpenAI that reads as the end of the session, or an end that reads as a failure
+- a deleted connection whose session stays valid at OpenAI, or that OpenAI can keep from its delete
 """
 
+import asyncio
+from collections.abc import Callable
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -16,6 +23,10 @@ import pytest
 from cryptography.fernet import Fernet
 from pydantic import SecretStr
 
+from ragson_sdk.language_models.errors import (
+    LanguageModelRequestError,
+    LanguageModelSignInExpiredError,
+)
 from ragson_server.application.chatgpt_plan.errors import UnknownSignInError
 from ragson_server.application.chatgpt_plan.pending_sign_ins import PendingSignIns
 from ragson_server.application.chatgpt_plan.schemas import SignInCallback, SignInOutcome
@@ -29,12 +40,16 @@ from ragson_server.application.providers.vercel_ai_gateway_catalog import (
 )
 from ragson_server.config import Settings
 from ragson_server.infrastructure.chatgpt_plan.oauth_client import ChatGPTOAuthClient
+from ragson_server.infrastructure.connections.errors import UnknownConnectionError
+from ragson_server.infrastructure.connections.schemas import ConnectionFailureCause, ConnectionState
 from ragson_server.infrastructure.connections.secret_cipher import SecretCipher
 from ragson_server.infrastructure.connections.sqlite.connection_store import SQLiteConnectionStore
 from ragson_server.infrastructure.local_models.local_model_manager import LocalModelManager
 from ragson_testkit.chatgpt_account import ISSUED_CLIENT_ID, ChatGPTAccount
+from ragson_testkit.wiremock import Lane
 
 CONSOLE = "http://localhost:8080"
+EXPIRED = 1
 AN_HOUR = timedelta(hours=1)
 
 
@@ -75,8 +90,8 @@ def oauth(http_client: httpx.AsyncClient, chatgpt_account: ChatGPTAccount) -> Ch
 
 
 @pytest.fixture
-def sessions(connections: ProviderConnectionService) -> ChatGPTSessions:
-    return ChatGPTSessions(connections=connections)
+def sessions(connections: ProviderConnectionService, oauth: ChatGPTOAuthClient) -> ChatGPTSessions:
+    return ChatGPTSessions(connections=connections, oauth=oauth)
 
 
 @pytest.fixture
@@ -111,6 +126,12 @@ async def signed_in(
 @pytest.fixture
 async def connection_id(sign_in: ChatGPTSignIn, chatgpt_account: ChatGPTAccount) -> str:
     outcome = await signed_in(sign_in, chatgpt_account)
+    return str(outcome.connection_id)
+
+
+@pytest.fixture
+async def expired_connection_id(sign_in: ChatGPTSignIn, chatgpt_account: ChatGPTAccount) -> str:
+    outcome = await signed_in(sign_in, chatgpt_account, expires_in=EXPIRED)
     return str(outcome.connection_id)
 
 
@@ -253,3 +274,136 @@ async def test_a_sign_in_again_keeps_the_connection_and_its_revision(
     assert (outcome.connection_id, outcome.is_new_connection) == (connection_id, False)
     assert await connections.revision_of(connection_id) == revision
     assert await token_of(sessions, connection_id) == "second-access"
+
+
+async def test_parallel_calls_with_an_expired_token_send_one_renewal(
+    sessions: ChatGPTSessions, chatgpt_account: ChatGPTAccount, expired_connection_id: str
+):
+    chatgpt_account.grant_renewal("second")
+
+    tokens = await asyncio.gather(
+        *(token_of(sessions, expired_connection_id) for _call in range(8))
+    )
+
+    assert set(tokens) == {"second-access"}
+    assert chatgpt_account.sent_refresh_tokens() == ["first-refresh"]
+
+
+async def test_a_renewal_uses_the_refresh_token_of_the_last_one(
+    sessions: ChatGPTSessions, chatgpt_account: ChatGPTAccount, connection_id: str
+):
+    chatgpt_account.grant_renewal("second")
+    chatgpt_account.grant_renewal("third")
+
+    second = await sessions.renewed_access_token(connection_id, rejected=SecretStr("first-access"))
+    third = await sessions.renewed_access_token(connection_id, rejected=second)
+
+    assert third.get_secret_value() == "third-access"
+    assert chatgpt_account.sent_refresh_tokens() == ["first-refresh", "second-refresh"]
+
+
+async def test_a_cancelled_call_keeps_the_renewed_session(
+    sessions: ChatGPTSessions,
+    chatgpt_account: ChatGPTAccount,
+    lane: Lane,
+    expired_connection_id: str,
+):
+    chatgpt_account.grant_renewal("second", delay_seconds=0.5)
+    call = asyncio.create_task(sessions.access_token(expired_connection_id))
+    # The sign-in sent the first request to this route.
+    await lane.wait_for_requests("oauth/token", 2)
+
+    call.cancel()
+    await asyncio.wait([call])
+
+    assert call.cancelled()
+    assert await token_of(sessions, expired_connection_id) == "second-access"
+
+
+async def test_a_new_sign_in_survives_a_renewal_in_flight(
+    sign_in: ChatGPTSignIn,
+    sessions: ChatGPTSessions,
+    chatgpt_account: ChatGPTAccount,
+    lane: Lane,
+    expired_connection_id: str,
+):
+    chatgpt_account.grant_renewal("renewed", delay_seconds=1)
+    renewal = asyncio.create_task(sessions.access_token(expired_connection_id))
+    await lane.wait_for_requests("oauth/token", 2)
+
+    await signed_in(sign_in, chatgpt_account, connection_id=expired_connection_id, name="new")
+    await renewal
+
+    assert await token_of(sessions, expired_connection_id) == "new-access"
+
+
+@pytest.mark.parametrize("code", ["invalid_grant", "refresh_token_reused"])
+async def test_an_ended_session_shows_on_the_connection(
+    sessions: ChatGPTSessions,
+    connections: ProviderConnectionService,
+    chatgpt_account: ChatGPTAccount,
+    expired_connection_id: str,
+    code: str,
+):
+    chatgpt_account.refuse_renewal(code)
+
+    with pytest.raises(LanguageModelSignInExpiredError):
+        await sessions.access_token(expired_connection_id)
+
+    status = await connections.connection_status(expired_connection_id)
+    assert status.state is ConnectionState.FAILING
+    assert status.checks[0].failure_cause is ConnectionFailureCause.SIGN_IN_EXPIRED
+
+
+@pytest.mark.parametrize(
+    "fail",
+    [
+        pytest.param(lambda lane: lane.drop_next("oauth/token"), id="lost connection"),
+        pytest.param(lambda lane: lane.fail_once("oauth/token", status=503), id="server error"),
+        pytest.param(lambda lane: lane.answer_next("oauth/token", {}), id="unreadable"),
+    ],
+)
+async def test_a_short_failure_keeps_the_session_and_the_status(
+    sessions: ChatGPTSessions,
+    connections: ProviderConnectionService,
+    chatgpt_account: ChatGPTAccount,
+    lane: Lane,
+    expired_connection_id: str,
+    fail: Callable[[Lane], None],
+):
+    fail(lane)
+    with pytest.raises(LanguageModelRequestError):
+        await sessions.access_token(expired_connection_id)
+    status = await connections.connection_status(expired_connection_id)
+    chatgpt_account.grant_renewal("second")
+
+    assert status.state is ConnectionState.UNVERIFIED
+    assert await token_of(sessions, expired_connection_id) == "second-access"
+
+
+async def test_a_deleted_connection_revokes_its_session(
+    sessions: ChatGPTSessions,
+    connections: ProviderConnectionService,
+    chatgpt_account: ChatGPTAccount,
+    lane: Lane,
+    connection_id: str,
+):
+    lane.answer_next("oauth/revoke", {})
+
+    await connections.delete_connection(connection_id)
+
+    assert chatgpt_account.revoked_tokens() == ["first-refresh"]
+
+
+async def test_a_connection_is_deleted_while_openai_does_not_answer(
+    sessions: ChatGPTSessions,
+    connections: ProviderConnectionService,
+    lane: Lane,
+    connection_id: str,
+):
+    lane.drop_next("oauth/revoke")
+
+    await connections.delete_connection(connection_id)
+
+    with pytest.raises(UnknownConnectionError):
+        await connections.get_connection(connection_id)
