@@ -111,7 +111,7 @@ import { PickCard } from "./PickCard";
 import { ReadinessHint } from "./ReadinessHint";
 import { SmallerIndexField } from "./SmallerIndexField";
 import { TabularStrategyField } from "./TabularStrategyField";
-import { useChunkContextChoice, useContextModel } from "./useChunkContext";
+import { useChunkContextChoice, useContextSelection } from "./useChunkContext";
 import { VectorStorePicker } from "./VectorStorePicker";
 
 type IndexTarget = "new" | "replace";
@@ -230,7 +230,8 @@ export function IndexBuildForm({
 		DEFAULT_TABULAR_STRATEGY;
 	const holdsSpreadsheet = useHoldsSpreadsheet(knowledgeBase.id);
 	const chunkContext = useChunkContextChoice(chosenEmbedding);
-	const contextModel = useContextModel();
+	const contextSelection = useContextSelection();
+	const contextModel = contextSelection?.model ?? null;
 	const chunkerCatalog = useQuery(chunkerCatalogQueryOptions());
 	const parameters = chunkerParametersOf(chunkerCatalog.data, chunker);
 	const draft = readChunkingDraft(
@@ -559,8 +560,8 @@ export function IndexBuildForm({
 						<div className="index-build-choices">
 							<ChunkContextField
 								choice={chunkContext}
-								contextModel={contextModel}
 								contextCalls={contextCalls}
+								contextSelection={contextSelection}
 							/>
 							<fieldset className="form-step">
 								<legend className="form-step-title">

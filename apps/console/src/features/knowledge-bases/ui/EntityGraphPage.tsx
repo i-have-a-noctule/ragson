@@ -3,7 +3,11 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { infrastructureDefaultsQueryOptions } from "@/features/infrastructure";
 import { CodingAgentOption } from "@/features/mcp";
-import { useRoleDefault } from "@/features/providers";
+import {
+	PlanUsageNotice,
+	type ProviderSelection,
+	useRoleDefault,
+} from "@/features/providers";
 import { messageOf } from "@/shared/api/api-error";
 import { formatInt } from "@/shared/lib/format";
 import { PERCENT_MAX, progressPercent } from "@/shared/lib/progress";
@@ -232,10 +236,10 @@ function ReadyEntityGraph({
 	);
 }
 
-function useExtractionModel(): string | null {
+function useExtractionSelection(): ProviderSelection | null {
 	const ownDefault = useRoleDefault("entity_extraction_llm");
 	const languageModel = useRoleDefault("llm");
-	return (ownDefault ?? languageModel)?.model ?? null;
+	return ownDefault ?? languageModel;
 }
 
 function EntityGraphBuildForm({
@@ -247,7 +251,8 @@ function EntityGraphBuildForm({
 }) {
 	// The agent comes first: the screen never chooses the paid way alone.
 	const [extractor, setExtractor] = useState<EntityGraphExtractor>("agent");
-	const extractionModel = useExtractionModel();
+	const extractionSelection = useExtractionSelection();
+	const extractionModel = extractionSelection?.model ?? null;
 	const storeDefaults = useQuery(infrastructureDefaultsQueryOptions());
 	const build = useBuildEntityGraph(index);
 	const lacksGraphStore =
@@ -319,6 +324,9 @@ function EntityGraphBuildForm({
 			{graph.error && <Alert announces={false}>{graph.error}</Alert>}
 			{build.isError && (
 				<Alert>{messageOf(build.error, "The build could not start.")}</Alert>
+			)}
+			{extractor === "model" && (
+				<PlanUsageNotice selections={[extractionSelection]} />
 			)}
 			<fieldset className="form-step">
 				<legend className="sr-only">Who finds the facts</legend>

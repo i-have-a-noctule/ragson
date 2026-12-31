@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
+import { PlanUsageNotice, type ProviderSelection } from "@/features/providers";
 import { Alert } from "@/shared/ui/Alert";
 import {
 	ArrowRightIcon,
@@ -24,7 +25,7 @@ import type { ChunkContextChoice } from "./useChunkContext";
 
 interface ChunkContextFieldProps {
 	choice: ChunkContextChoice;
-	contextModel: string | null;
+	contextSelection: ProviderSelection | null;
 	contextCalls: ContextCalls;
 	stepNumber?: number;
 }
@@ -32,7 +33,7 @@ interface ChunkContextFieldProps {
 /** What a chunk is searched by besides its own text, with the paid calls of the choice. */
 export function ChunkContextField({
 	choice,
-	contextModel,
+	contextSelection,
 	contextCalls,
 	stepNumber,
 }: ChunkContextFieldProps) {
@@ -83,7 +84,7 @@ export function ChunkContextField({
 							)}
 							{mode === "contextual" && isChosen && (
 								<ContextCost
-									contextModel={contextModel}
+									contextModel={contextSelection?.model ?? null}
 									contextCalls={contextCalls}
 								/>
 							)}
@@ -95,6 +96,9 @@ export function ChunkContextField({
 					);
 				})}
 			</div>
+			{choice.mode === "contextual" && (
+				<PlanUsageNotice selections={[contextSelection]} />
+			)}
 			<ChunkContextExplainer
 				mode={explainedMode}
 				lateProblem={choice.lateProblem}

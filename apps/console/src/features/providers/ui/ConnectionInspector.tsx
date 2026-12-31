@@ -9,14 +9,22 @@ import {
 	BoxesIcon,
 	LayoutDashboardIcon,
 	LinkIcon,
+	LogInIcon,
 	ShieldCheckIcon,
 	TrashIcon,
 	UsersIcon,
 } from "@/shared/ui/icons";
 import {
 	useDeleteProviderConnection,
+	useStartChatGPTSignIn,
 	useTestProviderConnection,
 } from "../api/provider-mutations";
+import {
+	isPlanConnection,
+	isSignInExpired,
+	SIGN_IN_FAILURE_TEXTS,
+	type SignInFailure,
+} from "../model/chatgpt-plan";
 import { describeReadOnlySource } from "../model/connection-form";
 import {
 	PROVIDER_VIEWS,
@@ -31,6 +39,7 @@ import type {
 } from "../model/provider-types";
 import { ConnectionCheckList } from "./ConnectionCheckList";
 import { ModelCatalog } from "./ModelCatalog";
+import { ManageUsageLink } from "./PlanUsageNotice";
 import { StatusBadge } from "./StatusBadge";
 
 const VIEW_LABELS: Record<ProviderView, string> = {
@@ -52,6 +61,7 @@ interface ConnectionInspectorProps {
 	connections: ProviderConnectionView[];
 	defaults: RoleDefaultsView;
 	view: ProviderView;
+	signInFailure: SignInFailure | null;
 	onViewChange: (view: ProviderView) => void;
 	onEdit: (connection: ProviderConnectionView) => void;
 	onDeleted: () => void;
@@ -67,6 +77,8 @@ function ConnectionFacts({
 	const labelsByField = new Map(
 		providerType?.credential_fields.map((field) => [field.name, field.label]),
 	);
+	if (isPlanConnection(connection))
+		labelsByField.set("account", "ChatGPT account");
 	const fields = [
 		...Object.entries(connection.settings),
 		...Object.entries(connection.secret_hints),
@@ -97,15 +109,19 @@ export function ConnectionInspector({
 	connections,
 	defaults,
 	view,
+	signInFailure,
 	onViewChange,
 	onEdit,
 	onDeleted,
 }: ConnectionInspectorProps) {
 	const testConnection = useTestProviderConnection();
 	const deleteConnection = useDeleteProviderConnection();
+	const signIn = useStartChatGPTSignIn();
 	const [error, setError] = useState<string | null>(null);
+	const isPlan = isPlanConnection(connection);
 	const isTesting = testConnection.isPending;
 	const isLocked = connection.status.state === "locked";
+	const needsSignIn = isPlan && (isLocked || isSignInExpired(connection));
 
 	const runTest = async () => {
 		setError(null);
@@ -115,6 +131,15 @@ export function ConnectionInspector({
 			});
 		} catch (testError) {
 			setError(messageOf(testError, "The test could not run."));
+		}
+	};
+
+	const signInAgain = async () => {
+		setError(null);
+		try {
+			await signIn.mutateAsync(connection.connection_id);
+		} catch (signInError) {
+			setError(messageOf(signInError, "The sign-in could not start."));
 		}
 	};
 
@@ -170,21 +195,37 @@ export function ConnectionInspector({
 					)}
 					<Button
 						type="button"
-						variant="secondary"
+						variant={needsSignIn ? "quiet" : "secondary"}
 						disabled={isTesting || isLocked}
 						aria-busy={isTesting || undefined}
 						onClick={() => void runTest()}
 					>
 						{isTesting ? "Testing" : "Test connection"}
 					</Button>
+					{isPlan && (
+						<Button
+							type="button"
+							variant={needsSignIn ? "secondary" : "quiet"}
+							disabled={signIn.isPending}
+							aria-busy={signIn.isPending || undefined}
+							onClick={() => void signInAgain()}
+						>
+							<LogInIcon size={16} aria-hidden="true" />
+							Sign in again
+						</Button>
+					)}
 				</div>
 			</header>
 
 			{isLocked && (
 				<Alert announces={false}>
 					Its secrets are encrypted with a key the backend no longer has. Set
-					PROVIDER_SECRETS_MASTER_KEYS or edit it to enter them again.
+					PROVIDER_SECRETS_MASTER_KEYS or{" "}
+					{isPlan ? "sign in again." : "edit it to enter them again."}
 				</Alert>
+			)}
+			{signInFailure && !error && !signIn.isPending && (
+				<Alert>{SIGN_IN_FAILURE_TEXTS[signInFailure]}</Alert>
 			)}
 			{error && <Alert>{error}</Alert>}
 
@@ -258,6 +299,7 @@ export function ConnectionInspector({
 							connection={connection}
 							providerType={providerType}
 						/>
+						{isPlan && <ManageUsageLink />}
 						{!connection.editable && (
 							<p className="inspector-note">
 								{describeReadOnlySource(connection, providerType)}

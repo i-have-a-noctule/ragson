@@ -1,6 +1,32 @@
 import { z } from "zod";
+import type {
+	ProviderConnectionView,
+	ProviderSelection,
+	ProviderType,
+} from "./provider-types";
 
 export const CHATGPT_USAGE_URL = "https://chatgpt.com/settings/usage";
+
+const PLAN_TYPE: ProviderType = "chatgpt_plan";
+
+export const isPlanConnection = (
+	connection: Pick<ProviderConnectionView, "provider_type">,
+) => connection.provider_type === PLAN_TYPE;
+
+export const isPlanSelection = (
+	connections: readonly ProviderConnectionView[],
+	selection: ProviderSelection | null | undefined,
+) =>
+	connections.some(
+		(connection) =>
+			connection.connection_id === selection?.connection_id &&
+			isPlanConnection(connection),
+	);
+
+export const isSignInExpired = (connection: ProviderConnectionView) =>
+	connection.status.checks.some(
+		(check) => check.failure_cause === "sign_in_expired",
+	);
 
 const SIGN_IN_FAILURES = [
 	"declined",
