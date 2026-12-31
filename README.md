@@ -20,7 +20,7 @@
 
 <table>
   <tr>
-    <td width="33%" valign="top"><img src=".github/assets/card-architectures.webp" alt="Marble blocks that fit together" width="100%"><h3>Architectures</h3>Simple, hybrid BM25, hybrid with rerank, evidence judge, knowledge graph, entity graph and agentic.</td>
+    <td width="33%" valign="top"><img src=".github/assets/card-architectures.webp" alt="Marble blocks that fit together" width="100%"><h3>Architectures</h3>Simple, hybrid BM25, hybrid with rerank, evidence judge, knowledge graph, entity graph and just grep.</td>
     <td width="33%" valign="top"><img src=".github/assets/card-enrichment.webp" alt="A prism that splits one beam into several" width="100%"><h3>Query enrichment</h3>Routing, rewriting, decomposition, expansion and hypothetical answer.</td>
     <td width="33%" valign="top"><img src=".github/assets/card-index.webp" alt="A column of stone discs with different textures" width="100%"><h3>Indexes</h3>Chunk strategies, parent passages, contextual retrieval, late chunking and six ways to read a file.</td>
   </tr>
@@ -52,7 +52,7 @@ Next time, open **http://localhost:8080**.
 > No documents ready? Ragson comes with a demo company handbook and 40 test questions. Build its index, then run your first comparison.
 
 <p align="center">
-  <img src=".github/assets/results.webp" alt="The result of an experiment: a ranking of four pipelines, a head to head win rate matrix, and the latency and cost of each pipeline by stage." width="100%">
+  <img src=".github/assets/results.webp" alt="The result of an experiment with sample data: the pipeline with the best balance, the fastest and cheapest one, and the right answers, the wait and the price of four pipelines." width="100%">
   <br><sub>One experiment: 4 pipelines, 40 questions. Sample data.</sub>
 </p>
 
