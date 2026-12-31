@@ -7,7 +7,7 @@ from ragson_sdk.evaluation.gates import (
     RetrievalAnswerMismatchGate,
     UnsupportedFiguresGate,
 )
-from ragson_sdk.evaluation.metrics.agentic import (
+from ragson_sdk.evaluation.metrics.tool_use import (
     DuplicateSearchCount,
     EvidencePathScore,
     ToolCallCount,
