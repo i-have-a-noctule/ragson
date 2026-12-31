@@ -9,6 +9,9 @@ Catches:
 - a re-score that fails and damages the scores that existed
 - an experiment that says "running" for ever after the server dies
 - a saved experiment that loses its report, or the steps of an answer, after a restart
+- a server that keeps each finished experiment in its memory
+- a new name that is lost because the experiment still ran
+- a trial of a metric that scores the stored answer of another contender, or none
 """
 
 from collections.abc import Callable
@@ -202,6 +205,65 @@ def test_a_new_name_shows_in_the_list_and_a_deleted_experiment_leaves_it(
     assert names[kept] == "Refunds, round 2"
     assert deleted not in names
     assert server.client.get(f"/experiments/{deleted}").status_code == 404
+
+
+async def test_a_finished_experiment_is_read_from_the_database(
+    server: RunningServer, comparison: dict[str, Any]
+):
+    finished = server.run_experiment(**comparison)["experiment_id"]
+    rescored = server.run_experiment(**comparison)["experiment_id"]
+    server.client.post(f"/experiments/{rescored}/rescore").raise_for_status()
+    server.settled_experiment(str(rescored))
+    app_database = SqlAppDatabase.for_sqlite(database_path=server.data_directory / "rag.sqlite3")
+    await app_database.connect()
+
+    await app_database.experiments.delete(str(finished))
+    await app_database.experiments.delete(str(rescored))
+    await app_database.close()
+
+    assert server.client.get(f"/experiments/{finished}").status_code == 404
+    assert server.client.get(f"/experiments/{rescored}").status_code == 404
+
+
+async def test_a_new_name_given_during_the_run_stays_after_the_end(
+    server: RunningServer, lane: Lane, comparison: dict[str, Any]
+):
+    asked = len(lane.requests_to("chat/completions"))
+    lane.answer_next("chat/completions", ANSWER, delay_seconds=2)
+    experiment_id = server.start_experiment(**comparison)
+    await lane.wait_for_requests("chat/completions", asked + 1)
+
+    server.client.patch(f"/experiments/{experiment_id}", json={"name": "Renamed in the run"})
+
+    assert server.settled_experiment(experiment_id)["name"] == "Renamed in the run"
+
+
+def test_a_trial_scores_the_stored_answer_of_the_chosen_contender(
+    server: RunningServer, comparison: dict[str, Any]
+):
+    experiment: dict[str, Any] = server.run_experiment(**comparison)
+
+    trial = server.client.post(
+        "/evaluators/trial",
+        json={
+            "evaluator": {
+                "name": "Right time",
+                "instruction": "Does {{answer}} give the right time?",
+                "pass_criterion": "It gives the right time.",
+                "fail_criterion": "It gives another time.",
+            },
+            "target": {
+                "kind": "answer",
+                "experiment_id": experiment["experiment_id"],
+                "case_id": experiment["cases"][1]["case"]["case_id"],
+                "contender_id": "challenger",
+            },
+        },
+    )
+
+    [scored] = trial.raise_for_status().json()["results"]
+    assert scored["question"] == "When does a refund arrive?"
+    assert scored["answer"].startswith("Refunds take five days")
 
 
 @stops_the_server

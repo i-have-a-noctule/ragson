@@ -672,6 +672,7 @@ async def _save_strictly(experiment: Experiment, store: ExperimentStore) -> bool
 async def _save_settled(
     experiment: Experiment,
     store: ExperimentStore,
+    experiments_registry: JobRegistry[Experiment],
     *,
     status: JobStatus,
     finished_at: datetime | None,
@@ -683,12 +684,16 @@ async def _save_settled(
         if not await _save_strictly(settled, store):
             return False
         saved_name = settled.name
+    # Only a saved result leaves the memory: an unsaved one exists nowhere else. An await between
+    # the last name check and this line would lose a rename.
+    experiments_registry.forget(experiment.experiment_id)
     return True
 
 
 async def _save_then_settle(
     experiment: Experiment,
     store: ExperimentStore,
+    experiments_registry: JobRegistry[Experiment],
     *,
     status: JobStatus,
     finished_at: datetime | None,
@@ -699,7 +704,9 @@ async def _save_then_settle(
     try:
         # A cancel that arrives now must not stop the save of the result it wants to keep.
         saved = await finish_before_cancel(
-            _save_settled(experiment, store, status=status, finished_at=finished_at)
+            _save_settled(
+                experiment, store, experiments_registry, status=status, finished_at=finished_at
+            )
         )
     finally:
         experiment.status = status
@@ -763,7 +770,11 @@ async def _run_until_settled(
         raise
     finally:
         is_saved = await _save_then_settle(
-            experiment, store, status=final_status, finished_at=datetime.now(UTC)
+            experiment,
+            store,
+            experiments_registry,
+            status=final_status,
+            finished_at=datetime.now(UTC),
         )
         if not is_saved:
             experiment.status = JobStatus.FAILED
@@ -981,9 +992,12 @@ async def _rescore_experiment(
     execution: ExperimentExecution,
     store: ExperimentStore,
     leases: ClientLeases,
+    experiments_registry: JobRegistry[Experiment],
 ) -> None:
     async with leases:
-        await _rescore_until_settled(experiment, finished_status, execution, store)
+        await _rescore_until_settled(
+            experiment, finished_status, execution, store, experiments_registry
+        )
 
 
 async def _rescore_until_settled(
@@ -991,6 +1005,7 @@ async def _rescore_until_settled(
     finished_status: JobStatus,
     execution: ExperimentExecution,
     store: ExperimentStore,
+    experiments_registry: JobRegistry[Experiment],
 ) -> None:
     rescored = experiment_snapshot(experiment)
     try:
@@ -1012,7 +1027,11 @@ async def _rescore_until_settled(
         raise
     finally:
         is_saved = await _save_then_settle(
-            experiment, store, status=finished_status, finished_at=experiment.finished_at
+            experiment,
+            store,
+            experiments_registry,
+            status=finished_status,
+            finished_at=experiment.finished_at,
         )
         if not is_saved:
             experiment.rescore_error = RESULT_NOT_SAVED_REASON
@@ -1041,13 +1060,26 @@ async def submit_rescore_job(
             scoring=experiment.scoring if scoring is None else scoring,
             judge_prompts=judge_prompts,
         )
+        # A rename can reach the store after the caller loaded this experiment.
+        current_name = (
+            experiment.name
+            if experiments_registry.is_tracked(experiment.experiment_id)
+            else (await store.get_outline(experiment.experiment_id)).summary.name
+        )
         rescoring = experiment.model_copy(
-            update={"status": JobStatus.RUNNING, "rescore_error": None}
+            update={"name": current_name, "status": JobStatus.RUNNING, "rescore_error": None}
         )
         logger.info("experiment_rescore_submitted", experiment_id=rescoring.experiment_id)
         experiments_registry.track(
             rescoring,
-            _rescore_experiment(rescoring, experiment.status, execution, store, leases.fork()),
+            _rescore_experiment(
+                rescoring,
+                experiment.status,
+                execution,
+                store,
+                leases.fork(),
+                experiments_registry,
+            ),
         )
     return rescoring
 
@@ -1202,11 +1234,13 @@ async def _opened_experiment(stored: StoredExperiment) -> Experiment:
 async def list_experiment_summaries(
     experiments_registry: JobRegistry[Experiment], store: ExperimentStore, limit: int
 ) -> list[ExperimentSummary]:
+    # A job that ends during the read leaves the registry, and its older row still says running.
+    tracked_before_the_read = experiments_registry.tracked_jobs()
     summaries_by_id = {
         summary.experiment_id: _interrupted_summary_as_failed(summary)
         for summary in await store.list_summaries(limit)
     }
-    for tracked_experiment in experiments_registry.tracked_jobs():
+    for tracked_experiment in (*tracked_before_the_read, *experiments_registry.tracked_jobs()):
         summaries_by_id[tracked_experiment.experiment_id] = experiment_summary(tracked_experiment)
     newest_first = sorted(summaries_by_id.values(), key=attrgetter("created_at"), reverse=True)
     return newest_first[:limit]
@@ -1243,10 +1277,15 @@ async def rename_experiment(
     # The re-score that reserved it already read the old name and will save it.
     if experiments_registry.is_reserved(experiment_id):
         raise ExperimentStillRunningError(experiment_id=experiment_id)
+    is_tracked = experiments_registry.is_tracked(experiment_id)
+    if is_tracked:
+        # A re-score can start during the read above, and then it holds another copy.
+        experiment = experiments_registry.get(experiment_id)
     previous_name = experiment.name
     experiment.name = name
-    # A running job saves this same experiment, so its next checkpoint carries the name.
-    if not experiments_registry.is_running(experiment_id):
+    # A job that still holds this experiment saves it, so its next save carries the name.
+    is_saved_by_its_job = is_tracked and experiments_registry.is_running(experiment_id)
+    if not is_saved_by_its_job:
         with experiments_registry.reserved(experiment_id):
             await store.save(
                 await run_blocking(BlockingPool.FILES_AND_CPU, stored_experiment, experiment)
