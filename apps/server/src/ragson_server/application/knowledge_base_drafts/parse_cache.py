@@ -39,15 +39,26 @@ def _no_text_marker(bundle_root: Path, asset_path: str) -> Path:
     return parse_file.with_name(f"{parse_file.name}{NO_TEXT_MARKER_SUFFIX}")
 
 
+def _can_convert(asset_path: str) -> bool:
+    try:
+        detect_document_format(asset_path)
+    except UnsupportedDocumentFormatError:
+        return False
+    return True
+
+
 def assets_without_parse(bundle_root: Path) -> list[str]:
     """The originals not converted yet: neither a parse nor a record that they gave no text.
+
+    An imported bundle can hold a format that no converter reads, and that file never waits.
 
     A publish writes a new bundle, so a changed original is tried again.
     """
     return [
         asset_path
         for asset_path in sorted(claimed_asset_paths(bundle_root))
-        if not (bundle_root / parse_path_of(asset_path)).is_file()
+        if _can_convert(asset_path)
+        and not (bundle_root / parse_path_of(asset_path)).is_file()
         and not _no_text_marker(bundle_root, asset_path).is_file()
     ]
 

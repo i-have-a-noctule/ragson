@@ -263,10 +263,12 @@ def approach_text_of(contender: Contender) -> str:
 def matching_baseline_contender(
     contender: Contender, baseline_contenders: Iterable[Contender]
 ) -> Contender | None:
+    searches_index = uses_index(contender.strategy)
     same_strategy_and_index = [
         candidate
         for candidate in baseline_contenders
-        if candidate.strategy == contender.strategy and candidate.index_id == contender.index_id
+        if candidate.strategy == contender.strategy
+        and (not searches_index or candidate.index_id == contender.index_id)
     ]
     exact_match = next(
         (

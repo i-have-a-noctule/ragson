@@ -3,6 +3,7 @@
 Catches:
 - a knowledge base with no index that Just grep refuses
 - a file with no parsed text that disappears from the search with no message
+- a file of an imported bundle that no converter reads, which blocks Just grep for ever
 - a spreadsheet that the agent can not query, because its index stores no table profiles
 - a strategy that needs an index and runs without one
 """
@@ -13,6 +14,7 @@ from collections.abc import Callable
 
 import pytest
 
+from ragson_server.application.jobs.schemas import Experiment
 from ragson_testkit.server import JsonObject, RunningServer
 from ragson_testkit.wiremock import Lane
 
@@ -43,9 +45,10 @@ def test_a_question_and_an_experiment_run_without_an_index(
     )
 
     assert answer["chunks"][0]["concept_path"] == "refunds.md.md"
-    [run] = experiment["cases"][0]["runs"]
-    assert (run["status"], run["error"]) == ("done", None)
-    assert experiment["contenders"][0]["index_id"] == "default"
+    finished = Experiment.model_validate(experiment)
+    [run] = finished.cases[0].runs
+    assert (run.status, run.error) == ("done", None)
+    assert finished.contenders[0].index_id == "default"
 
 
 def test_an_experiment_still_refuses_a_contender_whose_index_is_missing(
@@ -80,6 +83,18 @@ def test_a_file_with_no_parsed_text_stops_the_question(
         f"2 files have no parsed text in the knowledge base {unindexed}. "
         "Build an index: the build parses the files"
     )
+
+
+def test_a_file_that_no_converter_reads_does_not_stop_the_question(
+    running_server: RunningServer, unindexed: str
+):
+    bundle = running_server.data_directory / "knowledge_bases" / unindexed
+    (bundle / "data.json").write_text("{}", encoding="utf-8")
+    (bundle / "data.md").write_text(
+        "---\ntype: note\ntitle: Data\nresource: data.json\n---\nThe raw data.", encoding="utf-8"
+    )
+
+    assert running_server.ask(unindexed, strategy="just_grep").status_code == 200
 
 
 def test_an_unknown_knowledge_base_is_not_found(running_server: RunningServer):
