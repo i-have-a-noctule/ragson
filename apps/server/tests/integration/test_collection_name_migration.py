@@ -4,6 +4,7 @@ Catches:
 - an index that disappears after an upgrade, so the user pays for its embeddings again
 - an old copy that replaces the index which the user built again under the new name
 - keyword search that loses its copy of a moved index
+- a keyword copy that a stop interrupted and that the next start takes for a complete one
 - the entity graph of a moved index that stays in the stores for ever
 - an index that shows in the list of another embedding model
 """
@@ -14,7 +15,8 @@ import pytest
 
 from ragson_sdk.integrations.qdrant.vector_store import QdrantVectorStore
 from ragson_sdk.integrations.sqlite_fts5.lexical_store import SqliteFts5LexicalStore
-from ragson_sdk.lexical_stores.schemas import LexicalCopyRequest
+from ragson_sdk.lexical.schemas import TextLanguage
+from ragson_sdk.lexical_stores.schemas import LexicalCopyRequest, LexicalUpsertRequest
 from ragson_sdk.vector_stores.naming import (
     EntityGraphNames,
     collection_name_for,
@@ -162,6 +164,30 @@ async def test_an_index_with_a_cut_name_answers_after_the_upgrade_and_pays_nothi
     await restart_and_wait_for_the_move(server, vector_store, old_collection)
 
     assert len(lane.requests_to("embeddings")) == texts_embedded_before
+    assert sources_of(server, knowledge_base_id) == ["refunds.md.md"]
+
+
+async def test_a_keyword_copy_that_a_stop_interrupted_starts_again(
+    server: RunningServer,
+    knowledge_base_id: str,
+    vector_store: QdrantVectorStore,
+    old_collection: str,
+):
+    [chunk] = await vector_store.fetch(ChunkFetchRequest(collection=old_collection))
+    current = collection_name_for(knowledge_base_id, EMBEDDING_MODEL, INDEX_ID)
+    lexical_store = SqliteFts5LexicalStore(database_path=server.data_directory / "lexical.sqlite3")
+    await lexical_store.connect()
+    await lexical_store.upsert(
+        LexicalUpsertRequest(
+            collection=lexical_collection_name_for(current, VECTOR_STORE),
+            language=TextLanguage.ENGLISH,
+            chunks=(chunk,),
+        )
+    )
+    await lexical_store.close()
+
+    await restart_and_wait_for_the_move(server, vector_store, old_collection)
+
     assert sources_of(server, knowledge_base_id) == ["refunds.md.md"]
 
 

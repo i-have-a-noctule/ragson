@@ -67,7 +67,10 @@ async def _moved(
         )
     old_lexical, new_lexical = map(target.lexical_collection_for, (collection, name))
     if await lexical_store.describe_collection(old_lexical) is not None:
-        if await lexical_store.describe_collection(new_lexical) is None:
+        copied = await lexical_store.describe_collection(new_lexical)
+        # A copy that a stop interrupted has some of its chunks and no manifest.
+        is_copy_complete = copied is not None and copied.manifest is not None
+        if not is_copy_complete:
             await lexical_store.copy_collection(
                 LexicalCopyRequest(source=old_lexical, target=new_lexical)
             )

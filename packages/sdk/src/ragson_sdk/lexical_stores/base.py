@@ -1,6 +1,7 @@
 from abc import abstractmethod
 from collections.abc import Sequence
 from contextlib import suppress
+from itertools import batched
 from typing import ClassVar, final
 
 from ragson_sdk.chunks.building import retrieved
@@ -21,6 +22,8 @@ from ragson_sdk.lexical_stores.schemas import (
     LexicalUpsertRequest,
 )
 from ragson_sdk.tracing.schemas import ObservationUpdate, SpanRequest
+
+COPIED_CHUNKS_PER_PAGE = 256
 
 
 class LexicalStore(ManagedClient):
@@ -119,12 +122,16 @@ class LexicalStore(ManagedClient):
             with self._vendor_errors_wrapped("copy_collection", LexicalStoreOperationError):
                 chunks = await self._chunks(request.source)
             await self.delete_collection(request.target)
+            for page in batched(chunks, COPIED_CHUNKS_PER_PAGE):
+                await self.upsert(
+                    LexicalUpsertRequest(
+                        collection=request.target, language=source.language, chunks=page
+                    )
+                )
+            # The manifest comes last, so a copy that stops halfway never reads as a ready index.
             await self.upsert(
                 LexicalUpsertRequest(
-                    collection=request.target,
-                    language=source.language,
-                    chunks=chunks,
-                    manifest=source.manifest,
+                    collection=request.target, language=source.language, manifest=source.manifest
                 )
             )
             observation.update(ObservationUpdate(metadata={"copied": len(chunks)}))

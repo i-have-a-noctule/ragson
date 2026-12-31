@@ -216,6 +216,11 @@ class ExperimentStore(AppDatabaseRepository, ABC):
     def iter_all(self) -> AsyncGenerator[StoredExperiment]:
         return self._each("iter_experiments", self._iter_all())
 
+    @final
+    def iter_run_pages(self, experiment_id: str) -> AsyncGenerator[tuple[StoredRun, ...]]:
+        """The run rows in the order of `get`, a page at a time."""
+        return self._each("iter_experiment_runs", self._iter_run_pages(experiment_id))
+
     @abstractmethod
     async def _save(self, experiment: StoredExperiment) -> None: ...
 
@@ -238,6 +243,9 @@ class ExperimentStore(AppDatabaseRepository, ABC):
 
     @abstractmethod
     def _iter_all(self) -> AsyncGenerator[StoredExperiment]: ...
+
+    @abstractmethod
+    def _iter_run_pages(self, experiment_id: str) -> AsyncGenerator[tuple[StoredRun, ...]]: ...
 
 
 class IndexBuildResumeStore(AppDatabaseRepository, ABC):
