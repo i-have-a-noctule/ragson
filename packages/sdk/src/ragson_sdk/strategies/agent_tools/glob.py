@@ -7,19 +7,20 @@ from ragson_sdk.chunks.schemas import AgentToolName
 from ragson_sdk.core.schemas import FrozenModel
 from ragson_sdk.language_models.schemas import ToolSpec
 from ragson_sdk.strategies.agent_tools.base import AgentTool, AgentToolContext, AgentToolOutput
-from ragson_sdk.strategies.agent_tools.grep import MAXIMUM_GLOB_CHARACTERS
 from ragson_sdk.strategies.agent_tools.knowledge_files import (
     ANY_FOLDERS,
+    MAXIMUM_GLOB_CHARACTERS,
     KnowledgeFiles,
     matches_glob,
 )
+from ragson_sdk.strategies.agent_tools.results import count_that_fit
 
 GLOB_TOOL_NAME: AgentToolName = "glob"
 NO_FILES = "no files"
 
 
 class GlobArguments(FrozenModel):
-    pattern: str = Field(default=ANY_FOLDERS, min_length=1, max_length=MAXIMUM_GLOB_CHARACTERS)
+    pattern: str = Field(default=ANY_FOLDERS, max_length=MAXIMUM_GLOB_CHARACTERS)
 
 
 class GlobTool(AgentTool):
@@ -60,11 +61,10 @@ class GlobTool(AgentTool):
         ]
         if not paths:
             return AgentToolOutput(text=NO_FILES)
-        listing = "\n".join(paths)
-        if len(listing) <= context.max_result_characters:
+        shown_count = count_that_fit(paths, context.max_result_characters)
+        listing = "\n".join(paths[:shown_count])
+        if shown_count == len(paths):
             return AgentToolOutput(text=listing)
-        shown = listing[: context.max_result_characters].rpartition("\n")[0] or paths[0]
-        shown_count = shown.count("\n") + 1
         return AgentToolOutput(
-            text=f"{shown}\n(cut: {shown_count} of {len(paths)} files. Use a narrower pattern)"
+            text=f"{listing}\n(cut: {shown_count} of {len(paths)} files. Use a narrower pattern)"
         )

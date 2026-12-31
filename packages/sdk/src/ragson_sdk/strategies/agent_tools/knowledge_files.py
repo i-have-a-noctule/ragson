@@ -8,7 +8,6 @@ from ragson_sdk.answering.prompts import MAX_ANSWER_PASSAGE_CHARACTERS
 from ragson_sdk.chunks.building import concept_attributes_of, text_content_hash
 from ragson_sdk.chunks.schemas import (
     AgentToolName,
-    ChunkSignals,
     ConceptAttributes,
     ConceptFilter,
     RetrievedChunk,
@@ -17,12 +16,12 @@ from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.knowledge.concept_lookup import ConceptLookup
 from ragson_sdk.knowledge.schemas import ConceptDoc, LocatedConcept
 from ragson_sdk.strategies.agent_tools.base import AgentToolContext
+from ragson_sdk.strategies.agent_tools.results import synthetic_chunk
 
 PATH_SEPARATOR = "/"
 ANY_FOLDERS = "**"
-# A text search has no ranking: a file matches or it does not.
-MATCH_SCORE = 1.0
-PASSAGE_ORDINAL = 0
+CURRENT_FOLDER = "./"
+MAXIMUM_GLOB_CHARACTERS = 200
 CONTENT_HASH_CHARACTERS = 12
 
 
@@ -108,7 +107,11 @@ def _segments_match(segments: Sequence[str], patterns: Sequence[str]) -> bool:
 
 
 def matches_glob(path: str, pattern: str) -> bool:
-    """As `rg --glob`: a pattern with no slash matches the file name in any folder."""
+    """As `rg --glob`: a pattern with no slash matches the file name in any folder.
+
+    An empty pattern is no filter: models fill an optional argument with an empty text.
+    """
+    pattern = pattern.removeprefix(CURRENT_FOLDER) or ANY_FOLDERS
     if PATH_SEPARATOR not in pattern:
         return pattern == ANY_FOLDERS or fnmatchcase(basename(path), pattern)
     return _segments_match(
@@ -125,16 +128,13 @@ def passages_read(
         for start in range(0, len(text), MAX_ANSWER_PASSAGE_CHARACTERS)
     ]
     return tuple(
-        RetrievedChunk(
+        synthetic_chunk(
             chunk_id=f"{file.path}::{text_content_hash(part)[:CONTENT_HASH_CHARACTERS]}",
             knowledge_base_id=file.knowledge_base_id,
             concept_path=file.path,
-            ordinal=PASSAGE_ORDINAL,
             text=part,
-            content_hash=text_content_hash(part),
             concept=file.concept,
-            score=MATCH_SCORE,
-            signals=ChunkSignals(found_by=found_by),
+            found_by=found_by,
         )
         for part in parts
         if part.strip()

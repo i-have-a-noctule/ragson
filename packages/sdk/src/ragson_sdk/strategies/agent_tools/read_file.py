@@ -1,4 +1,4 @@
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import ClassVar, override
 
 from pydantic import Field, JsonValue
@@ -53,6 +53,20 @@ def _read(file: KnowledgeFile, request: ReadFileArguments, max_characters: int) 
     )
 
 
+def _read_each(
+    files: Sequence[KnowledgeFile], request: ReadFileArguments, max_characters: int
+) -> AgentToolOutput:
+    """Two knowledge bases can hold the same path, so each file shows under its knowledge base."""
+    readings = [_read(file, request, max_characters // len(files)) for file in files]
+    return AgentToolOutput(
+        text="\n\n".join(
+            f"knowledge base {file.knowledge_base_id}:\n{reading.text}"
+            for file, reading in zip(files, readings, strict=True)
+        ),
+        touched_chunks=tuple(chunk for reading in readings for chunk in reading.touched_chunks),
+    )
+
+
 class ReadFileTool(AgentTool):
     name: ClassVar[AgentToolName] = READ_FILE_TOOL_NAME
 
@@ -93,10 +107,9 @@ class ReadFileTool(AgentTool):
         self, arguments: Mapping[str, JsonValue], context: AgentToolContext
     ) -> AgentToolOutput:
         request = ReadFileArguments.model_validate(arguments)
-        file = next(
-            (file for file in await self._files.visible(context) if file.path == request.path),
-            None,
-        )
-        if file is None:
+        files = [file for file in await self._files.visible(context) if file.path == request.path]
+        if not files:
             return AgentToolOutput(text=f"no such file: {request.path}")
-        return _read(file, request, context.max_result_characters)
+        if len(files) > 1:
+            return _read_each(files, request, context.max_result_characters)
+        return _read(files[0], request, context.max_result_characters)

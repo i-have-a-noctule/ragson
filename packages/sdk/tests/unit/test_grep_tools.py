@@ -1,7 +1,9 @@
 """The grep, glob and read_file tools of an agent, on the files of a knowledge base.
 
 Catches:
-- a pattern that never ends and holds the whole experiment
+- a pattern that never ends, or that fills the memory, and holds the whole experiment
+- an empty glob from the model that hides every file
+- a file that hides behind the same path in another knowledge base
 - a tool that shows a file outside the filter of the question
 - a cut result that looks complete, so the agent stops too soon
 - a match hidden in the middle of a long line
@@ -170,3 +172,48 @@ async def test_read_file_continues_at_the_offset_it_gives(write_files: WriteFile
 )
 def test_a_glob_selects_files_as_ripgrep_does(path: str, pattern: str, *, is_match: bool):
     assert matches_glob(path, pattern) is is_match
+
+
+@pytest.mark.parametrize(
+    ("pattern", "message"),
+    [
+        ("(?R)", "invalid pattern: a pattern cannot call itself"),
+        ("(?P<word>a(?&word))", "invalid pattern: a pattern cannot call itself"),
+        ("(?:x){e<=99999999999}", "invalid pattern: "),
+    ],
+)
+async def test_a_pattern_that_breaks_the_search_gets_a_message(
+    write_files: WriteFiles, pattern: str, message: str
+):
+    files = write_files({"a.md": "refund"})
+
+    output = await GrepTool(files=files).run({"pattern": pattern}, EVERY_FILE)
+
+    assert output.text.startswith(message)
+
+
+@pytest.mark.parametrize("glob", ["", "./policies/a.md"])
+async def test_an_empty_glob_and_the_current_folder_hide_no_file(
+    write_files: WriteFiles, glob: str
+):
+    files = write_files({"policies/a.md": "refund"})
+
+    output = await GrepTool(files=files).run({"pattern": "refund", "glob": glob}, EVERY_FILE)
+
+    assert output.text == "policies/a.md:8:refund"
+
+
+async def test_read_file_shows_the_same_path_of_each_knowledge_base(
+    write_files: WriteFiles, tmp_path: Path
+):
+    files = write_files({"a.md": "refund in five days"})
+    (tmp_path / "office").mkdir()
+    (tmp_path / "office" / "a.md").write_text(document("refund in nine days"), encoding="utf-8")
+    both = EVERY_FILE.model_copy(update={"knowledge_base_ids": ("shop", "office")})
+
+    output = await ReadFileTool(files=files).run({"path": "a.md", "offset": 8}, both)
+
+    assert output.text == (
+        "knowledge base shop:\n8\trefund in five days\n\n"
+        "knowledge base office:\n8\trefund in nine days"
+    )

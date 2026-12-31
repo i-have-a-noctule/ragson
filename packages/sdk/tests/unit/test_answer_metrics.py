@@ -264,12 +264,25 @@ def agent_run(
     [
         ([("grep", {"pattern": "a"}), ("grep", {"pattern": "a"})], 1.0),
         ([("grep", {"pattern": "a", "glob": "x/**"}), ("grep", {"pattern": "a"})], 0.0),
+        (
+            [
+                ("grep", {"pattern": "a"}),
+                ("grep", {"pattern": "a", "ignore_case": False, "output": "files"}),
+            ],
+            1.0,
+        ),
         ([("search", {"query": "a"}), ("search", {"query": "a"})], 1.0),
         ([("glob", {"pattern": "a"}), ("glob", {"pattern": "a"})], 0.0),
     ],
-    ids=["same grep", "grep in another folder", "search of a saved run", "glob"],
+    ids=[
+        "same grep",
+        "grep in another folder",
+        "same grep shown in another way",
+        "search of a saved run",
+        "glob",
+    ],
 )
-def test_only_a_search_with_the_same_arguments_is_a_repeated_one(
+def test_only_a_search_for_the_same_text_in_the_same_files_is_a_repeated_one(
     calls: list[tuple[str, JsonObject]], repeated: float
 ):
     assert score(DuplicateSearchCount(), agent_run(*calls)) == repeated

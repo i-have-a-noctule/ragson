@@ -1,35 +1,42 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from itertools import groupby
 from time import perf_counter
 from typing import ClassVar, Literal, override
 
 import regex
 from pydantic import Field, JsonValue
 
-from ragson_sdk.chunks.schemas import AgentToolName, RetrievedChunk
+from ragson_sdk.chunks.schemas import AgentToolName
 from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.latency import measure_latency
 from ragson_sdk.core.schemas import FrozenModel
 from ragson_sdk.language_models.schemas import ToolSpec
 from ragson_sdk.strategies.agent_tools.base import AgentTool, AgentToolContext, AgentToolOutput
 from ragson_sdk.strategies.agent_tools.knowledge_files import (
+    MAXIMUM_GLOB_CHARACTERS,
     KnowledgeFile,
     KnowledgeFiles,
     matches_glob,
     passages_read,
 )
+from ragson_sdk.strategies.agent_tools.results import count_that_fit
 
 GREP_TOOL_NAME: AgentToolName = "grep"
 MAXIMUM_PATTERN_CHARACTERS = 500
-MAXIMUM_GLOB_CHARACTERS = 200
 MAXIMUM_CONTEXT_LINES = 10
 # A paragraph of a parsed PDF is one line, so a long line shows only the text around its match.
 MAXIMUM_LINE_CHARACTERS = 500
 CHARACTERS_BEFORE_MATCH = 150
 CUT_MARK = "…"
 GROUP_SEPARATOR = "--"
-# The model writes the pattern, and a bad one can backtrack for ever.
-MAXIMUM_SEARCH_SECONDS = 2.0
+# The model writes the pattern, and a bad one can backtrack for ever on one line.
+MAXIMUM_LINE_SECONDS = 1.0
+# A good pattern reads a large knowledge base in seconds, also beside other searches.
+MAXIMUM_SEARCH_SECONDS = 30.0
+# A pattern that calls itself can fill the memory before any time limit stops it.
+RECURSIVE_PATTERN = regex.compile(r"(?<!\\)\(\?(?:R|[+-]?\d+|&\w+|P>\w+)\)")
+RECURSION_REFUSED = "invalid pattern: a pattern cannot call itself"
 NO_MATCHES = "no matches"
 TOO_SLOW = "the pattern takes too long to match: use a simpler pattern or a narrower glob"
 
@@ -60,16 +67,15 @@ class _ShownLine:
 def matching_files(
     files: Sequence[KnowledgeFile], pattern: regex.Pattern[str]
 ) -> tuple[FileMatches, ...]:
-    """Raises TimeoutError when the whole search takes more than MAXIMUM_SEARCH_SECONDS."""
+    """Raises TimeoutError when one line or the whole search takes more than its limit."""
     deadline = perf_counter() + MAXIMUM_SEARCH_SECONDS
     found: list[FileMatches] = []
     for file in files:
         match_starts: dict[int, int] = {}
         for line_number, line in enumerate(file.lines, start=1):
-            seconds_left = deadline - perf_counter()
-            if seconds_left <= 0:
+            if perf_counter() > deadline:
                 raise TimeoutError
-            match = pattern.search(line, timeout=seconds_left, concurrent=True)
+            match = pattern.search(line, timeout=MAXIMUM_LINE_SECONDS, concurrent=True)
             if match is not None:
                 match_starts[line_number] = match.start()
         if match_starts:
@@ -116,45 +122,36 @@ def _shown_lines(matches: FileMatches, context_lines: int) -> list[_ShownLine]:
     return shown
 
 
-def _that_fit(outputs: Sequence[str], max_characters: int) -> int:
-    """How many outputs fit the limit; the first one always shows."""
-    length = 0
-    for position, output in enumerate(outputs):
-        length += len(output) + 1
-        if position and length > max_characters:
-            return position
-    return len(outputs)
-
-
 def _lines_output(
     found: Sequence[FileMatches], context_lines: int, max_characters: int
 ) -> AgentToolOutput:
     lines = [line for matches in found for line in _shown_lines(matches, context_lines)]
-    shown = lines[: _that_fit([line.output for line in lines], max_characters)]
-    text_by_file: dict[int, list[str]] = {}
-    files = {id(line.file): line.file for line in shown}
-    for line in shown:
-        text_by_file.setdefault(id(line.file), []).append(line.text)
-    touched: list[RetrievedChunk] = [
-        chunk
-        for file_key, texts in text_by_file.items()
-        for chunk in passages_read(files[file_key], "\n".join(texts), found_by=GREP_TOOL_NAME)
+    shown = lines[: count_that_fit([line.output for line in lines], max_characters)]
+    texts_by_file = [
+        (file, "\n".join(line.text for line in lines_of_file))
+        for file, lines_of_file in groupby(shown, key=lambda line: line.file)
     ]
+    touched = tuple(
+        chunk
+        for file, text in texts_by_file
+        for chunk in passages_read(file, text, found_by=GREP_TOOL_NAME)
+    )
     output = "\n".join(line.output for line in shown)
     if len(shown) < len(lines):
         match_count = sum(len(matches.match_starts) for matches in found)
         shown_match_count = sum(line.is_match for line in shown)
         output += (
-            f"\n(cut: {shown_match_count} of {match_count} matching lines, from {len(files)} of "
-            f"{len(found)} files. Use a narrower pattern, a glob, or output files)"
+            f"\n(cut: {shown_match_count} of {match_count} matching lines, from "
+            f"{len(texts_by_file)} of {len(found)} files. "
+            "Use a narrower pattern, a glob, or output files)"
         )
-    return AgentToolOutput(text=output, touched_chunks=tuple(touched))
+    return AgentToolOutput(text=output, touched_chunks=touched)
 
 
 def _files_output(found: Sequence[FileMatches], max_characters: int) -> AgentToolOutput:
     """Paths and counts only: the agent read no text yet, so nothing counts as evidence."""
     outputs = [f"{matches.file.path}:{len(matches.match_starts)}" for matches in found]
-    shown_count = _that_fit(outputs, max_characters)
+    shown_count = count_that_fit(outputs, max_characters)
     text = "\n".join(outputs[:shown_count])
     if shown_count < len(outputs):
         text += f"\n(cut: {shown_count} of {len(outputs)} files)"
@@ -235,9 +232,12 @@ class GrepTool(AgentTool):
         self, arguments: Mapping[str, JsonValue], context: AgentToolContext
     ) -> AgentToolOutput:
         grep = GrepArguments.model_validate(arguments)
+        if RECURSIVE_PATTERN.search(grep.pattern):
+            return AgentToolOutput(text=RECURSION_REFUSED)
         try:
             pattern = regex.compile(grep.pattern, regex.IGNORECASE if grep.ignore_case else 0)
-        except regex.error as error:
+        # The library raises a RuntimeError when a number in the pattern is too large.
+        except (regex.error, RuntimeError, OverflowError) as error:
             return AgentToolOutput(text=f"invalid pattern: {error}")
         files = [
             file

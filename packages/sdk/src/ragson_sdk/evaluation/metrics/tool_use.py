@@ -2,10 +2,12 @@ import json
 from collections.abc import Sequence
 from typing import ClassVar, override
 
+from pydantic import ValidationError
+
 from ragson_sdk.answering.citations import extract_cited_paths
 from ragson_sdk.evaluation.base import Metric
 from ragson_sdk.evaluation.schemas import EvaluationEvidence, MetricReading
-from ragson_sdk.strategies.agent_tools.grep import GREP_TOOL_NAME
+from ragson_sdk.strategies.agent_tools.grep import GREP_TOOL_NAME, GrepArguments
 from ragson_sdk.strategies.agent_tools.read_file import READ_FILE_TOOL_NAME
 from ragson_sdk.strategies.schemas import StrategyName, TraceStep
 
@@ -16,13 +18,18 @@ READING_TOOL_NAMES = frozenset({READ_FILE_TOOL_NAME, "read_concept"})
 TOOL_STRATEGIES: frozenset[StrategyName] = frozenset({"just_grep"})
 
 
+def _search_key(step: TraceStep) -> str:
+    """What the step searched. How a grep shows its matches does not make a new search."""
+    arguments = step.detail.get("arguments", {})
+    try:
+        grep = GrepArguments.model_validate(arguments)
+    except ValidationError:
+        return json.dumps(arguments, sort_keys=True)
+    return grep.model_dump_json(include={"pattern", "glob", "ignore_case"})
+
+
 def _duplicate_search_count(trace: Sequence[TraceStep]) -> int:
-    """Searches that repeat every argument of an earlier one; a new glob is a new search."""
-    searches = [
-        json.dumps(step.detail.get("arguments", {}), sort_keys=True)
-        for step in trace
-        if step.step in SEARCH_STEP_NAMES
-    ]
+    searches = [_search_key(step) for step in trace if step.step in SEARCH_STEP_NAMES]
     return len(searches) - len(set(searches))
 
 
