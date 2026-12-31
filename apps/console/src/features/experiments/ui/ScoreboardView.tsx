@@ -22,6 +22,7 @@ import {
 import type { ContenderIdentity } from "../model/contender-identity";
 import { contenderLabelOf } from "../model/contender-labels";
 import { evaluatorsOf } from "../model/custom-metrics";
+import { estimatedContendersOf } from "../model/estimated-cost";
 import type { Experiment, MetricSummary } from "../model/experiment-types";
 import {
 	bestContenderOf,
@@ -33,6 +34,7 @@ import {
 	visibleGroups,
 } from "../model/scoreboard-columns";
 import { ContenderIdentityCell } from "./ContenderIdentityCell";
+import { EstimatedCostNote } from "./EstimatedCostNote";
 import { METRIC_EXPLAINER_TITLE } from "./MetricExplainerDrawer";
 import { columnLoopOf } from "./metric-loops";
 import { VerdictLoopLabel } from "./VerdictLoopLabel";
@@ -45,10 +47,22 @@ function coverageText(summary: MetricSummary) {
 		: `${formatInt(summary.sample_count)} / ${formatInt(summary.total_count)} scored`;
 }
 
-function scoreTooltip(scoreColumn: ScoreboardColumn, summary: MetricSummary) {
+function scoreTooltip(
+	scoreColumn: ScoreboardColumn,
+	summary: MetricSummary,
+	isCostEstimated: boolean,
+) {
 	if (scoreColumn.statistic !== "mean") return coverageText(summary);
-	const low = formatColumnValue(scoreColumn, summary.confidence_interval_low);
-	const high = formatColumnValue(scoreColumn, summary.confidence_interval_high);
+	const low = formatColumnValue(
+		scoreColumn,
+		summary.confidence_interval_low,
+		isCostEstimated,
+	);
+	const high = formatColumnValue(
+		scoreColumn,
+		summary.confidence_interval_high,
+		isCostEstimated,
+	);
 	return `95% confidence interval: ${low} to ${high}. ${coverageText(summary)}.`;
 }
 
@@ -56,15 +70,17 @@ function ScoreCell({
 	scoreColumn,
 	summary,
 	isBest,
+	isCostEstimated,
 }: {
 	scoreColumn: ScoreboardColumn;
 	summary: MetricSummary | undefined;
 	isBest: boolean;
+	isCostEstimated: boolean;
 }) {
 	const value = columnValue(scoreColumn, summary);
 	if (value === null || !summary) return <span className="muted">n/a</span>;
-	const formatted = formatColumnValue(scoreColumn, value);
-	const tooltip = scoreTooltip(scoreColumn, summary);
+	const formatted = formatColumnValue(scoreColumn, value, isCostEstimated);
+	const tooltip = scoreTooltip(scoreColumn, summary, isCostEstimated);
 	if (!isUnitInterval(scoreColumn))
 		return (
 			<span
@@ -138,6 +154,7 @@ export function ScoreboardView({
 				The scoreboard fills in when the first answers are scored.
 			</EmptyState>
 		);
+	const estimatedIds = estimatedContendersOf(experiment);
 	const columns = groups.flatMap((group) => group.columns);
 	const bestContenders = new Map(
 		columns.map((scoreColumn) => [
@@ -240,6 +257,7 @@ export function ScoreboardView({
 												bestContenders.get(scoreColumn.id) ===
 												scorecard.contender_id
 											}
+											isCostEstimated={estimatedIds.has(scorecard.contender_id)}
 										/>
 									</TableCell>
 								))}
@@ -247,6 +265,7 @@ export function ScoreboardView({
 						))}
 					</TableBody>
 				</Table>
+				<EstimatedCostNote isShown={estimatedIds.size > 0} />
 			</Panel>
 		</PanelGrid>
 	);

@@ -5,18 +5,21 @@ import { useProviders } from "../api/provider-queries";
 import { CHATGPT_USAGE_URL, isPlanSelection } from "../model/chatgpt-plan";
 import type { ProviderSelection } from "../model/provider-types";
 
-/** Before a large job: names the plan that it uses, when one of its models runs on a ChatGPT plan. */
-export function PlanUsageNotice({
-	selections,
-}: {
-	selections: readonly (ProviderSelection | null | undefined)[];
-}) {
+type Selections = readonly (ProviderSelection | null | undefined)[];
+
+export function useUsesPlan(selections: Selections): boolean {
 	const providers = useProviders();
-	const usesPlan =
+	return (
 		providers.status === "ready" &&
 		selections.some((selection) =>
 			isPlanSelection(providers.connections, selection),
-		);
+		)
+	);
+}
+
+/** Before a large job: names the plan that it uses, when one of its models runs on a ChatGPT plan. */
+export function PlanUsageNotice({ selections }: { selections: Selections }) {
+	const usesPlan = useUsesPlan(selections);
 	if (!usesPlan) return null;
 	return (
 		<Alert tone="notice">

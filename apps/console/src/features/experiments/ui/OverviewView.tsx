@@ -37,6 +37,7 @@ import {
 	standoutsOf,
 } from "../model/overview-summary";
 import { outcomeNotes } from "../model/verdict";
+import { EstimatedCostNote } from "./EstimatedCostNote";
 import { ReportGate } from "./ReportGate";
 import { VerdictLoopLabel } from "./VerdictLoopLabel";
 
@@ -91,13 +92,15 @@ const failureNote = ({ failed_runs: count }: ContenderOutcome) =>
 function OutcomeTable({
 	verdict,
 	pickId,
+	estimatedIds,
 	nameOf,
 }: {
 	verdict: Verdict;
+	estimatedIds: ReadonlySet<string>;
 	pickId: string | null;
 	nameOf: NameOf;
 }) {
-	const columns = overviewColumnsOf(verdict);
+	const columns = overviewColumnsOf(verdict, estimatedIds);
 	return (
 		<Table className="overview-table">
 			<caption className="sr-only">
@@ -165,6 +168,7 @@ function OutcomeTable({
 
 interface OverviewViewProps {
 	reportQuery: UseQueryResult<ExperimentReport>;
+	estimatedIds: ReadonlySet<string>;
 	names: ReadonlyMap<string, string>;
 	onSearch: (next: Partial<ExperimentDetailSearch>) => void;
 	onExplain: (metric: string) => void;
@@ -173,6 +177,7 @@ interface OverviewViewProps {
 /** The big picture: who is best at what, then the three numbers behind it. Nothing to set. */
 export function OverviewView({
 	reportQuery,
+	estimatedIds,
 	names,
 	onSearch,
 	onExplain,
@@ -208,13 +213,14 @@ export function OverviewView({
 						</header>
 						{isComparison && (
 							<Standouts
-								standouts={standoutsOf(verdict, recommendation)}
+								standouts={standoutsOf(verdict, recommendation, estimatedIds)}
 								nameOf={nameOf}
 							/>
 						)}
 						<div className="overview-numbers">
 							<OutcomeTable
 								verdict={verdict}
+								estimatedIds={estimatedIds}
 								pickId={
 									isComparison && recommendation.isPick
 										? recommendation.pick.contender_id
@@ -226,6 +232,7 @@ export function OverviewView({
 								Violet is the best of its column. For the wait and the price, a
 								shorter bar is better.
 							</p>
+							<EstimatedCostNote isShown={estimatedIds.size > 0} />
 						</div>
 						<footer className="overview-foot">
 							<Button

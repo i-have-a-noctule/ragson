@@ -11,6 +11,7 @@ import {
 } from "@/shared/ui/icons";
 import { Loader } from "@/shared/ui/Loader";
 import { StatTile, StatTiles } from "@/shared/ui/StatTile";
+import { estimatedContendersOf } from "../model/estimated-cost";
 import type { Experiment, ScoringRule } from "../model/experiment-types";
 import { failedRunsOf } from "../model/failed-runs";
 import {
@@ -43,6 +44,7 @@ export function LiveRunTiles({
 		: 0;
 	const leftMs = timeLeftMs(elapsedMs, finished, total);
 	const cost = costSoFar(experiment.cases);
+	const isCostEstimated = estimatedContendersOf(experiment).size > 0;
 	return (
 		<StatTiles label="Progress in numbers">
 			<StatTile
@@ -61,8 +63,12 @@ export function LiveRunTiles({
 				<StatTile
 					icon={CoinsIcon}
 					label="Cost so far"
-					value={formatCost(cost)}
-					note="Answers and judge"
+					value={formatCost(cost, isCostEstimated)}
+					note={
+						isCostEstimated
+							? "At API price, with the judge"
+							: "Answers and judge"
+					}
 				/>
 			)}
 			<StatTile

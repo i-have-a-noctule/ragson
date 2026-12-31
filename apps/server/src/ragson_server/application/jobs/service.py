@@ -1346,6 +1346,15 @@ def _judge_changed(
     )
 
 
+def _has_estimated_cost(experiment: Experiment, contender: Contender) -> bool:
+    return any(
+        run.result is not None and run.result.token_usage.cost_is_estimated
+        for case_result in experiment.cases
+        for run in case_result.runs
+        if run.contender_id == contender.contender_id
+    )
+
+
 def build_experiment_comparison(
     baseline: Experiment, comparison: Experiment
 ) -> ExperimentComparison:
@@ -1373,6 +1382,10 @@ def build_experiment_comparison(
                 metric_deltas=_metric_deltas(comparison_scorecard, baseline_scorecard),
                 configuration_changed=not runs_the_same_configuration(
                     comparison_contender, baseline_contender
+                ),
+                cost_is_estimated=(
+                    _has_estimated_cost(comparison, comparison_contender)
+                    or _has_estimated_cost(baseline, baseline_contender)
                 ),
             )
         )

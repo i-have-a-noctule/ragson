@@ -1,4 +1,4 @@
-import { formatInt } from "@/shared/lib/format";
+import { estimated, formatInt } from "@/shared/lib/format";
 import type { ContenderOutcome, Verdict } from "./experiment-types";
 
 export const outcomeOf = (
@@ -15,8 +15,8 @@ export const formatQuality = (fraction: number) =>
 	`${(fraction * PERCENT).toFixed(1)}%`;
 
 /** The cost of 100 answers: the mean cost of one answer is too small to read. */
-export const formatCostPer100 = (costUsd: number) =>
-	`$${(costUsd * QUESTIONS_PER_PRICE).toFixed(2)}`;
+export const formatCostPer100 = (costUsd: number, isEstimated = false) =>
+	estimated(`$${(costUsd * QUESTIONS_PER_PRICE).toFixed(2)}`, isEstimated);
 
 const counted = (count: number, singular: string, plural: string) =>
 	`${formatInt(count)} ${count === 1 ? singular : plural}`;

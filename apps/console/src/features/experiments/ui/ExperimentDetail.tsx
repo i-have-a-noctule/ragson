@@ -39,6 +39,7 @@ import {
 	evaluatorsOf,
 	isCustomMetric,
 } from "../model/custom-metrics";
+import { estimatedContendersOf } from "../model/estimated-cost";
 import type { ExperimentDetailSearch } from "../model/experiment-detail-search";
 import {
 	EXPERIMENT_STATUS_PILLS,
@@ -214,6 +215,7 @@ export function ExperimentDetail({
 		experiment.status === CANCELLED_STATUS &&
 		(experiment.scorecards ?? []).length === 0;
 	const missingAnswers = isActive ? 0 : missingAnswersOf(experiment);
+	const estimatedIds = estimatedContendersOf(experiment);
 	const statusPill = EXPERIMENT_STATUS_PILLS[experiment.status];
 	const rule = scoringRuleOf(experiment);
 	const scoredAnswers = cases
@@ -361,6 +363,7 @@ export function ExperimentDetail({
 				{view === "overview" && !isWatchingRun && (
 					<OverviewView
 						reportQuery={reportQuery}
+						estimatedIds={estimatedIds}
 						names={names}
 						onSearch={updateSearch}
 						onExplain={openExplainer}
@@ -386,6 +389,7 @@ export function ExperimentDetail({
 											verdict={report.verdict}
 											frontier={report.frontiers[axis]}
 											names={names}
+											estimatedIds={estimatedIds}
 											rule={rule}
 											axis={axis}
 											onAxisChange={(nextAxis) =>

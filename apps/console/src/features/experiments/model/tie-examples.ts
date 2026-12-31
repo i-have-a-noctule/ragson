@@ -1,3 +1,4 @@
+import { hasEstimatedCost } from "./estimated-cost";
 import type {
 	EvaluationCaseResult,
 	RivalrySummary,
@@ -13,6 +14,7 @@ export interface TieSide {
 	quality: number;
 	latencyMs: number;
 	costUsd: number;
+	isCostEstimated: boolean;
 }
 
 /** Two equally good answers to one question, where the faster one is not the cheaper one. */
@@ -38,6 +40,7 @@ function sideOf(run: StrategyRun, rule: ScoringRule): TieSide | null {
 		quality,
 		latencyMs: run.result.latency_ms,
 		costUsd,
+		isCostEstimated: hasEstimatedCost(run),
 	};
 }
 

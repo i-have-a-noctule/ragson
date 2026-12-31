@@ -5899,6 +5899,11 @@ export interface components {
             configuration_changed: boolean;
             /** Contender Id */
             contender_id: string;
+            /**
+             * Cost Is Estimated
+             * @default false
+             */
+            cost_is_estimated: boolean;
             /** Index Id */
             index_id: string;
             /** Metric Deltas */

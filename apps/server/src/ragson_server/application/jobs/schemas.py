@@ -254,6 +254,8 @@ class ScorecardDifference(BaseModel):
     metric_deltas: dict[ScorecardMetric, float]
     # True when no baseline contender ran the same settings, so the closest one stands in.
     configuration_changed: bool
+    # True when a plan paid for the answers of one side, so its cost is the API price of its tokens.
+    cost_is_estimated: bool = False
 
 
 class ExperimentComparison(BaseModel):

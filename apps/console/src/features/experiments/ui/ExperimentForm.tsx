@@ -12,9 +12,11 @@ import {
 } from "@/features/knowledge-bases";
 import { AnswerApproachDrawer } from "@/features/prompts";
 import {
+	PlanUsageNotice,
 	type ProviderSelections,
 	useProviders,
 	useRoleDefault,
+	useUsesPlan,
 } from "@/features/providers";
 import {
 	type EnrichmentTechnique,
@@ -120,6 +122,7 @@ import {
 import {
 	canTurnOnTechnique,
 	searchQueryLimit,
+	usesEnrichmentModel,
 	withTechnique,
 } from "../model/query-enrichment-draft";
 import {
@@ -168,9 +171,12 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 	const providers = useProviders();
 	// The shared models are the role defaults of the Models screen; a contender may pick its own.
 	const sharedEmbedding = useRoleDefault("embedding");
-	const sharedLanguageModel = useRoleDefault("llm")?.model ?? null;
-	const sharedEnrichmentModel =
-		useRoleDefault("enrichment_llm")?.model ?? sharedLanguageModel;
+	const sharedLanguageSelection = useRoleDefault("llm");
+	const ownEnrichmentSelection = useRoleDefault("enrichment_llm");
+	const sharedEnrichmentSelection =
+		ownEnrichmentSelection ?? sharedLanguageSelection;
+	const sharedLanguageModel = sharedLanguageSelection?.model ?? null;
+	const sharedEnrichmentModel = sharedEnrichmentSelection?.model ?? null;
 	const enrichmentCatalog =
 		useQuery(enrichmentCatalogQueryOptions()).data ?? [];
 	const correctnessJudge = useRoleDefault("decision");
@@ -489,6 +495,13 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 		}
 	};
 
+	const languageModels = contenders.flatMap((contender) => [
+		contender.languageModel ?? sharedLanguageSelection,
+		...(usesEnrichmentModel(contender.enrichment)
+			? [contender.enrichmentModel ?? sharedEnrichmentSelection]
+			: []),
+	]);
+	const usesPlan = useUsesPlan(languageModels);
 	const isSubmitting = submitExperiment.isPending;
 	const canAddContender = contenders.length < MAXIMUM_CONTENDERS;
 	return (
@@ -523,8 +536,10 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 								<span className="form-step-note" aria-live="polite">
 									<CpuIcon size={14} aria-hidden="true" />
 									{describeModelCalls(callEstimate)}
-									{describeScoringCalls(isJudged, evaluators.length)}. Each one
-									is paid at the price of its model.
+									{describeScoringCalls(isJudged, evaluators.length)}.{" "}
+									{usesPlan
+										? "A call on your ChatGPT plan counts against its limit. Each other one is paid at the price of its model."
+										: "Each one is paid at the price of its model."}
 								</span>
 							)}
 						</div>
@@ -591,6 +606,9 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 					}
 				/>
 				{failureMessage && <Alert>{failureMessage}</Alert>}
+				{step === "contenders" && (
+					<PlanUsageNotice selections={languageModels} />
+				)}
 				{leaveBlocker.status === "blocked" && (
 					<UnsavedWorkAlert
 						onStay={() => leaveBlocker.reset()}

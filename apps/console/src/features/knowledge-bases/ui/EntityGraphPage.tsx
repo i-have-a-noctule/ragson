@@ -7,6 +7,7 @@ import {
 	PlanUsageNotice,
 	type ProviderSelection,
 	useRoleDefault,
+	useUsesPlan,
 } from "@/features/providers";
 import { messageOf } from "@/shared/api/api-error";
 import { formatInt } from "@/shared/lib/format";
@@ -253,6 +254,7 @@ function EntityGraphBuildForm({
 	const [extractor, setExtractor] = useState<EntityGraphExtractor>("agent");
 	const extractionSelection = useExtractionSelection();
 	const extractionModel = extractionSelection?.model ?? null;
+	const usesPlan = useUsesPlan([extractionSelection]);
 	const storeDefaults = useQuery(infrastructureDefaultsQueryOptions());
 	const build = useBuildEntityGraph(index);
 	const lacksGraphStore =
@@ -350,7 +352,10 @@ function EntityGraphBuildForm({
 						icon={<CpuIcon size={16} aria-hidden="true" />}
 						title="With an API model"
 						summary="The server reads each chunk that has no facts: one call names the entities, and one writes the facts."
-						facts={["Paid by the call", "Runs alone"]}
+						facts={[
+							usesPlan ? "Uses your ChatGPT plan" : "Paid by the call",
+							"Runs alone",
+						]}
 						onChoose={() => setExtractor("model")}
 					>
 						{extractor === "model" && (

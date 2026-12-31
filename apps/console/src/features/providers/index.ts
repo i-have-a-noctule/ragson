@@ -42,7 +42,11 @@ export { CredentialInput } from "./ui/CredentialInput";
 export { LanguageModelPicker } from "./ui/LanguageModelPicker";
 export { ModelCombobox } from "./ui/ModelCombobox";
 export { ModelName } from "./ui/ModelName";
-export { ManageUsageLink, PlanUsageNotice } from "./ui/PlanUsageNotice";
+export {
+	ManageUsageLink,
+	PlanUsageNotice,
+	useUsesPlan,
+} from "./ui/PlanUsageNotice";
 export { ProvenanceList } from "./ui/ProvenanceList";
 export { ProviderConnectionFormPage } from "./ui/ProviderConnectionFormPage";
 export { ProviderConnectionPage } from "./ui/ProviderConnectionPage";

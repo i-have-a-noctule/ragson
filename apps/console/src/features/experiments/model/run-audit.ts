@@ -1,4 +1,9 @@
-import { formatCost, formatInt, formatPercent } from "@/shared/lib/format";
+import {
+	ESTIMATED_COST_LABEL,
+	formatCost,
+	formatInt,
+	formatPercent,
+} from "@/shared/lib/format";
 import type {
 	AuditDropReason,
 	AuditPassage,
@@ -716,6 +721,11 @@ export interface UsageFacts {
 	cost: string | null;
 }
 
+const estimatedLabel = (costUsd: number, isEstimated: boolean) =>
+	isEstimated
+		? `${formatCost(costUsd, true)} ${ESTIMATED_COST_LABEL}`
+		: formatCost(costUsd);
+
 export function usageFacts(stage: AuditStage): UsageFacts {
 	const usage = stage.usage;
 	const hasTokens =
@@ -730,6 +740,6 @@ export function usageFacts(stage: AuditStage): UsageFacts {
 		cost:
 			usage?.cost_usd === null || usage?.cost_usd === undefined
 				? null
-				: formatCost(usage.cost_usd),
+				: estimatedLabel(usage.cost_usd, usage.cost_is_estimated),
 	};
 }
