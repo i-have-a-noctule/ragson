@@ -8,7 +8,7 @@ from ragson_server.application.evaluators.service import EvaluatorLibraryService
 from ragson_server.application.evaluators.trial import EvaluatorTrialService
 from ragson_server.application.jobs.registry import JobRegistry
 from ragson_server.application.jobs.schemas import Experiment
-from ragson_server.application.jobs.service import load_experiment
+from ragson_server.application.jobs.service import load_experiment_to_audit
 from ragson_server.application.judge_prompts.service import JudgePromptService
 from ragson_server.application.providers.resolution import ProviderSelectionResolver
 from ragson_server.composition import (
@@ -47,5 +47,5 @@ def get_evaluator_trial(
 ) -> EvaluatorTrialService:
     return EvaluatorTrialService(
         custom_evaluator=custom_evaluator,
-        load_experiment=partial(load_experiment, experiments_registry, store),
+        load_answer=partial(load_experiment_to_audit, experiments_registry, store),
     )
