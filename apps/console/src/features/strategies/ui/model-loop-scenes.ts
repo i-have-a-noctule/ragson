@@ -11,13 +11,11 @@ import {
 	caption,
 	chip,
 	draw,
-	flow,
 	light,
 	line,
 	MODEL,
 	MODEL_TINT,
 	node,
-	pulse,
 	REST,
 	text,
 } from "@/shared/ui/explainer/explainer-marks";
@@ -130,22 +128,4 @@ export const answerStyleLoop: ExplainerScene = (root, timeline) => {
 		});
 	});
 	caption(root, timeline, "pick the evidence first, or write at once", 2200);
-};
-
-/** One search of an agent sends its passages back into the context. */
-export const searchResultsLoop: ExplainerScene = (root, timeline) => {
-	const agent = node(root, 12, 42, 60, 34, "Agent");
-	const search = node(root, 116, 42, 60, 34, "Search");
-	pulse(timeline, agent.frame, 200);
-	draw(timeline, line(root, 72, 59, 116, 59, MODEL), 350, 300);
-	pulse(timeline, search.frame, 650);
-	for (let index = 0; index < 4; index++) {
-		const y = 12 + index * 25;
-		draw(timeline, flow(root, 176, 59, 214, y + 9), 900 + index * 140, 300);
-		const passage = group(root, 214, y);
-		box(passage, 0, 0, 94, 18, 4, { fill: REST });
-		text(passage, 8, 13, `passage ${index + 1}`, { size: 11 });
-		timeline.show(passage, 1100 + index * 140);
-	}
-	caption(root, timeline, "every passage stays in the later turns too", 2100);
 };

@@ -18,7 +18,7 @@ from ragson_sdk.answering.prompts import (
 )
 from ragson_sdk.answering.schemas import AnswerApproach, BuiltInApproach
 from ragson_sdk.core.schemas import FrozenModel
-from ragson_sdk.strategies.rag_strategies.agentic_prompts import (
+from ragson_sdk.strategies.rag_strategies.just_grep_prompts import (
     AgentNavigationPrompt,
     AgentNavigationWithoutGraphPrompt,
     ForcedAnswerPrompt,
@@ -73,17 +73,17 @@ ANSWER_PROMPT_USES: tuple[_AnswerPromptUse, ...] = (
     ),
     _AnswerPromptUse(
         AgentNavigationPrompt,
-        "Agentic, with a graph store",
+        "Just grep, with a graph store",
         NavigationRequest(question="", max_tool_turns=1),
     ),
     _AnswerPromptUse(
         AgentNavigationWithoutGraphPrompt,
-        "Agentic, without a graph store",
+        "Just grep, without a graph store",
         NavigationRequest(question="", max_tool_turns=1),
     ),
     _AnswerPromptUse(
         ForcedAnswerPrompt,
-        "Agentic and Search tool, at the cap",
+        "Just grep and Search tool, at the cap",
         ForcedAnswerRequest(question="", messages=()),
     ),
 )

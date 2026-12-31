@@ -51,7 +51,7 @@ export interface ModelCallEstimate {
 
 /**
  * An estimate of the paid model calls before Start: every contender's calls on every question,
- * and the scoring calls of every answer. Agentic architectures loop, so their count is an upper bound.
+ * and the scoring calls of every answer. Just grep loops, so its count is an upper bound.
  */
 export function modelCallEstimate(
 	caseCount: number,

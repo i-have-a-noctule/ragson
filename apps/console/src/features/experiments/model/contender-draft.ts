@@ -65,6 +65,12 @@ export type ContenderSetting =
 
 const CONTENDER_ID_PREFIX = "contender-";
 
+const DEFAULT_INDEX_SETTING = {
+	indexId: DEFAULT_INDEX_ID,
+	embeddingModel: null,
+	vectorStore: null,
+} as const;
+
 /** The next free id, so a duplicated or added row never collides with one already in the list. */
 export function nextContenderId(contenders: readonly ContenderDraft[]): string {
 	const used = new Set(contenders.map((contender) => contender.contenderId));
@@ -155,7 +161,8 @@ export const duplicatedContender = (
 
 /**
  * A new architecture keeps the index, the models and the query techniques it supports; its
- * parameters start again from the saved values.
+ * parameters start again from the saved values. One that uses no index drops the index, because
+ * its form has no field that shows or changes it.
  */
 export const withStrategy = (
 	contender: ContenderDraft,
@@ -176,6 +183,7 @@ export const withStrategy = (
 				name: null,
 				strategy,
 				parameters: meaningfulParameters(catalog, savedValues),
+				...(catalog?.uses_index === false && DEFAULT_INDEX_SETTING),
 			});
 
 export function withParameter(
@@ -221,11 +229,11 @@ export const requestedEnrichment = (
 export const modelKeyOf = (selection: ProviderSelection): string =>
 	`${selection.connection_id}/${selection.model}`;
 
-const AGENTIC_STRATEGY = "agentic";
+const JUST_GREP_STRATEGY: StrategyName = "just_grep";
 
-/** The agentic loop is tool calls, and a ranked architecture in tool mode searches through one. */
+/** Just grep loops over tool calls, and a ranked architecture in tool mode searches through one. */
 export const answersThroughTools = (contender: ContenderDraft): boolean =>
-	contender.strategy === AGENTIC_STRATEGY || answersWithSearchTool(contender);
+	contender.strategy === JUST_GREP_STRATEGY || answersWithSearchTool(contender);
 
 /** Why the contender can not run: it answers through tools with a model that can not call tools. */
 export function toolCallingProblem(

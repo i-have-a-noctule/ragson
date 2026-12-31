@@ -1,4 +1,5 @@
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
+from itertools import chain
 from typing import ClassVar, override
 
 from pydantic import JsonValue
@@ -11,6 +12,7 @@ from ragson_sdk.core.schemas import FrozenModel
 from ragson_sdk.language_models.schemas import ToolSpec
 from ragson_sdk.strategies.agent_tools.base import AgentTool, AgentToolContext, AgentToolOutput
 from ragson_sdk.strategies.agent_tools.results import cut_text, markdown_rows, synthetic_chunk
+from ragson_sdk.strategies.agent_tools.search_filters import known_values_text
 from ragson_sdk.tables.base import TableStore
 from ragson_sdk.tables.errors import TableError
 from ragson_sdk.tables.profile_text import TABLES_FOLDER
@@ -42,28 +44,32 @@ def _query_chunk(knowledge_base_id: str, table_id: str, sql: str, rows_text: str
 class QueryTableTool(AgentTool):
     name: ClassVar[AgentToolName] = QUERY_TABLE_TOOL_NAME
     guidance: ClassVar[str] = (
-        "query_table: run one read-only SQLite SELECT on a table named in a table profile. "
+        "query_table: run one read-only SQLite SELECT on a table that this tool lists. "
         "Use the table id as the table name, and put a name in double quotes when it is an "
         "SQL keyword. Use it for counts, sums, filters and exact values. Example: "
         'SELECT region, SUM(amount) FROM sales_2024 WHERE "year" = 2024 GROUP BY region. '
         "If the query returns an SQL error, read the error and fix the query once."
     )
 
-    def __init__(self, *, table_store: TableStore, max_rows: int) -> None:
+    def __init__(
+        self, *, table_store: TableStore, table_ids: Mapping[str, tuple[str, ...]], max_rows: int
+    ) -> None:
         self._table_store = table_store
+        self._table_ids = table_ids
         self._max_rows = max_rows
 
     @override
     def spec(self) -> ToolSpec:
+        listed = known_values_text(tuple(chain.from_iterable(self._table_ids.values())))
         return ToolSpec(
             name=self.name,
-            description=self.guidance,
+            description=f"{self.guidance} Tables: {listed}.",
             parameters_schema={
                 "type": "object",
                 "properties": {
                     "table_id": {
                         "type": "string",
-                        "description": "Table id from a table profile",
+                        "description": "One of the listed table ids",
                     },
                     "sql": {"type": "string", "description": "One SQLite SELECT statement"},
                 },
@@ -77,11 +83,13 @@ class QueryTableTool(AgentTool):
     ) -> AgentToolOutput:
         query_arguments = QueryTableArguments.model_validate(arguments)
         table_id = query_arguments.table_id.strip().lower()
-        knowledge_base_id = await run_blocking(
-            BlockingPool.FILES_AND_CPU,
-            self._knowledge_base_holding,
-            table_id,
-            context.knowledge_base_ids,
+        knowledge_base_id = next(
+            (
+                knowledge_base_id
+                for knowledge_base_id in context.knowledge_base_ids
+                if table_id in self._table_ids.get(knowledge_base_id, ())
+            ),
+            None,
         )
         if knowledge_base_id is None:
             return AgentToolOutput(text=f"table not found: {table_id}")
@@ -95,6 +103,11 @@ class QueryTableTool(AgentTool):
                         table_id=table_id,
                         sql=query_arguments.sql,
                         max_rows=self._max_rows,
+                        readable_table_ids=(
+                            None
+                            if context.concept_filter is None
+                            else frozenset(self._table_ids[knowledge_base_id])
+                        ),
                     ),
                 )
         except TableError as error:
@@ -105,16 +118,4 @@ class QueryTableTool(AgentTool):
             touched_chunks=(
                 _query_chunk(knowledge_base_id, table_id, query_arguments.sql, rows_text),
             ),
-        )
-
-    def _knowledge_base_holding(
-        self, table_id: str, knowledge_base_ids: Sequence[str]
-    ) -> str | None:
-        return next(
-            (
-                knowledge_base_id
-                for knowledge_base_id in knowledge_base_ids
-                if table_id in self._table_store.table_ids(knowledge_base_id)
-            ),
-            None,
         )

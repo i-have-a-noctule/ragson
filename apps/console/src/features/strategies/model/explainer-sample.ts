@@ -223,6 +223,6 @@ export const SAMPLE_ANSWERS = {
 		"Up to 5 unused vacation days can carry over to the next fiscal year, and they must be used by 31 March [policies/paid-time-off-policy.md]. The older 10-day limit comes from the deprecated 2024 policy [policies/paid-time-off-policy-2024.md].",
 	withCalendar:
 		"Up to 5 unused vacation days can carry over to the next fiscal year, and they must be used by 31 March [policies/paid-time-off-policy.md], the last day of the fiscal year [company/fiscal-and-company-calendar.md].",
-	agentic:
+	just_grep:
 		"Up to 5 unused vacation days carry over, and they must be used by 31 March [policies/paid-time-off-policy.md], when the fiscal year ends [company/fiscal-and-company-calendar.md]. The 2024 rule of 10 days no longer applies [policies/paid-time-off-policy-2024.md].",
 };

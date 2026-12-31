@@ -9,7 +9,7 @@ services:
   # ---------------------------------------------------------------------------
   # RAG stores
   # ---------------------------------------------------------------------------
-  # The default graph store, for the knowledge graph architecture and agentic link following.
+  # The default graph store, for the knowledge graph architecture and the link following of just grep.
   memgraph:
     image: memgraph/memgraph:3.2.0
     container_name: rag-memgraph

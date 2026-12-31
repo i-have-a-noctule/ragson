@@ -3,7 +3,9 @@ import {
 	ENRICHMENT_COPY,
 	ENRICHMENT_ORDER,
 	type StrategyDirectory,
+	type StrategyName,
 	strategyLabelOf,
+	strategyUsesIndex,
 } from "@/features/strategies";
 import type { Contender, StrategyScorecard } from "./experiment-types";
 
@@ -37,13 +39,26 @@ export const markerAt = (position: number): ContenderMarker =>
 /** A saved name up to this length fits a grid head, a legend and a sentence as it is. */
 export const SHORT_NAME_LIMIT = 28;
 
+const architectureAndIndex = (
+	strategy: StrategyName,
+	indexId: string,
+	directory: StrategyDirectory,
+): string =>
+	strategyUsesIndex(directory, strategy)
+		? `${strategyLabelOf(directory, strategy)} · ${indexLabelText(indexId)}`
+		: strategyLabelOf(directory, strategy);
+
 /** The full name a contender was saved with; an older experiment gets its architecture and index. */
 export function contenderLabel(
 	contender: Contender,
 	directory: StrategyDirectory,
 ): string {
 	if (contender.name) return contender.name;
-	return `${strategyLabelOf(directory, contender.strategy)} · ${indexLabelText(contender.index_id)}`;
+	return architectureAndIndex(
+		contender.strategy,
+		contender.index_id,
+		directory,
+	);
 }
 
 /**
@@ -74,7 +89,7 @@ export function contenderLabelOf(
 	);
 	return contender
 		? contenderLabel(contender, directory)
-		: `${strategyLabelOf(directory, scorecard.strategy)} · ${indexLabelText(scorecard.index_id)}`;
+		: architectureAndIndex(scorecard.strategy, scorecard.index_id, directory);
 }
 
 /**

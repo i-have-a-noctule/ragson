@@ -4,7 +4,7 @@ import { icon, logo, range, sampleChip, stageHead } from "../kit";
 
 const VALUES = Object.fromEntries([...DATA.SAMPLE_METRICS.map((m) => [m.name, m.value]), ...DATA.SAMPLE_JUDGEMENT.map((m) => [m.name, `${m.value}%`])]);
 const TITLE = "Two kinds of evidence on every answer.";
-const BODY = `Free metrics from the passages first. Then one call per answer to the decision model you choose. One judge scores every contender. The sample uses <span class="nowrap"><b class="strong jev-name">${logo("jev")}Jev</b>,</span> which returns a probability for each criterion, not a paragraph.`;
+const BODY = `Free metrics first, then one judge call per answer. This sample uses <span class="nowrap"><b class="strong jev-name">${logo("jev")}Jev</b>.</span>`;
 const RULE = "With an expected answer, the judge scores correctness and completeness. Without one, it scores faithfulness and relevance.";
 
 /* The pen of every instrument: .g is the paper, .s the signal line, .f the signal shape, .t a line of text. */
@@ -102,7 +102,7 @@ const DRAWINGS = {
 
 const instrument = (metric) => {
 	const value = VALUES[metric.name];
-	return `<li class="instrument" tabindex="0"><svg viewBox="0 0 240 112" aria-hidden="true">${DRAWINGS[metric.name]}</svg><h4>${metric.name}${value ? `<b data-value>${value}</b>` : "<small>Not scored</small>"}</h4><p>${metric.detail}${value ? "" : " Scored only without an expected answer."}</p></li>`;
+	return `<li class="instrument" tabindex="0"><svg viewBox="0 0 240 112" aria-hidden="true">${DRAWINGS[metric.name]}</svg><h4>${metric.name}${value ? `<b data-value>${value}</b>` : "<small>Not scored</small>"}</h4><p>${metric.detail}</p></li>`;
 };
 const group = (glyph, title, list) => `<div class="group"><h3 class="rs-label">${glyph}${title}</h3><ul>${list.map(instrument).join("")}</ul></div>`;
 

@@ -1,4 +1,5 @@
 import posixpath
+import re
 from collections.abc import Sequence
 from hashlib import sha256
 
@@ -55,6 +56,19 @@ def asset_table_identifier(asset_path: str) -> str:
     readable = sql_identifier(asset_path, fallback=FALLBACK_TABLE_IDENTIFIER)
     path_digest = sha256(asset_path.encode(TEXT_ENCODING)).hexdigest()[:ASSET_DIGEST_CHARACTERS]
     return f"{readable}{IDENTIFIER_SEPARATOR}{path_digest}"
+
+
+def is_table_of_asset(table_id: str, asset_path: str) -> bool:
+    """A file gives one table, one for each sheet, or numbered ones when its sheets repeat."""
+    file_identifier = asset_table_identifier(asset_path)
+    numbered_table = re.fullmatch(
+        rf"{re.escape(file_identifier)}{IDENTIFIER_SEPARATOR}\d+", table_id
+    )
+    return (
+        table_id == file_identifier
+        or table_id.startswith(f"{file_identifier}{SHEET_SEPARATOR}")
+        or numbered_table is not None
+    )
 
 
 def _table_id(file_identifier: str, sheet: str | None, taken_ids: set[str]) -> str:

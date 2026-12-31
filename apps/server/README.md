@@ -56,7 +56,7 @@ dependencias es siempre hacia dentro: `api → application → domain ← infras
 | `hybrid_bm25_rerank` | híbrido + modelo de rerank (cross-encoder local por defecto) o modelo de decisión |
 | `evidence_judge` | híbrido + evidence judge: LLM-as-judge que pondera relevancia, trust tier, status y staleness |
 | `knowledge_graph` | siembra vectorial → expansión en grafo Neo4j → decay por saltos |
-| `agentic` | agente con herramientas `search` / `read_concept` / `follow_links` |
+| `just_grep` | agente que busca en el texto de los archivos con `grep` / `glob` / `read_file`, sin índice; también `follow_links`, `read_document` y `query_table` |
 
 ## Embeddings
 
@@ -100,7 +100,7 @@ make dev-server
 Verifica: `curl localhost:8000/health` → `{"status": "ok", "vector_store": true, "graph_store": true}`.
 La documentación interactiva queda en `http://localhost:8000/docs`.
 
-El `CHAT_MODEL` debe soportar tool calling (para la estrategia `agentic`).
+El `CHAT_MODEL` debe soportar tool calling (para la estrategia `just_grep`).
 
 ## Evaluación
 
@@ -124,8 +124,8 @@ Cada respuesta se puntúa, tenga o no respuesta esperada:
 **Métricas sin respuesta esperada:** `sentence_support` (solapamiento léxico por frase;
 `null` si respuesta y contexto están en idiomas distintos), `citations_outside_context_count`,
 `question_context_similarity`, `over_refusal`, `cross_strategy_agreement` (lotes de ≥3
-ejecuciones) y, solo en `agentic`, `tool_call_count`, `duplicate_search_count` y
-`evidence_path_score` (citas que el agente leyó con `read_concept`).
+ejecuciones) y, solo en `just_grep`, `tool_call_count`, `duplicate_search_count` y
+`evidence_path_score` (citas que el agente leyó con `read_file`).
 
 **Métricas con respuesta esperada** (solo `/experiments`): `correctness_probability`
 (Jev de TypeSafe vía la Decisions API de OpenRouter con `OPENROUTER_API_KEY`;
@@ -141,7 +141,7 @@ curl -X POST localhost:8000/experiments -H 'content-type: application/json' -d '
   "contenders": [
     {"contender_id": "simple-top-k-3", "strategy": "simple", "parameters": {"simple": {"top_k": 3}}},
     {"contender_id": "simple-top-k-8", "strategy": "simple", "parameters": {"simple": {"top_k": 8}}},
-    {"contender_id": "agentic", "strategy": "agentic", "index_id": "recursive-1000-200",
+    {"contender_id": "just-grep", "strategy": "just_grep",
      "providers": {"llm": {"connection_id": "env:openrouter", "model": "openai/gpt-4.1"}}}
   ],
   "providers": {},

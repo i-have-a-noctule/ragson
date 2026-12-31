@@ -4,7 +4,7 @@ import { clamp, ease, icon, lerp, range, stageHead } from "../kit";
 
 const TITLE = "Seven architectures, ready to compare.";
 const BODY = "Drop one question into all seven and see what each one does with it before the answer.";
-/** The turns of the agent in the sample: its Max searches setting. */
+/** The turns of the agent in the sample, before it answers. */
 const AGENT_TURNS = 4;
 
 /** The stages and their tone on the map: retrieval is teal, scoring silver, a model call violet. */

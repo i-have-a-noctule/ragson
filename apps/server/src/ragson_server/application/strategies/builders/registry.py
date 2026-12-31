@@ -2,7 +2,6 @@ from collections.abc import Mapping
 
 from ragson_sdk.strategies.catalog import STRATEGY_CLASSES
 from ragson_sdk.strategies.schemas import STRATEGY_PARAMETER_MODELS, StrategyName
-from ragson_server.application.strategies.builders.agentic import AgenticStrategyBuilder
 from ragson_server.application.strategies.builders.base import StrategyBuilder
 from ragson_server.application.strategies.builders.entity_graph import (
     EntityGraphStrategyBuilder,
@@ -14,6 +13,7 @@ from ragson_server.application.strategies.builders.hybrid_bm25 import HybridBM25
 from ragson_server.application.strategies.builders.hybrid_bm25_rerank import (
     HybridBM25RerankStrategyBuilder,
 )
+from ragson_server.application.strategies.builders.just_grep import JustGrepStrategyBuilder
 from ragson_server.application.strategies.builders.knowledge_graph import (
     KnowledgeGraphStrategyBuilder,
 )
@@ -29,7 +29,7 @@ STRATEGY_BUILDERS: Mapping[StrategyName, StrategyBuilder] = {
         EvidenceJudgeStrategyBuilder(),
         KnowledgeGraphStrategyBuilder(),
         EntityGraphStrategyBuilder(),
-        AgenticStrategyBuilder(),
+        JustGrepStrategyBuilder(),
     )
 }
 

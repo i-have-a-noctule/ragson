@@ -5,6 +5,7 @@
 import { start } from "../landing/kit";
 import { mount as answer } from "../landing/sections/answer";
 import { mount as audit } from "../landing/sections/audit";
+import { mount as data } from "../landing/sections/data";
 import { mount as documents } from "../landing/sections/documents";
 import { mount as duel } from "../landing/sections/duel";
 import { mount as enrich } from "../landing/sections/enrich";
@@ -141,10 +142,10 @@ const setupNav = () => {
 
 	const update = () => {
 		nav.classList.toggle("is-scrolled", window.scrollY > 12);
-		// The button waits until the same button of the hero leaves the screen, so one shows at a time.
+		// The button takes the accent when the same button of the hero leaves the screen, so one is yellow at a time.
 		const pastHero = heroButton.getBoundingClientRect().bottom < nav.offsetHeight;
-		start.classList.toggle("is-visible", pastHero);
-		start.inert = !pastHero;
+		start.classList.toggle("btn-primary", pastHero);
+		start.classList.toggle("btn-secondary", !pastHero);
 
 		const section = sectionInView();
 		const link = links.find((item) => item.dataset.sections.split(" ").includes(section?.id));
@@ -183,5 +184,5 @@ const setupNav = () => {
 setupMarquee();
 setupNav();
 setupReveal();
-for (const [id, mount] of Object.entries({ duel, run, documents, index: indexStage, enrich, retrieve, rerank, answer, judge, audit, verdict, footer }))
+for (const [id, mount] of Object.entries({ duel, run, documents, index: indexStage, enrich, retrieve, rerank, answer, judge, audit, data, verdict, footer }))
 	start(id, mount);

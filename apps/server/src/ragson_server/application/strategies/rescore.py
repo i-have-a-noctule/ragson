@@ -1,6 +1,6 @@
 from collections.abc import Sequence
 
-from ragson_sdk.strategies.schemas import StrategyParameters
+from ragson_sdk.strategies.schemas import RankedRetrievalParameters, StrategyParameters
 from ragson_sdk.vector_stores.naming import collection_name_for
 from ragson_sdk.vector_stores.quantization import RescoreControl
 from ragson_server.application.strategies.errors import RescoreNotSelectableError
@@ -16,7 +16,10 @@ async def ensure_rescore_selectable(
     contender_name: str | None = None,
 ) -> None:
     """Refuses rescore off on a quantized index whose store always rescores."""
-    if parameters.rescore_quantized:
+    turns_rescore_off = (
+        isinstance(parameters, RankedRetrievalParameters) and not parameters.rescore_quantized
+    )
+    if not turns_rescore_off:
         return
     vector_store = components.vector_store
     for knowledge_base_id in knowledge_base_ids:

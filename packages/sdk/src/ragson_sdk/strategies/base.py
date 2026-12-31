@@ -45,6 +45,7 @@ class RAGStrategy(ModelBackedComponent):
     short_label: ClassVar[str]
     description: ClassVar[str]
     pipeline: ClassVar[PipelineColumns]
+    uses_index: ClassVar[bool] = True
 
     @final
     async def execute(self, query: RAGQuery) -> RAGResult:

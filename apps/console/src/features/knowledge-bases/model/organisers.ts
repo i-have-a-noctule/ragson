@@ -16,7 +16,7 @@ export const ORGANISER_COPY: Record<OfferedComposer, OrganiserCopy> = {
 		facts: ["Runs on this server", "No token cost", "Same files, same folders"],
 	},
 	agentic: {
-		label: "Agentic",
+		label: "AI folders",
 		summary:
 			"A language model reads an excerpt of every file, proposes topic folders and writes the title, description, tags, summary and links of each file. The files are never changed.",
 		facts: [
@@ -43,7 +43,7 @@ export const isOfferedComposer = (
 export const shortModelName = (modelId: string) =>
 	modelId.split("/").pop() || modelId;
 
-/** Agentic comes first: it is the organiser most knowledge bases use. */
+/** AI folders comes first: it is the organiser most knowledge bases use. */
 export const ORGANISER_ORDER: readonly OfferedComposer[] = [
 	"agentic",
 	"semantic_topic",

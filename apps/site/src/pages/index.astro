@@ -3,8 +3,8 @@
  * The Ragson landing, option 7 "The pipeline". The hero is a duel: two contenders answer the same
  * questions, one bar for each (src/landing/sections/duel.js). A second section holds the nine stages on one wire, then the providers, the stores
  * and the coding agents that work with them. Then "What you get": the result of one sample
- * experiment, first while it runs and then its verdict. Below, each stage of the pipeline has its own
- * section (src/landing/sections). Teal is used only for the diagram. Every icon is a Ragson drawing (src/icons) and
+ * experiment, first while it runs and then its verdict. Below, each part of the
+ * pipeline has its own section (src/landing/sections). Teal is used only for the diagram. Every icon is a Ragson drawing (src/icons) and
  * every vendor shows its official mark.
  *
  * Every sample on the page is one experiment: the finance-docs knowledge base, 40 cases, the four
@@ -13,9 +13,11 @@
  */
 import Icon from "../components/Icon.astro";
 import Logo from "../components/Logo.astro";
-import { MCP_HOSTS, PROVIDERS, REPOSITORY, SAMPLE_CASES, SAMPLE_CONTENDERS, SAMPLE_KNOWLEDGE_BASE, STAGES, STORES, stageImage, totalSeconds } from "../data/sample";
+import { MCP_HOSTS, PROVIDERS, REPOSITORY, SAMPLE_CASES, SAMPLE_CONTENDERS, STAGES, STORES, stageImage, totalSeconds } from "../data/sample";
+import { startLink } from "../landing/kit.js";
 import { markup as answer } from "../landing/sections/answer.js";
 import { markup as audit } from "../landing/sections/audit.js";
+import { markup as data } from "../landing/sections/data.js";
 import { markup as documents } from "../landing/sections/documents.js";
 import { markup as duel } from "../landing/sections/duel.js";
 import { markup as enrich } from "../landing/sections/enrich.js";
@@ -30,6 +32,7 @@ import "../styles/landing.css";
 import "../landing/kit.css";
 import "../landing/sections/answer.css";
 import "../landing/sections/audit.css";
+import "../landing/sections/data.css";
 import "../landing/sections/documents.css";
 import "../landing/sections/duel.css";
 import "../landing/sections/enrich.css";
@@ -43,7 +46,7 @@ import "../landing/sections/verdict.css";
 
 /* The hero title and lede are also the title and the description of every search result and link preview. */
 const HERO_TITLE = "Test RAG pipelines for your documents in minutes, not days.";
-const HERO_LEDE = "Spend your tokens on testing, not on reinventing the wheel.";
+const HERO_LEDE = "Run them on the same questions. See which one is right most often, how fast it answers and what it costs.";
 const SITE_TITLE = `Ragson: ${HERO_TITLE}`;
 const SITE_DESCRIPTION = `${HERO_TITLE} ${HERO_LEDE}`;
 const SOCIAL_IMAGE = "/brand/og-image.png";
@@ -94,11 +97,12 @@ const NAV_LINKS = [
 	{ label: "Pipeline", sections: ["documents", "index", "enrich"] },
 	{ label: "Compare", sections: ["retrieve", "rerank", "answer"] },
 	{ label: "Judge", sections: ["judge", "audit"] },
+	{ label: "Models", sections: ["models"] },
 	{ label: "Install", sections: ["verdict"] },
 ];
 
-/* The stages of the pipeline, one section each, in the order a question takes. */
-const SECTIONS = [
+/* The parts of the pipeline, in the order a question takes: one section each. */
+const PARTS = [
 	{ id: "documents", className: "s-documents", markup: documents },
 	{ id: "index", className: "s-index-stage", markup: indexStage },
 	{ id: "enrich", className: "s-enrich", markup: enrich },
@@ -107,7 +111,6 @@ const SECTIONS = [
 	{ id: "answer", className: "s-answer", markup: answer },
 	{ id: "judge", className: "s-judge", markup: judge },
 	{ id: "audit", className: "s-audit", markup: audit },
-	{ id: "verdict", className: "s-verdict", markup: verdict },
 ];
 ---
 
@@ -158,8 +161,7 @@ const SECTIONS = [
 				</nav>
 				<span class="nav-now" aria-hidden="true" data-nav-now></span>
 				<div class="nav-actions">
-					<a class="btn btn-primary nav-start" href="#install" data-nav-start><Icon name="play" />Get started</a>
-					<a class="btn btn-quiet nav-github" href={REPOSITORY}><Logo logo="github" />GitHub<Icon name="external-link" /></a>
+					<Fragment set:html={startLink("btn-secondary nav-start", "data-nav-start")} />
 					<button class="btn btn-quiet nav-toggle" type="button" aria-label="Open the menu" aria-haspopup="dialog" data-menu-open><Icon name="menu" size={20} /></button>
 				</div>
 				<img class="nav-hat" src="/brand/ragson-mark.svg" alt="" width="32" height="20" data-hat />
@@ -171,11 +173,15 @@ const SECTIONS = [
 				</div>
 				<nav aria-label="Sections">
 					<a href="#results" data-section-link="results"><span class="nav-menu-icon"><Icon name="trophy" size={20} /></span>Results</a>
-					{STAGES.map((stage) => <a href={`#${stage.id}`} data-section-link={stage.id}><img src={stageImage(stage.id)} alt="" width="32" height="32" loading="lazy" />{stage.label}</a>)}
+					{STAGES.map((stage) => (
+						<>
+							{stage.id === "verdict" && <a href="#models" data-section-link="models"><span class="nav-menu-icon"><Icon name="server" size={20} /></span>Local or hosted models</a>}
+							<a href={`#${stage.id}`} data-section-link={stage.id}><img src={stageImage(stage.id)} alt="" width="32" height="32" loading="lazy" />{stage.label}</a>
+						</>
+					))}
 				</nav>
 				<div class="nav-menu-foot">
-					<a class="btn btn-primary" href="#install"><Icon name="play" />Get started</a>
-					<a class="btn btn-quiet" href={REPOSITORY}><Logo logo="github" />GitHub<Icon name="external-link" /></a>
+					<Fragment set:html={startLink()} />
 				</div>
 			</dialog>
 		</header>
@@ -189,8 +195,7 @@ const SECTIONS = [
 					</h1>
 					<p class="lede">{HERO_LEDE}</p>
 					<div class="cta-row">
-						<a class="btn btn-primary" href="#install"><Icon name="play" />Get started</a>
-						<a class="btn btn-quiet" href={REPOSITORY}><Logo logo="github" />Star on GitHub<Icon name="external-link" /></a>
+						<Fragment set:html={startLink()} />
 					</div>
 					<p class="hero-meta">
 						<span><Icon name="shield" />Open source</span>
@@ -272,16 +277,20 @@ const SECTIONS = [
 			<section class="wrap results" id="results" aria-labelledby="results-title">
 				<div class="results-intro stack-16" data-reveal>
 					<h2 class="h2" id="results-title">What you get: one verdict, and the evidence behind it.</h2>
-					<p class="body">This is one sample experiment: four contenders on the {SAMPLE_CASES} cases of the <span class="mono nowrap">{SAMPLE_KNOWLEDGE_BASE}</span> test set. Watch it run, then open its results. The console shows both for every experiment you run.</p>
+					<p class="body">A sample experiment: four contenders, {SAMPLE_CASES} questions. Watch it run, then open the results.</p>
 				</div>
 				<div class="rs s-run" data-section="run" set:html={run()} />
 			</section>
 
 			{
-				SECTIONS.map(({ id, className, markup }) => (
+				PARTS.map(({ id, className, markup }) => (
 					<section class={`rs ${className}`} id={id} data-section={id} set:html={markup()} />
 				))
 			}
+
+			<section class="rs s-data" id="models" data-section="data" aria-labelledby="data-title" set:html={data()} />
+
+			<section class="rs s-verdict" id="verdict" data-section="verdict" set:html={verdict()} />
 		</main>
 
 		<div class="rs s-footer" data-section="footer" set:html={footer()} />

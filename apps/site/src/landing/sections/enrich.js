@@ -4,8 +4,7 @@ import { clamp, ease, icon, img, lerp, logo, stageHead } from "../kit";
 
 const HEAD = stageHead("03", "Query enrichment");
 const TITLE = "Turn a technique on. See if it earns its call.";
-const BODY =
-	"Routing to root folders, rewriting, decomposition, expansion and hypothetical answer change only what retrieval searches. The answer and the judge keep the original question, so the comparison stays honest.";
+const BODY = "Each technique changes only the search. The answer and the judge keep your question.";
 const QUESTION = DATA.ENRICHMENT_QUESTION;
 const LIST = DATA.ENRICHMENT;
 const MODEL_LOGO = { decision: "jev", enrichment: "gemini" };

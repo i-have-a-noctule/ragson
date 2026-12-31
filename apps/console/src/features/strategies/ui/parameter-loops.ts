@@ -101,13 +101,6 @@ const PARAMETER_LOOPS = new Map<string, ParameterLoop>([
 		},
 	],
 	[
-		"search_result_count",
-		{
-			question: "How many passages does one search give to the agent?",
-			loadScene: () => modelCalls().then((scenes) => scenes.searchResultsLoop),
-		},
-	],
-	[
 		"answer_generator",
 		{
 			question: "Does the model name its evidence before it writes?",

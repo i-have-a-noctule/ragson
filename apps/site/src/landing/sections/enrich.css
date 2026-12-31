@@ -214,7 +214,7 @@
 		border-radius: 6px;
 		background: var(--accent-brand);
 		color: #000;
-		font: 500 13px / 24px var(--font-ui);
+		font: 500 14px / 24px var(--font-ui);
 		white-space: nowrap;
 	}
 	.ghost .ring {
@@ -252,7 +252,7 @@
 	}
 	.facts dt {
 		color: var(--text-subtle);
-		font-size: 13px;
+		font-size: 14px;
 		line-height: 1.4;
 	}
 	.facts dd {

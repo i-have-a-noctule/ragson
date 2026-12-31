@@ -13,6 +13,7 @@ from ragson_server.application.connections.client_leases import ClientLeases
 from ragson_server.application.indexes.defaults import DefaultIndexes
 from ragson_server.application.indexes.schemas import DefaultIndexSearch
 from ragson_server.application.indexes.stores import VectorStoreTargets
+from ragson_server.application.jobs.contenders import uses_index
 from ragson_server.application.providers.resolution import ProviderSelectionResolver
 from ragson_server.application.providers.schemas import ResolvedProviders
 from ragson_server.application.strategies.schemas import StrategyComponents
@@ -34,7 +35,9 @@ async def get_default_index_search(
 ) -> DefaultIndexSearch | None:
     """A query on the default index that names no embedding searches it where it lives."""
     searches_default_index = (
-        request.providers.embedding is None and request.index_id == DEFAULT_INDEX_ID
+        uses_index(request.strategy)
+        and request.providers.embedding is None
+        and request.index_id == DEFAULT_INDEX_ID
     )
     if not searches_default_index:
         return None

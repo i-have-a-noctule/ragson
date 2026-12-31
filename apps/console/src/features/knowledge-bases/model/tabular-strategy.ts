@@ -20,9 +20,9 @@ export const TABULAR_STRATEGY_COPY: Record<
 		summary:
 			"One searchable profile per table. The agent runs SQL on the rows for exact values.",
 		chunkingNote:
-			"Each table becomes one profile chunk. Its rows go to SQLite and are not chunked: Agentic reads them with SQL.",
+			"Each table becomes one profile chunk. Its rows go to SQLite and are not chunked: Just grep reads them with SQL.",
 		readyNote:
-			"Its tables are ready for SQL. Agentic runs query_table on them, and the other architectures read the table profiles.",
+			"Its tables are ready for SQL. Just grep runs query_table on them, and the other architectures read the table profiles.",
 	},
 	rows_as_text: {
 		label: "Rows as text",
