@@ -156,7 +156,7 @@ class OpenRouterProviderAdapter(LiteLLMProviderAdapter):
     @override
     def catalog_options(self, request: ModelListingRequest) -> list[ProviderModelOption]:
         # litellm's cost map lists no OpenRouter decision or embedding models: suggest the default.
-        default_model = _default_models(request.settings).get(request.capability)
+        default_model = _default_models(request.access.settings).get(request.capability)
         if default_model:
             return [
                 ProviderModelOption(

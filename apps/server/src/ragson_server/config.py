@@ -8,6 +8,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from ragson_sdk.authoring.schemas import BundleComposerName
 from ragson_sdk.chunking.schemas import ChunkerName
+from ragson_sdk.integrations.chatgpt_plan.schemas import OPENAI_API_BASE
 from ragson_sdk.tables.schemas import TabularStrategy
 
 ENV_FILE = Path(".env")
@@ -77,6 +78,9 @@ class Settings(BaseSettings):
     session_lifetime_days: int = Field(default=7, ge=1, le=90)
     session_unremembered_hours: int = Field(default=24, ge=1, le=168)
     trusted_origins: tuple[str, ...] = ("http://localhost:5174", "http://127.0.0.1:5174")
+    # Only a test points them at a stand-in for OpenAI.
+    chatgpt_plan_api_base: str = OPENAI_API_BASE
+    chatgpt_plan_auth_base: str = "https://auth.openai.com"
     provider_request_timeout_seconds: float = Field(default=120.0, gt=0)
     provider_max_attempts: int = Field(default=3, ge=1, le=MAXIMUM_PROVIDER_ATTEMPTS)
     execution_random_seed: int = 20261016

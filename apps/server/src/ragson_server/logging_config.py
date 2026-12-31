@@ -15,6 +15,20 @@ SHARED_PROCESSORS = [
 ]
 # These clients log every request at INFO, which is several lines per search.
 REQUEST_LOGGERS = ("elastic_transport", "opensearch")
+ACCESS_LOGGER = "uvicorn.access"
+CHATGPT_CALLBACK_PATH = "/providers/chatgpt-plan/callback"
+
+
+def without_sign_in_code(record: logging.LogRecord) -> bool:
+    """Cuts the query of a ChatGPT return from the access log, because it holds a one-time code."""
+    if isinstance(record.args, tuple):
+        record.args = tuple(
+            CHATGPT_CALLBACK_PATH
+            if isinstance(value, str) and value.startswith(CHATGPT_CALLBACK_PATH)
+            else value
+            for value in record.args
+        )
+    return True
 
 
 def configure_logging(environment: Environment) -> None:
@@ -38,6 +52,7 @@ def configure_logging(environment: Environment) -> None:
     root_logger = logging.getLogger()
     root_logger.handlers = [handler]
     root_logger.setLevel(logging.INFO)
+    logging.getLogger(ACCESS_LOGGER).addFilter(without_sign_in_code)
     for logger_name in REQUEST_LOGGERS:
         logging.getLogger(logger_name).setLevel(logging.WARNING)
 

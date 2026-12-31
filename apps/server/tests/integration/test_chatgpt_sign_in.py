@@ -85,7 +85,9 @@ async def connections(tmp_path: Path, http_client: httpx.AsyncClient) -> Provide
 @pytest.fixture
 def oauth(http_client: httpx.AsyncClient, chatgpt_account: ChatGPTAccount) -> ChatGPTOAuthClient:
     return ChatGPTOAuthClient(
-        http_client=http_client, host_id="urn:uuid:test", auth_base=chatgpt_account.auth_base
+        http_client=http_client,
+        host_id=lambda: "urn:uuid:test",
+        auth_base=chatgpt_account.auth_base,
     )
 
 

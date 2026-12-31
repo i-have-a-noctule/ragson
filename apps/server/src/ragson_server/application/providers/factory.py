@@ -19,7 +19,10 @@ from ragson_server.application.connections.client_cache import ClientCache
 from ragson_server.application.document_parses.factory import build_document_parser
 from ragson_server.application.providers.adapters.base import ProviderAdapter
 from ragson_server.application.providers.adapters.registry import provider_adapter_for
-from ragson_server.application.providers.adapters.schemas import ProviderBuildDependencies
+from ragson_server.application.providers.adapters.schemas import (
+    ChatGPTTokens,
+    ProviderBuildDependencies,
+)
 from ragson_server.application.providers.schemas import ResolvedRoleKey
 from ragson_server.application.providers.service import ProviderConnectionService
 from ragson_server.config import Settings
@@ -48,6 +51,7 @@ class ProviderFactory:
         settings: Settings,
         call_attempts: CallAttempts,
         http_client: httpx.AsyncClient,
+        chatgpt_tokens: ChatGPTTokens,
     ) -> None:
         self._connections = connections
         self._local_models = local_models
@@ -59,6 +63,7 @@ class ProviderFactory:
             local_models=local_models,
             call_attempts=call_attempts,
             http_client=http_client,
+            chatgpt_tokens=chatgpt_tokens,
         )
         self._language_models: ClientCache[ResolvedRoleKey, LanguageModel] = ClientCache(
             maximum_entries=MAXIMUM_CACHED_CLIENTS_PER_CAPABILITY
@@ -181,7 +186,7 @@ class ProviderFactory:
         self, credentials: ProviderCredentials, capability: ProviderCapability
     ) -> list[str]:
         return await self._adapter_for(credentials).fetch_live_model_ids(
-            credentials, capability, self._http_client
+            credentials, capability, self._dependencies.live_listing
         )
 
     def _adapter_for(self, credentials: ProviderCredentials) -> ProviderAdapter:

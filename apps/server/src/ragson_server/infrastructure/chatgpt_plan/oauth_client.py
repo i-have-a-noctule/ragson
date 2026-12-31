@@ -1,6 +1,6 @@
 import hmac
 from base64 import urlsafe_b64encode
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from datetime import timedelta
 from hashlib import sha256
 from urllib.parse import urlencode
@@ -24,7 +24,6 @@ from ragson_server.infrastructure.chatgpt_plan.schemas import (
     VerifiedIdentity,
 )
 
-OPENAI_AUTH_BASE = "https://auth.openai.com"
 PLAN_RESOURCE = "https://api.openai.com/v1"
 AUTHORIZE_PATH = "/api/accounts/authorize"
 TOKEN_PATH = "/api/accounts/oauth/token"
@@ -66,8 +65,9 @@ class ChatGPTOAuthClient:
     """The sign-in service of OpenAI: a public client with PKCE, so it has no client secret."""
 
     def __init__(
-        self, *, http_client: httpx.AsyncClient, host_id: str, auth_base: str = OPENAI_AUTH_BASE
+        self, *, http_client: httpx.AsyncClient, host_id: Callable[[], str], auth_base: str
     ) -> None:
+        """`host_id` is a call, so an installation that never signs in keeps no id."""
         self._http_client = http_client
         self._host_id = host_id
         self._auth_base = auth_base.rstrip("/")
@@ -89,7 +89,7 @@ class ChatGPTOAuthClient:
         )
         parameters = {
             **identity,
-            "ext_agent_host_id": self._host_id,
+            "ext_agent_host_id": self._host_id(),
             "response_type": "code",
             "redirect_uri": attempt.redirect_uri,
             "scope": SCOPE_SEPARATOR.join(SCOPES),

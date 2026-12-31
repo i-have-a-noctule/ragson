@@ -21,6 +21,7 @@ from ragson_server.infrastructure.chatgpt_plan.errors import ChatGPTPlanError
 from ragson_server.infrastructure.chatgpt_plan.oauth_client import ChatGPTOAuthClient
 from ragson_server.infrastructure.chatgpt_plan.schemas import AuthorizationAttempt, ChatGPTSession
 from ragson_server.infrastructure.connections.errors import (
+    InvalidConnectionConfigurationError,
     SecretsStorageUnavailableError,
     UnknownConnectionError,
 )
@@ -65,13 +66,7 @@ class ChatGPTSignIn:
         """The address of OpenAI where the browser goes on."""
         if not self._connections.secrets_storage_available:
             raise SecretsStorageUnavailableError(SECRETS_DISABLED_DETAIL)
-        connection = (
-            ReauthorizedConnection(
-                connection_id=connection_id, session=await self._sessions.session(connection_id)
-            )
-            if connection_id is not None
-            else None
-        )
+        connection = await self._reauthorized(connection_id) if connection_id is not None else None
         attempt = AuthorizationAttempt(
             state=secrets.token_urlsafe(STATE_BYTES),
             nonce=secrets.token_urlsafe(STATE_BYTES),
@@ -98,6 +93,14 @@ class ChatGPTSignIn:
             connection_id=connection_id,
             is_new_connection=pending.connection is None,
             failure=failure,
+        )
+
+    async def _reauthorized(self, connection_id: str) -> ReauthorizedConnection:
+        connection = await self._connections.get_connection(connection_id)
+        if connection.provider_type is not ProviderType.CHATGPT_PLAN:
+            raise InvalidConnectionConfigurationError(f"{connection_id} is not a ChatGPT plan")
+        return ReauthorizedConnection(
+            connection_id=connection_id, session=await self._sessions.session(connection_id)
         )
 
     async def _granted_session(
