@@ -40,6 +40,16 @@ class ConceptLookup:
                 return LocatedConcept(knowledge_base_id=knowledge_base_id, concept=concept)
         return None
 
+    async def concepts_of(self, knowledge_base_ids: Sequence[str]) -> tuple[LocatedConcept, ...]:
+        """Every concept, in path order inside each knowledge base."""
+        return tuple(
+            [
+                LocatedConcept(knowledge_base_id=knowledge_base_id, concept=concept)
+                for knowledge_base_id in knowledge_base_ids
+                for _, concept in sorted((await self._concepts(knowledge_base_id)).items())
+            ]
+        )
+
     async def assets_named(
         self, knowledge_base_ids: Sequence[str], name: str
     ) -> tuple[LocatedAsset, ...]:
