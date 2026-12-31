@@ -1,9 +1,6 @@
 import json
-from base64 import b64encode
 from functools import partial
 from typing import override
-
-from pydantic import JsonValue
 
 from ragson_sdk.core.call_attempts import CallAttempts
 from ragson_sdk.core.schemas import JsonObject, ModelPrice, ModelUsage
@@ -21,22 +18,17 @@ from ragson_sdk.language_models.errors import (
     LanguageModelAuthenticationError,
     LanguageModelRateLimitError,
     LanguageModelRequestError,
-    MalformedToolArgumentsError,
 )
 from ragson_sdk.language_models.schemas import (
     ChatMessage,
     CompletionRequest,
     CompletionResult,
-    ImagePart,
     LanguageModelName,
     ToolCall,
     ToolSpec,
 )
+from ragson_sdk.language_models.tool_arguments import parsed_tool_arguments
 from ragson_sdk.tracing.base import TracingRuntime
-
-
-def _data_uri(image: ImagePart) -> str:
-    return f"data:{image.media_type};base64,{b64encode(image.data).decode()}"
 
 
 def to_sdk_message(message: ChatMessage) -> JsonObject:
@@ -45,7 +37,7 @@ def to_sdk_message(message: ChatMessage) -> JsonObject:
         sdk_message["content"] = [
             {"type": "text", "text": message.content or ""},
             *(
-                {"type": "image_url", "image_url": {"url": _data_uri(image)}}
+                {"type": "image_url", "image_url": {"url": image.data_uri}}
                 for image in message.images
             ),
         ]
@@ -67,14 +59,12 @@ def to_sdk_message(message: ChatMessage) -> JsonObject:
 
 
 def to_tool_call(sdk_tool_call: ChatToolCallPayload) -> ToolCall:
-    raw_arguments = sdk_tool_call.function.arguments or "{}"
-    try:
-        arguments: JsonValue = json.loads(raw_arguments) if raw_arguments.strip() else {}
-    except json.JSONDecodeError as error:
-        raise MalformedToolArgumentsError(tool_name=sdk_tool_call.function.name) from error
-    if not isinstance(arguments, dict):
-        raise MalformedToolArgumentsError(tool_name=sdk_tool_call.function.name)
-    return ToolCall(call_id=sdk_tool_call.id, name=sdk_tool_call.function.name, arguments=arguments)
+    tool_name = sdk_tool_call.function.name
+    return ToolCall(
+        call_id=sdk_tool_call.id,
+        name=tool_name,
+        arguments=parsed_tool_arguments(sdk_tool_call.function.arguments, tool_name=tool_name),
+    )
 
 
 def cached_prompt_tokens(usage: object) -> int:
