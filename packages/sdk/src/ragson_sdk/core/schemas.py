@@ -39,6 +39,8 @@ class ModelUsage(FrozenModel):
     completion_tokens: int = Field(default=0, ge=0)
     cached_prompt_tokens: int = Field(default=0, ge=0)
     cost_usd: float | None = None
+    # The API price of calls that a subscription pays for: the user is not charged this amount.
+    cost_is_estimated: bool = False
     calls: int = Field(default=0, ge=0)
 
     @property
@@ -51,6 +53,7 @@ class ModelUsage(FrozenModel):
             completion_tokens=self.completion_tokens + other.completion_tokens,
             cached_prompt_tokens=self.cached_prompt_tokens + other.cached_prompt_tokens,
             cost_usd=_summed_cost(self, other),
+            cost_is_estimated=self.cost_is_estimated or other.cost_is_estimated,
             calls=self.calls + other.calls,
         )
 
@@ -100,6 +103,7 @@ class TokenUsage(FrozenModel):
     cached_prompt_tokens: int = 0
     model_calls: int = 0
     cost_usd: float | None = None
+    cost_is_estimated: bool = False
 
 
 def summed_usage(usages: Iterable[ModelUsage]) -> ModelUsage:

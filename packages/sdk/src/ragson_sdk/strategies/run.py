@@ -238,6 +238,7 @@ class StrategyRun:
             cached_prompt_tokens=self._usage.cached_prompt_tokens,
             model_calls=self._usage.calls,
             cost_usd=self._usage.cost_usd,
+            cost_is_estimated=self._usage.cost_is_estimated,
         )
 
     def elapsed_ms(self) -> float:
