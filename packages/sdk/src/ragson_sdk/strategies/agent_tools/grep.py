@@ -35,7 +35,10 @@ MAXIMUM_LINE_SECONDS = 1.0
 # A good pattern reads a large knowledge base in seconds, also beside other searches.
 MAXIMUM_SEARCH_SECONDS = 30.0
 # A pattern that calls itself can fill the memory before any time limit stops it.
-RECURSIVE_PATTERN = regex.compile(r"(?<!\\)\(\?(?:R|[+-]?\d+|&\w+|P>\w+)\)")
+# `(?P` calls a group unless it names one (<) or repeats its text (=). It reads the start of
+# the call only, so no space, comment or missing end can hide one.
+ESCAPED_CHARACTER = regex.compile(r"\\.", regex.DOTALL)
+PATTERN_CALL = regex.compile(r"\(\?(?:R|\d|[+-][\d\s#]|&|P[^<=])")
 RECURSION_REFUSED = "invalid pattern: a pattern cannot call itself"
 NO_MATCHES = "no matches"
 TOO_SLOW = "the pattern takes too long to match: use a simpler pattern or a narrower glob"
@@ -175,6 +178,11 @@ def _search_output(
     return _lines_output(found, grep.context_lines, max_characters)
 
 
+def _calls_itself(pattern: str) -> bool:
+    """An escaped parenthesis opens no group, so the escapes leave first."""
+    return PATTERN_CALL.search(ESCAPED_CHARACTER.sub("_", pattern)) is not None
+
+
 class GrepTool(AgentTool):
     name: ClassVar[AgentToolName] = GREP_TOOL_NAME
 
@@ -232,7 +240,7 @@ class GrepTool(AgentTool):
         self, arguments: Mapping[str, JsonValue], context: AgentToolContext
     ) -> AgentToolOutput:
         grep = GrepArguments.model_validate(arguments)
-        if RECURSIVE_PATTERN.search(grep.pattern):
+        if _calls_itself(grep.pattern):
             return AgentToolOutput(text=RECURSION_REFUSED)
         try:
             pattern = regex.compile(grep.pattern, regex.IGNORECASE if grep.ignore_case else 0)

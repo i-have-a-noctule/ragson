@@ -179,6 +179,10 @@ def test_a_glob_selects_files_as_ripgrep_does(path: str, pattern: str, *, is_mat
     [
         ("(?R)", "invalid pattern: a pattern cannot call itself"),
         ("(?P<word>a(?&word))", "invalid pattern: a pattern cannot call itself"),
+        ("(?P<word>a(?P&word))", "invalid pattern: a pattern cannot call itself"),
+        ("(?x)(?R )", "invalid pattern: a pattern cannot call itself"),
+        ("(?x)(?P<word>a(?P >word))", "invalid pattern: a pattern cannot call itself"),
+        (r"\\(?R)", "invalid pattern: a pattern cannot call itself"),
         ("(?:x){e<=99999999999}", "invalid pattern: "),
     ],
 )
@@ -217,3 +221,11 @@ async def test_read_file_shows_the_same_path_of_each_knowledge_base(
         "knowledge base shop:\n8\trefund in five days\n\n"
         "knowledge base office:\n8\trefund in nine days"
     )
+
+
+async def test_grep_finds_the_text_of_a_call_that_is_escaped(write_files: WriteFiles):
+    files = write_files({"a.md": "the call (?R)"})
+
+    output = await GrepTool(files=files).run({"pattern": r"\(\?R\)"}, EVERY_FILE)
+
+    assert output.text == "a.md:8:the call (?R)"
