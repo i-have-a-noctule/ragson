@@ -123,6 +123,18 @@ _PROVIDER_SPECS: tuple[ProviderTypeSpec, ...] = (
         supports_embedding_batches=True,
     ),
     ProviderTypeSpec(
+        provider_type=ProviderType.CHATGPT_PLAN,
+        display_name="ChatGPT plan",
+        model_routing_prefix=ProviderType.OPENAI.value,
+        capabilities=frozenset({LLM}),
+        credential_fields=(),
+        environment_activation_variable_sets=(),
+        documentation_url="https://developers.openai.com/siwc/token-sharing-open-source",
+        supports_live_model_listing=True,
+        signs_in_with_browser=True,
+        model_cost_providers=(ProviderType.OPENAI.value,),
+    ),
+    ProviderTypeSpec(
         provider_type=ProviderType.VERCEL_AI_GATEWAY,
         display_name="Vercel AI Gateway",
         model_routing_prefix=ProviderType.VERCEL_AI_GATEWAY.value,
