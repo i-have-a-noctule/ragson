@@ -330,6 +330,16 @@ async def _warm_up_local_models(experiment: Experiment, execution: ExperimentExe
         logger.exception("scoring_warm_up_failed", experiment_id=experiment.experiment_id)
 
 
+async def _warm_up_files(experiment: Experiment, execution: ExperimentExecution) -> None:
+    """Loads the files that an idle time freed, so the first runs do not time the load."""
+    if all(uses_index(contender.strategy) for contender in experiment.contenders):
+        return
+    try:
+        await execution.strategy_factory.warm_up_files(experiment.knowledge_base_id)
+    except (RagSdkError, OSError):
+        logger.exception("files_warm_up_failed", experiment_id=experiment.experiment_id)
+
+
 async def _evaluate_run(
     run: StrategyRun,
     result: RAGResult,
@@ -525,6 +535,7 @@ async def _run_experiment(
     experiment.started_at = datetime.now(UTC)
     await _warm_up_every_embedding_model(experiment, execution)
     await _warm_up_local_models(experiment, execution)
+    await _warm_up_files(experiment, execution)
     run_slots = asyncio.Semaphore(execution.execution_tuning.max_concurrent_runs)
     async with asyncio.TaskGroup() as task_group:
         for case_result in experiment.cases:
