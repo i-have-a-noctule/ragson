@@ -1,7 +1,8 @@
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from functools import partial
 from pathlib import Path
 
+from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.knowledge.concept_lookup import ConceptLookup
 from ragson_sdk.knowledge.schemas import PARSE_CACHE_DIRECTORY
 from ragson_sdk.source_documents.base import SourceDocumentReader
@@ -11,14 +12,10 @@ from ragson_sdk.strategies.agent_tools.query_table import QueryTableTool
 from ragson_sdk.strategies.agent_tools.read_document import ReadDocumentTool
 from ragson_sdk.strategies.schemas import JustGrepParameters, RAGQuery
 from ragson_sdk.tables.base import TableStore
-from ragson_sdk.tables.schemas import TabularStrategy
 from ragson_sdk.tables.stores.sqlite import SqliteTableStore
 from ragson_sdk.tracing.base import TracingRuntime
-from ragson_sdk.vector_stores.naming import collection_name_for
-from ragson_sdk.vector_stores.schemas import CollectionManifest
 from ragson_server.application.knowledge_base_drafts.storage import upload_paths
 from ragson_server.application.knowledge_bases.tables import knowledge_base_tables_path
-from ragson_server.application.strategies.schemas import StrategyComponents
 from ragson_server.config import Settings
 
 
@@ -53,16 +50,21 @@ class OptionalAgentTools:
     async def for_query(
         self,
         query: RAGQuery,
-        components: StrategyComponents,
         parameters: JustGrepParameters,
         concept_lookup: ConceptLookup,
     ) -> tuple[AgentTool, ...]:
-        manifests = await self._index_manifests(query, components)
         tools: list[AgentTool] = []
         queryable_table_ids = (
-            self._stored_table_ids(manifests) if parameters.query_table_tool else {}
+            await run_blocking(
+                BlockingPool.FILES_AND_CPU, self._stored_table_ids, query.knowledge_base_ids
+            )
+            if parameters.query_table_tool
+            else {}
         )
-        can_read_documents = parameters.read_document_tool and self._has_breadcrumb_index(manifests)
+        can_read_documents = parameters.read_document_tool and any(
+            self._has_parsed_documents(knowledge_base_id)
+            for knowledge_base_id in query.knowledge_base_ids
+        )
         if can_read_documents:
             tools.append(
                 ReadDocumentTool(
@@ -73,43 +75,24 @@ class OptionalAgentTools:
             )
         if queryable_table_ids:
             tools.append(
-                QueryTableTool(table_store=self._table_store, max_rows=parameters.max_query_rows)
+                QueryTableTool(
+                    table_store=self._table_store,
+                    table_ids=queryable_table_ids,
+                    max_rows=parameters.max_query_rows,
+                )
             )
         return tuple(tools)
 
-    async def _index_manifests(
-        self, query: RAGQuery, components: StrategyComponents
-    ) -> dict[str, CollectionManifest]:
-        manifests: dict[str, CollectionManifest] = {}
-        for knowledge_base_id in query.knowledge_base_ids:
-            manifest = await components.vector_store.read_manifest(
-                collection_name_for(
-                    knowledge_base_id, components.embedding_model.model_name, query.index_id
-                )
-            )
-            if manifest is not None:
-                manifests[knowledge_base_id] = manifest
-        return manifests
-
-    def _stored_table_ids(
-        self, manifests: dict[str, CollectionManifest]
-    ) -> dict[str, tuple[str, ...]]:
+    def _stored_table_ids(self, knowledge_base_ids: Sequence[str]) -> dict[str, tuple[str, ...]]:
         stored_table_ids = {
             knowledge_base_id: self._table_store.table_ids(knowledge_base_id)
-            for knowledge_base_id, manifest in manifests.items()
-            if manifest.chunking.tabular_strategy is TabularStrategy.TABLE_PROFILES
+            for knowledge_base_id in knowledge_base_ids
         }
         return {
             knowledge_base_id: table_ids
             for knowledge_base_id, table_ids in stored_table_ids.items()
             if table_ids
         }
-
-    def _has_breadcrumb_index(self, manifests: dict[str, CollectionManifest]) -> bool:
-        return any(
-            manifest.chunking.include_breadcrumb and self._has_parsed_documents(knowledge_base_id)
-            for knowledge_base_id, manifest in manifests.items()
-        )
 
 
 def build_optional_agent_tools(settings: Settings, tracing: TracingRuntime) -> OptionalAgentTools:

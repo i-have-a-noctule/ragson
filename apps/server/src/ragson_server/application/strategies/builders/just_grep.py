@@ -40,7 +40,7 @@ class JustGrepStrategyBuilder(StrategyBuilder):
             )
         tools.extend(
             await parts.resources.optional_agent_tools.for_query(
-                context.query, parts.components, parameters, concept_lookup
+                context.query, parameters, concept_lookup
             )
         )
         return JustGrepRAGStrategy(

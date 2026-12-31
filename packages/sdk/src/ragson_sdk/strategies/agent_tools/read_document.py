@@ -4,7 +4,6 @@ from typing import ClassVar, override
 
 from pydantic import JsonValue
 
-from ragson_sdk.chunking.breadcrumbs import BREADCRUMB_SEPARATOR
 from ragson_sdk.chunks.schemas import AgentToolName
 from ragson_sdk.conversion.formats import format_family_of
 from ragson_sdk.conversion.schemas import FormatFamily
@@ -60,10 +59,9 @@ class ReadDocumentArguments(FrozenModel):
 class ReadDocumentTool(AgentTool):
     name: ClassVar[AgentToolName] = READ_DOCUMENT_TOOL_NAME
     guidance: ClassVar[str] = (
-        "read_document: read the whole original document of a chunk. Pass the file name that "
-        f"starts the chunk breadcrumb, before the first '{BREADCRUMB_SEPARATOR.strip()}', or "
-        "the full path of the file when two documents share a name. "
-        "Use it when the chunks of one document are not enough."
+        "read_document: read the whole text of an original document, such as a PDF or a slide "
+        "deck. Pass its file name, for example q3-review.pptx, or its full path when two "
+        "documents share a name, for example 2024/q3-review.pptx."
     )
 
     def __init__(
@@ -88,8 +86,8 @@ class ReadDocumentTool(AgentTool):
                     "file_name": {
                         "type": "string",
                         "description": (
-                            "File name from a chunk breadcrumb, e.g. q3-review.pptx, or the "
-                            "full path of the file, e.g. 2024/q3-review.pptx"
+                            "File name, e.g. q3-review.pptx, or the full path of the file, "
+                            "e.g. 2024/q3-review.pptx"
                         ),
                     }
                 },

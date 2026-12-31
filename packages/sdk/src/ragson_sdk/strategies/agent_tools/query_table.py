@@ -1,4 +1,5 @@
 from collections.abc import Mapping, Sequence
+from itertools import chain
 from typing import ClassVar, override
 
 from pydantic import JsonValue
@@ -19,6 +20,8 @@ from ragson_sdk.tables.schemas import TableQueryRequest, table_resource
 QUERY_TABLE_TOOL_NAME: AgentToolName = "query_table"
 QUERY_CHUNK_ID_SEPARATOR = "::query:"
 QUERY_DIGEST_CHARACTERS = 12
+# The list enters every turn, so a knowledge base with many sheets cannot grow it without bound.
+MAXIMUM_LISTED_TABLES = 50
 
 
 class QueryTableArguments(FrozenModel):
@@ -42,34 +45,43 @@ def _query_chunk(knowledge_base_id: str, table_id: str, sql: str, rows_text: str
 class QueryTableTool(AgentTool):
     name: ClassVar[AgentToolName] = QUERY_TABLE_TOOL_NAME
     guidance: ClassVar[str] = (
-        "query_table: run one read-only SQLite SELECT on a table named in a table profile. "
+        "query_table: run one read-only SQLite SELECT on a table that this tool lists. "
         "Use the table id as the table name, and put a name in double quotes when it is an "
         "SQL keyword. Use it for counts, sums, filters and exact values. Example: "
         'SELECT region, SUM(amount) FROM sales_2024 WHERE "year" = 2024 GROUP BY region. '
         "If the query returns an SQL error, read the error and fix the query once."
     )
 
-    def __init__(self, *, table_store: TableStore, max_rows: int) -> None:
+    def __init__(
+        self, *, table_store: TableStore, table_ids: Mapping[str, tuple[str, ...]], max_rows: int
+    ) -> None:
         self._table_store = table_store
+        self._table_ids = tuple(chain.from_iterable(table_ids.values()))
         self._max_rows = max_rows
 
     @override
     def spec(self) -> ToolSpec:
         return ToolSpec(
             name=self.name,
-            description=self.guidance,
+            description=f"{self.guidance} {self._table_list()}",
             parameters_schema={
                 "type": "object",
                 "properties": {
                     "table_id": {
                         "type": "string",
-                        "description": "Table id from a table profile",
+                        "description": "One of the listed table ids",
                     },
                     "sql": {"type": "string", "description": "One SQLite SELECT statement"},
                 },
                 "required": ["table_id", "sql"],
             },
         )
+
+    def _table_list(self) -> str:
+        listed = ", ".join(self._table_ids[:MAXIMUM_LISTED_TABLES])
+        hidden_count = len(self._table_ids) - MAXIMUM_LISTED_TABLES
+        more = f", and {hidden_count} more" if hidden_count > 0 else ""
+        return f"Tables: {listed}{more}."
 
     @override
     async def run(
