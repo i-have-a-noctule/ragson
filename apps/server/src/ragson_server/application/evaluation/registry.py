@@ -7,11 +7,6 @@ from ragson_sdk.evaluation.gates import (
     RetrievalAnswerMismatchGate,
     UnsupportedFiguresGate,
 )
-from ragson_sdk.evaluation.metrics.tool_use import (
-    DuplicateSearchCount,
-    EvidencePathScore,
-    ToolCallCount,
-)
 from ragson_sdk.evaluation.metrics.context import (
     HallucinatedCharacterFraction,
     OverRefusal,
@@ -36,6 +31,11 @@ from ragson_sdk.evaluation.metrics.retrieval import (
     RougeL,
     SourceRecall,
     TokenRecall,
+)
+from ragson_sdk.evaluation.metrics.tool_use import (
+    DuplicateSearchCount,
+    EvidencePathScore,
+    ToolCallCount,
 )
 from ragson_sdk.evaluation.schemas import GateName, MetricName
 from ragson_server.config import Settings

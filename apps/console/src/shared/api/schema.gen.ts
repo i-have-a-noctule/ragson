@@ -2491,23 +2491,11 @@ export interface components {
              *         "agent_turn_temperature": 0.1,
              *         "answer_temperature": 0.1,
              *         "enrichment_temperature": 0.3,
-             *         "lexical_candidate_count": 0,
-             *         "lexical_fusion_weight": 1,
-             *         "lexical_heading_weight": 1,
-             *         "lexical_text_weight": 1,
-             *         "lexical_title_weight": 1,
-             *         "max_iterations": 5,
+             *         "max_iterations": 8,
              *         "max_query_rows": 50,
              *         "max_tool_result_characters": 4000,
              *         "query_table_tool": true,
-             *         "rank_fusion": "reciprocal_rank_fusion",
-             *         "rank_fusion_smoothing_constant": 60,
-             *         "read_document_tool": true,
-             *         "rescore_quantized": true,
-             *         "retriever_candidate_count": 20,
-             *         "search_result_count": 5,
-             *         "semantic_fusion_weight": 1,
-             *         "vector_candidate_count": 0
+             *         "read_document_tool": true
              *       },
              *       "knowledge_graph": {
              *         "answer_generator": "single_prompt",
@@ -3499,23 +3487,11 @@ export interface components {
              *         "agent_turn_temperature": 0.1,
              *         "answer_temperature": 0.1,
              *         "enrichment_temperature": 0.3,
-             *         "lexical_candidate_count": 0,
-             *         "lexical_fusion_weight": 1,
-             *         "lexical_heading_weight": 1,
-             *         "lexical_text_weight": 1,
-             *         "lexical_title_weight": 1,
-             *         "max_iterations": 5,
+             *         "max_iterations": 8,
              *         "max_query_rows": 50,
              *         "max_tool_result_characters": 4000,
              *         "query_table_tool": true,
-             *         "rank_fusion": "reciprocal_rank_fusion",
-             *         "rank_fusion_smoothing_constant": 60,
-             *         "read_document_tool": true,
-             *         "rescore_quantized": true,
-             *         "retriever_candidate_count": 20,
-             *         "search_result_count": 5,
-             *         "semantic_fusion_weight": 1,
-             *         "vector_candidate_count": 0
+             *         "read_document_tool": true
              *       },
              *       "knowledge_graph": {
              *         "answer_generator": "single_prompt",
@@ -4568,39 +4544,9 @@ export interface components {
              */
             enrichment_temperature: number;
             /**
-             * BM25 candidates
-             * @description How deep the BM25 list goes before fusion, apart from the other list. 0 uses the same depth as the other list; any other value must be at least the results per search.
-             * @default 0
-             */
-            lexical_candidate_count: number;
-            /**
-             * Lexical weight
-             * @description How much the BM25 (keyword) ranking counts in the fusion, against the semantic weight. 0 ignores it.
-             * @default 1
-             */
-            lexical_fusion_weight: number;
-            /**
-             * Heading weight
-             * @description How much a keyword match in the headings above the passage counts. 0 ignores the headings.
-             * @default 1
-             */
-            lexical_heading_weight: number;
-            /**
-             * Text weight
-             * @description How much a keyword match in the passage text counts. 0 ignores the text.
-             * @default 1
-             */
-            lexical_text_weight: number;
-            /**
-             * Title weight
-             * @description How much a keyword match in the title of the document counts. 0 ignores the title.
-             * @default 1
-             */
-            lexical_title_weight: number;
-            /**
              * Maximum agent turns
              * @description Model turns before the agent is forced to answer. Low caps stop retrieval thrash; each turn may run several tools.
-             * @default 5
+             * @default 8
              */
             max_iterations: number;
             /**
@@ -4611,7 +4557,7 @@ export interface components {
             max_query_rows: number;
             /**
              * Characters per tool result
-             * @description Each tool result is cut to this length before it enters the agent's context, which keeps long concepts from bloating every later turn.
+             * @description Each tool result is cut to this length before it enters the agent's context, which keeps long files from bloating every later turn.
              * @default 4000
              */
             max_tool_result_characters: number;
@@ -4622,53 +4568,11 @@ export interface components {
              */
             query_table_tool: boolean;
             /**
-             * Fusion method
-             * @description How the ranked lists merge into one. Relative score fusion ignores the rank fusion constant.
-             * @default reciprocal_rank_fusion
-             */
-            rank_fusion: components["schemas"]["RankFusionName"];
-            /**
-             * Rank fusion constant (k)
-             * @description Each list adds its weight / (k + rank) to a passage. A higher k flattens the gap between neighboring ranks, so passages both searches agree on win over a single top hit.
-             * @default 60
-             */
-            rank_fusion_smoothing_constant: number;
-            /**
              * Read whole documents
-             * @description Lets the agent read the full text of an original document named in a chunk breadcrumb. It works only on an index built with breadcrumbs.
+             * @description Lets the agent read the full text of an original document by its file name.
              * @default true
              */
             read_document_tool: boolean;
-            /**
-             * Rescore quantized vectors
-             * @description Reads more candidates with the int8 or binary vectors, then orders them with the full vectors. It changes nothing on a float32 index. Off is faster and shows what the smaller vectors lose.
-             * @default true
-             */
-            rescore_quantized: boolean;
-            /**
-             * Candidates per search
-             * @description How deep the vector and BM25 lists of the search tool go before fusion. Deeper lists give fusion more overlap to reward; it must be at least the results per search.
-             * @default 20
-             */
-            retriever_candidate_count: number;
-            /**
-             * Results per search
-             * @description Passages the search tool returns when the agent does not ask for a number.
-             * @default 5
-             */
-            search_result_count: number;
-            /**
-             * Semantic weight
-             * @description How much the vector (meaning) ranking counts in the fusion, against the lexical weight. 0 ignores it.
-             * @default 1
-             */
-            semantic_fusion_weight: number;
-            /**
-             * Vector candidates
-             * @description How deep the vector list goes before fusion, apart from the other list. 0 uses the same depth as the other list; any other value must be at least the results per search.
-             * @default 0
-             */
-            vector_candidate_count: number;
         };
         /** KnowledgeBaseAssignment */
         KnowledgeBaseAssignment: {
@@ -6343,23 +6247,11 @@ export interface components {
              *       "agent_turn_temperature": 0.1,
              *       "answer_temperature": 0.1,
              *       "enrichment_temperature": 0.3,
-             *       "lexical_candidate_count": 0,
-             *       "lexical_fusion_weight": 1,
-             *       "lexical_heading_weight": 1,
-             *       "lexical_text_weight": 1,
-             *       "lexical_title_weight": 1,
-             *       "max_iterations": 5,
+             *       "max_iterations": 8,
              *       "max_query_rows": 50,
              *       "max_tool_result_characters": 4000,
              *       "query_table_tool": true,
-             *       "rank_fusion": "reciprocal_rank_fusion",
-             *       "rank_fusion_smoothing_constant": 60,
-             *       "read_document_tool": true,
-             *       "rescore_quantized": true,
-             *       "retriever_candidate_count": 20,
-             *       "search_result_count": 5,
-             *       "semantic_fusion_weight": 1,
-             *       "vector_candidate_count": 0
+             *       "read_document_tool": true
              *     }
              */
             just_grep: components["schemas"]["JustGrepParameters"];
@@ -6403,12 +6295,6 @@ export interface components {
              * @default 0.3
              */
             enrichment_temperature: number;
-            /**
-             * Rescore quantized vectors
-             * @description Reads more candidates with the int8 or binary vectors, then orders them with the full vectors. It changes nothing on a float32 index. Off is faster and shows what the smaller vectors lose.
-             * @default true
-             */
-            rescore_quantized: boolean;
         };
         /** StrategyRun */
         StrategyRun: {

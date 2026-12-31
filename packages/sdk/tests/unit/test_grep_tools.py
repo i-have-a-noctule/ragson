@@ -26,7 +26,7 @@ from ragson_sdk.strategies.agent_tools.read_file import ReadFileTool
 
 type WriteFiles = Callable[[dict[str, str]], KnowledgeFiles]
 
-EVERY_FILE = AgentToolContext(knowledge_base_ids=("shop",), index_id="default")
+EVERY_FILE = AgentToolContext(knowledge_base_ids=("shop",))
 POLICIES_ONLY = EVERY_FILE.model_copy(
     update={"concept_filter": ConceptFilter(root_folders=("policies",))}
 )

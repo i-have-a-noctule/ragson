@@ -14,7 +14,6 @@ NO_EXTRA_GUIDANCE = ""
 
 class AgentToolContext(FrozenModel):
     knowledge_base_ids: tuple[str, ...]
-    index_id: str
     concept_filter: ConceptFilter | None = None
     # Each tool bounds its own answer, so a touched chunk holds the text the model read.
     max_result_characters: int = DEFAULT_AGENT_MAX_TOOL_RESULT_CHARACTERS

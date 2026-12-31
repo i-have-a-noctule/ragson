@@ -28,11 +28,9 @@ from ragson_sdk.strategies.schemas import (
     ContextDeliveryName,
     EntityGraphParameters,
     HybridRetrievalParameters,
-    JustGrepParameters,
     KnowledgeGraphParameters,
     RAGQuery,
     RankedRetrievalParameters,
-    StrategyParameters,
     StrategyRequirement,
 )
 from ragson_sdk.strategies.search_tool_answering import SearchToolAnswering
@@ -128,7 +126,7 @@ class StrategyParts:
     async def vocabulary(self, knowledge_base_ids: tuple[str, ...]) -> KnowledgeBaseVocabulary:
         return await self.resources.vocabularies.vocabulary(knowledge_base_ids)
 
-    def vector_retriever(self, parameters: StrategyParameters) -> VectorRetriever:
+    def vector_retriever(self, parameters: RankedRetrievalParameters) -> VectorRetriever:
         return VectorRetriever(
             embedding_model=self.components.embedding_model,
             vector_store=self.components.vector_store,
@@ -139,7 +137,7 @@ class StrategyParts:
     def hybrid_retriever(
         self,
         *,
-        parameters: HybridRetrievalParameters | JustGrepParameters,
+        parameters: HybridRetrievalParameters,
         candidate_count: int,
     ) -> HybridRetriever:
         lexical_retriever = BM25Retriever(

@@ -15,10 +15,10 @@ from ragson_sdk.strategies.agent_tools.base import (
     AgentToolOutput,
 )
 from ragson_sdk.strategies.agent_tools.follow_links import FOLLOW_LINKS_TOOL_NAME
-from ragson_sdk.strategies.agent_tools.search import SEARCH_TOOL_NAME
+from ragson_sdk.strategies.agent_tools.grep import GREP_TOOL_NAME
 from ragson_sdk.strategies.audit import answer_stage
 from ragson_sdk.strategies.base import RAGStrategy
-from ragson_sdk.strategies.pipeline import VECTOR, ModelCallSpec, PipelineStageSpec
+from ragson_sdk.strategies.pipeline import ModelCallSpec, PipelineStageSpec
 from ragson_sdk.strategies.rag_strategies.just_grep_prompts import (
     AgentNavigationPrompt,
     AgentNavigationWithoutGraphPrompt,
@@ -46,21 +46,9 @@ AGENT_TURN = PipelineStageSpec(
 )
 AGENT_TOOLS = PipelineStageSpec(
     id="tools",
-    label="Search, read, follow links, query tables",
+    label="Grep, list and read files",
     kind="retrieval",
     parameter_names=(
-        "search_result_count",
-        "retriever_candidate_count",
-        "vector_candidate_count",
-        "lexical_candidate_count",
-        *VECTOR.parameter_names,
-        "rank_fusion",
-        "rank_fusion_smoothing_constant",
-        "semantic_fusion_weight",
-        "lexical_fusion_weight",
-        "lexical_text_weight",
-        "lexical_heading_weight",
-        "lexical_title_weight",
         "max_tool_result_characters",
         "read_document_tool",
         "query_table_tool",
@@ -84,10 +72,9 @@ class JustGrepRAGStrategy(RAGStrategy):
     label = "Just grep"
     short_label = "Just grep"
     description = (
-        "An agent decides what to search, which concepts and documents to read, "
-        "which links to follow and which tables to query. Search reads the index of the "
-        "contender; the reading tools (read concept, read document, query table, follow links) "
-        "read the knowledge base as it is now, not the index."
+        "An agent searches the files as a developer does: grep for a text pattern, glob to list "
+        "files, read_file to read lines. It uses no index, no embeddings and no ranking. It can "
+        "also follow links, read an original document and query tables with SQL."
     )
     pipeline = ((AGENT_TURN,), (AGENT_TOOLS,), (FORCED_ANSWER,))
     supported_enrichments: ClassVar[frozenset[EnrichmentTechnique]] = frozenset(
@@ -128,7 +115,6 @@ class JustGrepRAGStrategy(RAGStrategy):
             tools=self._tools,
             context=AgentToolContext(
                 knowledge_base_ids=query.knowledge_base_ids,
-                index_id=query.index_id,
                 concept_filter=query.concept_filter,
                 max_result_characters=self._parameters.max_tool_result_characters,
             ),
@@ -174,22 +160,22 @@ class JustGrepRAGStrategy(RAGStrategy):
                 evidence=toolbox.touched_chunks,
             )
         )
-        found_by_search = [
-            chunk for chunk in toolbox.touched_chunks if chunk.signals.found_by == SEARCH_TOOL_NAME
+        found_by_grep = [
+            chunk for chunk in toolbox.touched_chunks if chunk.signals.found_by == GREP_TOOL_NAME
         ]
         return StrategyOutcome(
             answer=outcome.answer,
-            chunks=ranked_by_relevance(found_by_search),
+            chunks=ranked_by_relevance(found_by_grep),
             tool_reads=tuple(
                 chunk
                 for chunk in toolbox.touched_chunks
-                if chunk.signals.found_by != SEARCH_TOOL_NAME
+                if chunk.signals.found_by != GREP_TOOL_NAME
             ),
             refused=not toolbox.touched_chunks,
         )
 
     async def _suggested_query(self, question: str, run: StrategyRun) -> str | None:
-        """The rewritten question, offered to the agent as a search query when rewriting is on."""
+        """The rewritten question, offered to the agent as search words when rewriting is on."""
         if self._question_enrichment is None:
             return None
         outcome = await self._question_enrichment.run(question=question, available_root_folders=())
