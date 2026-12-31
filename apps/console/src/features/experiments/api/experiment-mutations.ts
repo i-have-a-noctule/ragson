@@ -51,6 +51,20 @@ export function useRescoreExperiment(experimentId: string) {
 	});
 }
 
+export function useResumeExperiment(experimentId: string) {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: async () =>
+			dataOf(
+				await api.POST("/experiments/{experiment_id}/resume", {
+					params: { path: { experiment_id: experimentId } },
+				}),
+			),
+		onSettled: () =>
+			queryClient.invalidateQueries({ queryKey: experimentKeys.all }),
+	});
+}
+
 export function useCancelExperiment(experimentId: string) {
 	const queryClient = useQueryClient();
 	return useMutation({

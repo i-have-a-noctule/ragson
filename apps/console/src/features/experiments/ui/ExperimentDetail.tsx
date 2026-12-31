@@ -13,6 +13,7 @@ import { Button } from "@/shared/ui/button";
 import { ConfirmButton } from "@/shared/ui/ConfirmButton";
 import {
 	FlaskIcon,
+	PlayIcon,
 	RefreshIcon,
 	RotateCcwIcon,
 	XIcon,
@@ -22,7 +23,10 @@ import { PageHeader } from "@/shared/ui/PageHeader";
 import { PanelGrid } from "@/shared/ui/Panel";
 import { ProgressBar } from "@/shared/ui/ProgressBar";
 import { StatusPill } from "@/shared/ui/StatusPill";
-import { useCancelExperiment } from "../api/experiment-mutations";
+import {
+	useCancelExperiment,
+	useResumeExperiment,
+} from "../api/experiment-mutations";
 import {
 	experimentQueryOptions,
 	experimentReportQueryOptions,
@@ -48,6 +52,7 @@ import type {
 } from "../model/experiment-types";
 import { failedRunsOf } from "../model/failed-runs";
 import { explainedTopicOf } from "../model/metric-explainers";
+import { missingAnswersOf } from "../model/missing-answers";
 import { DEFAULT_RESULT_VIEW } from "../model/result-views";
 import { scoringRuleOf } from "../model/run-quality";
 import { isFirstRun } from "../model/run-wall";
@@ -70,6 +75,7 @@ import { RescoreDrawer } from "./RescoreDrawer";
 import { ResultTabs } from "./ResultTabs";
 import { ScoreboardView } from "./ScoreboardView";
 import { SetupView } from "./SetupView";
+import { StoppedExperimentNotice } from "./StoppedExperimentNotice";
 import { useContenderIdentities } from "./useContenderIdentities";
 
 const CANCELLED_STATUS = "cancelled";
@@ -121,6 +127,7 @@ export function ExperimentDetail({
 }: ExperimentDetailProps) {
 	const navigate = useNavigate();
 	const cancelExperiment = useCancelExperiment(experimentId);
+	const resumeExperiment = useResumeExperiment(experimentId);
 	const directory = useStrategyDirectory();
 	const experimentQuery = useQuery(experimentQueryOptions(experimentId));
 	const names = contenderNamesOf(
@@ -206,6 +213,7 @@ export function ExperimentDetail({
 	const isCancelledWithoutScores =
 		experiment.status === CANCELLED_STATUS &&
 		(experiment.scorecards ?? []).length === 0;
+	const missingAnswers = isActive ? 0 : missingAnswersOf(experiment);
 	const statusPill = EXPERIMENT_STATUS_PILLS[experiment.status];
 	const rule = scoringRuleOf(experiment);
 	const scoredAnswers = cases
@@ -284,6 +292,18 @@ export function ExperimentDetail({
 								Re-score
 							</Button>
 						)}
+						{missingAnswers > 0 && (
+							<ConfirmButton
+								label="Resume"
+								confirmLabel={`Run ${counted(missingAnswers, "answer", "answers")}`}
+								confirmNote="Finished answers stay. Resume reads the index as it is now."
+								variant="secondary"
+								labelIcon={PlayIcon}
+								onConfirm={async () => {
+									await resumeExperiment.mutateAsync().catch(() => undefined);
+								}}
+							/>
+						)}
 					</>
 				}
 			/>
@@ -294,15 +314,22 @@ export function ExperimentDetail({
 					</span>
 				</Alert>
 			)}
-			{!isActive && <RescoreOutcomeAlert experiment={experiment} />}
-			{isCancelledWithoutScores && (
-				<Alert tone="notice">
+			{resumeExperiment.isError && !isActive && (
+				<Alert>
 					<span>
-						This experiment was cancelled, so its contenders did not answer the
-						same questions and none wins. Re-score ranks the answers that
-						finished.
+						{messageOf(
+							resumeExperiment.error,
+							"Could not resume this experiment.",
+						)}
 					</span>
 				</Alert>
+			)}
+			{!isActive && <RescoreOutcomeAlert experiment={experiment} />}
+			{isCancelledWithoutScores && (
+				<StoppedExperimentNotice
+					experiment={experiment}
+					missingAnswers={missingAnswers}
+				/>
 			)}
 			{!isActive && <ExperimentFailureAlert experiment={experiment} />}
 			{isRunning && <LiveRunTiles experiment={experiment} rule={rule} />}
