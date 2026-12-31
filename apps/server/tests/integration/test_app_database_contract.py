@@ -21,7 +21,7 @@ import pytest
 
 from ragson_sdk.embedding_batches.schemas import EmbeddingBatchClientName, EmbeddingBatchHandle
 from ragson_sdk.ingestion.schemas import EmbeddingBatchCheckpoint
-from ragson_sdk.strategies.schemas import StrategyParameterSet
+from ragson_sdk.strategies.schemas import JustGrepParameters, StrategyParameterSet
 from ragson_server.infrastructure.app_database.base import AppDatabase
 from ragson_server.infrastructure.app_database.errors import (
     SavedPromptNameTakenError,
@@ -345,15 +345,15 @@ def run_statements(
     """Writes to the database file or the Postgres database without Ragson."""
 
     def run_all(statements: tuple[str, ...]) -> None:
-        connection = (
-            sqlite3.connect(tmp_path / "app.sqlite3")
-            if database_name == "sqlite"
-            else psycopg.connect(request.getfixturevalue("postgres_database_url"))
-        )
-        for statement in statements:
-            connection.execute(statement)
-        connection.commit()
-        connection.close()
+        if database_name == "sqlite":
+            with sqlite3.connect(tmp_path / "app.sqlite3") as sqlite_connection:
+                for statement in statements:
+                    sqlite_connection.execute(statement)
+            sqlite_connection.close()
+            return
+        with psycopg.connect(request.getfixturevalue("postgres_database_url")) as connection:
+            for statement in statements:
+                connection.execute(statement.encode())
 
     return run_all
 
@@ -430,7 +430,7 @@ async def test_an_upgrade_opens_an_agentic_experiment_as_just_grep(
     assert (opened["strategy"], opened["name"]) == ("just_grep", "Just grep · Top k 8")
     assert opened["parameters"] == {"simple": {"top_k": 8}, "just_grep": {"max_iterations": 3}}
     parameters = StrategyParameterSet.model_validate(opened["parameters"])
-    assert parameters.parameters_of("just_grep").max_iterations == 3
+    assert parameters.parameters_of("just_grep") == JustGrepParameters(max_iterations=3)
     assert other == AGENTIC_EXPERIMENT["contenders"][1]
     assert payload["scorecards"] == [{"strategy": "just_grep"}, {"strategy": "simple"}]
     assert json.loads(upgraded.runs[0].payload_json) == {**AGENTIC_RUN, "strategy": "just_grep"}

@@ -14,9 +14,11 @@ import {
 	newContender,
 	withStrategy,
 } from "./contender-draft";
+import { contenderIdentitiesOf } from "./contender-identity";
 import { contenderLabelOf } from "./contender-labels";
 import { contenderColumns } from "./contender-pipeline";
-import type { StrategyScorecard } from "./experiment-types";
+import { contenderSetupGroups } from "./contender-setup";
+import type { Contender, StrategyScorecard } from "./experiment-types";
 
 const simple: StrategyParameterCatalog = {
 	strategy: "simple",
@@ -87,4 +89,39 @@ test("a result names an index only for the contender that searched one", () => {
 
 	expect(labelOf("just_grep")).toBe("Just grep");
 	expect(labelOf("simple")).toBe("Simple · Default index");
+});
+
+test("the setup and the Scoreboard show no index for the one that searched none", () => {
+	const contenderOf = (strategy: "simple" | "just_grep"): Contender => ({
+		contender_id: strategy,
+		strategy,
+		index_id: "default",
+		// The rows under test read no parameter, and the full set has every architecture.
+		parameters: {} as Contender["parameters"],
+		query_enrichment: {},
+		provider_selections: {},
+		providers_used: [],
+		prompt_versions: {},
+	});
+	const contenders = [contenderOf("simple"), contenderOf("just_grep")];
+	const input = { contenders, indexes: [], directory };
+
+	const indexRows = contenderSetupGroups({
+		...input,
+		baselineContenderId: "simple",
+		enrichmentCatalog: [],
+	}).find(({ id }) => id === "index")?.rows;
+	const identities = contenderIdentitiesOf(
+		{ contenders, baseline_contender_id: "simple" },
+		[0, 1],
+		[],
+		directory,
+	);
+
+	expect(indexRows?.map(({ cells }) => cells[0]?.tone)).toContain("same");
+	expect(new Set(indexRows?.map(({ cells }) => cells[1]?.tone))).toEqual(
+		new Set(["absent"]),
+	);
+	expect(identities.get("just_grep")?.searchedIndex).toBeNull();
+	expect(identities.get("simple")?.searchedIndex).not.toBeNull();
 });
