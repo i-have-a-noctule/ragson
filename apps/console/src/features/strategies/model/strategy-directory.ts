@@ -13,6 +13,12 @@ export const strategyDirectoryOf = (
 ): StrategyDirectory =>
 	new Map(catalogs.map((catalog) => [catalog.strategy, catalog]));
 
+/** False only for an architecture that reads the files of the knowledge base, such as Just grep. */
+export const strategyUsesIndex = (
+	directory: StrategyDirectory,
+	strategy: StrategyName,
+): boolean => directory.get(strategy)?.uses_index ?? true;
+
 export const strategyLabelOf = (
 	directory: StrategyDirectory,
 	strategy: StrategyName,
