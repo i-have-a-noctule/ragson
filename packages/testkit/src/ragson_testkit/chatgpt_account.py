@@ -2,8 +2,10 @@ from datetime import UTC, datetime, timedelta
 from importlib import import_module
 from urllib.parse import parse_qs, urlsplit
 
+import httpx
 from pydantic import JsonValue
 
+from ragson_testkit.server import RunningServer
 from ragson_testkit.wiremock import Lane
 
 KEY_ID = "openai-key"
@@ -15,6 +17,16 @@ SIGNING_KEYS_ROUTE = ".well-known/jwks.json"
 ISSUED_CLIENT_ID = "issued-client"
 PLAN_SCOPE = "chatgpt.tokens.use.direct"
 ONE_HOUR_SECONDS = 3600
+CONSOLE = "http://localhost:5174"
+SIGN_IN = "/providers/chatgpt-plan/sign-in"
+CALLBACK = "/providers/chatgpt-plan/callback"
+RESPONSES_ROUTE = "chatgpt/responses"
+PLAN_LIMIT: dict[str, JsonValue] = {
+    "error": {
+        "code": "subscription_sharing_usage_limit_exceeded",
+        "message": "The usage limit was reached.",
+    }
+}
 
 
 class ChatGPTAccount:
@@ -71,6 +83,20 @@ class ChatGPTAccount:
             },
         )
         return {"state": sent["state"][0], "code": "one-time-code", "client_id": ISSUED_CLIENT_ID}
+
+    def connect_to(self, server: RunningServer) -> str:
+        """Signs in on the server, as a browser does, and returns the id of the connection."""
+        started = server.client.post(SIGN_IN, json={}, headers={"Origin": CONSOLE})
+        address = str(started.raise_for_status().json()["authorize_url"])
+        response = httpx.get(
+            f"{server.base_url}{CALLBACK}",
+            params=self.grant_sign_in(address),
+            follow_redirects=False,
+        )
+        return parse_qs(urlsplit(response.headers["Location"]).query)["connectionId"][0]
+
+    def reach_plan_limit_once(self) -> None:
+        self._lane.answer_next(RESPONSES_ROUTE, PLAN_LIMIT, status=429)
 
     def grant_renewal(self, name: str, *, delay_seconds: float = 0) -> None:
         self._lane.answer_next(TOKEN_ROUTE, tokens(name), delay_seconds=delay_seconds)

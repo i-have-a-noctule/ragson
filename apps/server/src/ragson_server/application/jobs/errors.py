@@ -31,6 +31,10 @@ class ExperimentNotRunningError(Exception):
         super().__init__(f"experiment {experiment_id} is not running; there is nothing to cancel")
 
 
+class ExperimentStoppedError(Exception):
+    """A provider account pauses, so every later answer of the experiment would fail too."""
+
+
 class UnknownExperimentRunError(LookupError):
     def __init__(self, *, experiment_id: str, case_id: str, contender_id: str) -> None:
         self.experiment_id = experiment_id

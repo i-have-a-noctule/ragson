@@ -12,18 +12,14 @@ Catches:
 
 from collections.abc import Callable
 from typing import Any
-from urllib.parse import parse_qs, urlsplit
 
 import httpx
 import pytest
 
-from ragson_testkit.chatgpt_account import ChatGPTAccount
+from ragson_testkit.chatgpt_account import CALLBACK, CONSOLE, SIGN_IN, ChatGPTAccount
 from ragson_testkit.server import RunningServer
 from ragson_testkit.wiremock import Lane
 
-CONSOLE = "http://localhost:5174"
-SIGN_IN = "/providers/chatgpt-plan/sign-in"
-CALLBACK = "/providers/chatgpt-plan/callback"
 PLAN_MODEL = "gpt-5.4-mini"
 
 
@@ -48,8 +44,7 @@ def returned(server: RunningServer, query: dict[str, str]) -> httpx.Response:
 
 @pytest.fixture
 def connection_id(server: RunningServer, chatgpt_account: ChatGPTAccount) -> str:
-    response = returned(server, chatgpt_account.grant_sign_in(started_sign_in(server)))
-    return parse_qs(urlsplit(response.headers["Location"]).query)["connectionId"][0]
+    return chatgpt_account.connect_to(server)
 
 
 def test_a_sign_in_returns_to_the_setup_with_its_new_connection(

@@ -13,7 +13,7 @@ from pydantic import ConfigDict, Field, ValidationError
 from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.call_attempts import overridden_call_attempts
 from ragson_sdk.core.cancellation import finish_before_cancel
-from ragson_sdk.core.errors import RagSdkError
+from ragson_sdk.core.errors import ProviderAccountPausedError, RagSdkError
 from ragson_sdk.core.latency import LATENCY_DECIMAL_PLACES, elapsed_milliseconds_since
 from ragson_sdk.core.schemas import ModelUsage, summed_usage
 from ragson_sdk.core.usage_recording import recording_usage
@@ -58,6 +58,7 @@ from ragson_server.application.jobs.errors import (
     ExperimentNotRescorableError,
     ExperimentNotRunningError,
     ExperimentStillRunningError,
+    ExperimentStoppedError,
     UnknownJobError,
     UnreadableExperimentError,
 )
@@ -181,6 +182,9 @@ async def _execute_run(
     try:
         run.result = await _execute_query(run_query, contender_execution, execution, scope)
         run.status = RunStatus.DONE
+    except ProviderAccountPausedError:
+        run.status = RunStatus.PENDING
+        raise
     except RUN_FAILURES as error:
         run.error = str(error)
         run.status = RunStatus.FAILED
@@ -230,6 +234,8 @@ async def _run_and_evaluate(
                 )
                 if run.result is not None:
                     await _evaluate_run(run, run.result, case, execution, experiment_id)
+            except ProviderAccountPausedError:
+                raise
             # Run boundary: one broken run must not cancel the other cases.
             except Exception as error:
                 _record_unexpected_failure(run, error)
@@ -348,6 +354,8 @@ async def _evaluate_run(
         run.evaluation = await execution.custom_scoring.scored(
             CustomScoringRequest(evaluation=run.evaluation, result=result, case=case)
         )
+    except ProviderAccountPausedError:
+        raise
     except RagSdkError as error:
         run.evaluation_error = str(error)
         logger.exception(
@@ -517,6 +525,28 @@ def _finished_scoring(experiment: Experiment, execution: ExperimentExecution) ->
     return scored_answers
 
 
+async def _run_every_case(
+    experiment: Experiment, execution: ExperimentExecution, checkpoint: ExperimentCheckpoint
+) -> None:
+    run_slots = asyncio.Semaphore(execution.execution_tuning.max_concurrent_runs)
+    try:
+        async with asyncio.TaskGroup() as task_group:
+            for case_result in experiment.cases:
+                task_group.create_task(
+                    _run_case(case_result, experiment, execution, run_slots, checkpoint)
+                )
+    except ExceptionGroup as failures:
+        paused = failures.subgroup(ProviderAccountPausedError)
+        if paused is None:
+            raise
+        raise ExperimentStoppedError(_first_message_of(paused)) from failures
+
+
+def _first_message_of(failures: ExceptionGroup[Exception]) -> str:
+    first = failures.exceptions[0]
+    return _first_message_of(first) if isinstance(first, ExceptionGroup) else str(first)
+
+
 async def _run_experiment(
     experiment: Experiment, execution: ExperimentExecution, checkpoint: ExperimentCheckpoint
 ) -> list[ScoredAnswer]:
@@ -524,12 +554,7 @@ async def _run_experiment(
     experiment.started_at = datetime.now(UTC)
     await _warm_up_every_embedding_model(experiment, execution)
     await _warm_up_local_models(experiment, execution)
-    run_slots = asyncio.Semaphore(execution.execution_tuning.max_concurrent_runs)
-    async with asyncio.TaskGroup() as task_group:
-        for case_result in experiment.cases:
-            task_group.create_task(
-                _run_case(case_result, experiment, execution, run_slots, checkpoint)
-            )
+    await _run_every_case(experiment, execution, checkpoint)
     # A cancel of this last step would throw away the scores of answers that are all there.
     scored_answers = await finish_before_cancel(
         run_blocking(BlockingPool.FILES_AND_CPU, _finished_scoring, experiment, execution)
@@ -717,7 +742,9 @@ async def _run_and_record_experiment(
         await _run_until_settled(experiment, execution, store, experiments_registry)
 
 
-def _mark_unfinished_runs_cancelled(experiment: Experiment) -> None:
+def _settle_unfinished_runs(experiment: Experiment, execution: ExperimentExecution) -> None:
+    """Records the judge too, because a resume must score the missing answers with the same one."""
+    experiment.judge = _judge_provenance(experiment, execution)
     for case_result in experiment.cases:
         for run in case_result.runs:
             if run.status in UNFINISHED_RUN_STATUSES:
@@ -751,11 +778,18 @@ async def _run_until_settled(
                 experiment_id=experiment.experiment_id,
                 name=experiment.name,
             )
+    except ExperimentStoppedError as stopped:
+        _settle_unfinished_runs(experiment, execution)
+        experiment.stopped_reason = str(stopped)
+        final_status = JobStatus.CANCELLED
+        logger.warning(
+            "experiment_stopped", experiment_id=experiment.experiment_id, reason=str(stopped)
+        )
     except asyncio.CancelledError:
         if experiment.scorecards:
             final_status = JobStatus.COMPLETED
         else:
-            _mark_unfinished_runs_cancelled(experiment)
+            _settle_unfinished_runs(experiment, execution)
             # A shutdown cancels too, and that experiment failed: the user did not ask for it.
             if experiments_registry.is_cancel_requested(experiment.experiment_id):
                 final_status = JobStatus.CANCELLED

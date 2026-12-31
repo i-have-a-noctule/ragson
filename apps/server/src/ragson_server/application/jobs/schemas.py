@@ -225,6 +225,8 @@ class Experiment(BaseModel):
     finished_at: datetime | None = None
     rescored_at: datetime | None = None
     rescore_error: str | None = None
+    # Why the experiment stopped by itself, such as a plan limit; None after a cancel by the user.
+    stopped_reason: str | None = None
     # Why a run that finished still failed as a whole, such as a result that could not be saved.
     error: str | None = None
 
