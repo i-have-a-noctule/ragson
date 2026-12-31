@@ -1,6 +1,7 @@
 import asyncio
 from collections import Counter
 from collections.abc import Mapping, Sequence
+from contextlib import aclosing
 from datetime import UTC, datetime
 from operator import attrgetter
 from pathlib import Path
@@ -1064,14 +1065,18 @@ class _RunWithoutStages(StrategyRun):
     result: _ResultWithoutStages | None = None  # pyright: ignore[reportIncompatibleVariableOverride]
 
 
-def _parsed_experiment(
-    stored: StoredExperiment, run_model: type[StrategyRun] = StrategyRun
-) -> Experiment:
-    """A stored run replaces its outline. An experiment saved before run rows holds them inline."""
-    experiment = Experiment.model_validate_json(stored.payload_json)
-    for stored_run in stored.runs:
+def _replace_run_outlines(
+    experiment: Experiment, stored_runs: Sequence[StoredRun], run_model: type[StrategyRun]
+) -> None:
+    for stored_run in stored_runs:
         runs = experiment.cases[stored_run.case_position].runs
         runs[stored_run.run_position] = run_model.model_validate_json(stored_run.payload_json)
+
+
+def _parsed_experiment(stored: StoredExperiment) -> Experiment:
+    """A stored run replaces its outline. An experiment saved before run rows holds them inline."""
+    experiment = Experiment.model_validate_json(stored.payload_json)
+    _replace_run_outlines(experiment, stored.runs, StrategyRun)
     return experiment
 
 
@@ -1119,7 +1124,23 @@ async def load_experiment_to_read(
     try:
         return experiments_registry.get(experiment_id)
     except UnknownJobError:
-        return await _opened_experiment(await store.get(experiment_id), _RunWithoutStages)
+        outline_record = await store.get_outline(experiment_id)
+    try:
+        experiment = await run_blocking(
+            BlockingPool.FILES_AND_CPU, _parsed_experiment, outline_record
+        )
+        async with aclosing(store.iter_run_pages(experiment_id)) as run_pages:
+            async for stored_runs in run_pages:
+                await run_blocking(
+                    BlockingPool.FILES_AND_CPU,
+                    _replace_run_outlines,
+                    experiment,
+                    stored_runs,
+                    _RunWithoutStages,
+                )
+    except ValidationError as error:
+        raise UnreadableExperimentError(experiment_id=experiment_id) from error
+    return _interrupted_experiment_as_failed(experiment)
 
 
 async def load_experiment_to_audit(
@@ -1158,12 +1179,10 @@ async def load_experiment_to_audit(
     return await _opened_experiment(outline_record.model_copy(update={"runs": (stored_run,)}))
 
 
-async def _opened_experiment(
-    stored: StoredExperiment, run_model: type[StrategyRun] = StrategyRun
-) -> Experiment:
+async def _opened_experiment(stored: StoredExperiment) -> Experiment:
     try:
         parsed_experiment = await run_blocking(
-            BlockingPool.FILES_AND_CPU, _parsed_experiment, stored, run_model
+            BlockingPool.FILES_AND_CPU, _parsed_experiment, stored
         )
     except ValidationError as error:
         raise UnreadableExperimentError(experiment_id=stored.summary.experiment_id) from error
