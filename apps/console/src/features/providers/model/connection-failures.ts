@@ -34,4 +34,12 @@ export const CONNECTION_FAILURE_COPY: Record<
 		title: "The provider limited the requests",
 		fix: "Wait a moment and try again, or check the quota of the account.",
 	},
+	sign_in_expired: {
+		title: "The ChatGPT sign-in ended",
+		fix: "Sign in again with the same account. Nothing that uses this connection changes.",
+	},
+	plan_limit_reached: {
+		title: "Your ChatGPT plan limit was reached",
+		fix: "Wait until the limit resets, or look at your usage on ChatGPT.",
+	},
 };

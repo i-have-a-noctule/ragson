@@ -402,6 +402,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/experiments/{experiment_id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resume Experiment */
+        post: operations["resume_experiment_experiments__experiment_id__resume_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -1165,6 +1182,43 @@ export interface paths {
         /** Update Model Call Settings */
         put: operations["update_model_call_settings_providers_call_settings_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/providers/chatgpt-plan/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Finish Chatgpt Sign In
+         * @description The browser arrives here from OpenAI with no session; the one-time state proves it.
+         */
+        get: operations["finish_chatgpt_sign_in_providers_chatgpt_plan_callback_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/providers/chatgpt-plan/sign-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start Chatgpt Sign In */
+        post: operations["start_chatgpt_sign_in_providers_chatgpt_plan_sign_in_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2050,6 +2104,16 @@ export interface components {
                 [key: string]: number | null;
             };
         };
+        /** ChatGPTSignInRequest */
+        ChatGPTSignInRequest: {
+            /** Connection Id */
+            connection_id?: string | null;
+        };
+        /** ChatGPTSignInStart */
+        ChatGPTSignInStart: {
+            /** Authorize Url */
+            authorize_url: string;
+        };
         /**
          * ChunkContextMode
          * @description What a chunk is searched by, besides its own text.
@@ -2295,7 +2359,7 @@ export interface components {
          * ConnectionFailureCause
          * @enum {string}
          */
-        ConnectionFailureCause: "key_rejected" | "unknown_model" | "wrong_url" | "unreachable" | "timeout" | "rate_limited";
+        ConnectionFailureCause: "key_rejected" | "unknown_model" | "wrong_url" | "unreachable" | "timeout" | "rate_limited" | "sign_in_expired" | "plan_limit_reached";
         /**
          * ConnectionSource
          * @enum {string}
@@ -2900,6 +2964,7 @@ export interface components {
              *       "cached_prompt_tokens": 0,
              *       "calls": 0,
              *       "completion_tokens": 0,
+             *       "cost_is_estimated": false,
              *       "prompt_tokens": 0
              *     }
              */
@@ -3620,6 +3685,8 @@ export interface components {
             started_at?: string | null;
             /** @default pending */
             status: components["schemas"]["JobStatus"];
+            /** Stopped Reason */
+            stopped_reason?: string | null;
             /** Stores Used */
             stores_used?: components["schemas"]["StoreProvenance"][];
             /** Testset Id */
@@ -4433,6 +4500,7 @@ export interface components {
              *       "cached_prompt_tokens": 0,
              *       "calls": 0,
              *       "completion_tokens": 0,
+             *       "cost_is_estimated": false,
              *       "prompt_tokens": 0
              *     }
              */
@@ -4650,6 +4718,7 @@ export interface components {
              *       "cached_prompt_tokens": 0,
              *       "calls": 0,
              *       "completion_tokens": 0,
+             *       "cost_is_estimated": false,
              *       "prompt_tokens": 0
              *     }
              */
@@ -5096,6 +5165,11 @@ export interface components {
              * @default 0
              */
             completion_tokens: number;
+            /**
+             * Cost Is Estimated
+             * @default false
+             */
+            cost_is_estimated: boolean;
             /** Cost Usd */
             cost_usd?: number | null;
             /**
@@ -5457,7 +5531,7 @@ export interface components {
          * ProviderType
          * @enum {string}
          */
-        ProviderType: "openrouter" | "vercel_ai_gateway" | "openai" | "anthropic" | "gemini" | "xai" | "cerebras" | "groq" | "mistral" | "deepseek" | "zai" | "together_ai" | "fireworks_ai" | "cohere" | "jina_ai" | "voyage" | "typesafe" | "azure_openai" | "azure_ai" | "bedrock" | "vertex_ai" | "ollama" | "openai_compatible" | "anthropic_compatible" | "local" | "docling" | "llamaparse" | "azure_document_intelligence";
+        ProviderType: "openrouter" | "vercel_ai_gateway" | "openai" | "chatgpt_plan" | "anthropic" | "gemini" | "xai" | "cerebras" | "groq" | "mistral" | "deepseek" | "zai" | "together_ai" | "fireworks_ai" | "cohere" | "jina_ai" | "voyage" | "typesafe" | "azure_openai" | "azure_ai" | "bedrock" | "vertex_ai" | "ollama" | "openai_compatible" | "anthropic_compatible" | "local" | "docling" | "llamaparse" | "azure_document_intelligence";
         /** ProviderTypeView */
         ProviderTypeView: {
             /** Capabilities */
@@ -5471,6 +5545,8 @@ export interface components {
             /** Environment Variables */
             environment_variables: string[];
             provider_type: components["schemas"]["ProviderType"];
+            /** Signs In With Browser */
+            signs_in_with_browser: boolean;
             /** Supports Live Model Listing */
             supports_live_model_listing: boolean;
             /** User Selectable Capabilities */
@@ -6577,6 +6653,7 @@ export interface components {
              *       "cached_prompt_tokens": 0,
              *       "calls": 0,
              *       "completion_tokens": 0,
+             *       "cost_is_estimated": false,
              *       "prompt_tokens": 0
              *     }
              */
@@ -6622,6 +6699,7 @@ export interface components {
              *       "cached_prompt_tokens": 0,
              *       "calls": 0,
              *       "completion_tokens": 0,
+             *       "cost_is_estimated": false,
              *       "prompt_tokens": 0
              *     }
              */
@@ -6684,6 +6762,11 @@ export interface components {
              * @default 0
              */
             completion_tokens: number;
+            /**
+             * Cost Is Estimated
+             * @default false
+             */
+            cost_is_estimated: boolean;
             /** Cost Usd */
             cost_usd?: number | null;
             /**
@@ -7768,6 +7851,37 @@ export interface operations {
                 "application/json": components["schemas"]["RescoreRequest"] | null;
             };
         };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExperimentSubmission"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resume_experiment_experiments__experiment_id__resume_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                experiment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             202: {
@@ -9523,6 +9637,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ModelCallSettings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    finish_chatgpt_sign_in_providers_chatgpt_plan_callback_get: {
+        parameters: {
+            query?: {
+                state?: string;
+                code?: string | null;
+                client_id?: string | null;
+                iss?: string | null;
+                error?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            307: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_chatgpt_sign_in_providers_chatgpt_plan_sign_in_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatGPTSignInRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatGPTSignInStart"];
                 };
             };
             /** @description Validation Error */

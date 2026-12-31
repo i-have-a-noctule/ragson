@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { signInErrorSchema } from "./chatgpt-plan";
 import {
 	type ProviderConnectionSearch,
 	type ProvidersSearch,
@@ -12,6 +13,9 @@ export const connectionFormSearchSchema = providerConnectionSearchSchema
 	.extend({
 		providerType: z.string().optional().catch(undefined),
 		from: z.enum(["details"]).optional().catch(undefined),
+		/** The connection that a sign-in on the site of its provider created. */
+		connectionId: z.string().optional().catch(undefined),
+		signInError: signInErrorSchema,
 	});
 
 export type ConnectionFormSearch = z.infer<typeof connectionFormSearchSchema>;

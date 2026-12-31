@@ -8,16 +8,19 @@ import { PageHeader } from "@/shared/ui/PageHeader";
 import { StepBar } from "@/shared/ui/StepBar";
 import { StepList } from "@/shared/ui/StepList";
 import { type ProvidersState, useProviders } from "../api/provider-queries";
+import type { SignInFailure } from "../model/chatgpt-plan";
 import { groupedProviderTypes } from "../model/connection-form";
 import {
 	type ConnectionFormSearch,
 	connectionFormReturn,
 } from "../model/connection-form-return";
 import {
+	firstSetupStep,
 	type SetupStepId,
 	setupStepHeading,
 	setupSteps,
 } from "../model/connection-setup";
+import { findConnection } from "../model/provider-inventory";
 import { PROVIDER_LOGOS } from "../model/provider-logos";
 import { CAPABILITY_LABELS } from "../model/provider-roles";
 import type {
@@ -26,6 +29,7 @@ import type {
 	ProviderTypeView,
 } from "../model/provider-types";
 import type { RoleTab } from "../model/role-tabs";
+import { ChatGPTSignInStep } from "./ChatGPTSignInStep";
 import { ConnectionForm } from "./ConnectionForm";
 import { ReturnLink, useReturnTo } from "./ConnectionFormReturn";
 import { DefaultModelsStep } from "./DefaultModelsStep";
@@ -145,7 +149,7 @@ function ProviderStep({
 			/>
 			<p className="hint">
 				Pick the company or the endpoint you have an account with. Ragson uses
-				your own key, so that company bills you directly.
+				your own key or your own plan, so that company bills you directly.
 			</p>
 			<ProviderPicker
 				providerTypes={state.catalog.types}
@@ -171,24 +175,29 @@ const creatableProviderType = (
 interface ConnectionSetupProps {
 	state: ReadyProvidersState;
 	initialProviderType: ProviderType | null;
+	signedInConnection: ProviderConnectionView | null;
+	signInFailure: SignInFailure | null;
 	onFinish: () => void;
 }
 
 function ConnectionSetup({
 	state,
 	initialProviderType,
+	signedInConnection,
+	signInFailure,
 	onFinish,
 }: ConnectionSetupProps) {
 	const [step, setStep] = useState<SetupStepId>(
-		initialProviderType ? "connect" : "provider",
+		firstSetupStep(initialProviderType, signedInConnection),
 	);
 	const [providerType, setProviderType] = useState(initialProviderType);
 	const [savedConnection, setSavedConnection] =
-		useState<ProviderConnectionView | null>(null);
+		useState<ProviderConnectionView | null>(signedInConnection);
 	const [savedDefaults, setSavedDefaults] = useState<RoleTab[] | null>(null);
 	const providerTypeView = state.catalog.types.find(
 		(candidate) => candidate.provider_type === providerType,
 	);
+	const signsInWithBrowser = providerTypeView?.signs_in_with_browser ?? false;
 	// The list query polls while the first test runs, so it holds the newest status.
 	const connection = savedConnection
 		? (state.connections.find(
@@ -224,7 +233,14 @@ function ConnectionSetup({
 						onContinue={() => setStep("connect")}
 					/>
 				)}
-				{step === "connect" && providerType && (
+				{step === "connect" && signsInWithBrowser && (
+					<ChatGPTSignInStep
+						stepHeading={setupStepHeading("connect")}
+						failure={signInFailure}
+						onBack={() => setStep("provider")}
+					/>
+				)}
+				{step === "connect" && providerType && !signsInWithBrowser && (
 					<ConnectionForm
 						key={providerType}
 						providerTypes={state.catalog.types}
@@ -307,6 +323,11 @@ export function ConnectionSetupPage({
 						providers.catalog.types,
 						search.providerType,
 					)}
+					signedInConnection={findConnection(
+						providers.connections,
+						search.connectionId,
+					)}
+					signInFailure={search.signInError ?? null}
 					onFinish={goBack}
 				/>
 			)}

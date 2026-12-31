@@ -1176,3 +1176,43 @@
 .compatible-model-remove {
 	width: 48px;
 }
+
+/* What a ChatGPT plan pays for, beside what it does not. */
+.plan-coverage {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+	gap: var(--spacing-24);
+}
+
+.plan-coverage-title {
+	margin: 0 0 var(--spacing-12);
+	color: var(--text-strong);
+	font-size: var(--text-body-sm);
+	font-weight: var(--font-weight-medium);
+}
+
+.plan-coverage-jobs {
+	display: grid;
+	gap: var(--spacing-8);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	color: var(--text-body);
+	font-size: var(--text-body-sm);
+}
+
+.plan-coverage-jobs li {
+	display: flex;
+	gap: var(--spacing-8);
+	align-items: baseline;
+}
+
+.plan-coverage-jobs svg {
+	flex: none;
+	color: var(--text-subtle);
+	translate: 0 2px;
+}
+
+.plan-coverage-group[data-covered="true"] svg {
+	color: var(--accent-brand);
+}
