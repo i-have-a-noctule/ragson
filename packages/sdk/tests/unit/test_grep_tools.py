@@ -181,6 +181,8 @@ def test_a_glob_selects_files_as_ripgrep_does(path: str, pattern: str, *, is_mat
         ("(?P<word>a(?&word))", "invalid pattern: a pattern cannot call itself"),
         ("(?P<word>a(?P&word))", "invalid pattern: a pattern cannot call itself"),
         ("(?x)(?R )", "invalid pattern: a pattern cannot call itself"),
+        ("(?x)(a?(?-\x1c1))", "invalid pattern: a pattern cannot call itself"),
+        ("(?x)(?+\x1c1)(a)", "invalid pattern: a pattern cannot call itself"),
         ("(?x)(?P<word>a(?P >word))", "invalid pattern: a pattern cannot call itself"),
         (r"\\(?R)", "invalid pattern: a pattern cannot call itself"),
         ("(?:x){e<=99999999999}", "invalid pattern: "),

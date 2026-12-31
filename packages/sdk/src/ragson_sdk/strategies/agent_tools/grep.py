@@ -35,10 +35,11 @@ MAXIMUM_LINE_SECONDS = 1.0
 # A good pattern reads a large knowledge base in seconds, also beside other searches.
 MAXIMUM_SEARCH_SECONDS = 30.0
 # A pattern that calls itself can fill the memory before any time limit stops it.
-# `(?P` calls a group unless it names one (<) or repeats its text (=). It reads the start of
+# `(?P` calls a group unless it names one (<) or repeats its text (=), and `(?-` calls one
+# unless a letter follows, which turns a flag off. It reads the start of
 # the call only, so no space, comment or missing end can hide one.
 ESCAPED_CHARACTER = regex.compile(r"\\.", regex.DOTALL)
-PATTERN_CALL = regex.compile(r"\(\?(?:R|\d|[+-][\d\s#]|&|P[^<=])")
+PATTERN_CALL = regex.compile(r"\(\?(?:R|\d|\+|-[^A-Za-z]|&|P[^<=])")
 RECURSION_REFUSED = "invalid pattern: a pattern cannot call itself"
 NO_MATCHES = "no matches"
 TOO_SLOW = "the pattern takes too long to match: use a simpler pattern or a narrower glob"
