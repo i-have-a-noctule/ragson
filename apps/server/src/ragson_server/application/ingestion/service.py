@@ -50,15 +50,15 @@ def _size_buckets(chunk_sizes: list[int]) -> list[ChunkSizeBucket]:
 
 
 def _size_summary(documents: Sequence[_ChunkedDocument]) -> ChunkSizeSummary:
-    known_sizes = [size for document in documents for size in document.chunk_sizes]
-    chunk_sizes = known_sizes or [0]
+    chunk_sizes = [size for document in documents for size in document.chunk_sizes]
+    sizes_or_zero = chunk_sizes or [0]
     return ChunkSizeSummary(
         documents=len(documents),
-        chunks=len(known_sizes),
-        average_characters=sum(chunk_sizes) / len(chunk_sizes),
-        smallest_characters=min(chunk_sizes),
-        largest_characters=max(chunk_sizes),
-        size_buckets=_size_buckets(known_sizes) if known_sizes else [],
+        chunks=len(chunk_sizes),
+        average_characters=sum(sizes_or_zero) / len(sizes_or_zero),
+        smallest_characters=min(sizes_or_zero),
+        largest_characters=max(sizes_or_zero),
+        size_buckets=_size_buckets(chunk_sizes) if chunk_sizes else [],
         context_calls=sum(document.context_calls for document in documents),
     )
 
@@ -100,7 +100,7 @@ async def _chunk_concepts(
         documents[concept.path] = _ChunkedDocument(
             chunk_sizes=tuple(len(chunk.text) for chunk in chunking.chunks),
             context_calls=context_call_count((chunking,)),
-            shown_chunks=tuple(chunking.chunks) if concept.path in shown_paths else (),
+            shown_chunks=chunking.chunks if concept.path in shown_paths else (),
         )
     return documents
 
