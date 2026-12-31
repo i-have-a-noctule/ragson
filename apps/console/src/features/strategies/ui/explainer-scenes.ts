@@ -19,5 +19,5 @@ export const EXPLAINER_SCENES: Partial<
 	evidence_judge: { scene: evidenceJudgeScene, approach: "Inspection gate" },
 	knowledge_graph: { scene: knowledgeGraphScene, approach: "Concept network" },
 	entity_graph: { scene: entityGraphScene, approach: "Walk through facts" },
-	agentic: { scene: agenticScene, approach: "Think, act, observe" },
+	just_grep: { scene: agenticScene, approach: "Think, act, observe" },
 };

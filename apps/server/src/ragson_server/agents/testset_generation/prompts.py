@@ -27,7 +27,7 @@ QUERY_TYPE_GUIDE: dict[QueryType, str] = {
         "retrieval and query expansion from BM25."
     ),
     QueryType.MULTI_HOP: (
-        "needs two linked concepts. Separates knowledge-graph, agentic and query "
+        "needs two linked concepts. Separates knowledge-graph, Just grep and query "
         "decomposition from single-shot retrieval."
     ),
     QueryType.COMPARATIVE: (

@@ -9,7 +9,7 @@ from ragson_sdk.source_documents.readers.converted_markdown import ConvertedMark
 from ragson_sdk.strategies.agent_tools.base import AgentTool
 from ragson_sdk.strategies.agent_tools.query_table import QueryTableTool
 from ragson_sdk.strategies.agent_tools.read_document import ReadDocumentTool
-from ragson_sdk.strategies.schemas import AgenticParameters, RAGQuery
+from ragson_sdk.strategies.schemas import JustGrepParameters, RAGQuery
 from ragson_sdk.tables.base import TableStore
 from ragson_sdk.tables.schemas import TabularStrategy
 from ragson_sdk.tables.stores.sqlite import SqliteTableStore
@@ -54,7 +54,7 @@ class OptionalAgentTools:
         self,
         query: RAGQuery,
         components: StrategyComponents,
-        parameters: AgenticParameters,
+        parameters: JustGrepParameters,
         concept_lookup: ConceptLookup,
     ) -> tuple[AgentTool, ...]:
         manifests = await self._index_manifests(query, components)

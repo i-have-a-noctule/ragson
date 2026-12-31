@@ -5,8 +5,8 @@ from ragson_sdk.strategies.agent_tools.follow_links import FollowLinksTool
 from ragson_sdk.strategies.agent_tools.read_concept import ReadConceptTool
 from ragson_sdk.strategies.agent_tools.search import SearchTool
 from ragson_sdk.strategies.base import RAGStrategy
-from ragson_sdk.strategies.rag_strategies.agentic import AgenticRAGStrategy
-from ragson_sdk.strategies.schemas import AgenticParameters
+from ragson_sdk.strategies.rag_strategies.just_grep import JustGrepRAGStrategy
+from ragson_sdk.strategies.schemas import JustGrepParameters
 from ragson_server.application.strategies.builders.base import (
     StrategyBuildContext,
     StrategyBuilder,
@@ -14,12 +14,12 @@ from ragson_server.application.strategies.builders.base import (
 )
 
 
-class AgenticStrategyBuilder(StrategyBuilder):
-    strategy = "agentic"
+class JustGrepStrategyBuilder(StrategyBuilder):
+    strategy = "just_grep"
 
     @override
     async def build(self, context: StrategyBuildContext) -> RAGStrategy:
-        parameters = strategy_parameters(context.query, AgenticParameters)
+        parameters = strategy_parameters(context.query, JustGrepParameters)
         parts = context.parts
         concept_lookup = parts.resources.concept_lookup
         tools: list[AgentTool] = [
@@ -43,7 +43,7 @@ class AgenticStrategyBuilder(StrategyBuilder):
                 context.query, parts.components, parameters, concept_lookup
             )
         )
-        return AgenticRAGStrategy(
+        return JustGrepRAGStrategy(
             language_model=parts.components.language_model,
             tools=tools,
             parameters=parameters,

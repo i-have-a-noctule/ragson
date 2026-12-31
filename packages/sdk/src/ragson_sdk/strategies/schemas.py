@@ -74,7 +74,7 @@ StrategyName = Literal[
     "evidence_judge",
     "knowledge_graph",
     "entity_graph",
-    "agentic",
+    "just_grep",
 ]
 
 
@@ -145,7 +145,7 @@ HIPPORAG_SOURCE = ParameterSource(
     label="Gutiérrez et al. 2025, HippoRAG 2",
     url="https://arxiv.org/abs/2502.14802",
 )
-AGENTIC_FAILURE_MODES_SOURCE = ParameterSource(
+AGENT_FAILURE_MODES_SOURCE = ParameterSource(
     label="Agentic RAG failure modes: retrieval thrash and tool storms",
     url="https://towardsdatascience.com/agentic-rag-failure-modes-retrieval-thrash-tool-storms-and-context-bloat-and-how-to-spot-them-early",
 )
@@ -352,7 +352,7 @@ class RankedRetrievalParameters(AnsweringParameters):
         json_schema_extra=choice_guidance(
             options=CONTEXT_DELIVERY_OPTIONS,
             recommended_range="Inject passages",
-            sources=(AGENTIC_FAILURE_MODES_SOURCE,),
+            sources=(AGENT_FAILURE_MODES_SOURCE,),
         ),
     )
     max_searches: int = Field(
@@ -802,7 +802,7 @@ class EntityGraphParameters(RankedRetrievalParameters):
         )
 
 
-class AgenticParameters(AnsweringParameters, HybridSearchParameters):
+class JustGrepParameters(AnsweringParameters, HybridSearchParameters):
     agent_turn_temperature: float = Field(
         default=DEFAULT_AGENT_TURN_TEMPERATURE,
         ge=0,
@@ -827,7 +827,7 @@ class AgenticParameters(AnsweringParameters, HybridSearchParameters):
         ),
         json_schema_extra=parameter_guidance(
             recommended_range="3-6",
-            sources=(AGENTIC_FAILURE_MODES_SOURCE, LANGGRAPH_AGENT_LIMITS_SOURCE),
+            sources=(AGENT_FAILURE_MODES_SOURCE, LANGGRAPH_AGENT_LIMITS_SOURCE),
         ),
     )
     search_result_count: int = Field(
@@ -877,7 +877,7 @@ class AgenticParameters(AnsweringParameters, HybridSearchParameters):
             "which keeps long concepts from bloating every later turn."
         ),
         json_schema_extra=parameter_guidance(
-            recommended_range="2000-8000", sources=(AGENTIC_FAILURE_MODES_SOURCE,)
+            recommended_range="2000-8000", sources=(AGENT_FAILURE_MODES_SOURCE,)
         ),
     )
     read_document_tool: bool = Field(
@@ -888,7 +888,7 @@ class AgenticParameters(AnsweringParameters, HybridSearchParameters):
             "breadcrumb. It works only on an index built with breadcrumbs."
         ),
         json_schema_extra=parameter_guidance(
-            recommended_range="on", sources=(AGENTIC_FAILURE_MODES_SOURCE,)
+            recommended_range="on", sources=(AGENT_FAILURE_MODES_SOURCE,)
         ),
     )
     query_table_tool: bool = Field(
@@ -899,7 +899,7 @@ class AgenticParameters(AnsweringParameters, HybridSearchParameters):
             "It works only when the knowledge base stores tables."
         ),
         json_schema_extra=parameter_guidance(
-            recommended_range="on", sources=(AGENTIC_FAILURE_MODES_SOURCE,)
+            recommended_range="on", sources=(AGENT_FAILURE_MODES_SOURCE,)
         ),
     )
     max_query_rows: int = Field(
@@ -909,7 +909,7 @@ class AgenticParameters(AnsweringParameters, HybridSearchParameters):
         title="Rows per table query",
         description="A table query returns at most this many rows to the agent.",
         json_schema_extra=parameter_guidance(
-            recommended_range="20-100", sources=(AGENTIC_FAILURE_MODES_SOURCE,)
+            recommended_range="20-100", sources=(AGENT_FAILURE_MODES_SOURCE,)
         ),
     )
 
@@ -933,7 +933,7 @@ STRATEGY_PARAMETER_MODELS: Mapping[StrategyName, type[StrategyParameters]] = {
     "evidence_judge": EvidenceJudgeParameters,
     "knowledge_graph": KnowledgeGraphParameters,
     "entity_graph": EntityGraphParameters,
-    "agentic": AgenticParameters,
+    "just_grep": JustGrepParameters,
 }
 
 _raw_parameter_set_adapter = TypeAdapter(dict[str, object])

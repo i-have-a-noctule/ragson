@@ -10,7 +10,7 @@ from ragson_sdk.language_models.errors import MalformedToolArgumentsError
 from ragson_sdk.language_models.schemas import ChatMessage, CompletionRequest, ToolCall, ToolSpec
 from ragson_sdk.strategies.agent_tools.base import AgentToolOutput
 from ragson_sdk.strategies.audit import prompt_stage
-from ragson_sdk.strategies.rag_strategies.agentic_prompts import (
+from ragson_sdk.strategies.rag_strategies.just_grep_prompts import (
     ForcedAnswerPrompt,
     ForcedAnswerRequest,
 )

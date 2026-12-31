@@ -21,7 +21,7 @@ ARCHITECTURES = [
     "evidence_judge",
     "knowledge_graph",
     "entity_graph",
-    "agentic",
+    "just_grep",
 ]
 FILES = {
     "refunds.md": "# Refunds\n\nA refund takes five days.",

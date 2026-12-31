@@ -7,11 +7,11 @@ from ragson_sdk.query_enrichment.schemas import (
     QueryEnrichmentConfig,
 )
 from ragson_sdk.strategies.base import RAGStrategy
-from ragson_sdk.strategies.rag_strategies.agentic import AgenticRAGStrategy
 from ragson_sdk.strategies.rag_strategies.entity_graph import EntityGraphRAGStrategy
 from ragson_sdk.strategies.rag_strategies.evidence_judge import EvidenceJudgeRAGStrategy
 from ragson_sdk.strategies.rag_strategies.hybrid_bm25 import HybridBM25RAGStrategy
 from ragson_sdk.strategies.rag_strategies.hybrid_bm25_rerank import HybridBM25RerankRAGStrategy
+from ragson_sdk.strategies.rag_strategies.just_grep import JustGrepRAGStrategy
 from ragson_sdk.strategies.rag_strategies.knowledge_graph import KnowledgeGraphRAGStrategy
 from ragson_sdk.strategies.rag_strategies.simple import SimpleRAGStrategy
 from ragson_sdk.strategies.schemas import (
@@ -30,7 +30,7 @@ STRATEGY_CLASSES: dict[StrategyName, type[RAGStrategy]] = {
         EvidenceJudgeRAGStrategy,
         KnowledgeGraphRAGStrategy,
         EntityGraphRAGStrategy,
-        AgenticRAGStrategy,
+        JustGrepRAGStrategy,
     )
 }
 

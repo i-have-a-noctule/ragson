@@ -13,7 +13,7 @@ from ragson_sdk.strategies.schemas import StrategyName, TraceStep
 
 TOOL_STEP_PREFIX = "agent.tool:"
 SEARCH_STEP_NAME = f"{TOOL_STEP_PREFIX}{SEARCH_TOOL_NAME}"
-AGENTIC_STRATEGIES: frozenset[StrategyName] = frozenset({"agentic"})
+AGENTIC_STRATEGIES: frozenset[StrategyName] = frozenset({"just_grep"})
 
 
 def _search_query(step: TraceStep) -> str:

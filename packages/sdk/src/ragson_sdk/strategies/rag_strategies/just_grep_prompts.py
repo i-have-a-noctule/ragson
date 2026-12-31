@@ -59,7 +59,7 @@ def _with_tool_guidance(instruction: str, tool_guidance: Sequence[str]) -> str:
 
 
 class AgentNavigationPrompt(AnswerInstructionPrompt):
-    name = PromptName.AGENTIC_NAVIGATE
+    name = PromptName.AGENT_NAVIGATE
     shows_date = True
     role_line = NAVIGATION_ROLE_LINE
     mechanics = NAVIGATION_MECHANICS
@@ -85,7 +85,7 @@ class AgentNavigationPrompt(AnswerInstructionPrompt):
 
 
 class AgentNavigationWithoutGraphPrompt(AgentNavigationPrompt):
-    name = PromptName.AGENTIC_NAVIGATE_WITHOUT_GRAPH
+    name = PromptName.AGENT_NAVIGATE_WITHOUT_GRAPH
     mechanics = NAVIGATION_MECHANICS_NO_GRAPH
 
 

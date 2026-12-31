@@ -221,11 +221,11 @@ export const requestedEnrichment = (
 export const modelKeyOf = (selection: ProviderSelection): string =>
 	`${selection.connection_id}/${selection.model}`;
 
-const AGENTIC_STRATEGY = "agentic";
+const JUST_GREP_STRATEGY: StrategyName = "just_grep";
 
-/** The agentic loop is tool calls, and a ranked architecture in tool mode searches through one. */
+/** Just grep loops over tool calls, and a ranked architecture in tool mode searches through one. */
 export const answersThroughTools = (contender: ContenderDraft): boolean =>
-	contender.strategy === AGENTIC_STRATEGY || answersWithSearchTool(contender);
+	contender.strategy === JUST_GREP_STRATEGY || answersWithSearchTool(contender);
 
 /** Why the contender can not run: it answers through tools with a model that can not call tools. */
 export function toolCallingProblem(

@@ -12,7 +12,7 @@ StrategyName = Literal[
     "evidence_judge",
     "knowledge_graph",
     "entity_graph",
-    "agentic",
+    "just_grep",
 ]
 TieBreak = Literal["latency", "cost"]
 CONTENDER_ID_PATTERN = r"^[A-Za-z0-9_-]+$"

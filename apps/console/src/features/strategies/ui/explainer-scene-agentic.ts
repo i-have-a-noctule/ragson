@@ -292,7 +292,7 @@ export const agenticScene: ExplainerScene = (root, timeline) => {
 		notebook,
 		NOTEBOOK.x,
 		322,
-		SAMPLE_ANSWERS.agentic,
+		SAMPLE_ANSWERS.just_grep,
 		64,
 		19,
 		time + PHASE_MS + 1200,

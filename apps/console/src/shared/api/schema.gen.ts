@@ -1665,129 +1665,6 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** AgenticParameters */
-        AgenticParameters: {
-            /**
-             * Agent turn temperature
-             * @description Sampling temperature of each agent turn. A low value makes the agent pick the same tools for the same evidence.
-             * @default 0.1
-             */
-            agent_turn_temperature: number;
-            /**
-             * Answer temperature
-             * @description Sampling temperature of the answer. A low value keeps answers stable between runs, so contenders differ by retrieval, not by chance.
-             * @default 0.1
-             */
-            answer_temperature: number;
-            /**
-             * Enrichment temperature
-             * @description Sampling temperature of the query enrichment calls. A higher value gives more varied search queries, expansions and hypothetical answers.
-             * @default 0.3
-             */
-            enrichment_temperature: number;
-            /**
-             * BM25 candidates
-             * @description How deep the BM25 list goes before fusion, apart from the other list. 0 uses the same depth as the other list; any other value must be at least the results per search.
-             * @default 0
-             */
-            lexical_candidate_count: number;
-            /**
-             * Lexical weight
-             * @description How much the BM25 (keyword) ranking counts in the fusion, against the semantic weight. 0 ignores it.
-             * @default 1
-             */
-            lexical_fusion_weight: number;
-            /**
-             * Heading weight
-             * @description How much a keyword match in the headings above the passage counts. 0 ignores the headings.
-             * @default 1
-             */
-            lexical_heading_weight: number;
-            /**
-             * Text weight
-             * @description How much a keyword match in the passage text counts. 0 ignores the text.
-             * @default 1
-             */
-            lexical_text_weight: number;
-            /**
-             * Title weight
-             * @description How much a keyword match in the title of the document counts. 0 ignores the title.
-             * @default 1
-             */
-            lexical_title_weight: number;
-            /**
-             * Maximum agent turns
-             * @description Model turns before the agent is forced to answer. Low caps stop retrieval thrash; each turn may run several tools.
-             * @default 5
-             */
-            max_iterations: number;
-            /**
-             * Rows per table query
-             * @description A table query returns at most this many rows to the agent.
-             * @default 50
-             */
-            max_query_rows: number;
-            /**
-             * Characters per tool result
-             * @description Each tool result is cut to this length before it enters the agent's context, which keeps long concepts from bloating every later turn.
-             * @default 4000
-             */
-            max_tool_result_characters: number;
-            /**
-             * Query tables with SQL
-             * @description Lets the agent run one read-only SQL query on a CSV or Excel table. It works only when the knowledge base stores tables.
-             * @default true
-             */
-            query_table_tool: boolean;
-            /**
-             * Fusion method
-             * @description How the ranked lists merge into one. Relative score fusion ignores the rank fusion constant.
-             * @default reciprocal_rank_fusion
-             */
-            rank_fusion: components["schemas"]["RankFusionName"];
-            /**
-             * Rank fusion constant (k)
-             * @description Each list adds its weight / (k + rank) to a passage. A higher k flattens the gap between neighboring ranks, so passages both searches agree on win over a single top hit.
-             * @default 60
-             */
-            rank_fusion_smoothing_constant: number;
-            /**
-             * Read whole documents
-             * @description Lets the agent read the full text of an original document named in a chunk breadcrumb. It works only on an index built with breadcrumbs.
-             * @default true
-             */
-            read_document_tool: boolean;
-            /**
-             * Rescore quantized vectors
-             * @description Reads more candidates with the int8 or binary vectors, then orders them with the full vectors. It changes nothing on a float32 index. Off is faster and shows what the smaller vectors lose.
-             * @default true
-             */
-            rescore_quantized: boolean;
-            /**
-             * Candidates per search
-             * @description How deep the vector and BM25 lists of the search tool go before fusion. Deeper lists give fusion more overlap to reward; it must be at least the results per search.
-             * @default 20
-             */
-            retriever_candidate_count: number;
-            /**
-             * Results per search
-             * @description Passages the search tool returns when the agent does not ask for a number.
-             * @default 5
-             */
-            search_result_count: number;
-            /**
-             * Semantic weight
-             * @description How much the vector (meaning) ranking counts in the fusion, against the lexical weight. 0 ignores it.
-             * @default 1
-             */
-            semantic_fusion_weight: number;
-            /**
-             * Vector candidates
-             * @description How deep the vector list goes before fusion, apart from the other list. 0 uses the same depth as the other list; any other value must be at least the results per search.
-             * @default 0
-             */
-            vector_candidate_count: number;
-        };
         /**
          * AnswerApproach
          * @description How the answer model works toward its answer; it never changes the answer rules.
@@ -2202,7 +2079,7 @@ export interface components {
              */
             facts: string[];
             /** Found By */
-            found_by?: ("search" | "read_concept" | "follow_links" | "read_document" | "query_table") | null;
+            found_by?: ("grep" | "glob" | "read_file" | "follow_links" | "read_document" | "query_table" | "search" | "read_concept") | null;
             /** Graph Hops */
             graph_hops?: number | null;
             /** Matched Text */
@@ -2470,7 +2347,7 @@ export interface components {
              * Strategy
              * @enum {string}
              */
-            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "entity_graph" | "agentic";
+            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "entity_graph" | "just_grep";
             /** Temperatures */
             temperatures?: {
                 [key: string]: number | null;
@@ -2529,28 +2406,6 @@ export interface components {
             name?: string | null;
             /**
              * @default {
-             *       "agentic": {
-             *         "agent_turn_temperature": 0.1,
-             *         "answer_temperature": 0.1,
-             *         "enrichment_temperature": 0.3,
-             *         "lexical_candidate_count": 0,
-             *         "lexical_fusion_weight": 1,
-             *         "lexical_heading_weight": 1,
-             *         "lexical_text_weight": 1,
-             *         "lexical_title_weight": 1,
-             *         "max_iterations": 5,
-             *         "max_query_rows": 50,
-             *         "max_tool_result_characters": 4000,
-             *         "query_table_tool": true,
-             *         "rank_fusion": "reciprocal_rank_fusion",
-             *         "rank_fusion_smoothing_constant": 60,
-             *         "read_document_tool": true,
-             *         "rescore_quantized": true,
-             *         "retriever_candidate_count": 20,
-             *         "search_result_count": 5,
-             *         "semantic_fusion_weight": 1,
-             *         "vector_candidate_count": 0
-             *       },
              *       "entity_graph": {
              *         "answer_generator": "single_prompt",
              *         "answer_temperature": 0.1,
@@ -2632,6 +2487,28 @@ export interface components {
              *         "top_k": 5,
              *         "vector_candidate_count": 0
              *       },
+             *       "just_grep": {
+             *         "agent_turn_temperature": 0.1,
+             *         "answer_temperature": 0.1,
+             *         "enrichment_temperature": 0.3,
+             *         "lexical_candidate_count": 0,
+             *         "lexical_fusion_weight": 1,
+             *         "lexical_heading_weight": 1,
+             *         "lexical_text_weight": 1,
+             *         "lexical_title_weight": 1,
+             *         "max_iterations": 5,
+             *         "max_query_rows": 50,
+             *         "max_tool_result_characters": 4000,
+             *         "query_table_tool": true,
+             *         "rank_fusion": "reciprocal_rank_fusion",
+             *         "rank_fusion_smoothing_constant": 60,
+             *         "read_document_tool": true,
+             *         "rescore_quantized": true,
+             *         "retriever_candidate_count": 20,
+             *         "search_result_count": 5,
+             *         "semantic_fusion_weight": 1,
+             *         "vector_candidate_count": 0
+             *       },
              *       "knowledge_graph": {
              *         "answer_generator": "single_prompt",
              *         "answer_temperature": 0.1,
@@ -2668,7 +2545,7 @@ export interface components {
              * Strategy
              * @enum {string}
              */
-            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "entity_graph" | "agentic";
+            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "entity_graph" | "just_grep";
             /** Vector Store Connection Id */
             vector_store_connection_id?: string | null;
         };
@@ -3537,28 +3414,6 @@ export interface components {
             knowledge_base_ids: string[];
             /**
              * @default {
-             *       "agentic": {
-             *         "agent_turn_temperature": 0.1,
-             *         "answer_temperature": 0.1,
-             *         "enrichment_temperature": 0.3,
-             *         "lexical_candidate_count": 0,
-             *         "lexical_fusion_weight": 1,
-             *         "lexical_heading_weight": 1,
-             *         "lexical_text_weight": 1,
-             *         "lexical_title_weight": 1,
-             *         "max_iterations": 5,
-             *         "max_query_rows": 50,
-             *         "max_tool_result_characters": 4000,
-             *         "query_table_tool": true,
-             *         "rank_fusion": "reciprocal_rank_fusion",
-             *         "rank_fusion_smoothing_constant": 60,
-             *         "read_document_tool": true,
-             *         "rescore_quantized": true,
-             *         "retriever_candidate_count": 20,
-             *         "search_result_count": 5,
-             *         "semantic_fusion_weight": 1,
-             *         "vector_candidate_count": 0
-             *       },
              *       "entity_graph": {
              *         "answer_generator": "single_prompt",
              *         "answer_temperature": 0.1,
@@ -3640,6 +3495,28 @@ export interface components {
              *         "top_k": 5,
              *         "vector_candidate_count": 0
              *       },
+             *       "just_grep": {
+             *         "agent_turn_temperature": 0.1,
+             *         "answer_temperature": 0.1,
+             *         "enrichment_temperature": 0.3,
+             *         "lexical_candidate_count": 0,
+             *         "lexical_fusion_weight": 1,
+             *         "lexical_heading_weight": 1,
+             *         "lexical_text_weight": 1,
+             *         "lexical_title_weight": 1,
+             *         "max_iterations": 5,
+             *         "max_query_rows": 50,
+             *         "max_tool_result_characters": 4000,
+             *         "query_table_tool": true,
+             *         "rank_fusion": "reciprocal_rank_fusion",
+             *         "rank_fusion_smoothing_constant": 60,
+             *         "read_document_tool": true,
+             *         "rescore_quantized": true,
+             *         "retriever_candidate_count": 20,
+             *         "search_result_count": 5,
+             *         "semantic_fusion_weight": 1,
+             *         "vector_candidate_count": 0
+             *       },
              *       "knowledge_graph": {
              *         "answer_generator": "single_prompt",
              *         "answer_temperature": 0.1,
@@ -3678,7 +3555,7 @@ export interface components {
              * Strategy
              * @enum {string}
              */
-            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "entity_graph" | "agentic";
+            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "entity_graph" | "just_grep";
         };
         /** ExecutionDefaults */
         ExecutionDefaults: {
@@ -3885,7 +3762,7 @@ export interface components {
              */
             status: "pending" | "running" | "completed" | "failed" | "cancelled";
             /** Strategies */
-            strategies: ("simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "entity_graph" | "agentic")[];
+            strategies: ("simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "entity_graph" | "just_grep")[];
             /** Testset Id */
             testset_id: string;
             /** Testset Name */
@@ -4669,6 +4546,129 @@ export interface components {
             model: string;
             /** Prompt Version */
             prompt_version: string;
+        };
+        /** JustGrepParameters */
+        JustGrepParameters: {
+            /**
+             * Agent turn temperature
+             * @description Sampling temperature of each agent turn. A low value makes the agent pick the same tools for the same evidence.
+             * @default 0.1
+             */
+            agent_turn_temperature: number;
+            /**
+             * Answer temperature
+             * @description Sampling temperature of the answer. A low value keeps answers stable between runs, so contenders differ by retrieval, not by chance.
+             * @default 0.1
+             */
+            answer_temperature: number;
+            /**
+             * Enrichment temperature
+             * @description Sampling temperature of the query enrichment calls. A higher value gives more varied search queries, expansions and hypothetical answers.
+             * @default 0.3
+             */
+            enrichment_temperature: number;
+            /**
+             * BM25 candidates
+             * @description How deep the BM25 list goes before fusion, apart from the other list. 0 uses the same depth as the other list; any other value must be at least the results per search.
+             * @default 0
+             */
+            lexical_candidate_count: number;
+            /**
+             * Lexical weight
+             * @description How much the BM25 (keyword) ranking counts in the fusion, against the semantic weight. 0 ignores it.
+             * @default 1
+             */
+            lexical_fusion_weight: number;
+            /**
+             * Heading weight
+             * @description How much a keyword match in the headings above the passage counts. 0 ignores the headings.
+             * @default 1
+             */
+            lexical_heading_weight: number;
+            /**
+             * Text weight
+             * @description How much a keyword match in the passage text counts. 0 ignores the text.
+             * @default 1
+             */
+            lexical_text_weight: number;
+            /**
+             * Title weight
+             * @description How much a keyword match in the title of the document counts. 0 ignores the title.
+             * @default 1
+             */
+            lexical_title_weight: number;
+            /**
+             * Maximum agent turns
+             * @description Model turns before the agent is forced to answer. Low caps stop retrieval thrash; each turn may run several tools.
+             * @default 5
+             */
+            max_iterations: number;
+            /**
+             * Rows per table query
+             * @description A table query returns at most this many rows to the agent.
+             * @default 50
+             */
+            max_query_rows: number;
+            /**
+             * Characters per tool result
+             * @description Each tool result is cut to this length before it enters the agent's context, which keeps long concepts from bloating every later turn.
+             * @default 4000
+             */
+            max_tool_result_characters: number;
+            /**
+             * Query tables with SQL
+             * @description Lets the agent run one read-only SQL query on a CSV or Excel table. It works only when the knowledge base stores tables.
+             * @default true
+             */
+            query_table_tool: boolean;
+            /**
+             * Fusion method
+             * @description How the ranked lists merge into one. Relative score fusion ignores the rank fusion constant.
+             * @default reciprocal_rank_fusion
+             */
+            rank_fusion: components["schemas"]["RankFusionName"];
+            /**
+             * Rank fusion constant (k)
+             * @description Each list adds its weight / (k + rank) to a passage. A higher k flattens the gap between neighboring ranks, so passages both searches agree on win over a single top hit.
+             * @default 60
+             */
+            rank_fusion_smoothing_constant: number;
+            /**
+             * Read whole documents
+             * @description Lets the agent read the full text of an original document named in a chunk breadcrumb. It works only on an index built with breadcrumbs.
+             * @default true
+             */
+            read_document_tool: boolean;
+            /**
+             * Rescore quantized vectors
+             * @description Reads more candidates with the int8 or binary vectors, then orders them with the full vectors. It changes nothing on a float32 index. Off is faster and shows what the smaller vectors lose.
+             * @default true
+             */
+            rescore_quantized: boolean;
+            /**
+             * Candidates per search
+             * @description How deep the vector and BM25 lists of the search tool go before fusion. Deeper lists give fusion more overlap to reward; it must be at least the results per search.
+             * @default 20
+             */
+            retriever_candidate_count: number;
+            /**
+             * Results per search
+             * @description Passages the search tool returns when the agent does not ask for a number.
+             * @default 5
+             */
+            search_result_count: number;
+            /**
+             * Semantic weight
+             * @description How much the vector (meaning) ranking counts in the fusion, against the lexical weight. 0 ignores it.
+             * @default 1
+             */
+            semantic_fusion_weight: number;
+            /**
+             * Vector candidates
+             * @description How deep the vector list goes before fusion, apart from the other list. 0 uses the same depth as the other list; any other value must be at least the results per search.
+             * @default 0
+             */
+            vector_candidate_count: number;
         };
         /** KnowledgeBaseAssignment */
         KnowledgeBaseAssignment: {
@@ -5674,7 +5674,7 @@ export interface components {
              * Strategy
              * @enum {string}
              */
-            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "entity_graph" | "agentic";
+            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "entity_graph" | "just_grep";
             token_usage: components["schemas"]["TokenUsage"];
             /**
              * Tool Reads
@@ -5895,7 +5895,7 @@ export interface components {
              * Strategy
              * @enum {string}
              */
-            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "entity_graph" | "agentic";
+            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "entity_graph" | "just_grep";
         };
         /** RunProgress */
         RunProgress: {
@@ -5929,7 +5929,7 @@ export interface components {
              * Strategy
              * @enum {string}
              */
-            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "entity_graph" | "agentic";
+            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "entity_graph" | "just_grep";
         };
         /**
          * ScoringRule
@@ -6239,37 +6239,12 @@ export interface components {
              * Strategy
              * @enum {string}
              */
-            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "entity_graph" | "agentic";
+            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "entity_graph" | "just_grep";
             /** Unavailable Reason */
             unavailable_reason?: string | null;
         };
         /** StrategyParameterSet */
         StrategyParameterSet: {
-            /**
-             * @default {
-             *       "agent_turn_temperature": 0.1,
-             *       "answer_temperature": 0.1,
-             *       "enrichment_temperature": 0.3,
-             *       "lexical_candidate_count": 0,
-             *       "lexical_fusion_weight": 1,
-             *       "lexical_heading_weight": 1,
-             *       "lexical_text_weight": 1,
-             *       "lexical_title_weight": 1,
-             *       "max_iterations": 5,
-             *       "max_query_rows": 50,
-             *       "max_tool_result_characters": 4000,
-             *       "query_table_tool": true,
-             *       "rank_fusion": "reciprocal_rank_fusion",
-             *       "rank_fusion_smoothing_constant": 60,
-             *       "read_document_tool": true,
-             *       "rescore_quantized": true,
-             *       "retriever_candidate_count": 20,
-             *       "search_result_count": 5,
-             *       "semantic_fusion_weight": 1,
-             *       "vector_candidate_count": 0
-             *     }
-             */
-            agentic: components["schemas"]["AgenticParameters"];
             /**
              * @default {
              *       "answer_generator": "single_prompt",
@@ -6365,6 +6340,31 @@ export interface components {
             hybrid_bm25_rerank: components["schemas"]["HybridBM25RerankParameters"];
             /**
              * @default {
+             *       "agent_turn_temperature": 0.1,
+             *       "answer_temperature": 0.1,
+             *       "enrichment_temperature": 0.3,
+             *       "lexical_candidate_count": 0,
+             *       "lexical_fusion_weight": 1,
+             *       "lexical_heading_weight": 1,
+             *       "lexical_text_weight": 1,
+             *       "lexical_title_weight": 1,
+             *       "max_iterations": 5,
+             *       "max_query_rows": 50,
+             *       "max_tool_result_characters": 4000,
+             *       "query_table_tool": true,
+             *       "rank_fusion": "reciprocal_rank_fusion",
+             *       "rank_fusion_smoothing_constant": 60,
+             *       "read_document_tool": true,
+             *       "rescore_quantized": true,
+             *       "retriever_candidate_count": 20,
+             *       "search_result_count": 5,
+             *       "semantic_fusion_weight": 1,
+             *       "vector_candidate_count": 0
+             *     }
+             */
+            just_grep: components["schemas"]["JustGrepParameters"];
+            /**
+             * @default {
              *       "answer_generator": "single_prompt",
              *       "answer_temperature": 0.1,
              *       "context_delivery": "inject",
@@ -6428,7 +6428,7 @@ export interface components {
              * Strategy
              * @enum {string}
              */
-            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "entity_graph" | "agentic";
+            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "entity_graph" | "just_grep";
             usage?: components["schemas"]["ModelUsage"] | null;
         };
         /** StrategyScorecard */
@@ -6464,7 +6464,7 @@ export interface components {
              * Strategy
              * @enum {string}
              */
-            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "entity_graph" | "agentic";
+            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "entity_graph" | "just_grep";
         };
         /** SubmittedExtraction */
         SubmittedExtraction: {

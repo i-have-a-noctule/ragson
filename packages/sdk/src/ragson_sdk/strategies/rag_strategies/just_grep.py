@@ -7,6 +7,7 @@ from ragson_sdk.language_models.base import LanguageModel
 from ragson_sdk.language_models.schemas import ToolCall
 from ragson_sdk.query_enrichment.chain import QueryEnrichmentChain
 from ragson_sdk.query_enrichment.schemas import EnrichmentTechnique
+from ragson_sdk.strategies.agent_toolbox import AgentToolbox
 from ragson_sdk.strategies.agent_tools.base import (
     NO_EXTRA_GUIDANCE,
     AgentTool,
@@ -15,18 +16,17 @@ from ragson_sdk.strategies.agent_tools.base import (
 )
 from ragson_sdk.strategies.agent_tools.follow_links import FOLLOW_LINKS_TOOL_NAME
 from ragson_sdk.strategies.agent_tools.search import SEARCH_TOOL_NAME
-from ragson_sdk.strategies.agentic_toolbox import AgenticToolbox
 from ragson_sdk.strategies.audit import answer_stage
 from ragson_sdk.strategies.base import RAGStrategy
 from ragson_sdk.strategies.pipeline import VECTOR, ModelCallSpec, PipelineStageSpec
-from ragson_sdk.strategies.rag_strategies.agentic_prompts import (
+from ragson_sdk.strategies.rag_strategies.just_grep_prompts import (
     AgentNavigationPrompt,
     AgentNavigationWithoutGraphPrompt,
     ForcedAnswerPrompt,
     NavigationRequest,
 )
 from ragson_sdk.strategies.run import StrategyRun
-from ragson_sdk.strategies.schemas import AgenticParameters, RAGQuery, StrategyOutcome
+from ragson_sdk.strategies.schemas import JustGrepParameters, RAGQuery, StrategyOutcome
 from ragson_sdk.strategies.tool_loop import ToolLoop, run_tool_loop
 from ragson_sdk.tracing.base import TracingRuntime
 from ragson_sdk.tracing.payloads import clip_text
@@ -79,10 +79,10 @@ FORCED_ANSWER = PipelineStageSpec(
 )
 
 
-class AgenticRAGStrategy(RAGStrategy):
-    name = "agentic"
-    label = "Agentic"
-    short_label = "Agentic"
+class JustGrepRAGStrategy(RAGStrategy):
+    name = "just_grep"
+    label = "Just grep"
+    short_label = "Just grep"
     description = (
         "An agent decides what to search, which concepts and documents to read, "
         "which links to follow and which tables to query. Search reads the index of the "
@@ -99,7 +99,7 @@ class AgenticRAGStrategy(RAGStrategy):
         *,
         language_model: LanguageModel,
         tools: Sequence[AgentTool],
-        parameters: AgenticParameters,
+        parameters: JustGrepParameters,
         question_enrichment: QueryEnrichmentChain | None = None,
         approach_text: str = "",
         tracing: TracingRuntime | None = None,
@@ -124,7 +124,7 @@ class AgenticRAGStrategy(RAGStrategy):
     @override
     async def _execute(self, query: RAGQuery, run: StrategyRun) -> StrategyOutcome:
         suggested_query = await self._suggested_query(query.query, run)
-        toolbox = AgenticToolbox(
+        toolbox = AgentToolbox(
             tools=self._tools,
             context=AgentToolContext(
                 knowledge_base_ids=query.knowledge_base_ids,
@@ -199,7 +199,7 @@ class AgenticRAGStrategy(RAGStrategy):
 
 @dataclass(frozen=True, slots=True)
 class _AgentToolCalls:
-    toolbox: AgenticToolbox
+    toolbox: AgentToolbox
     run: StrategyRun
     max_result_characters: int
     has_turns_left: bool = True
