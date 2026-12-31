@@ -12,6 +12,7 @@ from ragson_sdk.core.schemas import FrozenModel
 from ragson_sdk.language_models.schemas import ToolSpec
 from ragson_sdk.strategies.agent_tools.base import AgentTool, AgentToolContext, AgentToolOutput
 from ragson_sdk.strategies.agent_tools.results import cut_text, markdown_rows, synthetic_chunk
+from ragson_sdk.strategies.agent_tools.search_filters import known_values_text
 from ragson_sdk.tables.base import TableStore
 from ragson_sdk.tables.errors import TableError
 from ragson_sdk.tables.profile_text import TABLES_FOLDER
@@ -20,8 +21,6 @@ from ragson_sdk.tables.schemas import TableQueryRequest, table_resource
 QUERY_TABLE_TOOL_NAME: AgentToolName = "query_table"
 QUERY_CHUNK_ID_SEPARATOR = "::query:"
 QUERY_DIGEST_CHARACTERS = 12
-# The list enters every turn, so a knowledge base with many sheets cannot grow it without bound.
-MAXIMUM_LISTED_TABLES = 50
 
 
 class QueryTableArguments(FrozenModel):
@@ -63,7 +62,7 @@ class QueryTableTool(AgentTool):
     def spec(self) -> ToolSpec:
         return ToolSpec(
             name=self.name,
-            description=f"{self.guidance} {self._table_list()}",
+            description=f"{self.guidance} Tables: {known_values_text(self._table_ids)}.",
             parameters_schema={
                 "type": "object",
                 "properties": {
@@ -76,12 +75,6 @@ class QueryTableTool(AgentTool):
                 "required": ["table_id", "sql"],
             },
         )
-
-    def _table_list(self) -> str:
-        listed = ", ".join(self._table_ids[:MAXIMUM_LISTED_TABLES])
-        hidden_count = len(self._table_ids) - MAXIMUM_LISTED_TABLES
-        more = f", and {hidden_count} more" if hidden_count > 0 else ""
-        return f"Tables: {listed}{more}."
 
     @override
     async def run(

@@ -114,9 +114,7 @@ async def _answer_tool_calls(
         if position >= MAXIMUM_TOOL_CALLS_PER_TURN:
             reply_text = TOO_MANY_TOOL_CALLS
         else:
-            tool_output = await tools.reply(call)
-            run.add_usage(tool_output.usage)
-            reply_text = tool_output.text
+            reply_text = (await tools.reply(call)).text
         messages.append(ChatMessage(role="tool", tool_call_id=call.call_id, content=reply_text))
 
 

@@ -5,7 +5,7 @@ from typing import ClassVar
 from pydantic import JsonValue
 
 from ragson_sdk.chunks.schemas import AgentToolName, ConceptFilter, RetrievedChunk
-from ragson_sdk.core.schemas import FrozenModel, ModelUsage
+from ragson_sdk.core.schemas import FrozenModel
 from ragson_sdk.language_models.schemas import ToolSpec
 from ragson_sdk.strategies.schemas import DEFAULT_AGENT_MAX_TOOL_RESULT_CHARACTERS
 
@@ -22,7 +22,6 @@ class AgentToolContext(FrozenModel):
 class AgentToolOutput(FrozenModel):
     text: str
     touched_chunks: tuple[RetrievedChunk, ...] = ()
-    usage: ModelUsage = ModelUsage()
 
 
 class AgentTool(ABC):

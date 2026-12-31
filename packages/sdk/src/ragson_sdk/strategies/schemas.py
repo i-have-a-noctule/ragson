@@ -509,9 +509,7 @@ LIST_DEPTH_RANGE = "0, or 20-50"
 SAME_LIST_DEPTH = 0
 
 
-def _list_depth_field(
-    *, title: str, list_name: str, minimum_title: str, at_least_parameter: str
-) -> int:
+def _list_depth_field(*, title: str, list_name: str) -> int:
     return Field(
         default=SAME_LIST_DEPTH,
         ge=SAME_LIST_DEPTH,
@@ -520,50 +518,35 @@ def _list_depth_field(
         description=(
             f"How deep the {list_name} list goes before fusion, apart from the other list. "
             f"0 uses the same depth as the other list; any other value must be at least the "
-            f"{minimum_title}."
+            f"passages per answer."
         ),
         # The console reads a minimum of 0 as an off value that the floor does not apply to.
         json_schema_extra=parameter_guidance(
-            at_least_parameter=at_least_parameter,
+            at_least_parameter="top_k",
             recommended_range=LIST_DEPTH_RANGE,
             sources=(ELASTICSEARCH_RANK_FUSION_SOURCE,),
         ),
     )
 
 
-def _list_depths_cover(
-    vector_depth: int, lexical_depth: int, *, minimum: int, minimum_name: str
-) -> None:
-    for name, depth in (
-        ("vector_candidate_count", vector_depth),
-        ("lexical_candidate_count", lexical_depth),
-    ):
-        if depth != SAME_LIST_DEPTH and depth < minimum:
-            raise ValueError(f"{name} must be 0 or at least {minimum_name}")
-
-
 class HybridRetrievalParameters(RankedRetrievalParameters, HybridSearchParameters):
     vector_candidate_count: int = _list_depth_field(
         title="Vector candidates",
         list_name="vector",
-        minimum_title="passages per answer",
-        at_least_parameter="top_k",
     )
     lexical_candidate_count: int = _list_depth_field(
         title="BM25 candidates",
         list_name="BM25",
-        minimum_title="passages per answer",
-        at_least_parameter="top_k",
     )
 
     @model_validator(mode="after")
     def list_depths_cover_answer(self) -> Self:
-        _list_depths_cover(
-            self.vector_candidate_count,
-            self.lexical_candidate_count,
-            minimum=self.top_k,
-            minimum_name="top_k",
-        )
+        for name, depth in (
+            ("vector_candidate_count", self.vector_candidate_count),
+            ("lexical_candidate_count", self.lexical_candidate_count),
+        ):
+            if depth != SAME_LIST_DEPTH and depth < self.top_k:
+                raise ValueError(f"{name} must be 0 or at least top_k")
         return self
 
 
