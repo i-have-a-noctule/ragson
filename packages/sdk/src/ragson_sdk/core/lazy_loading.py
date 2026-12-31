@@ -15,12 +15,17 @@ LOCAL_MODEL_IMPORT_LOCK = Lock()
 ModelT = TypeVar("ModelT")
 
 
-class ReleasableModel(Protocol):
+class Releasable(Protocol):
     def release_if_idle(self, idle_seconds: float) -> bool: ...
 
 
-_known_models: WeakSet[ReleasableModel] = WeakSet()
-_known_models_lock = Lock()
+_known_releasables: WeakSet[Releasable] = WeakSet()
+_known_releasables_lock = Lock()
+
+
+def register_releasable(releasable: Releasable) -> None:
+    with _known_releasables_lock:
+        _known_releasables.add(releasable)
 
 
 class LazyLoadedModel[ModelT]:
@@ -29,8 +34,7 @@ class LazyLoadedModel[ModelT]:
         self._model: ModelT | None = None
         self._lock = Lock()
         self._last_used_at = monotonic()
-        with _known_models_lock:
-            _known_models.add(self)
+        register_releasable(self)
 
     @property
     def is_loaded(self) -> bool:
@@ -57,21 +61,22 @@ class LazyLoadedModel[ModelT]:
             self._lock.release()
 
 
-def release_idle_models(idle_seconds: float) -> int:
-    """Drops the weights nobody used for a while. Run it on the pool of the local models."""
-    with _known_models_lock:
-        models = tuple(_known_models)
-    released_count = sum(model.release_if_idle(idle_seconds) for model in models)
+def release_idle_memory(idle_seconds: float) -> int:
+    """Drops what nobody used for a while. Run it on the pool of the local models."""
+    with _known_releasables_lock:
+        releasables = tuple(_known_releasables)
+    released_count = sum(releasable.release_if_idle(idle_seconds) for releasable in releasables)
     if released_count:
-        _return_freed_memory()
+        gc.collect()
+    # Finished jobs free memory too, so the trim runs even when nothing was idle.
+    _return_freed_memory()
     return released_count
 
 
 def _return_freed_memory() -> None:
-    gc.collect()
     if sys.platform != "linux":
         return
-    # glibc keeps the freed weights in its heap, so the process stays large without a trim.
+    # glibc keeps the freed memory in its heap, so the process stays large without a trim.
     try:
         ctypes.CDLL(GNU_C_LIBRARY).malloc_trim(0)
     except (OSError, AttributeError):
