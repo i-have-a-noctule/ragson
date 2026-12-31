@@ -14,7 +14,7 @@ SQLITE_COLUMN_TYPES: Mapping[ColumnType, str] = {
 }
 
 
-def _quoted(identifier: str) -> str:
+def quoted_identifier(identifier: str) -> str:
     escaped = identifier.replace('"', '""')
     return f'"{escaped}"'
 
@@ -31,14 +31,15 @@ def _stored_cell(cell: str, column: TableColumn) -> TableCell:
 
 def _create_statement(table: StoredTable) -> str:
     column_definitions = ", ".join(
-        f"{_quoted(column.name)} {SQLITE_COLUMN_TYPES[column.type]}" for column in table.columns
+        f"{quoted_identifier(column.name)} {SQLITE_COLUMN_TYPES[column.type]}"
+        for column in table.columns
     )
-    return f"CREATE TABLE {_quoted(table.table_id)} ({column_definitions})"
+    return f"CREATE TABLE {quoted_identifier(table.table_id)} ({column_definitions})"
 
 
 def _insert_statement(table: StoredTable) -> str:
     placeholders = ", ".join("?" for _ in table.columns)
-    return f"INSERT INTO {_quoted(table.table_id)} VALUES ({placeholders})"
+    return f"INSERT INTO {quoted_identifier(table.table_id)} VALUES ({placeholders})"
 
 
 def _stored_rows(table: StoredTable) -> list[tuple[TableCell, ...]]:

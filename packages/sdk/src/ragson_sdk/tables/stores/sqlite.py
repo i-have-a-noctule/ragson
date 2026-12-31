@@ -1,6 +1,6 @@
 import sqlite3
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from contextlib import closing
 from functools import partial
 from pathlib import Path
@@ -21,6 +21,7 @@ from ragson_sdk.tables.schemas import (
     TableQueryResult,
     TableStoreName,
 )
+from ragson_sdk.tables.writing import quoted_identifier
 from ragson_sdk.tracing.base import TracingRuntime
 
 READ_ACTIONS = frozenset(
@@ -30,7 +31,6 @@ PROGRESS_HANDLER_INSTRUCTIONS = 10_000
 CONTINUE_QUERY = 0
 INTERRUPT_QUERY = 1
 TABLE_NAMES_QUERY = "SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name"
-SCHEMA_TABLE_PREFIX = "sqlite_"
 READ_ONLY_URI_QUERY = "?mode=ro"
 SEVERAL_STATEMENTS_MESSAGE = "one statement at a time"
 MAXIMUM_VALUE_BYTES = 1_000_000
@@ -40,27 +40,6 @@ DOUBLE_QUOTED_STRINGS_ALLOWED = False
 
 def _allow_reads_only(action: int, *_: str | None) -> int:
     return sqlite3.SQLITE_OK if action in READ_ACTIONS else sqlite3.SQLITE_DENY
-
-
-def _allow_reads_of(
-    readable: frozenset[str],
-    hidden: frozenset[str],
-    action: int,
-    table_name: str | None,
-    column_name: str | None,
-    *_: str | None,
-) -> int:
-    if action != sqlite3.SQLITE_READ or table_name is None:
-        return _allow_reads_only(action)
-    # With no column, as in count(*), SQLite passes the name that the query wrote, and that can
-    # also be the name of a WITH clause.
-    name = table_name.lower()
-    is_allowed = (
-        name in readable
-        if column_name
-        else name not in hidden and not name.startswith(SCHEMA_TABLE_PREFIX)
-    )
-    return sqlite3.SQLITE_OK if is_allowed else sqlite3.SQLITE_DENY
 
 
 def _interrupt_after(deadline: float) -> int:
@@ -75,6 +54,30 @@ def _read_only_connection(database_path: Path) -> sqlite3.Connection:
     connection = sqlite3.connect(
         f"{database_path.resolve().as_uri()}{READ_ONLY_URI_QUERY}", uri=True
     )
+    connection.execute("PRAGMA query_only = ON")
+    return connection
+
+
+def _connection_with_only(
+    database_path: Path, table_ids: Collection[str], sql: str
+) -> sqlite3.Connection:
+    """A copy in memory of the readable tables that the SQL names, so a hidden one is not there.
+
+    The authorizer cannot hide a table: SQLite does not ask it about the columns of a USING or a
+    NATURAL join. The copy has no time limit, so revisit it for tables of millions of rows.
+    """
+    written_sql = sql.lower()
+    connection = sqlite3.connect(":memory:", uri=True)
+    connection.execute(
+        "ATTACH DATABASE ? AS source",
+        (f"{database_path.resolve().as_uri()}{READ_ONLY_URI_QUERY}",),
+    )
+    for table_id in table_ids:
+        if table_id.lower() in written_sql:
+            table = quoted_identifier(table_id)
+            connection.execute(f"CREATE TABLE main.{table} AS SELECT * FROM source.{table}")
+    connection.commit()
+    connection.execute("DETACH DATABASE source")
     connection.execute("PRAGMA query_only = ON")
     return connection
 
@@ -103,9 +106,7 @@ def _translated(error: sqlite3.Error, *, timeout_seconds: float) -> TableError:
     if error_code == sqlite3.SQLITE_INTERRUPT:
         return TableQueryTimeoutError(timeout_seconds=timeout_seconds)
     if error_code == sqlite3.SQLITE_AUTH:
-        return ReadOnlyQueryError(
-            reason="only SELECT statements that read the listed tables are allowed"
-        )
+        return ReadOnlyQueryError(reason="only SELECT statements that read tables are allowed")
     return InvalidTableQueryError(reason=str(error))
 
 
@@ -134,18 +135,21 @@ class SqliteTableStore(TableStore):
 
     @override
     def _query(self, request: TableQueryRequest) -> TableQueryResult:
-        stored_table_ids = self._table_ids(request.knowledge_base_id)
+        stored_table_ids = frozenset(self._table_ids(request.knowledge_base_id))
         readable_table_ids = request.readable_table_ids
         if request.table_id not in stored_table_ids:
             raise TableNotFoundError(table_id=request.table_id)
         database_path = self._database_path_of(request.knowledge_base_id)
         timeout_seconds = self._config.timeout_seconds
-        with closing(_read_only_connection(database_path)) as connection:
+        connection = (
+            _read_only_connection(database_path)
+            if readable_table_ids is None
+            else _connection_with_only(
+                database_path, readable_table_ids & stored_table_ids, request.sql
+            )
+        )
+        with closing(connection):
             _guard_query(connection, timeout_seconds=timeout_seconds)
-            if readable_table_ids is not None:
-                readable = frozenset(readable_table_ids)
-                hidden = frozenset(stored_table_ids) - readable
-                connection.set_authorizer(partial(_allow_reads_of, readable, hidden))
             try:
                 cursor = connection.execute(request.sql)
                 fetched_rows = cursor.fetchmany(request.max_rows + 1)

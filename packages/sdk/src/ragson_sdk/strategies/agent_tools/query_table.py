@@ -106,7 +106,7 @@ class QueryTableTool(AgentTool):
                         readable_table_ids=(
                             None
                             if context.concept_filter is None
-                            else self._table_ids[knowledge_base_id]
+                            else frozenset(self._table_ids[knowledge_base_id])
                         ),
                     ),
                 )

@@ -2,7 +2,8 @@
 
 Catches:
 - a document outside the filter that the agent reads whole
-- a table outside the filter that the agent queries, joins, counts or finds in the schema
+- a table outside the filter that the agent queries, joins, counts or finds in the schema,
+  also through a USING or a NATURAL join, which the permission check of SQLite does not see
 - a filter that also hides the tables and the queries that it allows
 """
 
@@ -28,7 +29,6 @@ PUBLIC_FILTER = ConceptFilter(root_folders=("public",))
 PUBLIC_ONLY = EVERY_FILE.model_copy(update={"concept_filter": PUBLIC_FILTER})
 PRICES = asset_table_identifier("public/prices.csv")
 SALARIES = asset_table_identifier("private/salaries.csv")
-REFUSED = "the query was refused: only SELECT statements that read the listed tables are allowed"
 
 
 def amounts(table_id: str, amount: str) -> StoredTable:
@@ -124,21 +124,28 @@ async def test_a_table_outside_the_filter_is_not_found(query_table: QueryTableTo
     "sql",
     [
         f"SELECT s.amount FROM {PRICES} JOIN {SALARIES} s",
+        f"SELECT amount FROM {PRICES} FULL JOIN {SALARIES} USING (amount)",
+        f"SELECT count(*) FROM {PRICES} NATURAL JOIN {SALARIES}",
         f"SELECT count(*) FROM {SALARIES.upper()}",
         f"SELECT (SELECT max(amount) FROM {SALARIES}) FROM {PRICES}",
         f"WITH hidden AS (SELECT * FROM {SALARIES}) SELECT * FROM hidden",
-        "SELECT name FROM sqlite_schema",
-        "SELECT count(*) FROM sqlite_master",
-        f"SELECT name FROM pragma_table_info('{SALARIES}')",
-        "SELECT name FROM pragma_table_list",
+        f"SELECT amount FROM main.{SALARIES}",
     ],
 )
-async def test_the_sql_of_an_allowed_table_reaches_no_hidden_one(
+async def test_the_sql_of_an_allowed_table_finds_no_hidden_one(
     query_table: QueryTableTool, sql: str
 ):
     output = await query_table.run({"table_id": PRICES, "sql": sql}, PUBLIC_ONLY)
 
-    assert output.text == REFUSED
+    assert output.text.startswith("the query failed: no such table: ")
+
+
+async def test_the_schema_names_no_hidden_table(query_table: QueryTableTool):
+    sql = f"SELECT name FROM sqlite_schema WHERE name <> '{PRICES}x'"
+
+    output = await query_table.run({"table_id": PRICES, "sql": sql}, PUBLIC_ONLY)
+
+    assert output.text == f"| name |\n| --- |\n| {PRICES} |"
 
 
 @pytest.mark.parametrize(
