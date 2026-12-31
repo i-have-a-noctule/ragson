@@ -11,6 +11,7 @@ from ragson_sdk.decisions.base import DecisionModel
 from ragson_sdk.embedding_batches.base import EmbeddingBatchClient
 from ragson_sdk.embeddings.base import EmbeddingModel
 from ragson_sdk.integrations.litellm.model_catalog import provider_model_ids
+from ragson_sdk.language_models.base import LanguageModel
 from ragson_sdk.reranking.base import Reranker
 from ragson_sdk.tracing.base import TracingRuntime
 from ragson_server.application.providers.adapters.schemas import (
@@ -54,6 +55,17 @@ class ProviderAdapter(ABC):
     reads_vercel_ai_gateway_catalog: ClassVar[bool] = False
     requires_downloaded_model: ClassVar[bool] = False
     allows_user_connections: ClassVar[bool] = True
+
+    @abstractmethod
+    def build_language_model(
+        self,
+        credentials: ProviderCredentials,
+        model: str,
+        *,
+        dependencies: ProviderBuildDependencies,
+        tracing: TracingRuntime | None,
+        generation_options: JsonObject | None,
+    ) -> LanguageModel: ...
 
     @abstractmethod
     def build_embedding_model(

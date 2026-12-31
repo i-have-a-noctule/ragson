@@ -1,5 +1,6 @@
 from typing import override
 
+from ragson_sdk.core.schemas import JsonObject
 from ragson_sdk.decisions.base import DecisionModel
 from ragson_sdk.embedding_batches.base import EmbeddingBatchClient
 from ragson_sdk.embeddings.base import EmbeddingModel
@@ -9,8 +10,11 @@ from ragson_sdk.integrations.litellm.embedding_batch_client import (
     LiteLLMEmbeddingBatchClient,
 )
 from ragson_sdk.integrations.litellm.embedding_model import LiteLLMEmbeddingModel
+from ragson_sdk.integrations.litellm.language_model import LiteLLMLanguageModel
 from ragson_sdk.integrations.litellm.reranker import LiteLLMReranker
 from ragson_sdk.integrations.litellm.schemas import LiteLLMCallArguments
+from ragson_sdk.integrations.litellm.temperature_support import accepts_temperature
+from ragson_sdk.language_models.base import LanguageModel
 from ragson_sdk.reranking.base import Reranker
 from ragson_sdk.tracing.base import TracingRuntime
 from ragson_server.application.providers.adapters.base import ProviderAdapter
@@ -36,6 +40,29 @@ def litellm_arguments(
 
 
 class LiteLLMProviderAdapter(ProviderAdapter):
+    @override
+    def build_language_model(
+        self,
+        credentials: ProviderCredentials,
+        model: str,
+        *,
+        dependencies: ProviderBuildDependencies,
+        tracing: TracingRuntime | None,
+        generation_options: JsonObject | None,
+    ) -> LanguageModel:
+        settings = dependencies.settings
+        call_arguments = litellm_arguments(credentials, ProviderCapability.LLM, model, settings)
+        return LiteLLMLanguageModel(
+            call_arguments=call_arguments,
+            display_model_name=model,
+            call_attempts=dependencies.call_attempts,
+            random_seed=settings.execution_random_seed,
+            generation_options=generation_options,
+            accepts_temperature=accepts_temperature(call_arguments.model),
+            connection_price=configured_model_price(credentials.connection.settings, model),
+            tracing=tracing,
+        )
+
     @override
     def build_embedding_model(
         self,
