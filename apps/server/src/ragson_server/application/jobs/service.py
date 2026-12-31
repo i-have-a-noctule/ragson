@@ -1143,6 +1143,16 @@ async def load_experiment_to_read(
     return _interrupted_experiment_as_failed(experiment)
 
 
+async def load_experiment_outline(
+    experiments_registry: JobRegistry[Experiment], store: ExperimentStore, experiment_id: str
+) -> Experiment:
+    """The scorecards and the setup, without the answers. Never save it."""
+    try:
+        return experiments_registry.get(experiment_id)
+    except UnknownJobError:
+        return await _opened_experiment(await store.get_outline(experiment_id))
+
+
 async def load_experiment_to_audit(
     experiments_registry: JobRegistry[Experiment],
     store: ExperimentStore,
