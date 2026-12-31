@@ -50,8 +50,10 @@ export const changeTag = (contender) => {
 	return `<span class="tag tag-changed">${R.changedCountOf(contender)} changed</span>`;
 };
 const settingOf = (id, contender) => R.SETUP.flatMap((group) => group.rows).find((row) => row.id === id)?.values[contender] ?? "";
-export const facts = (contender) =>
-	`<span class="contender-identity-facts"><span class="model-name">${logo("baai", "brand-logo")}<span class="model-name-id">${settingOf("embedding", contender)}</span></span><span class="logo-option">${logo("qdrant", "brand-logo")}${settingOf("store", contender)}</span><span class="index-name"><span class="index-name-text">${contender === 3 ? "Semantic p95" : "Default index"}</span></span></span>`;
+export const facts = (contender) => {
+	if (!settingOf("embedding", contender)) return '<span class="contender-identity-facts">Reads the files, no index</span>';
+	return `<span class="contender-identity-facts"><span class="model-name">${logo("baai", "brand-logo")}<span class="model-name-id">${settingOf("embedding", contender)}</span></span><span class="logo-option">${logo("qdrant", "brand-logo")}${settingOf("store", contender)}</span><span class="index-name"><span class="index-name-text">${contender === 3 ? "Semantic p95" : "Default index"}</span></span></span>`;
+};
 export const identity = (contender) =>
 	`<span class="contender-identity"><span class="contender-identity-name"><span class="contender-identity-title">${nameOf(contender)}</span>${changeTag(contender)}</span>${facts(contender)}</span>`;
 
