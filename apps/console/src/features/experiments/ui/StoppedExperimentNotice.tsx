@@ -22,7 +22,7 @@ export function StoppedExperimentNotice({
 				<span>
 					This experiment was cancelled, so its contenders did not answer the
 					same questions and none wins. Re-score ranks the answers that
-					finished.
+					finished. Resume runs the missing ones on the index as it is now.
 				</span>
 			</Alert>
 		);
@@ -34,7 +34,8 @@ export function StoppedExperimentNotice({
 		<Alert tone="notice">
 			<strong>{experiment.stopped_reason}</strong>
 			<span>
-				{`${formatInt(missingAnswers)} of ${formatInt(allAnswers)} answers are missing, so no contender wins yet. Resume runs only those.`}
+				{`${formatInt(missingAnswers)} of ${formatInt(allAnswers)} answers are missing, so no contender wins yet. Once the account works again, Resume runs and scores only those, on the index as it is now.`}
+				{plan && " Calls outside your plan are paid."}
 			</span>
 			{plan && (
 				<span className="alert-links">

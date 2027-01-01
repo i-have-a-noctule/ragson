@@ -327,7 +327,7 @@ function EntityGraphBuildForm({
 			{build.isError && (
 				<Alert>{messageOf(build.error, "The build could not start.")}</Alert>
 			)}
-			{extractor === "model" && (
+			{extractor === "model" && graph.model_calls !== 0 && (
 				<PlanUsageNotice selections={[extractionSelection]} />
 			)}
 			<fieldset className="form-step">

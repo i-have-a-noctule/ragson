@@ -66,7 +66,7 @@ export function LiveRunTiles({
 					value={formatCost(cost, isCostEstimated)}
 					note={
 						isCostEstimated
-							? "At API price, with the judge"
+							? "Paid calls, plus your plan at API price"
 							: "Answers and judge"
 					}
 				/>

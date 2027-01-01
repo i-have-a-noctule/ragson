@@ -298,7 +298,6 @@ export function ExperimentDetail({
 							<ConfirmButton
 								label="Resume"
 								confirmLabel={`Run ${counted(missingAnswers, "answer", "answers")}`}
-								confirmNote="Finished answers stay. Resume reads the index as it is now."
 								variant="secondary"
 								labelIcon={PlayIcon}
 								onConfirm={async () => {

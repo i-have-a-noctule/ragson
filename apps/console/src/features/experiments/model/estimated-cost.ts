@@ -1,7 +1,7 @@
 import type { Experiment, StrategyRun } from "./experiment-types";
 
 export const ESTIMATED_COST_NOTE =
-	"≈ is the API price of the tokens. A ChatGPT plan covers them, so you did not pay this amount.";
+	"≈ counts the tokens of your ChatGPT plan at their API price, so contenders compare fairly. Your plan covers those tokens.";
 
 export function hasEstimatedCost(run: StrategyRun): boolean {
 	const usage = run.result?.token_usage ?? run.usage;

@@ -115,7 +115,7 @@ export function standoutsOf(
 	if (cheapest && price)
 		standouts.push({
 			id: "cheap",
-			label: "Cheapest",
+			label: estimatedIds.size > 0 ? "Cheapest at API price" : "Cheapest",
 			outcome: cheapest,
 			text: `${price} for 100 answers`,
 		});

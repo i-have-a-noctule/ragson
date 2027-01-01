@@ -26,7 +26,9 @@ export function ConnectionCheckList({
 					<li key={capability}>
 						<span>{CAPABILITY_LABELS[capability]}</span>
 						<code className="check-model">
-							{check ? (check.model ?? "No model tested") : "Not tested"}
+							{check
+								? (check.model ?? "Connection only, no model tested")
+								: "Not tested"}
 						</code>
 						{check ? (
 							<ModelCheckResult check={check} />

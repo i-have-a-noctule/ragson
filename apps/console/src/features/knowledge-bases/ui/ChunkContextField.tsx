@@ -40,6 +40,8 @@ export function ChunkContextField({
 	const [explainedMode, setExplainedMode] = useState<ChunkContextMode | null>(
 		null,
 	);
+	const makesNoCall =
+		contextCalls.status === "counted" && contextCalls.calls === 0;
 	return (
 		<fieldset className="form-step">
 			<legend className="form-step-title">
@@ -96,7 +98,7 @@ export function ChunkContextField({
 					);
 				})}
 			</div>
-			{choice.mode === "contextual" && (
+			{choice.mode === "contextual" && !makesNoCall && (
 				<PlanUsageNotice selections={[contextSelection]} />
 			)}
 			<ChunkContextExplainer
