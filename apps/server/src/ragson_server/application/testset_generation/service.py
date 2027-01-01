@@ -7,6 +7,7 @@ from uuid import uuid4
 from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.cancellation import finish_before_cancel
 from ragson_sdk.core.errors import (
+    ProviderAccountPausedError,
     ProviderAuthenticationError,
     ProviderRateLimitError,
     RagSdkError,
@@ -49,6 +50,7 @@ from ragson_server.application.testset_generation.checkpoints import (
 )
 from ragson_server.application.testset_generation.errors import (
     TestsetGenerationNotRunningError,
+    TestsetGenerationPausedError,
     TestsetGenerationRateLimitedError,
     TestsetGenerationTooLargeError,
     UnknownTestsetGenerationError,
@@ -337,6 +339,9 @@ class TestsetGenerationService:
                         },
                     )
                 )
+        except ProviderAccountPausedError as error:
+            _fail(generation, TestsetGenerationPausedError(cause=str(error)))
+            keeps_saved_progress = True
         except ProviderAuthenticationError as error:
             _fail(generation, error)
             raise

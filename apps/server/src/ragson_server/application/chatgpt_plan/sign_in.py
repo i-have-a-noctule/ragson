@@ -22,6 +22,7 @@ from ragson_server.infrastructure.chatgpt_plan.oauth_client import ChatGPTOAuthC
 from ragson_server.infrastructure.chatgpt_plan.schemas import AuthorizationAttempt, ChatGPTSession
 from ragson_server.infrastructure.connections.errors import (
     InvalidConnectionConfigurationError,
+    SecretDecryptionError,
     SecretsStorageUnavailableError,
     UnknownConnectionError,
 )
@@ -99,8 +100,12 @@ class ChatGPTSignIn:
         connection = await self._connections.get_connection(connection_id)
         if connection.provider_type is not ProviderType.CHATGPT_PLAN:
             raise InvalidConnectionConfigurationError(f"{connection_id} is not a ChatGPT plan")
+        try:
+            session = await self._sessions.session(connection_id)
+        except SecretDecryptionError:
+            session = None
         return ReauthorizedConnection(
-            connection_id=connection_id, session=await self._sessions.session(connection_id)
+            connection_id=connection_id, session=session, account_hints=connection.secret_hints
         )
 
     async def _granted_session(
@@ -139,7 +144,7 @@ class ChatGPTSignIn:
                 secret_hints=session.hints,
             )
             return created.connection_id
-        if session.subject != connection.session.subject:
+        if not connection.is_same_account(session):
             raise SignInRefusedError("wrong_account", reason="another account signed in")
         try:
             await self._sessions.replace(connection.connection_id, session)
@@ -151,7 +156,8 @@ class ChatGPTSignIn:
 
 
 def _issued_client_id(callback: SignInCallback, connection: ReauthorizedConnection | None) -> str:
-    saved_client_id = connection.session.client_id if connection is not None else None
+    saved_session = connection.session if connection is not None else None
+    saved_client_id = saved_session.client_id if saved_session is not None else None
     if saved_client_id is not None and callback.client_id in (None, saved_client_id):
         return saved_client_id
     if saved_client_id is not None or callback.client_id is None:

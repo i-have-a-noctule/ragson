@@ -7,8 +7,8 @@ from pydantic import SecretStr
 from ragson_sdk.core.cancellation import finish_before_cancel
 from ragson_sdk.integrations.chatgpt_plan.token_source import AccessTokenSource
 from ragson_sdk.language_models.errors import (
-    LanguageModelRequestError,
     LanguageModelSignInExpiredError,
+    LanguageModelSignInUnavailableError,
 )
 from ragson_server.application.providers.service import ProviderConnectionService
 from ragson_server.infrastructure.catalogs.schemas import ProviderCapability, ProviderType
@@ -31,6 +31,8 @@ from ragson_server.logging_config import get_logger
 logger = get_logger(__name__)
 
 RENEWAL_MARGIN = timedelta(seconds=60)
+# A token with less time left can expire on its way to OpenAI.
+USABLE_MARGIN = timedelta(seconds=5)
 
 
 def _sign_in_expired_status(error: ChatGPTSessionEndedError) -> ConnectionStatus:
@@ -71,7 +73,12 @@ class ChatGPTSessions:
         session = await self.session(connection_id)
         if not session.expires_within(RENEWAL_MARGIN):
             return session.access_token
-        return await self.renewed_access_token(connection_id, rejected=session.access_token)
+        try:
+            return await self.renewed_access_token(connection_id, rejected=session.access_token)
+        except LanguageModelSignInUnavailableError:
+            if session.expires_within(USABLE_MARGIN):
+                raise
+            return session.access_token
 
     async def renewed_access_token(self, connection_id: str, *, rejected: SecretStr) -> SecretStr:
         async with self._renewal_locks[connection_id]:
@@ -112,7 +119,7 @@ class ChatGPTSessions:
             await self._connections.save_status(connection_id, _sign_in_expired_status(error))
             raise LanguageModelSignInExpiredError(str(error)) from error
         except ChatGPTAuthUnavailableError as error:
-            raise LanguageModelRequestError(str(error)) from error
+            raise LanguageModelSignInUnavailableError(str(error)) from error
         await self._connections.replace_secrets(connection_id, renewed.as_secrets())
         logger.info("chatgpt_session_renewed", connection_id=connection_id)
         return renewed

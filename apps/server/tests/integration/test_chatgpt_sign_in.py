@@ -8,6 +8,8 @@ Catches:
 - a renewal in flight that writes the old session over a new sign-in
 - a cancelled call that loses the only valid refresh token
 - a short failure at OpenAI that reads as the end of the session, or an end that reads as a failure
+- a short failure that refuses a token which still works
+- a locked connection that a new sign-in can not repair, or that another account can take over
 - a deleted connection whose session stays valid at OpenAI, or that OpenAI can keep from its delete
 """
 
@@ -50,11 +52,18 @@ from ragson_testkit.wiremock import Lane
 
 CONSOLE = "http://localhost:8080"
 EXPIRED = 1
+ALMOST_EXPIRED = 40
 AN_HOUR = timedelta(hours=1)
 
 
 @pytest.fixture
 async def connections(tmp_path: Path, http_client: httpx.AsyncClient) -> ProviderConnectionService:
+    return await connections_with_a_new_key(tmp_path, http_client)
+
+
+async def connections_with_a_new_key(
+    tmp_path: Path, http_client: httpx.AsyncClient
+) -> ProviderConnectionService:
     store = SQLiteConnectionStore(database_path=tmp_path / "connections.sqlite3")
     await store.prepare()
     return ProviderConnectionService(
@@ -381,6 +390,40 @@ async def test_a_short_failure_keeps_the_session_and_the_status(
 
     assert status.state is ConnectionState.UNVERIFIED
     assert await token_of(sessions, expired_connection_id) == "second-access"
+
+
+async def test_a_short_failure_keeps_a_token_that_still_works(
+    sign_in: ChatGPTSignIn, sessions: ChatGPTSessions, chatgpt_account: ChatGPTAccount, lane: Lane
+):
+    outcome = await signed_in(sign_in, chatgpt_account, expires_in=ALMOST_EXPIRED)
+    lane.fail_once("oauth/token", status=503)
+
+    assert await token_of(sessions, str(outcome.connection_id)) == "first-access"
+
+
+@pytest.mark.parametrize(("subject", "failure"), [("user-1", None), ("user-2", "wrong_account")])
+async def test_only_its_own_account_repairs_a_connection_after_the_key_is_lost(
+    tmp_path: Path,
+    http_client: httpx.AsyncClient,
+    oauth: ChatGPTOAuthClient,
+    chatgpt_account: ChatGPTAccount,
+    connection_id: str,
+    subject: str,
+    failure: str | None,
+):
+    connections = await connections_with_a_new_key(tmp_path, http_client)
+    sign_in = ChatGPTSignIn(
+        connections=connections,
+        sessions=ChatGPTSessions(connections=connections, oauth=oauth),
+        oauth=oauth,
+        pending=PendingSignIns(),
+    )
+
+    outcome = await signed_in(
+        sign_in, chatgpt_account, connection_id=connection_id, name="second", subject=subject
+    )
+
+    assert (outcome.connection_id, outcome.failure) == (connection_id, failure)
 
 
 async def test_a_deleted_connection_revokes_its_session(

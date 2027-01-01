@@ -12,6 +12,7 @@ from ragson_sdk.core.retry_after import retry_after_seconds_from
 from ragson_sdk.core.schemas import FrozenModel
 from ragson_sdk.integrations.chatgpt_plan.schemas import ErrorDetail, ErrorResponse
 from ragson_sdk.language_models.errors import (
+    LanguageModelAccountRefusedError,
     LanguageModelAuthenticationError,
     LanguageModelPlanLimitError,
     LanguageModelRateLimitError,
@@ -77,15 +78,12 @@ class PlanFailure(FrozenModel):
         if self.is_plan_limit:
             return LanguageModelPlanLimitError(PLAN_LIMIT_MESSAGE)
         detail = redact_secrets(self.message, secrets)[:MAXIMUM_ERROR_CHARACTERS]
-        is_refused = (
-            self.is_unauthorized
-            or self.status_code == HTTPStatus.FORBIDDEN
-            or self.code in ACCESS_CODES
-        )
-        if is_refused:
-            return LanguageModelAuthenticationError(
-                f"OpenAI refused the ChatGPT plan of this connection: {detail}"
-            )
+        refusal = f"OpenAI refused the ChatGPT plan of this connection: {detail}"
+        if self.is_unauthorized or self.code in ACCESS_CODES:
+            return LanguageModelAccountRefusedError(refusal)
+        # Without a code, OpenAI can refuse one model and still answer with another one.
+        if self.status_code == HTTPStatus.FORBIDDEN:
+            return LanguageModelAuthenticationError(refusal)
         if self.is_rate_limited:
             return LanguageModelRateLimitError(f"ChatGPT plan rate limit: {detail}")
         if self.code == UNSUPPORTED_CAPABILITY_CODE:

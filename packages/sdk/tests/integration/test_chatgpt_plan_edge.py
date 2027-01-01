@@ -1,6 +1,7 @@
 """Prompts that a ChatGPT plan pays for, over real HTTP.
 
 Catches:
+- a refused account that fails call by call, so its contender loses a comparison it did not run
 - a plan that is used twice for one answer, because a call repeats after the stream opened
 - a cut or broken stream that reads as a whole answer
 - a plan limit that reads as a short rate limit, so a job goes on and fails call by call
@@ -26,7 +27,7 @@ from ragson_sdk.core.schemas import ModelPrice
 from ragson_sdk.integrations.chatgpt_plan.language_model import ChatGPTPlanLanguageModel
 from ragson_sdk.integrations.chatgpt_plan.model_listing import fetch_chatgpt_plan_models
 from ragson_sdk.language_models.errors import (
-    LanguageModelAuthenticationError,
+    LanguageModelAccountRefusedError,
     LanguageModelPlanLimitError,
     LanguageModelRequestError,
     MalformedToolArgumentsError,
@@ -364,22 +365,22 @@ async def test_an_expired_token_is_renewed_once(lane: Lane, http_client, tokens)
     assert sent_tokens(lane) == [f"Bearer {FIRST_TOKEN}", f"Bearer {RENEWED_TOKEN}"]
 
 
-async def test_a_second_rejection_is_an_authentication_error(lane: Lane, http_client, tokens):
+async def test_a_second_rejection_stops_the_whole_job(lane: Lane, http_client, tokens):
     lane.fail_once(ROUTE, status=401)
     lane.fail_once(ROUTE, status=401)
 
-    with pytest.raises(LanguageModelAuthenticationError):
+    with pytest.raises(LanguageModelAccountRefusedError):
         await plan_model(lane, http_client, tokens, attempts=3).complete(QUESTION)
 
     assert len(lane.requests_to(ROUTE)) == 2
 
 
-async def test_a_refused_account_is_an_authentication_error_that_hides_the_token(
+async def test_a_refused_account_stops_the_whole_job_and_hides_the_token(
     lane: Lane, http_client, tokens
 ):
     lane.answer_next(ROUTE, refusal("subscription_sharing_user_not_eligible"), status=403)
 
-    with pytest.raises(LanguageModelAuthenticationError) as raised:
+    with pytest.raises(LanguageModelAccountRefusedError) as raised:
         await plan_model(lane, http_client, tokens).complete(QUESTION)
 
     assert "refused" in str(raised.value)

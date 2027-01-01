@@ -346,8 +346,10 @@ async def _evaluate_run(
     execution: ExperimentExecution,
     experiment_id: str,
 ) -> None:
+    # A stop between the two steps must leave the run without an evaluation, so a resume scores it.
+    evaluation: AnswerEvaluation | None = None
     try:
-        run.evaluation = await execution.evaluator.evaluate(
+        evaluation = await execution.evaluator.evaluate(
             AnswerEvaluationRequest(
                 result=result,
                 case=case,
@@ -356,11 +358,12 @@ async def _evaluate_run(
             )
         )
         run.evaluation = await execution.custom_scoring.scored(
-            CustomScoringRequest(evaluation=run.evaluation, result=result, case=case)
+            CustomScoringRequest(evaluation=evaluation, result=result, case=case)
         )
     except ProviderAccountPausedError:
         raise
     except RagSdkError as error:
+        run.evaluation = evaluation
         run.evaluation_error = str(error)
         logger.exception(
             "run_evaluation_failed",
@@ -551,12 +554,16 @@ async def _run_every_case(
         paused = failures.subgroup(ProviderAccountPausedError)
         if paused is None:
             raise
-        raise ExperimentStoppedError(_first_message_of(paused)) from failures
+        raise ExperimentStoppedError(_as_sentence(_first_message_of(paused))) from failures
 
 
 def _first_message_of(failures: ExceptionGroup[Exception]) -> str:
     first = failures.exceptions[0]
     return _first_message_of(first) if isinstance(first, ExceptionGroup) else str(first)
+
+
+def _as_sentence(message: str) -> str:
+    return f"{message[:1].upper()}{message[1:]}"
 
 
 async def _run_experiment(
@@ -1127,7 +1134,6 @@ def submit_resume_job(
             "finished_at": None,
             "scorecards": [],
             "calibration": None,
-            "judge": None,
         }
     )
     for case_result in resuming.cases:

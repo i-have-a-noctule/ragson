@@ -5,6 +5,8 @@ Catches:
 - an experiment that goes on and fails call by call after the plan limit
 - a stop that does not say its cause
 - a resume that pays again for an answer that is there, or that leaves one out
+- a resume that leaves out the scores of the metrics that the user wrote
+- a test set generation that loses its paid cases, or that calls again and again, at a plan limit
 - a resume with another answer model or another judge, which is a false comparison
 - two resumes at once, which pay twice for each missing answer
 """
@@ -23,6 +25,18 @@ QUESTIONS: list[JsonObject] = [
     {"question": "When does a refund arrive?", "expected_answer": "After five days."},
 ]
 PLAN_MODEL = "gpt-5.4-mini"
+EVALUATOR: JsonObject = {"source": "built_in", "evaluator_id": "concise"}
+JUDGE_ANSWER: JsonObject = {
+    "id": "decision-1",
+    "model": "topic-judge",
+    "answers": {
+        "correctness_probability": {"type": "noul", "noul": 0.95},
+        "answer_completeness": {"type": "noul", "noul": 0.95},
+        "context_faithfulness": {"type": "noul", "noul": 0.95},
+        "question_relevance": {"type": "noul", "noul": 0.95},
+    },
+    "usage": {"input_tokens": 5, "output_tokens": 1},
+}
 
 
 @pytest.fixture
@@ -135,3 +149,48 @@ def test_a_resume_with_another_model_is_refused(
     assert refused.status_code == 409
     assert cause in refused.json()["detail"]
     assert server.settled_experiment(stopped_id)["status"] == "cancelled"
+
+
+async def test_a_resume_scores_an_answer_that_stopped_before_its_evaluators(
+    server: RunningServer, lane: Lane, comparison: dict[str, Any]
+):
+    lane.answer_next("systemone", JUDGE_ANSWER)
+    lane.answer_next("systemone", {}, delay_seconds=5)
+    experiment_id = server.start_experiment(
+        **{**comparison, "contenders": {"api": "careful"}, "contender_options": {}},
+        evaluators=[EVALUATOR],
+    )
+    await lane.wait_for_requests("systemone", 2)
+    server.client.post(f"/experiments/{experiment_id}/cancel").raise_for_status()
+
+    server.client.post(f"/experiments/{experiment_id}/resume").raise_for_status()
+
+    resumed: dict[str, Any] = server.settled_experiment(experiment_id)
+    scores = [case["runs"][0]["evaluation"]["custom_metrics"] for case in resumed["cases"]]
+    assert resumed["status"] == "completed"
+    assert [list(score.values()) for score in scores] == [[0.95], [0.95]]
+
+
+async def test_a_test_set_generation_waits_for_the_plan_and_keeps_its_cases(
+    server: RunningServer, lane: Lane, chatgpt_account: ChatGPTAccount, comparison: dict[str, Any]
+):
+    chatgpt_account.reach_plan_limit_once()
+    generation = server.client.post(
+        "/testsets/generations",
+        json={
+            "knowledge_base_id": comparison["knowledge_base"],
+            "depth": "quick",
+            "language_model": comparison["contender_options"]["plan"]["providers"]["llm"],
+        },
+    )
+    path = f"/testsets/generations/{generation.raise_for_status().json()['generation_id']}"
+    # The stream ends with the generation.
+    server.client.get(f"{path}/events", timeout=30)
+    paused = server.client.get(path).json()
+    calls = len(lane.requests_to("chatgpt/responses"))
+
+    server.restart()
+
+    assert "plan limit was reached" in paused["error"]
+    assert calls == 1
+    await lane.wait_for_requests("chatgpt/responses", 2)

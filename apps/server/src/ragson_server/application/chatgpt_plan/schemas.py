@@ -30,7 +30,14 @@ class SignInOutcome(FrozenModel):
 @dataclass(frozen=True)
 class ReauthorizedConnection:
     connection_id: str
-    session: ChatGPTSession
+    # None when the master key changed, so the saved session can not be read.
+    session: ChatGPTSession | None
+    account_hints: dict[str, str]
+
+    def is_same_account(self, session: ChatGPTSession) -> bool:
+        if self.session is None:
+            return session.hints == self.account_hints
+        return session.subject == self.session.subject
 
 
 @dataclass(frozen=True)

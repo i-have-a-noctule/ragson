@@ -26,6 +26,14 @@ class TestsetGenerationRateLimitedError(TestsetGenerationError):
         )
 
 
+class TestsetGenerationPausedError(TestsetGenerationError):
+    def __init__(self, *, cause: str) -> None:
+        super().__init__(
+            f"{cause.rstrip('.')}; the kept cases are saved and the next server start continues "
+            "this generation from its last batch"
+        )
+
+
 class TestsetGenerationNotRunningError(TestsetGenerationError):
     def __init__(self, *, generation_id: str) -> None:
         self.generation_id = generation_id
