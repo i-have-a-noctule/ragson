@@ -80,7 +80,7 @@ const METHOD_CARDS: readonly MethodCard[] = [
 		title: "Generate with Ragson's agent",
 		summary:
 			"Uses your default language model: reads the knowledge base, plans a mix of question types and keeps only the cases it can quote.",
-		facts: ["Model calls, on your default model or another one"],
+		facts: ["Paid or plan calls, shown on the next step"],
 	},
 	{
 		value: "import",

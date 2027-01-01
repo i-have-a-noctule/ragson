@@ -9,9 +9,8 @@ export const CHATGPT_USAGE_URL = "https://chatgpt.com/settings/usage";
 
 const PLAN_TYPE: ProviderType = "chatgpt_plan";
 
-export const isPlanConnection = (
-	connection: Pick<ProviderConnectionView, "provider_type">,
-) => connection.provider_type === PLAN_TYPE;
+export const isPlanConnection = (connection: { provider_type: string }) =>
+	connection.provider_type === PLAN_TYPE;
 
 export const isPlanSelection = (
 	connections: readonly ProviderConnectionView[],

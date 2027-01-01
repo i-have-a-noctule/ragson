@@ -6,7 +6,8 @@ Catches:
 - a stop that does not say its cause
 - a resume that pays again for an answer that is there, or that leaves one out
 - a resume that leaves out the scores of the metrics that the user wrote
-- a test set generation that loses its paid cases, or that calls again and again, at a plan limit
+- a test set generation that calls again and again at a plan limit, or that never goes on after it
+- a cost difference that reads as real money although a plan covered one side
 - a resume with another answer model or another judge, which is a false comparison
 - two resumes at once, which pay twice for each missing answer
 """
@@ -116,6 +117,22 @@ def test_a_resume_after_a_restart_asks_only_for_the_missing_answers(
     assert report["verdict"]["best_contender_id"] == "plan"
 
 
+def test_a_cost_difference_says_which_side_a_plan_covered(
+    server: RunningServer, comparison: dict[str, Any]
+):
+    experiment_id = server.run_experiment(**comparison)["experiment_id"]
+
+    compared = server.client.get(
+        f"/experiments/{experiment_id}/comparison",
+        params={"baseline_experiment_id": experiment_id},
+    ).json()
+
+    estimates = {
+        row["contender_id"]: row["cost_is_estimated"] for row in compared["scorecard_differences"]
+    }
+    assert estimates == {"api": False, "plan": True}
+
+
 def test_a_second_resume_is_refused(server: RunningServer, lane: Lane, stopped_id: str):
     lane.answer_next("chat/completions", {}, delay_seconds=3)
     server.client.post(f"/experiments/{stopped_id}/resume").raise_for_status()
@@ -171,7 +188,7 @@ async def test_a_resume_scores_an_answer_that_stopped_before_its_evaluators(
     assert [list(score.values()) for score in scores] == [[0.95], [0.95]]
 
 
-async def test_a_test_set_generation_waits_for_the_plan_and_keeps_its_cases(
+async def test_a_test_set_generation_stops_at_the_plan_limit_and_goes_on_after_a_restart(
     server: RunningServer, lane: Lane, chatgpt_account: ChatGPTAccount, comparison: dict[str, Any]
 ):
     chatgpt_account.reach_plan_limit_once()

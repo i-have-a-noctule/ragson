@@ -1,12 +1,10 @@
 import { Link } from "@tanstack/react-router";
-import { ManageUsageLink } from "@/features/providers";
+import { isPlanConnection, ManageUsageLink } from "@/features/providers";
 import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
 import { ArrowRightIcon } from "@/shared/ui/icons";
 import type { Experiment } from "../model/experiment-types";
-
-const PLAN_PROVIDER_TYPE = "chatgpt_plan";
 
 /** Why an experiment has no winner: the user cancelled it, or a provider account paused. */
 export function StoppedExperimentNotice({
@@ -26,9 +24,7 @@ export function StoppedExperimentNotice({
 				</span>
 			</Alert>
 		);
-	const plan = experiment.providers_used?.find(
-		(provider) => provider.provider_type === PLAN_PROVIDER_TYPE,
-	);
+	const plan = experiment.providers_used?.find(isPlanConnection);
 	const allAnswers = experiment.cases.length * experiment.contenders.length;
 	return (
 		<Alert tone="notice">

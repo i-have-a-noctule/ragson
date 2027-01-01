@@ -1,6 +1,10 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { PlanUsageNotice, type ProviderSelection } from "@/features/providers";
+import {
+	PlanUsageNotice,
+	type ProviderSelection,
+	useUsesPlan,
+} from "@/features/providers";
 import { Alert } from "@/shared/ui/Alert";
 import {
 	ArrowRightIcon,
@@ -40,6 +44,7 @@ export function ChunkContextField({
 	const [explainedMode, setExplainedMode] = useState<ChunkContextMode | null>(
 		null,
 	);
+	const usesPlan = useUsesPlan([contextSelection]);
 	const makesNoCall =
 		contextCalls.status === "counted" && contextCalls.calls === 0;
 	return (
@@ -88,6 +93,7 @@ export function ChunkContextField({
 								<ContextCost
 									contextModel={contextSelection?.model ?? null}
 									contextCalls={contextCalls}
+									usesPlan={usesPlan}
 								/>
 							)}
 							<ExplainButton
@@ -119,9 +125,11 @@ export function ChunkContextField({
 export function ContextCost({
 	contextModel,
 	contextCalls,
+	usesPlan,
 }: {
 	contextModel: string | null;
 	contextCalls: ContextCalls;
+	usesPlan: boolean;
 }) {
 	return (
 		<div className="chunk-context-cost" aria-live="polite">
@@ -146,7 +154,7 @@ export function ContextCost({
 				{contextCalls.status === "counting" ? (
 					<Loader size="inline" motion="trace" label="Counting the calls" />
 				) : (
-					<span>{describeContextCalls(contextCalls)}</span>
+					<span>{describeContextCalls(contextCalls, usesPlan)}</span>
 				)}
 			</p>
 		</div>

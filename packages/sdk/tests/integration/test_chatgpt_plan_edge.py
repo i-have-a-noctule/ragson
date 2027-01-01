@@ -345,11 +345,14 @@ async def test_a_plan_limit_ends_the_evidence_judge(lane: Lane, http_client, tok
         await judge.rerank(RerankRequest(query="How long?", chunks=(refunds,), top_k=1))
 
 
-@pytest.mark.parametrize("code", ["rate_limit_exceeded", "subscription_sharing_usage_unavailable"])
+@pytest.mark.parametrize(
+    ("status", "code"),
+    [(429, "rate_limit_exceeded"), (503, "subscription_sharing_usage_unavailable")],
+)
 async def test_a_short_failure_before_the_stream_is_tried_again(
-    lane: Lane, http_client, tokens, code
+    lane: Lane, http_client, tokens, status, code
 ):
-    lane.answer_next(ROUTE, refusal(code), status=503, headers={"Retry-After": "0"})
+    lane.answer_next(ROUTE, refusal(code), status=status, headers={"Retry-After": "0"})
 
     result = await plan_model(lane, http_client, tokens, attempts=2).complete(QUESTION)
 

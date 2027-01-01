@@ -81,10 +81,17 @@ def test_a_failed_sign_in_says_why_on_the_screen_that_started_it(
         server,
         {**chatgpt_account.grant_sign_in(started_sign_in(server)), "error": "access_denied"},
     )
+    address = started_sign_in(server, connection_id)
+    declined_again = returned(
+        server, {**chatgpt_account.grant_sign_in(address), "error": "access_denied"}
+    )
     unknown = returned(server, {"state": "of nobody", "code": "stolen"})
 
     assert declined.headers["Location"] == (
         f"{CONSOLE}/providers/connections/new?providerType=chatgpt_plan&signInError=declined"
+    )
+    assert declined_again.headers["Location"] == (
+        f"{CONSOLE}/providers/connections/{connection_id}?signInError=declined"
     )
     assert unknown.status_code == 400
     assert unknown.text == "This sign-in is no longer valid. Start it again in Ragson."

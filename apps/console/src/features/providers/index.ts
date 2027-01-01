@@ -10,6 +10,7 @@ export {
 	roleDefaultsQueryOptions,
 	useProviders,
 } from "./api/provider-queries";
+export { isPlanConnection } from "./model/chatgpt-plan";
 export { isSecretField } from "./model/connection-form";
 export { connectionFormSearchSchema } from "./model/connection-form-return";
 export { supportsLateChunking } from "./model/late-chunking";

@@ -33,7 +33,7 @@
 
 ## Quick start
 
-You need [Docker](https://docs.docker.com/get-docker/) with Compose 2.30 or later, and an API key from a model provider, such as OpenRouter or OpenAI. It works on Windows, macOS and Linux.
+You need [Docker](https://docs.docker.com/get-docker/) with Compose 2.30 or later, and an API key from a model provider, such as OpenRouter or OpenAI. A ChatGPT plan can answer the questions, but the judge and the embeddings need a key or a local model. It works on Windows, macOS and Linux.
 
 ```bash
 git clone https://github.com/i-have-a-noctule/ragson.git
@@ -136,6 +136,12 @@ Yes, but Ragson can write them from your documents. Read them before you trust t
 <summary><b>Can I use local models?</b></summary>
 <br>
 Yes. Connect Ollama or any OpenAI-compatible endpoint. Local embedding models and rerankers need no key. Ollama cannot run the judge, so the judge needs another provider.
+</details>
+
+<details>
+<summary><b>Can I use my ChatGPT plan?</b></summary>
+<br>
+Yes, for the answers, the test set generation and the other LLM work. Add a ChatGPT plan connection in Models and continue with ChatGPT. The plan does not cover the judge, the embeddings or the rerank models, and the sign-in works only from a console on your own computer.
 </details>
 
 <details>
