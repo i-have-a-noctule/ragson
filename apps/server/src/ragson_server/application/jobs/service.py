@@ -480,6 +480,7 @@ def _scored_answers(experiment: Experiment) -> list[ScoredAnswer]:
             total_tokens=run.result.token_usage.prompt_tokens
             + run.result.token_usage.completion_tokens,
             cost_usd=run.result.token_usage.cost_usd,
+            cost_is_estimated=run.result.token_usage.cost_is_estimated,
             latency_breakdown=run.result.latency_breakdown,
             category=case_result.category,
         )
@@ -1433,15 +1434,6 @@ def _judge_changed(
     )
 
 
-def _has_estimated_cost(experiment: Experiment, contender: Contender) -> bool:
-    return any(
-        run.result is not None and run.result.token_usage.cost_is_estimated
-        for case_result in experiment.cases
-        for run in case_result.runs
-        if run.contender_id == contender.contender_id
-    )
-
-
 def build_experiment_comparison(
     baseline: Experiment, comparison: Experiment
 ) -> ExperimentComparison:
@@ -1471,8 +1463,7 @@ def build_experiment_comparison(
                     comparison_contender, baseline_contender
                 ),
                 cost_is_estimated=(
-                    _has_estimated_cost(comparison, comparison_contender)
-                    or _has_estimated_cost(baseline, baseline_contender)
+                    comparison_scorecard.cost_is_estimated or baseline_scorecard.cost_is_estimated
                 ),
             )
         )

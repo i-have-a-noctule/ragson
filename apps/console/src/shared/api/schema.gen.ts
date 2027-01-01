@@ -6413,6 +6413,11 @@ export interface components {
             };
             /** Contender Id */
             contender_id: string;
+            /**
+             * Cost Is Estimated
+             * @default false
+             */
+            cost_is_estimated: boolean;
             /** Difference From Baseline */
             difference_from_baseline?: {
                 [key: string]: components["schemas"]["MetricSummary"];

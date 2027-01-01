@@ -237,6 +237,8 @@ class StrategyScorecard(FrozenModel):
         default_factory=dict[str, dict[ScorecardMetric, MetricSummary]]
     )
     fallback_runs: int = 0
+    # True when a plan covers tokens of this contender, so its cost is their API price.
+    cost_is_estimated: bool = False
 
 
 class GateCalibration(FrozenModel):
@@ -271,6 +273,7 @@ class ScoredAnswer(FrozenModel):
     latency_ms: float
     total_tokens: int
     cost_usd: float | None = None
+    cost_is_estimated: bool = False
     latency_breakdown: dict[LatencyComponent, float] = Field(
         default_factory=dict[LatencyComponent, float]
     )
