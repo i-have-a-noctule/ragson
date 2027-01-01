@@ -120,7 +120,7 @@ def test_a_resume_after_a_restart_asks_only_for_the_missing_answers(
 def test_a_cost_difference_says_which_side_a_plan_covered(
     server: RunningServer, comparison: dict[str, Any]
 ):
-    experiment_id = server.run_experiment(**comparison)["experiment_id"]
+    experiment_id = str(server.run_experiment(**comparison)["experiment_id"])
 
     compared = server.client.get(
         f"/experiments/{experiment_id}/comparison",
