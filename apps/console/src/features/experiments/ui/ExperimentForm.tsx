@@ -538,7 +538,7 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 									{describeModelCalls(callEstimate)}
 									{describeScoringCalls(isJudged, evaluators.length)}.{" "}
 									{usesPlan
-										? "A call on your ChatGPT plan counts against its limit. Each other one is paid at the price of its model."
+										? "The calls outside your ChatGPT plan are paid."
 										: "Each one is paid at the price of its model."}
 								</span>
 							)}
