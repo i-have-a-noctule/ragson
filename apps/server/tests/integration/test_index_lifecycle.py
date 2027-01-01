@@ -2,6 +2,7 @@
 
 Catches:
 - a provider failure during a rebuild that leaves a knowledge base with no index
+- a chunk preview that counts only the documents of its page, or shows no text for them
 - a provider failure that the user reads as "Internal Server Error"
 - a failed rebuild that takes a working index out of the pickers, or shows the cut of the new one
 - a rebuild that leaves its temporary collections in the stores
@@ -132,6 +133,28 @@ async def test_a_rebuild_leaves_only_the_new_index(
     assert (report["rebuilt"], report["chunks_upserted"]) == (True, 2)
     assert await collections_of(vector_store, knowledge_base_id) == before
     assert ask(server, knowledge_base_id).json()["chunks"][0]["concept_path"] == "refunds.md.md"
+
+
+def test_a_chunk_preview_shows_one_page_and_counts_every_document(
+    server: RunningServer, knowledge_base_id: str
+):
+    preview = (
+        server.client.post(
+            f"/knowledge-bases/{knowledge_base_id}/chunking-preview",
+            json={"chunking": {"chunker": "whole_doc"}, "page": 2, "documents_per_page": 1},
+        )
+        .raise_for_status()
+        .json()
+    )
+
+    [shown] = preview["documents"]
+    assert shown["concept_path"] == "shipping.md.md"
+    assert "The shipping cost is flat." in shown["chunks"][0]["text"]
+    assert [(document["concept_path"], document["chunks"]) for document in preview["outline"]] == [
+        ("refunds.md.md", 1),
+        ("shipping.md.md", 1),
+    ]
+    assert preview["knowledge_base_summary"]["chunks"] == 2
 
 
 def test_a_failed_chunk_preview_says_what_the_provider_answered(

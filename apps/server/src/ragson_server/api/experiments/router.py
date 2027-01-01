@@ -68,6 +68,7 @@ from ragson_server.application.jobs.service import (
     experiment_snapshot,
     list_experiment_summaries,
     load_experiment,
+    load_experiment_outline,
     load_experiment_to_audit,
     load_experiment_to_read,
     rename_experiment,
@@ -305,8 +306,8 @@ async def compare_experiment(
     store: ExperimentStore = Depends(get_experiment_store),
 ) -> ExperimentComparison:
     with experiment_errors_to_http():
-        comparison = await load_experiment_to_read(experiments_registry, store, experiment_id)
-        baseline = await load_experiment_to_read(
+        comparison = await load_experiment_outline(experiments_registry, store, experiment_id)
+        baseline = await load_experiment_outline(
             experiments_registry, store, baseline_experiment_id
         )
     return build_experiment_comparison(baseline, comparison)

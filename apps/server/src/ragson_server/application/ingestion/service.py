@@ -1,10 +1,11 @@
 import math
-from collections.abc import Sequence
+from collections.abc import Sequence, Set
+from dataclasses import dataclass
 from operator import attrgetter
 
 from ragson_sdk.chunking.factory import build_chunker_router
 from ragson_sdk.chunking.routing import ChunkerRouter
-from ragson_sdk.chunking.schemas import ChunkerName, ChunkingRequest, ChunkingResult
+from ragson_sdk.chunking.schemas import ChunkerName, ChunkingRequest
 from ragson_sdk.chunks.schemas import Chunk
 from ragson_sdk.embeddings.base import EmbeddingModel
 from ragson_sdk.ingestion.chunk_contexts import context_call_count
@@ -21,6 +22,14 @@ from ragson_server.application.ingestion.schemas import (
 )
 
 CHUNK_SIZE_BUCKET_UPPER_BOUNDS = (200, 500, 1000, 2000, 4000)
+
+
+@dataclass(frozen=True, slots=True)
+class _ChunkedDocument:
+    chunk_sizes: tuple[int, ...]
+    context_calls: int
+    # Empty for a document outside the page, which shows only its count.
+    shown_chunks: tuple[Chunk, ...]
 
 
 def _size_buckets(chunk_sizes: list[int]) -> list[ChunkSizeBucket]:
@@ -40,17 +49,17 @@ def _size_buckets(chunk_sizes: list[int]) -> list[ChunkSizeBucket]:
     ]
 
 
-def _size_summary(results: Sequence[ChunkingResult]) -> ChunkSizeSummary:
-    chunks = [chunk for result in results for chunk in result.chunks]
-    chunk_sizes = [len(chunk.text) for chunk in chunks] or [0]
+def _size_summary(documents: Sequence[_ChunkedDocument]) -> ChunkSizeSummary:
+    chunk_sizes = [size for document in documents for size in document.chunk_sizes]
+    sizes_or_zero = chunk_sizes or [0]
     return ChunkSizeSummary(
-        documents=len(results),
-        chunks=len(chunks),
-        average_characters=sum(chunk_sizes) / len(chunk_sizes),
-        smallest_characters=min(chunk_sizes),
-        largest_characters=max(chunk_sizes),
-        size_buckets=_size_buckets(chunk_sizes) if chunks else [],
-        context_calls=context_call_count(results),
+        documents=len(documents),
+        chunks=len(chunk_sizes),
+        average_characters=sum(sizes_or_zero) / len(sizes_or_zero),
+        smallest_characters=min(sizes_or_zero),
+        largest_characters=max(sizes_or_zero),
+        size_buckets=_size_buckets(chunk_sizes) if chunk_sizes else [],
+        context_calls=sum(document.context_calls for document in documents),
     )
 
 
@@ -77,17 +86,23 @@ async def _chunk_concepts(
     knowledge_base_id: str,
     *,
     include_breadcrumb: bool,
-) -> dict[str, ChunkingResult]:
-    return {
-        concept.path: await chunker.chunk(
+    shown_paths: Set[str],
+) -> dict[str, _ChunkedDocument]:
+    documents: dict[str, _ChunkedDocument] = {}
+    for concept in concepts:
+        chunking = await chunker.chunk(
             ChunkingRequest(
                 knowledge_base_id=knowledge_base_id,
                 concept=concept,
                 include_breadcrumb=include_breadcrumb,
             )
         )
-        for concept in concepts
-    }
+        documents[concept.path] = _ChunkedDocument(
+            chunk_sizes=tuple(len(chunk.text) for chunk in chunking.chunks),
+            context_calls=context_call_count((chunking,)),
+            shown_chunks=chunking.chunks if concept.path in shown_paths else (),
+        )
+    return documents
 
 
 async def preview_chunking(
@@ -115,14 +130,15 @@ async def preview_chunking(
         page_concepts = [ordered_concepts[page - 1]]
 
     embeds_every_sentence = request.chunking.chunker is ChunkerName.SEMANTIC
-    results_by_concept_path = await _chunk_concepts(
+    documents_by_path = await _chunk_concepts(
         chunker,
         page_concepts if embeds_every_sentence else ordered_concepts,
         bundle.knowledge_base_id,
         include_breadcrumb=request.chunking.include_breadcrumb,
+        shown_paths={concept.path for concept in page_concepts},
     )
     knowledge_base_summary = (
-        None if embeds_every_sentence else _size_summary(list(results_by_concept_path.values()))
+        None if embeds_every_sentence else _size_summary(list(documents_by_path.values()))
     )
     return ChunkingPreview(
         knowledge_base_id=bundle.knowledge_base_id,
@@ -132,7 +148,7 @@ async def preview_chunking(
         documents_per_page=documents_per_page,
         total_documents=len(ordered_concepts),
         documents=[
-            _document_preview(concept, results_by_concept_path[concept.path].chunks)
+            _document_preview(concept, documents_by_path[concept.path].shown_chunks)
             for concept in page_concepts
         ],
         outline=[
@@ -141,8 +157,8 @@ async def preview_chunking(
                 title=concept.title,
                 characters=len(concept.body),
                 chunks=(
-                    len(results_by_concept_path[concept.path].chunks)
-                    if concept.path in results_by_concept_path
+                    len(documents_by_path[concept.path].chunk_sizes)
+                    if concept.path in documents_by_path
                     else None
                 ),
                 reads_knowledge_base_parse=concept.asset_path in asset_paths_without_variant,

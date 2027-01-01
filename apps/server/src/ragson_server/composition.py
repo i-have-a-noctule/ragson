@@ -67,7 +67,7 @@ from ragson_server.application.entity_graphs.registry import EntityGraphRegistry
 from ragson_server.application.entity_graphs.schemas import EntityGraphModels
 from ragson_server.application.entity_graphs.service import EntityGraphs
 from ragson_server.application.evaluation.factory import AnswerEvaluatorFactory
-from ragson_server.application.execution.idle_models import release_models_while_idle
+from ragson_server.application.execution.idle_models import release_memory_while_idle
 from ragson_server.application.execution.tuning import ExecutionTuning
 from ragson_server.application.execution.warm_up import (
     import_shared_numeric_package,
@@ -1312,12 +1312,8 @@ def _warm_up(app: FastAPI, settings: Settings) -> None:
         start_heavy_import_warm_up()
 
 
-def _runs_a_measured_job(app: FastAPI) -> bool:
-    return (
-        app.state.experiments.has_running
-        or app.state.index_builds.has_running
-        or app.state.entity_graphs.has_running
-    )
+def _runs_an_experiment(app: FastAPI) -> bool:
+    return app.state.experiments.has_running
 
 
 def _start_idle_model_release(
@@ -1326,9 +1322,9 @@ def _start_idle_model_release(
     if settings.local_model_idle_minutes == 0:
         return None
     return asyncio.create_task(
-        release_models_while_idle(
+        release_memory_while_idle(
             idle_seconds=settings.local_model_idle_minutes * SECONDS_PER_MINUTE,
-            is_busy=partial(_runs_a_measured_job, app),
+            is_measuring=partial(_runs_an_experiment, app),
             stop_requested=stop_requested,
         )
     )

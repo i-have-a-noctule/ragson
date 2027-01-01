@@ -33,7 +33,7 @@
 
 ## Inicio rápido
 
-Necesitas [Docker](https://docs.docker.com/get-docker/) con Compose 2.30 o posterior, y una clave de API de un proveedor de modelos, como OpenRouter u OpenAI. Funciona en Windows, macOS y Linux.
+Necesitas [Docker](https://docs.docker.com/get-docker/) con Compose 2.30 o posterior, y una clave de API de un proveedor de modelos, como OpenRouter u OpenAI. Un plan de ChatGPT puede responder las preguntas, pero el juez y los embeddings necesitan una clave o un modelo local. Funciona en Windows, macOS y Linux.
 
 ```bash
 git clone https://github.com/i-have-a-noctule/ragson.git
@@ -136,6 +136,12 @@ Sí, pero Ragson puede escribirlas a partir de tus documentos. Léelas antes de 
 <summary><b>¿Puedo usar modelos locales?</b></summary>
 <br>
 Sí. Conecta Ollama o cualquier endpoint compatible con OpenAI. Los modelos de embeddings y los rerankers locales no necesitan clave. Ollama no puede ejecutar el juez, así que el juez necesita otro proveedor.
+</details>
+
+<details>
+<summary><b>¿Puedo usar mi plan de ChatGPT?</b></summary>
+<br>
+Sí, para las respuestas, la generación de conjuntos de prueba y el resto del trabajo con LLM. Agrega una conexión ChatGPT plan en Models y continúa con ChatGPT. El plan no cubre el juez, los embeddings ni los modelos de rerank, y el inicio de sesión solo funciona desde una consola en tu propio equipo.
 </details>
 
 <details>

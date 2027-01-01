@@ -42,6 +42,9 @@ class StrategyFactory:
             tracing=tracing,
         )
 
+    async def warm_up_files(self, knowledge_base_id: str) -> None:
+        await self._resources.concept_lookup.concepts_of((knowledge_base_id,))
+
     async def build(self, query: RAGQuery, components: StrategyComponents) -> RAGStrategy:
         builder = STRATEGY_BUILDERS.get(query.strategy)
         if builder is None:

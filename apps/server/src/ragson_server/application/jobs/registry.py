@@ -38,6 +38,9 @@ class JobRegistry[TrackedJob: (Experiment, TestsetGeneration)]:
     def is_running(self, job_id: str) -> bool:
         return job_id in self._running_tasks or job_id in self._reserved_job_ids
 
+    def is_tracked(self, job_id: str) -> bool:
+        return job_id in self._jobs
+
     def is_reserved(self, job_id: str) -> bool:
         return job_id in self._reserved_job_ids
 

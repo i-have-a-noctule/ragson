@@ -17,6 +17,7 @@ from ragson_server.infrastructure.app_database.sql.tables import EXPERIMENT_RUNS
 from ragson_server.infrastructure.app_database.sql.upsert import upsert_rows
 
 JSON_LIST_COLUMNS = ("strategies", "contender_names")
+RUNS_PER_PAGE = 32
 SUMMARY_COLUMNS = [
     column for column in EXPERIMENTS.columns if column.name in ExperimentSummary.model_fields
 ]
@@ -43,6 +44,14 @@ def _stored_run_from_row(row: RowMapping) -> StoredRun:
 
 def _experiment_with(experiment_id: str) -> Select[tuple[object, ...]]:
     return select(EXPERIMENTS).where(EXPERIMENTS.c.experiment_id == experiment_id)
+
+
+def _runs_of(experiment_id: str) -> Select[tuple[object, ...]]:
+    return (
+        select(EXPERIMENT_RUNS)
+        .where(EXPERIMENT_RUNS.c.experiment_id == experiment_id)
+        .order_by(EXPERIMENT_RUNS.c.case_position, EXPERIMENT_RUNS.c.run_position)
+    )
 
 
 def _delete_runs_of(experiment_id: str) -> Delete:
@@ -93,16 +102,11 @@ class SqlExperimentStore(ExperimentStore):
 
     @override
     async def _get(self, experiment_id: str) -> StoredExperiment | None:
-        runs_statement = (
-            select(EXPERIMENT_RUNS)
-            .where(EXPERIMENT_RUNS.c.experiment_id == experiment_id)
-            .order_by(EXPERIMENT_RUNS.c.case_position, EXPERIMENT_RUNS.c.run_position)
-        )
         async with self._engine.connect() as connection:
             row = (await connection.execute(_experiment_with(experiment_id))).mappings().first()
             if row is None:
                 return None
-            run_rows = (await connection.execute(runs_statement)).mappings().all()
+            run_rows = (await connection.execute(_runs_of(experiment_id))).mappings().all()
         return StoredExperiment(
             summary=_summary_from_row(row),
             payload_json=row["payload"],
@@ -129,6 +133,15 @@ class SqlExperimentStore(ExperimentStore):
         async with self._engine.connect() as connection:
             row = (await connection.execute(statement)).mappings().first()
         return None if row is None else _stored_run_from_row(row)
+
+    @override
+    async def _iter_run_pages(self, experiment_id: str) -> AsyncGenerator[tuple[StoredRun, ...]]:
+        async with (
+            self._engine.connect() as connection,
+            connection.stream(_runs_of(experiment_id)) as run_rows,
+        ):
+            async for page in run_rows.mappings().partitions(RUNS_PER_PAGE):
+                yield tuple(_stored_run_from_row(run_row) for run_row in page)
 
     @override
     async def _delete(self, experiment_id: str) -> bool:

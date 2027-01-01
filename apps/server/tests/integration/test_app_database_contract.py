@@ -4,6 +4,7 @@ Catches:
 - a testset that loses the order of its cases, so two experiments cannot be compared by question
 - a name search that treats an accented capital as another name, so one name exists twice
 - a saved experiment that comes back changed, or that keeps the runs of an earlier save
+- a long experiment that loses an answer, or the order of its answers, between two pages
 - a paid embedding batch that a restart forgets
 - an upgrade that loses the testsets of an older version, or that refuses the new sources
 - an upgrade that leaves a saved Agentic experiment under a name that no screen can open
@@ -240,6 +241,18 @@ async def test_a_partial_save_keeps_the_other_runs_and_a_full_save_removes_them(
 
     assert after_the_partial_save.runs == (run(0, 0, "first"), run(1, 0, "changed"))
     assert after_the_full_save.runs == (run(0, 0, "only"),)
+
+
+async def test_the_pages_of_a_long_experiment_hold_every_run_in_order(
+    database: AppDatabase,
+) -> None:
+    in_order = tuple(run(case, position, "yes") for case in range(35) for position in (0, 1))
+    await database.experiments.save(experiment(*reversed(in_order)))
+
+    pages = [page async for page in database.experiments.iter_run_pages("e1")]
+
+    assert [len(page) for page in pages] == [32, 32, 6]
+    assert tuple(stored_run for page in pages for stored_run in page) == in_order
 
 
 def prompt(prompt_id: str, name: str) -> SavedPromptRecord:

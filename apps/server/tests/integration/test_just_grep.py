@@ -6,6 +6,7 @@ Catches:
 - a file of an imported bundle that no converter reads, which blocks Just grep for ever
 - a spreadsheet that the agent can not query, because its index stores no table profiles
 - a tool that shows a file or a table outside the filter of the question
+- a first answer that looks slow, because it paid for the load of the files
 - a strategy that needs an index and runs without one
 """
 
@@ -52,6 +53,21 @@ def test_a_question_and_an_experiment_run_without_an_index(
     [run] = finished.cases[0].runs
     assert (run.status, run.error) == ("done", None)
     assert finished.contenders[0].index_id == "default"
+
+
+def test_no_answer_of_an_experiment_pays_for_the_load_of_the_files(
+    running_server: RunningServer, unindexed: str
+):
+    experiment = running_server.run_experiment(
+        knowledge_base=unindexed,
+        testset=running_server.create_testset(unindexed, [QUESTION]),
+        contenders={"grep": "careful"},
+        contender_options={"grep": {"strategy": "just_grep"}},
+    )
+
+    [run] = Experiment.model_validate(experiment).cases[0].runs
+    assert run.result is not None
+    assert "document_fetch" not in run.result.latency_breakdown
 
 
 def test_an_experiment_still_refuses_a_contender_whose_index_is_missing(

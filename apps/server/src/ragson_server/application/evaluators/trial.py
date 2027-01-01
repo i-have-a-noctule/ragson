@@ -1,6 +1,5 @@
-from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Final
+from typing import Final, Protocol
 
 from ragson_sdk.core.schemas import summed_usage
 from ragson_sdk.evaluation.base import CustomEvaluator
@@ -40,6 +39,12 @@ class _TrialTarget:
     variables: EvaluatorVariables
 
 
+class AnswerLoader(Protocol):
+    async def __call__(
+        self, experiment_id: str, *, case_id: str, contender_id: str
+    ) -> Experiment: ...
+
+
 class EvaluatorTrialService:
     """Scores sample answers or one stored answer with an evaluator that is not saved yet."""
 
@@ -47,10 +52,10 @@ class EvaluatorTrialService:
         self,
         *,
         custom_evaluator: CustomEvaluator | None,
-        load_experiment: Callable[[str], Awaitable[Experiment]],
+        load_answer: AnswerLoader,
     ) -> None:
         self._custom_evaluator = custom_evaluator
-        self._load_experiment = load_experiment
+        self._load_answer = load_answer
 
     async def trial(self, request: EvaluatorTrialRequest) -> EvaluatorTrial:
         if self._custom_evaluator is None:
@@ -89,7 +94,9 @@ class EvaluatorTrialService:
         return (await self._answer_target(target),)
 
     async def _answer_target(self, target: EvaluatorTrialAnswer) -> _TrialTarget:
-        experiment = await self._load_experiment(target.experiment_id)
+        experiment = await self._load_answer(
+            target.experiment_id, case_id=target.case_id, contender_id=target.contender_id
+        )
         case_result, contender, run = case_contender_and_run(
             experiment, target.case_id, target.contender_id
         )
