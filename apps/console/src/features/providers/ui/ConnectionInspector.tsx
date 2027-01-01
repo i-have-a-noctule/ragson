@@ -224,9 +224,12 @@ export function ConnectionInspector({
 					{isPlan ? "sign in again." : "edit it to enter them again."}
 				</Alert>
 			)}
-			{signInFailure && !error && !signIn.isPending && (
-				<Alert>{SIGN_IN_FAILURE_TEXTS[signInFailure]}</Alert>
-			)}
+			{signInFailure &&
+				!error &&
+				!signIn.isPending &&
+				testConnection.isIdle && (
+					<Alert>{SIGN_IN_FAILURE_TEXTS[signInFailure]}</Alert>
+				)}
 			{error && <Alert>{error}</Alert>}
 
 			<TabsPrimitive.Root

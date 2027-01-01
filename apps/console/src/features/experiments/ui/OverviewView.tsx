@@ -190,7 +190,8 @@ export function OverviewView({
 				if (!recommendation)
 					return (
 						<EmptyState icon={ScaleIcon} title="No result yet">
-							The result shows here when the first answers are scored.
+							The result shows here when the answers of every contender are
+							scored.
 						</EmptyState>
 					);
 				const isComparison = verdict.rows.length > 1;

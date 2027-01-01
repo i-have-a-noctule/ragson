@@ -98,7 +98,7 @@ export function ProviderConnectionPage({
 						void navigate({
 							to: "/providers/connections/$connectionId",
 							params: { connectionId },
-							search: { ...search, view },
+							search: { ...search, view, signInError: undefined },
 							resetScroll: false,
 						})
 					}
