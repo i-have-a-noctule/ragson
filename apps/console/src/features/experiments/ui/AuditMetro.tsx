@@ -1,6 +1,6 @@
 import type { KeyboardEvent } from "react";
 import { formatPercent } from "@/shared/lib/format";
-import { ClockIcon } from "@/shared/ui/icons";
+import { AlertIcon, ClockIcon } from "@/shared/ui/icons";
 import type { AuditStage } from "../model/experiment-types";
 import {
 	formatAmount,
@@ -183,11 +183,16 @@ export function AuditMetro({
 										{stageLabel(stage)}
 									</span>
 									<span className="audit-station-meta">
-										<span>
-											{stage.tool_error
-												? "Failed"
-												: formatAmount(flow.output.length, flow.outputUnit)}
-										</span>
+										{stage.tool_error ? (
+											<span className="audit-station-failed">
+												<AlertIcon size={12} aria-hidden="true" />
+												Failed
+											</span>
+										) : (
+											<span>
+												{formatAmount(flow.output.length, flow.outputUnit)}
+											</span>
+										)}
 										{stage.latency_ms !== null &&
 											stage.latency_ms !== undefined && (
 												<span>{formatStageTime(stage.latency_ms)}</span>

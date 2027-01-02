@@ -70,7 +70,7 @@ const SEARCH_PREFIX = "retrieve.";
 const STEP_SUFFIX_SEPARATOR = ":";
 
 /** The colour family of a station: teal finds passages, silver scores them, violet is a model. */
-export type StationTone = "retrieval" | "scoring" | "model";
+export type StationTone = "retrieval" | "scoring" | "model" | "error";
 
 const KIND_TONES: Record<AuditStageKind, StationTone> = {
 	query: "retrieval",
@@ -94,8 +94,12 @@ const baseStepOf = (stage: AuditStage) =>
 const isFactFilter = (stage: AuditStage) =>
 	baseStepOf(stage) === FACT_FILTER_STEP;
 
-export const stationTone = (stage: AuditStage): StationTone =>
-	isEnrichment(stage) || isFactFilter(stage) ? "model" : KIND_TONES[stage.kind];
+export function stationTone(stage: AuditStage): StationTone {
+	if (stage.tool_error) return "error";
+	return isEnrichment(stage) || isFactFilter(stage)
+		? "model"
+		: KIND_TONES[stage.kind];
+}
 
 const capitalized = (text: string) =>
 	text.charAt(0).toUpperCase() + text.slice(1).replaceAll("_", " ");

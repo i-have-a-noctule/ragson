@@ -13,8 +13,8 @@ export interface AgentToolEntry {
 }
 
 const NEED_CONDITIONS: Record<NonNullable<AgentToolSummary["need"]>, string> = {
-	tables: "A CSV or Excel file in the knowledge base",
-	documents: "A PDF, a slide deck or another original document",
+	tables: "A CSV or Excel file in a knowledge base with an index",
+	documents: "A PDF, a slide deck, a spreadsheet or another original document",
 	graph_store: "A graph store connection in Storage",
 };
 

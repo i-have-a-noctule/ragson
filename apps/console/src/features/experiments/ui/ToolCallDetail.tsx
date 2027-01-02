@@ -22,6 +22,7 @@ export function ToolCallDetail({ call }: { call: ToolCallView }) {
 			)}
 			{call.error && (
 				<Alert announces={false}>
+					<strong>This tool call failed</strong>
 					<span className="tool-call-error">{call.error}</span>
 				</Alert>
 			)}

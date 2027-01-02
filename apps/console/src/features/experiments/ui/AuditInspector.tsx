@@ -177,7 +177,7 @@ export function AuditInspector({
 			</StatTiles>
 			{stage.note && <p className="hint">{stage.note}</p>}
 			{toolCall && <ToolCallDetail call={toolCall} />}
-			<AuditThreads key={index} flow={flow} />
+			{!stage.tool_error && <AuditThreads key={index} flow={flow} />}
 			<TabsPrimitive.Root
 				value={visibleTab}
 				onValueChange={(value) => {

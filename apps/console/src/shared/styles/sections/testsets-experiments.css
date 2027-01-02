@@ -771,6 +771,13 @@
 	}
 }
 
+/* Without "Who searches", the name takes its room too. */
+@media (min-width: 768px) {
+	.contender-basics > :nth-child(2):last-child {
+		grid-column: 2 / -1;
+	}
+}
+
 .contender-tools {
 	display: flex;
 	flex-wrap: wrap;
@@ -2178,6 +2185,13 @@
 	--station-color: var(--accent-brand);
 }
 
+.audit-clock-bar > [data-tone="error"],
+.audit-metro-line[data-tone="error"],
+.audit-metro-station[data-tone="error"],
+.audit-dot[data-tone="error"] {
+	--station-color: var(--status-error);
+}
+
 .audit-clock-bar > span {
 	background: var(--station-color);
 }
@@ -2271,6 +2285,13 @@
 	font-size: var(--text-label-sm);
 	color: var(--text-subtle);
 	white-space: nowrap;
+}
+
+.audit-station-failed {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-4);
+	color: var(--status-error);
 }
 
 .audit-station-meta > span + span::before {

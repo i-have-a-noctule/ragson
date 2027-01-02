@@ -18,15 +18,24 @@ const images = {
 test.each([
 	[
 		{ ...images, reads_images: true },
-		"2 questions come from images. Each one uses 2 model calls or more.",
+		{
+			model: null,
+			text: "2 questions come from images. Each one uses 2 model calls or more.",
+		},
 	],
 	[
 		{ ...images, reads_images: false },
-		"gpt-text cannot read images, so this test set has no image questions.",
+		{
+			model: "gpt-text",
+			text: "cannot read images, so this test set has no image questions.",
+		},
 	],
 	[
 		{ ...images, reads_images: null },
-		"Ragson does not know if gpt-text reads images. If it does not, the image questions are left out.",
+		{
+			model: "gpt-text",
+			text: "may not read images: Ragson does not know this model. If it does not, the image questions are left out.",
+		},
 	],
 	[
 		{
@@ -38,5 +47,5 @@ test.each([
 		null,
 	],
 ])("the notice fits the images and the model", (generation, text) => {
-	expect(generationImagesText(generation, "balanced")).toBe(text);
+	expect(generationImagesText(generation, "balanced")).toEqual(text);
 });

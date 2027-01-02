@@ -57,7 +57,7 @@ const catalog: StrategyParameterCatalog = {
 };
 
 const NO_TABLES = "this knowledge base has no tables";
-const TURNED_OFF = "turned off in the settings of this contender";
+const TURNED_OFF = "its setting is off";
 
 test.each([
 	["its files are still loading", {}, null, null],

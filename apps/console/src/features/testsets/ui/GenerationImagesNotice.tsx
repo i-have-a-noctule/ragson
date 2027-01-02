@@ -18,12 +18,19 @@ export function GenerationImagesNotice({
 	depth,
 }: GenerationImagesNoticeProps) {
 	const { data: images } = useGenerationImages(knowledgeBaseId, languageModel);
-	const text = images ? generationImagesText(images, depth) : null;
-	if (!text) return null;
+	const notice = images ? generationImagesText(images, depth) : null;
+	if (!notice) return null;
 	return (
 		<Alert tone="notice">
-			<span>{text}</span>
-			{images?.reads_images === false && (
+			<span>
+				{notice.model && (
+					<>
+						<code className="index-chip">{notice.model}</code>{" "}
+					</>
+				)}
+				{notice.text}
+			</span>
+			{notice.model && (
 				<Link to="/providers">
 					Open Models
 					<ArrowRightIcon size={12} aria-hidden="true" />

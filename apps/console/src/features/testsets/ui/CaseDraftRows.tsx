@@ -144,7 +144,7 @@ export function CaseDraftRows({
 											id={`case-draft-sources-${row.key}`}
 											value={row.sourcePaths}
 											disabled={disabled}
-											placeholder="policies/leave.pdf.md, page 4"
+											placeholder="leave.pdf.md, page 4"
 											onChange={(event) =>
 												change(row.key, { sourcePaths: event.target.value })
 											}

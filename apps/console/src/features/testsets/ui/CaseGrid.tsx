@@ -296,7 +296,7 @@ function DraftCaseRow({
 				<Textarea
 					value={sourcePaths}
 					rows={1}
-					placeholder="policies/leave.pdf.md, page 4"
+					placeholder="leave.pdf.md, page 4"
 					aria-label="New case expected source paths"
 					onChange={(event) => setSourcePaths(event.target.value)}
 					onKeyDown={submitOnEnter}

@@ -15,10 +15,16 @@ export interface ContenderTool {
 
 type FileNeed = Exclude<NonNullable<AgentToolSummary["need"]>, "graph_store">;
 
-const TURNED_OFF_REASON = "turned off in the settings of this contender";
+const TURNED_OFF_REASON = "its setting is off";
 const MISSING_FILES_REASONS: Record<FileNeed, string> = {
 	tables: "this knowledge base has no tables",
 	documents: "this knowledge base has no documents",
+};
+
+// A spreadsheet is parsed to text too, and the document tool reads every parse.
+const ROUTES_THAT_MEET: Record<FileNeed, readonly FileRouteGroupName[]> = {
+	tables: ["tables"],
+	documents: ["documents", "tables"],
 };
 
 const isFileNeed = (need: AgentToolSummary["need"]): need is FileNeed =>
@@ -53,7 +59,9 @@ function unmetNeedOf(
 	assetRoutes: ReadonlySet<FileRouteGroupName> | null,
 ): string | null {
 	const lacksFiles =
-		isFileNeed(need) && assetRoutes !== null && !assetRoutes.has(need);
+		isFileNeed(need) &&
+		assetRoutes !== null &&
+		!ROUTES_THAT_MEET[need].some((route) => assetRoutes.has(route));
 	return lacksFiles
 		? MISSING_FILES_REASONS[need]
 		: (unavailable_reason ?? null);
