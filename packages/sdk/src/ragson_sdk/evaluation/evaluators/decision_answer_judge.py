@@ -3,6 +3,7 @@ from collections.abc import Sequence
 from hashlib import sha256
 from typing import override
 
+from ragson_sdk.core.errors import ProviderAccountPausedError
 from ragson_sdk.decisions.base import DecisionModel
 from ragson_sdk.decisions.errors import DecisionFailedError
 from ragson_sdk.decisions.schemas import DecisionQuestion, DecisionRequest
@@ -165,6 +166,8 @@ class DecisionAnswerJudge(AnswerJudge):
                     questions=tuple(questions[criterion] for criterion in criteria),
                 )
             )
+        except ProviderAccountPausedError:
+            raise
         except DecisionFailedError as error:
             raise AnswerJudgeError(f"decision request failed: {error}") from error
         return AnswerJudgment(

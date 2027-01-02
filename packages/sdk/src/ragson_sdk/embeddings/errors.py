@@ -1,4 +1,9 @@
-from ragson_sdk.core.errors import ProviderAuthenticationError, ProviderRateLimitError, RagSdkError
+from ragson_sdk.core.errors import (
+    ProviderAuthenticationError,
+    ProviderPlanLimitError,
+    ProviderRateLimitError,
+    RagSdkError,
+)
 
 
 class EmbeddingError(RagSdkError):
@@ -14,6 +19,10 @@ class EmbeddingRequestError(EmbeddingFailedError):
 
 
 class EmbeddingRateLimitError(EmbeddingRequestError, ProviderRateLimitError):
+    pass
+
+
+class EmbeddingPlanLimitError(EmbeddingRateLimitError, ProviderPlanLimitError):
     pass
 
 

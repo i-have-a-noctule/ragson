@@ -2,6 +2,7 @@ from collections.abc import Sequence
 from typing import override
 
 from ragson_sdk.chunks.schemas import RetrievedChunk
+from ragson_sdk.core.errors import ProviderAccountPausedError
 from ragson_sdk.decisions.base import DecisionModel
 from ragson_sdk.decisions.errors import DecisionFailedError
 from ragson_sdk.decisions.schemas import DecisionQuestion, DecisionRequest
@@ -68,6 +69,8 @@ class DecisionReranker(Reranker):
             decision = await self._decision_model.decide(
                 rerank_decision_request(request.query, request.chunks)
             )
+        except ProviderAccountPausedError:
+            raise
         except DecisionFailedError as error:
             raise RerankingFailedError(f"decision reranking request failed: {error}") from error
         return PassageScoring(

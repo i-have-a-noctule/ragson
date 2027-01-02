@@ -1,4 +1,9 @@
-from ragson_sdk.core.errors import ProviderAuthenticationError, ProviderRateLimitError, RagSdkError
+from ragson_sdk.core.errors import (
+    ProviderAuthenticationError,
+    ProviderPlanLimitError,
+    ProviderRateLimitError,
+    RagSdkError,
+)
 
 
 class DecisionError(RagSdkError):
@@ -14,6 +19,10 @@ class DecisionRequestError(DecisionFailedError):
 
 
 class DecisionRateLimitError(DecisionRequestError, ProviderRateLimitError):
+    pass
+
+
+class DecisionPlanLimitError(DecisionRateLimitError, ProviderPlanLimitError):
     pass
 
 
