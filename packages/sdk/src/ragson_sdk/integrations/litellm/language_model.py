@@ -13,9 +13,11 @@ from ragson_sdk.integrations.litellm.schemas import (
     ChatToolCallPayload,
     LiteLLMCallArguments,
 )
+from ragson_sdk.integrations.litellm.subscription_calls import translated_plan_limits
 from ragson_sdk.language_models.base import LanguageModel
 from ragson_sdk.language_models.errors import (
     LanguageModelAuthenticationError,
+    LanguageModelPlanLimitError,
     LanguageModelRateLimitError,
     LanguageModelRequestError,
 )
@@ -136,17 +138,21 @@ class LiteLLMLanguageModel(LanguageModel):
             completion_arguments["tools"] = [to_tool_spec(tool) for tool in request.tools]
             if request.tool_choice is not None:
                 completion_arguments["tool_choice"] = request.tool_choice
-        with translated_litellm_errors(
-            operation="chat request",
-            secret_values=self._call_arguments.secret_values,
-            request_error_type=LanguageModelRequestError,
-            rate_limit_error_type=LanguageModelRateLimitError,
-            authentication_error_type=LanguageModelAuthenticationError,
+        with (
+            translated_litellm_errors(
+                operation="chat request",
+                secret_values=self._call_arguments.secret_values,
+                request_error_type=LanguageModelRequestError,
+                rate_limit_error_type=LanguageModelRateLimitError,
+                authentication_error_type=LanguageModelAuthenticationError,
+            ),
+            translated_plan_limits(self._call_arguments, error_type=LanguageModelPlanLimitError),
         ):
             completion = await call_with_retries(
                 partial(litellm.acompletion, **completion_arguments),
                 call_attempts=self._call_attempts,
                 random_seed=self._random_seed,
+                subscription=self._call_arguments.subscription,
             )
         choice = completion.choices[0]
         usage = getattr(completion, "usage", None)
@@ -169,6 +175,7 @@ class LiteLLMLanguageModel(LanguageModel):
                     cache_read_tokens=cached_prompt_tokens(usage),
                     cache_write_tokens=cache_write_prompt_tokens(usage),
                 ),
+                cost_is_estimated=self._call_arguments.subscription is not None,
                 calls=1,
             ),
         )

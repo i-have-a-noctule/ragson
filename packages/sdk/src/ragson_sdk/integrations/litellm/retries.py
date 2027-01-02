@@ -9,6 +9,8 @@ from ragson_sdk.core.backoff import wait_seconds_before_retry
 from ragson_sdk.core.call_attempts import CallAttempts
 from ragson_sdk.core.retry_after import retry_after_seconds_from
 from ragson_sdk.integrations.litellm.runtime import get_litellm
+from ragson_sdk.integrations.litellm.schemas import SubscriptionCallRules
+from ragson_sdk.integrations.litellm.subscription_calls import states_plan_limit
 
 ResultT = TypeVar("ResultT")
 LITELLM_HEADERS_ATTRIBUTE = "litellm_response_headers"
@@ -33,7 +35,11 @@ def _retry_after_seconds(error: Exception) -> float | None:
 
 
 async def call_with_retries[ResultT](
-    operation: Callable[[], Awaitable[ResultT]], *, call_attempts: CallAttempts, random_seed: int
+    operation: Callable[[], Awaitable[ResultT]],
+    *,
+    call_attempts: CallAttempts,
+    random_seed: int,
+    subscription: SubscriptionCallRules | None = None,
 ) -> ResultT:
     retryable_errors = _retryable_errors()
     # Parallel runs share one seed; the task id keeps their rate-limit retries from lining up.
@@ -42,6 +48,8 @@ async def call_with_retries[ResultT](
         try:
             return await operation()
         except retryable_errors as error:
+            if states_plan_limit(error, subscription):
+                raise
             await asyncio.sleep(
                 wait_seconds_before_retry(
                     requested_wait_seconds=_retry_after_seconds(error),

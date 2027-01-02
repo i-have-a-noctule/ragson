@@ -10,6 +10,7 @@ from ragson_sdk.core.schemas import JsonObject, ModelPrice, ModelUsage
 from ragson_sdk.embeddings.base import EmbeddingModel
 from ragson_sdk.embeddings.errors import (
     EmbeddingAuthenticationError,
+    EmbeddingPlanLimitError,
     EmbeddingRateLimitError,
     EmbeddingRequestError,
 )
@@ -27,6 +28,7 @@ from ragson_sdk.integrations.litellm.schemas import (
     EmbeddingPayload,
     LiteLLMCallArguments,
 )
+from ragson_sdk.integrations.litellm.subscription_calls import translated_plan_limits
 from ragson_sdk.tracing.base import TracingRuntime
 
 embedding_payloads_adapter = TypeAdapter(list[EmbeddingPayload])
@@ -120,17 +122,21 @@ class LiteLLMEmbeddingModel(EmbeddingModel):
     async def _embed_batch(
         self, texts: tuple[str, ...], input_type: EmbeddingInputType
     ) -> EmbeddingBatch:
-        with translated_litellm_errors(
-            operation="embedding request",
-            secret_values=self._call_arguments.secret_values,
-            request_error_type=EmbeddingRequestError,
-            rate_limit_error_type=EmbeddingRateLimitError,
-            authentication_error_type=EmbeddingAuthenticationError,
+        with (
+            translated_litellm_errors(
+                operation="embedding request",
+                secret_values=self._call_arguments.secret_values,
+                request_error_type=EmbeddingRequestError,
+                rate_limit_error_type=EmbeddingRateLimitError,
+                authentication_error_type=EmbeddingAuthenticationError,
+            ),
+            translated_plan_limits(self._call_arguments, error_type=EmbeddingPlanLimitError),
         ):
             return await call_with_retries(
                 partial(self._send, texts),
                 call_attempts=self._call_attempts,
                 random_seed=self._random_seed,
+                subscription=self._call_arguments.subscription,
             )
 
     async def _send(self, texts: tuple[str, ...]) -> EmbeddingBatch:
@@ -163,6 +169,7 @@ class LiteLLMEmbeddingModel(EmbeddingModel):
             usage=ModelUsage(
                 prompt_tokens=prompt_tokens,
                 cost_usd=self._cost_usd(response, prompt_tokens),
+                cost_is_estimated=self._call_arguments.subscription is not None,
                 calls=1,
             ),
         )

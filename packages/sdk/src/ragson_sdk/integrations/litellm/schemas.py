@@ -11,10 +11,22 @@ DEFAULT_PROXY_BYPASS_HOSTS = ("localhost", "127.0.0.1")
 DEFAULT_RANDOM_SEED = 20261016
 
 
+class SubscriptionCallRules(FrozenModel):
+    """How the calls that a subscription pays for differ from the calls of an API key."""
+
+    name: str
+    # The text of an error, by HTTP status, that says that the plan can run no more calls.
+    plan_limit_pattern_by_status: dict[int, str]
+    # The provider has no own error for its plan limit, so a rate limit that outlives every
+    # attempt counts as one.
+    rate_limit_is_plan_limit: bool = False
+
+
 class LiteLLMCallArguments(FrozenModel):
     model: str
     keyword_arguments: JsonObject = Field(repr=False)
     secret_values: tuple[str, ...] = Field(repr=False)
+    subscription: SubscriptionCallRules | None = None
 
 
 class LiteLLMRuntimeConfig(FrozenModel):
