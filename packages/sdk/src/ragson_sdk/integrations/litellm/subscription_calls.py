@@ -11,6 +11,8 @@ from ragson_sdk.integrations.litellm.schemas import LiteLLMCallArguments, Subscr
 from ragson_sdk.language_models.schemas import ChatMessage, ToolChoice
 
 CONVERSATION_ID_LENGTH = 32
+# "litellm.RateLimitError: RateLimitError: OpenAIException - " says nothing to a user.
+LITELLM_ERROR_PREFIX = re.compile(r"^(?:(?:litellm\.)?\w+Error: )*(?:\w+Exception - )?")
 
 
 def states_plan_limit(error: Exception, subscription: SubscriptionCallRules | None) -> bool:
@@ -39,9 +41,10 @@ def translated_plan_limits(
         )
         if not is_lasting_rate_limit and not states_plan_limit(error, subscription):
             raise
+        provider_message = LITELLM_ERROR_PREFIX.sub("", str(error))
         raise error_type(
             f"your {subscription.name} can not run more calls for now: "
-            f"{redact_secrets(str(error), call_arguments.secret_values)}"
+            f"{redact_secrets(provider_message, call_arguments.secret_values)}"
         ) from None
 
 

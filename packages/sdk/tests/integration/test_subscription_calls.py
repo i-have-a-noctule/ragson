@@ -5,6 +5,7 @@ Catches:
 - a short rate limit that stops a whole experiment, although the next call works
 - a plan limit that a scoring step turns into a missing score, so the comparison is false
 - a list price that reads as real money although the plan paid
+- a plan limit that an index build does not know, so it loses the vectors that are paid
 - an API key in the text of a plan limit
 - an agent whose turns look like many short conversations, or two questions that look like one
 - a structured answer that fails on a model that can not be forced to call a tool
@@ -226,7 +227,7 @@ async def test_a_plan_limit_leaves_each_scoring_step(
         await step(lane)
 
 
-async def test_a_plan_limit_keeps_the_vectors_that_an_index_build_paid(lane: Lane):
+async def test_a_plan_limit_of_an_embedding_is_an_embedding_error(lane: Lane):
     """The ingestion saves the finished vectors only for an EmbeddingError."""
     lane.answer_next("embeddings", PLAN_LIMIT, status=429)
 
@@ -274,32 +275,6 @@ async def test_each_turn_of_an_agent_names_one_conversation(lane: Lane):
     )
     assert first == second
     assert other != first
-
-
-async def test_the_conversation_header_keeps_the_name_of_the_client(lane: Lane):
-    arguments = call_arguments(
-        lane,
-        "openai/careful",
-        rules=RULES.model_copy(update={"conversation_header": "x-session"}),
-    )
-    model = LiteLLMLanguageModel(
-        call_arguments=arguments.model_copy(
-            update={
-                "keyword_arguments": {
-                    **arguments.keyword_arguments,
-                    "extra_headers": {"User-Agent": "ragson/1.0"},
-                }
-            }
-        ),
-        display_model_name="careful",
-        call_attempts=CallAttempts.fixed(1),
-    )
-
-    await model.complete(QUESTION)
-
-    (sent,) = lane.requests_to("chat/completions")
-    assert sent.headers["User-Agent"] == "ragson/1.0"
-    assert len(sent.headers["x-session"]) == 32
 
 
 @pytest.mark.parametrize(

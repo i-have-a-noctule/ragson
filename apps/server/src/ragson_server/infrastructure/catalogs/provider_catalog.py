@@ -113,6 +113,9 @@ def _api_key_provider(
     )
 
 
+OPENCODE_GO_PLAN_NAME = "OpenCode Go subscription"
+OLLAMA_CLOUD_PLAN_NAME = "Ollama Cloud subscription"
+
 _PROVIDER_SPECS: tuple[ProviderTypeSpec, ...] = (
     _api_key_provider(
         ProviderType.OPENROUTER,
@@ -149,7 +152,7 @@ _PROVIDER_SPECS: tuple[ProviderTypeSpec, ...] = (
         supports_live_model_listing=True,
         model_routing_prefix_by_capability={DECISION: "hosted_vllm"},
         subscription=SubscriptionPlan(
-            name="OpenCode Go subscription",
+            name=OPENCODE_GO_PLAN_NAME,
             usage_url="https://opencode.ai/console/go",
             usage_rule=(
                 "OpenCode made Go for coding agents. It can limit your plan for other use."
@@ -169,7 +172,7 @@ _PROVIDER_SPECS: tuple[ProviderTypeSpec, ...] = (
         supports_live_model_listing=True,
         model_routing_prefix_by_capability={DECISION: "hosted_vllm"},
         subscription=SubscriptionPlan(
-            name="Ollama Cloud subscription",
+            name=OLLAMA_CLOUD_PLAN_NAME,
             usage_url="https://ollama.com/settings",
             overage_note=(
                 "After the credits of your plan, Ollama uses the credits that you bought."

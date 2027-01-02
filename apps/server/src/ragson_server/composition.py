@@ -887,10 +887,7 @@ async def own_run_limit(connection_id: str) -> int | None:
 def get_embedding_request_gates() -> ConnectionGates:
     """The index builds have their own gates: a local embedding model needs another limit than the
     answers of the experiments."""
-    return ConnectionGates(
-        runs_per_connection=get_settings().embedding_max_concurrent_requests,
-        own_limit_of=own_run_limit,
-    )
+    return ConnectionGates(runs_per_connection=get_settings().embedding_max_concurrent_requests)
 
 
 async def get_ingestion_pipeline(

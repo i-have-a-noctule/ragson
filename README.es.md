@@ -94,7 +94,7 @@ Instala un benchmark público desde la pantalla **Knowledge bases**, con sus doc
   </picture>
 </p>
 
-También tu suscripción de ChatGPT, Vertex AI, xAI, DeepSeek, Cerebras, Together AI, Fireworks AI, Jina AI, S3 Vectors y cualquier endpoint compatible con OpenAI.
+También tu suscripción de ChatGPT, OpenCode Go u Ollama Cloud, Vertex AI, xAI, DeepSeek, Cerebras, Together AI, Fireworks AI, Jina AI, S3 Vectors y cualquier endpoint compatible con OpenAI.
 
 ## Tus datos, en tu máquina
 
@@ -145,7 +145,9 @@ Sí. Inicia sesión con tu propia cuenta de ChatGPT, y tu suscripción escribe l
 <br><br>
 No cubre los embeddings, los rerankers ni el juez. Los modelos de embeddings y los rerankers locales son gratis y no necesitan clave. El juez necesita una clave de API o tu propio servidor, o puedes apagarlo y comparar con las demás comprobaciones.
 <br><br>
-OpenAI decide qué cuentas pueden usar esto, y se aplican sus límites. Un experimento que llega al límite se detiene, y puedes reanudarlo más tarde. Inicia sesión desde una consola en tu propio equipo.
+Las suscripciones de OpenCode Go y Ollama Cloud también funcionan, con su clave de API, y las dos pueden ejecutar el juez. OpenCode creó Go para agentes de programación, y [puede limitar tu plan si lo usas para otra cosa](https://opencode.ai/docs/console/go/).
+<br><br>
+OpenAI decide qué cuentas pueden usar ChatGPT aquí, y se aplican sus límites. Un experimento que llega al límite se detiene, y puedes reanudarlo más tarde. Inicia sesión desde una consola en tu propio equipo.
 </details>
 
 <details>

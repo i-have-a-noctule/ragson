@@ -10,6 +10,7 @@ import {
 import { CodingAgentMark, CodingAgentOption } from "@/features/mcp";
 import {
 	ModelName,
+	PlanUsageNotice,
 	type ProviderSelection,
 	useProviders,
 	useRoleDefault,
@@ -248,6 +249,9 @@ export function IndexBuildForm({
 		draft.ok ? draft.chunking : null,
 		{ ...DEFAULT_INDEX_OPTIONS, ...parserOf(options) },
 	);
+	const writesContexts =
+		chunkContext.mode === "contextual" &&
+		!(contextCalls.status === "counted" && contextCalls.calls === 0);
 	// The context changes what the search reads, not where the cuts fall, so the explorer ignores it.
 	const preview = useDocumentChunking(
 		knowledgeBase.id,
@@ -556,6 +560,12 @@ export function IndexBuildForm({
 							{notice}
 						</Alert>
 					))}
+					<PlanUsageNotice
+						selections={[
+							embedding ?? roleDefaultEmbedding,
+							writesContexts ? contextSelection : null,
+						]}
+					/>
 					<div className="index-build-columns">
 						<div className="index-build-choices">
 							<ChunkContextField

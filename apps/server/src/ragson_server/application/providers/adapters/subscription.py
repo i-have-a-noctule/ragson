@@ -40,6 +40,10 @@ from ragson_server.application.providers.verification_outcomes import (
     unverified,
 )
 from ragson_server.config import Settings
+from ragson_server.infrastructure.catalogs.provider_catalog import (
+    OLLAMA_CLOUD_PLAN_NAME,
+    OPENCODE_GO_PLAN_NAME,
+)
 from ragson_server.infrastructure.catalogs.schemas import (
     ProviderCapability,
     ProviderCredentials,
@@ -249,7 +253,7 @@ class OpenCodeGoProviderAdapter(SubscriptionProviderAdapter):
         ProviderCapability.DECISION: "/systemone",
     }
     call_rules = SubscriptionCallRules(
-        name="OpenCode Go subscription",
+        name=OPENCODE_GO_PLAN_NAME,
         plan_limit_pattern_by_status={
             429: "GoUsageLimitError|BudgetLimitError|usage limit reached",
             403: "EntitlementError|subscription required",
@@ -269,7 +273,7 @@ class OllamaCloudProviderAdapter(SubscriptionProviderAdapter):
         ProviderCapability.DECISION: "",
     }
     call_rules = SubscriptionCallRules(
-        name="Ollama Cloud subscription",
+        name=OLLAMA_CLOUD_PLAN_NAME,
         # Each 402 means that no credit is left, so any text matches.
         plan_limit_pattern_by_status={402: "", 403: "suspended"},
         rate_limit_is_plan_limit=True,

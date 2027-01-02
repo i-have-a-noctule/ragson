@@ -17,6 +17,7 @@ from pydantic import JsonValue
 
 from ragson_server.application.providers.subscription_catalog import SubscriptionCatalogCache
 from ragson_server.infrastructure.connections.subscription_models import fetch_opencode_go_models
+from ragson_testkit.waiting import wait_until
 from ragson_testkit.wiremock import Lane
 
 A_DAY = timedelta(hours=24)
@@ -91,11 +92,14 @@ async def test_the_models_stay_listed_when_models_dev_fails(
     lane.fail_once(FACTS_ROUTE, status=500)
     lane.answer_next(FACTS_ROUTE, prices(glm=1.4))
 
+    async def has_facts() -> bool:
+        return input_prices(cache)["glm"] is not None
+
     await cache.loaded()
     without_facts = input_prices(cache)
     clock.now += FIVE_MINUTES
     cache.catalog()
-    await cache.refresh_now()
+    await wait_until(has_facts, waits_for="the facts of the second read")
 
     assert without_facts == {"glm": None, "kimi": None}
     assert input_prices(cache) == {"glm": 1.4, "kimi": None}
@@ -134,6 +138,9 @@ async def test_the_list_is_read_once_a_day_and_on_request(
     await cache.loaded()
     reads_in_a_day = len(lane.requests_to(LIST_ROUTE))
     await cache.refresh_now()
+    clock.now += A_DAY
+    cache.catalog()
+    await lane.wait_for_requests(LIST_ROUTE, 3)
 
     assert reads_in_a_day == 1
     assert list(cache.snapshot.models) == ["glm", "new"]

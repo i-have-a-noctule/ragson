@@ -1,10 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-import {
-	PlanUsageNotice,
-	type ProviderSelection,
-	useSubscriptions,
-} from "@/features/providers";
+import { type ProviderSelection, useSubscriptions } from "@/features/providers";
 import { Alert } from "@/shared/ui/Alert";
 import {
 	ArrowRightIcon,
@@ -45,8 +41,6 @@ export function ChunkContextField({
 		null,
 	);
 	const usesPlan = useSubscriptions([contextSelection]).length > 0;
-	const makesNoCall =
-		contextCalls.status === "counted" && contextCalls.calls === 0;
 	return (
 		<fieldset className="form-step">
 			<legend className="form-step-title">
@@ -104,9 +98,6 @@ export function ChunkContextField({
 					);
 				})}
 			</div>
-			{choice.mode === "contextual" && !makesNoCall && (
-				<PlanUsageNotice selections={[contextSelection]} />
-			)}
 			<ChunkContextExplainer
 				mode={explainedMode}
 				lateProblem={choice.lateProblem}

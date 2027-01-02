@@ -19,15 +19,10 @@ import type {
 
 const LOCAL_PROVIDER_TYPE: ProviderType = "local";
 
-// Subscriptions come first: they need no new account and no price for each call.
 const PROVIDER_GROUPS: {
 	label: string;
 	providerTypes: ProviderType[] | null;
 }[] = [
-	{
-		label: "Subscriptions",
-		providerTypes: ["chatgpt_plan", "opencode_go", "ollama_cloud"],
-	},
 	{ label: "Hosted", providerTypes: null },
 	{ label: "Local runtime", providerTypes: ["ollama"] },
 	{
@@ -108,18 +103,28 @@ export function initialValues(
 }
 
 export function groupedProviderTypes(providerTypes: ProviderTypeView[]) {
-	return PROVIDER_GROUPS.map((group) => ({
-		label: group.label,
-		providerTypes: creatableTypes(providerTypes)
-			.filter((providerType) =>
+	const offeredTypes = creatableTypes(providerTypes).sort((first, second) =>
+		compareProviderPopularity(first.provider_type, second.provider_type),
+	);
+	const typesWithoutPlan = offeredTypes.filter(
+		(providerType) => !providerType.subscription,
+	);
+	return [
+		{
+			label: "Subscriptions",
+			providerTypes: offeredTypes.filter(
+				(providerType) => providerType.subscription,
+			),
+		},
+		...PROVIDER_GROUPS.map((group) => ({
+			label: group.label,
+			providerTypes: typesWithoutPlan.filter((providerType) =>
 				group.providerTypes
 					? group.providerTypes.includes(providerType.provider_type)
 					: !GROUPED_PROVIDER_TYPES.has(providerType.provider_type),
-			)
-			.sort((first, second) =>
-				compareProviderPopularity(first.provider_type, second.provider_type),
 			),
-	}));
+		})),
+	];
 }
 
 export const nonEmptyEntries = (values: Record<string, string>) =>
