@@ -21,6 +21,17 @@ class TestsetGenerationRequest(FrozenModel):
     language_model: ProviderSelection | None = None
 
 
+class GenerationImages(FrozenModel):
+    """What a generation would do with the images of a knowledge base, before it starts."""
+
+    # Counting stops at the most images that any depth asks about.
+    image_count: int = Field(ge=0)
+    image_cases: dict[TestsetDepth, int]
+    model: str
+    # None when Ragson does not know if the model reads images.
+    reads_images: bool | None
+
+
 class TestsetGeneration(BaseModel):
     generation_id: str
     knowledge_base_id: str

@@ -7,6 +7,7 @@ Catches:
 - a case that does not say which page of its file holds the answer
 - a model that refuses images and so loses the whole test set
 - a test set without image questions that does not say why
+- a form that announces another number of image questions than the generation writes
 """
 
 import json
@@ -17,11 +18,17 @@ from typing import Any
 import pytest
 from pypdfium2 import PdfBitmap, PdfDocument, PdfImage, PdfMatrix
 
-from ragson_testkit.server import JsonObject, RunningServer
+from ragson_testkit.server import (
+    PROVIDER_CONNECTION_ID,
+    JsonObject,
+    JsonValue,
+    RunningServer,
+)
 from ragson_testkit.wiremock import Lane
 
 CHAT_ROUTE = "chat/completions"
 PAGE_SIDE = 200
+TEXT_ONLY_MODEL = "o3-mini"
 TEXT_CASE: JsonObject = {
     "query_type": "single_hop_fact",
     "question": "How long does a refund take?",
@@ -100,9 +107,12 @@ def knowledge_base(server: RunningServer, unique_name: Callable[[str], str]) -> 
     return knowledge_base_id
 
 
-def generated_testset(server: RunningServer, knowledge_base_id: str) -> dict[str, Any]:
+def generated_testset(
+    server: RunningServer, knowledge_base_id: str, **options: JsonValue
+) -> dict[str, Any]:
     started = server.client.post(
-        "/testsets/generations", json={"knowledge_base_id": knowledge_base_id, "depth": "quick"}
+        "/testsets/generations",
+        json={"knowledge_base_id": knowledge_base_id, "depth": "quick", **options},
     )
     path = f"/testsets/generations/{started.raise_for_status().json()['generation_id']}"
     # The stream ends with the generation.
@@ -151,3 +161,45 @@ def test_a_model_that_refuses_an_image_still_writes_the_other_questions(
     assert testset["generation"]["images_skipped_reason"] == (
         "careful failed on an image, so Ragson stopped writing image questions"
     )
+
+
+def test_a_model_that_reads_only_text_gets_no_image(
+    server: RunningServer, lane: Lane, knowledge_base: str
+):
+    answer_the_text_questions(lane)
+
+    testset = generated_testset(
+        server,
+        knowledge_base,
+        language_model={"connection_id": PROVIDER_CONNECTION_ID, "model": TEXT_ONLY_MODEL},
+    )
+
+    assert [case["category"] for case in testset["cases"]] == ["single_hop_fact"]
+    assert image_requests(lane) == []
+    assert testset["generation"]["images_skipped_reason"] == (
+        "o3-mini cannot read images, so this test set has no image questions"
+    )
+
+
+def test_the_form_knows_the_image_questions_of_each_depth(
+    server: RunningServer, unique_name: Callable[[str], str]
+):
+    knowledge_base_id = unique_name("reports")
+    texts = {f"note-{number}.md": f"Note {number} is short." for number in range(28)}
+    server.publish_documents(
+        knowledge_base_id, {**texts, "one.pdf": scan_on_page_two(), "two.pdf": scan_on_page_two()}
+    )
+
+    path = "/testsets/generations/images"
+    query = {"knowledge_base_id": knowledge_base_id}
+    text_only_model = {"connection_id": PROVIDER_CONNECTION_ID, "model": TEXT_ONLY_MODEL}
+    by_default = server.client.get(path, params=query).raise_for_status().json()
+    text_only = server.client.get(path, params=query | text_only_model).json()
+
+    assert by_default == {
+        "image_count": 2,
+        "image_cases": {"quick": 1, "balanced": 2, "extensive": 2},
+        "model": "careful",
+        "reads_images": None,
+    }
+    assert text_only["reads_images"] is False

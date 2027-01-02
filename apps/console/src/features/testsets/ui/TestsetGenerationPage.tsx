@@ -31,6 +31,7 @@ import {
 } from "../model/generation-depths";
 import { TESTSET_NAME_MAXIMUM_LENGTH } from "../model/new-testset";
 import type { TestsetDepth } from "../model/testset-types";
+import { GenerationImagesNotice } from "./GenerationImagesNotice";
 import { GenerationProgress } from "./GenerationProgress";
 import { KnowledgeBaseSelect } from "./KnowledgeBaseSelect";
 
@@ -126,7 +127,8 @@ function GenerationForm({
 			<p className="hint">
 				The agent reads the knowledge base, plans a mix of question types that
 				tell RAG architectures apart, writes the cases, and keeps only the ones
-				whose quotes it can find in the cited concepts.
+				whose quotes it can find in the cited concepts. A question about an
+				image has no quote, so the model answers it a second time to check it.
 			</p>
 			<fieldset className="field">
 				<legend className="field-label">
@@ -177,6 +179,11 @@ function GenerationForm({
 					))}
 				</div>
 			</fieldset>
+			<GenerationImagesNotice
+				knowledgeBaseId={knowledgeBaseId}
+				languageModel={languageModel}
+				depth={depth}
+			/>
 			<div className="field">
 				<Label htmlFor="generation-name" icon={TagIcon}>
 					Test set name

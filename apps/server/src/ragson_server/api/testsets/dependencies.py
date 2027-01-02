@@ -13,6 +13,7 @@ from ragson_server.application.jobs.registry import JobRegistry
 from ragson_server.application.jobs.runtime import ConnectionGates
 from ragson_server.application.providers.factory import ProviderFactory
 from ragson_server.application.providers.resolution import ProviderSelectionResolver
+from ragson_server.application.providers.role_schemas import ProviderSelection
 from ragson_server.application.testset_generation.errors import (
     TestsetGenerationNotRunningError,
     TestsetGenerationTooLargeError,
@@ -53,6 +54,7 @@ UNAVAILABLE_ERRORS = (AppDatabaseOperationError,)
 GENERATION_NOT_FOUND_ERRORS = (UnknownKnowledgeBaseError, UnknownTestsetGenerationError)
 GENERATION_UNPROCESSABLE_ERRORS = (TestsetGenerationTooLargeError,)
 GENERATION_CONFLICT_ERRORS = (TestsetGenerationNotRunningError,)
+INCOMPLETE_MODEL_SELECTION_DETAIL = "send both connection_id and model, or neither"
 
 logger = get_logger(__name__)
 
@@ -92,6 +94,20 @@ def get_testset_generation_service(
         connection_gates=connection_gates,
         pdf_pages=pdf_pages,
     )
+
+
+def requested_generation_model(
+    connection_id: str | None = None, model: str | None = None
+) -> ProviderSelection | None:
+    """None asks for the default language model."""
+    if connection_id is None and model is None:
+        return None
+    if not connection_id or not model:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=INCOMPLETE_MODEL_SELECTION_DETAIL,
+        )
+    return ProviderSelection(connection_id=connection_id, model=model)
 
 
 def get_testset_generation_events(

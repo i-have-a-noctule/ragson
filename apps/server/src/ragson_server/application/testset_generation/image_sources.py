@@ -29,7 +29,7 @@ class KnowledgeBaseImages:
         self._pdf_pages = pdf_pages
 
     async def sources(self) -> AsyncIterator[ImageSource]:
-        """In path order. A caller that needs only a few stops early, so no other PDF is opened."""
+        """Every readable image, in path order."""
         for concept in sorted(self._bundle.concepts, key=lambda concept: concept.path):
             if concept.asset_path is None:
                 continue
@@ -43,6 +43,15 @@ class KnowledgeBaseImages:
             elif suffix == PDF_SUFFIX:
                 for source in await self._pdf_sources(concept.path, concept.asset_path):
                     yield source
+
+    async def count_up_to(self, maximum: int) -> int:
+        """Stops at the maximum, so a large knowledge base does not open every PDF."""
+        count = 0
+        async for _ in self.sources():
+            count += 1
+            if count >= maximum:
+                break
+        return count
 
     async def read(self, source: ImageSource) -> ImagePart | None:
         """The image file as it is, or the PDF page drawn as PNG; None when it is unreadable."""

@@ -15,12 +15,17 @@ from ragson_sdk.core.errors import (
 )
 from ragson_sdk.core.progress import ProgressUpdate
 from ragson_sdk.knowledge.base import KnowledgeBaseLoader
+from ragson_sdk.knowledge.schemas import KnowledgeBundle
 from ragson_sdk.language_models.base import LanguageModel
 from ragson_sdk.tracing.base import TracingRuntime
 from ragson_sdk.tracing.schemas import ObservationUpdate, RootObservationRequest
 from ragson_server.agents.testset_generation.depth import DEPTH_PROFILES
 from ragson_server.agents.testset_generation.errors import TestsetGenerationAgentError
-from ragson_server.agents.testset_generation.pipeline import generate_testset
+from ragson_server.agents.testset_generation.pipeline import (
+    generate_testset,
+    target_case_count_of,
+)
+from ragson_server.agents.testset_generation.quotas import image_case_count
 from ragson_server.agents.testset_generation.schemas import (
     GENERATION_STEP_SAVING,
     GeneratedCase,
@@ -59,6 +64,7 @@ from ragson_server.application.testset_generation.errors import (
 from ragson_server.application.testset_generation.events import GenerationEvents
 from ragson_server.application.testset_generation.image_sources import KnowledgeBaseImages
 from ragson_server.application.testset_generation.schemas import (
+    GenerationImages,
     TestsetGeneration,
     TestsetGenerationRequest,
 )
@@ -215,6 +221,29 @@ class TestsetGenerationService:
         if not await self._registry.cancel(generation_id):
             raise TestsetGenerationNotRunningError(generation_id=generation_id)
         return generation
+
+    async def images_of(
+        self, knowledge_base_id: str, selection: ProviderSelection | None
+    ) -> GenerationImages:
+        """The image questions of each depth, by the same rule as the quota of a generation."""
+        key = await self._resolver.resolve_language_model(selection)
+        bundle = await self._bundle_of(knowledge_base_id)
+        case_counts = {
+            depth: target_case_count_of(depth_profile, concept_count=len(bundle.concepts))
+            for depth, depth_profile in DEPTH_PROFILES.items()
+        }
+        image_count = await self._images_of(bundle).count_up_to(
+            max(image_case_count(count, image_count=count) for count in case_counts.values())
+        )
+        return GenerationImages(
+            image_count=image_count,
+            image_cases={
+                depth: image_case_count(count, image_count=image_count)
+                for depth, count in case_counts.items()
+            },
+            model=key.model,
+            reads_images=await self._resolver.reads_images(key),
+        )
 
     async def start(self, request: TestsetGenerationRequest) -> TestsetGeneration:
         ensure_knowledge_base_exists(request.knowledge_base_id, self._settings)
@@ -383,18 +412,8 @@ class TestsetGenerationService:
         request: TestsetGenerationRequest,
         language_model: LanguageModel,
     ) -> GenerationOutput:
-        bundle = await run_blocking(
-            BlockingPool.FILES_AND_CPU,
-            load_knowledge_base_bundle,
-            request.knowledge_base_id,
-            self._loader,
-            self._settings,
-        )
-        knowledge_base_images = KnowledgeBaseImages(
-            bundle=bundle,
-            knowledge_base_root=self._settings.knowledge_bases_directory / bundle.knowledge_base_id,
-            pdf_pages=self._pdf_pages,
-        )
+        bundle = await self._bundle_of(request.knowledge_base_id)
+        knowledge_base_images = self._images_of(bundle)
         images = [source async for source in knowledge_base_images.sources()]
         is_text_only = await self._is_text_only(generation.language_model)
         output = await generate_testset(
@@ -421,6 +440,22 @@ class TestsetGenerationService:
             reason = TEXT_ONLY_MODEL_REASON.format(model=generation.language_model.model)
             return output.model_copy(update={"images_skipped_reason": reason})
         return output
+
+    async def _bundle_of(self, knowledge_base_id: str) -> KnowledgeBundle:
+        return await run_blocking(
+            BlockingPool.FILES_AND_CPU,
+            load_knowledge_base_bundle,
+            knowledge_base_id,
+            self._loader,
+            self._settings,
+        )
+
+    def _images_of(self, bundle: KnowledgeBundle) -> KnowledgeBaseImages:
+        return KnowledgeBaseImages(
+            bundle=bundle,
+            knowledge_base_root=self._settings.knowledge_bases_directory / bundle.knowledge_base_id,
+            pdf_pages=self._pdf_pages,
+        )
 
     async def _is_text_only(self, selection: ProviderSelection) -> bool:
         """Only an explicit "no" counts: a model that the catalog does not know gets a try."""

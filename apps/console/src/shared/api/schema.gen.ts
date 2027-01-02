@@ -1539,6 +1539,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/testsets/generations/images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Generation Images */
+        get: operations["get_generation_images_testsets_generations_images_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/testsets/generations/{generation_id}": {
         parameters: {
             query?: never;
@@ -3989,6 +4006,22 @@ export interface components {
              * @enum {string}
              */
             status: "passed" | "failed" | "not_evaluated";
+        };
+        /**
+         * GenerationImages
+         * @description What a generation would do with the images of a knowledge base, before it starts.
+         */
+        GenerationImages: {
+            /** Image Cases */
+            image_cases: {
+                [key: string]: number;
+            };
+            /** Image Count */
+            image_count: number;
+            /** Model */
+            model: string;
+            /** Reads Images */
+            reads_images: boolean | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -10526,6 +10559,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TestsetGenerationSubmission"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_generation_images_testsets_generations_images_get: {
+        parameters: {
+            query: {
+                knowledge_base_id: string;
+                connection_id?: string | null;
+                model?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GenerationImages"];
                 };
             };
             /** @description Validation Error */
