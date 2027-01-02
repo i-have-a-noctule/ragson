@@ -3,7 +3,7 @@ import { useState } from "react";
 import {
 	PlanUsageNotice,
 	type ProviderSelection,
-	useUsesPlan,
+	useSubscriptions,
 } from "@/features/providers";
 import { Alert } from "@/shared/ui/Alert";
 import {
@@ -44,7 +44,7 @@ export function ChunkContextField({
 	const [explainedMode, setExplainedMode] = useState<ChunkContextMode | null>(
 		null,
 	);
-	const usesPlan = useUsesPlan([contextSelection]);
+	const usesPlan = useSubscriptions([contextSelection]).length > 0;
 	const makesNoCall =
 		contextCalls.status === "counted" && contextCalls.calls === 0;
 	return (

@@ -16,7 +16,7 @@ import {
 	type ProviderSelections,
 	useProviders,
 	useRoleDefault,
-	useUsesPlan,
+	useSubscriptions,
 } from "@/features/providers";
 import {
 	type EnrichmentTechnique,
@@ -501,7 +501,11 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 			? [contender.enrichmentModel ?? sharedEnrichmentSelection]
 			: []),
 	]);
-	const usesPlan = useUsesPlan(languageModels);
+	const paidSelections = [
+		...languageModels,
+		isJudged || evaluators.length > 0 ? correctnessJudge : null,
+	];
+	const usesPlan = useSubscriptions(paidSelections).length > 0;
 	const isSubmitting = submitExperiment.isPending;
 	const canAddContender = contenders.length < MAXIMUM_CONTENDERS;
 	return (
@@ -538,7 +542,7 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 									{describeModelCalls(callEstimate)}
 									{describeScoringCalls(isJudged, evaluators.length)}.{" "}
 									{usesPlan
-										? "The calls outside your ChatGPT subscription are paid."
+										? "The calls outside your subscriptions are paid."
 										: "Each one is paid at the price of its model."}
 								</span>
 							)}
@@ -607,7 +611,7 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 				/>
 				{failureMessage && <Alert>{failureMessage}</Alert>}
 				{step === "contenders" && (
-					<PlanUsageNotice selections={languageModels} />
+					<PlanUsageNotice selections={paidSelections} />
 				)}
 				{leaveBlocker.status === "blocked" && (
 					<UnsavedWorkAlert
