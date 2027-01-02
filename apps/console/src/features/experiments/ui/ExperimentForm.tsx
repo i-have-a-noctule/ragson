@@ -143,6 +143,7 @@ import { ExperimentSetupSummary } from "./ExperimentSetupSummary";
 import { PARALLEL_RUNS_LOOP } from "./metric-loops";
 import { ScoringFields } from "./ScoringFields";
 import { SweepBuilder } from "./SweepBuilder";
+import { TableToolNotice } from "./TableToolNotice";
 import { useContenderIndexes } from "./useContenderIndexes";
 import { useModelsWithoutTools } from "./useModelsWithoutTools";
 
@@ -305,6 +306,17 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 		changeContenders((current) => [...current, ...added]);
 		setOpenContenderId(added[0]?.contenderId ?? null);
 	};
+	// The architecture that queries tables, found by its tool and not by its name.
+	const tableCatalog = catalogs.find((catalog) =>
+		catalog.agent_tools?.some((tool) => tool.need === "tables"),
+	);
+	const canSuggestTableTool =
+		tableCatalog !== undefined &&
+		!unavailableStrategies.has(tableCatalog.strategy) &&
+		contenders.length < MAXIMUM_CONTENDERS &&
+		contenders.every(
+			(contender) => contender.strategy !== tableCatalog.strategy,
+		);
 	const replaceAt = (position: number, contender: ContenderDraft) =>
 		changeContenders((current) =>
 			current.map((item, index) => (index === position ? contender : item)),
@@ -912,6 +924,17 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 										"Could not load the architecture settings.",
 									)}
 								</Alert>
+							)}
+							{canSuggestTableTool && knowledgeBaseId && (
+								<TableToolNotice
+									knowledgeBaseId={knowledgeBaseId}
+									strategyLabel={tableCatalog.label}
+									onAdd={() =>
+										addContenders([
+											contenderFor(contenders, tableCatalog.strategy),
+										])
+									}
+								/>
 							)}
 							{contenders.length > 0 && (
 								<ol className="contender-list" aria-label="Contenders">

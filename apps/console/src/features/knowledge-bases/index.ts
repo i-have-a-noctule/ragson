@@ -14,6 +14,7 @@ export {
 	knowledgeBaseKeys,
 	knowledgeBasesQueryOptions,
 	useAssetRoutes,
+	useHoldsSpreadsheet,
 	useIndexCatalog,
 	useKnowledgeBases,
 	useReadyIndexCounts,
