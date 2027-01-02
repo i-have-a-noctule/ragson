@@ -5487,6 +5487,8 @@ export interface components {
             source: "catalog" | "live" | "local" | "configured";
             /** Supports Tool Calling */
             supports_tool_calling?: boolean | null;
+            /** Trains On Data */
+            trains_on_data?: boolean | null;
         };
         /** ProviderProvenance */
         ProviderProvenance: {

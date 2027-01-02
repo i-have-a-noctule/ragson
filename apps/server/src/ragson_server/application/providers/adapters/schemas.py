@@ -1,4 +1,4 @@
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
 import httpx
@@ -6,17 +6,23 @@ import httpx
 from ragson_sdk.core.call_attempts import CallAttempts
 from ragson_sdk.integrations.chatgpt_plan.token_source import AccessTokenSource
 from ragson_server.application.providers.schemas import OpenRouterCatalog, VercelAIGatewayCatalog
+from ragson_server.application.providers.subscription_catalog import (
+    SubscriptionCatalog,
+    SubscriptionCatalogCache,
+)
 from ragson_server.config import Settings
 from ragson_server.infrastructure.catalogs.provider_catalog import provider_type_spec
 from ragson_server.infrastructure.catalogs.schemas import (
     ProviderCapability,
     ProviderCredentials,
+    ProviderType,
     ProviderTypeSpec,
 )
 from ragson_server.infrastructure.local_models.local_model_manager import LocalModelManager
 
 # Gives the live tokens of one ChatGPT subscription connection.
 ChatGPTTokens = Callable[[str], AccessTokenSource]
+SubscriptionCatalogs = Mapping[ProviderType, SubscriptionCatalogCache]
 
 
 @dataclass(frozen=True, slots=True)
@@ -33,6 +39,7 @@ class ProviderBuildDependencies:
     call_attempts: CallAttempts
     http_client: httpx.AsyncClient
     chatgpt_tokens: ChatGPTTokens
+    subscription_catalogs: SubscriptionCatalogs
 
     @property
     def live_listing(self) -> LiveListingAccess:
@@ -47,6 +54,7 @@ class ProviderBuildDependencies:
 class ProviderCatalogs:
     openrouter: OpenRouterCatalog
     vercel_ai_gateway: VercelAIGatewayCatalog
+    subscription: SubscriptionCatalog
 
 
 @dataclass(frozen=True, slots=True)

@@ -22,11 +22,16 @@ from ragson_server.application.providers.adapters.registry import provider_adapt
 from ragson_server.application.providers.adapters.schemas import (
     ChatGPTTokens,
     ProviderBuildDependencies,
+    SubscriptionCatalogs,
 )
 from ragson_server.application.providers.schemas import ResolvedRoleKey
 from ragson_server.application.providers.service import ProviderConnectionService
 from ragson_server.config import Settings
-from ragson_server.infrastructure.catalogs.schemas import ProviderCapability, ProviderCredentials
+from ragson_server.infrastructure.catalogs.schemas import (
+    ProviderCapability,
+    ProviderCredentials,
+    ProviderType,
+)
 from ragson_server.infrastructure.connections.errors import UnknownConnectionError
 from ragson_server.infrastructure.local_models.local_model_manager import LocalModelManager
 
@@ -52,6 +57,7 @@ class ProviderFactory:
         call_attempts: CallAttempts,
         http_client: httpx.AsyncClient,
         chatgpt_tokens: ChatGPTTokens,
+        subscription_catalogs: SubscriptionCatalogs,
     ) -> None:
         self._connections = connections
         self._local_models = local_models
@@ -64,6 +70,7 @@ class ProviderFactory:
             call_attempts=call_attempts,
             http_client=http_client,
             chatgpt_tokens=chatgpt_tokens,
+            subscription_catalogs=subscription_catalogs,
         )
         self._language_models: ClientCache[ResolvedRoleKey, LanguageModel] = ClientCache(
             maximum_entries=MAXIMUM_CACHED_CLIENTS_PER_CAPABILITY
@@ -84,6 +91,8 @@ class ProviderFactory:
             maximum_entries=MAXIMUM_CACHED_CLIENTS_PER_CAPABILITY
         )
         connections.add_change_listener(self.evict_connection)
+        for provider_type, catalog in subscription_catalogs.items():
+            catalog.add_refresh_listener(partial(self._evict_provider_type, provider_type))
 
     async def language_model(self, key: ResolvedRoleKey) -> LanguageModel:
         return await self._language_models.get_or_build(
@@ -203,6 +212,12 @@ class ProviderFactory:
         ):
             await cache.evict(partial(_belongs_to_connection, connection_id))
 
+    async def _evict_provider_type(self, provider_type: ProviderType) -> None:
+        """A cached model keeps the price of its build, so new facts need a new build."""
+        for connection in await self._connections.list_connections():
+            if connection.provider_type is provider_type:
+                await self.evict_connection(connection.connection_id)
+
     async def _current_credentials(self, key: ResolvedRoleKey) -> ProviderCredentials:
         credentials = await self._connections.get_credentials(key.connection_id)
         if credentials.connection.revision != key.revision:
@@ -212,10 +227,16 @@ class ProviderFactory:
         return credentials
 
     async def _built_for[ModelT](self, key: ResolvedRoleKey, build: ModelBuilder[ModelT]) -> ModelT:
+        credentials = await self._current_credentials(key)
+        subscription_catalog = self._dependencies.subscription_catalogs.get(
+            credentials.connection.provider_type
+        )
+        if subscription_catalog is not None:
+            await subscription_catalog.loaded()
         return await run_blocking(
             BlockingPool.FILES_AND_CPU,
             build,
-            await self._current_credentials(key),
+            credentials,
             key.model,
             tracing=self._tracing,
         )

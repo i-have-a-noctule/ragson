@@ -339,6 +339,7 @@ def server_environment(*, stack: TestStack, lane: Lane) -> dict[str, str]:
         "TEST_CONNECTIONS_ON_STARTUP": "false",
         "FETCH_LIVE_MODEL_BENCHMARKS": "false",
         "FETCH_VERCEL_AI_GATEWAY_CATALOG": "false",
+        "FETCH_SUBSCRIPTION_MODEL_CATALOG": "false",
         "STARTUP_BANNER": "false",
         # An experiment of an MCP tool always checks hallucinations, and its model is a download.
         "HF_HUB_OFFLINE": "1",

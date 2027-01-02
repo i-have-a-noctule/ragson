@@ -87,6 +87,7 @@ async def connections_with_a_new_key(
                 timeout_seconds=1,
                 enabled=False,
             ),
+            subscription_catalogs={},
         ),
     )
 

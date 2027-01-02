@@ -124,6 +124,7 @@ from ragson_server.application.knowledge_bases.service import text_language_of
 from ragson_server.application.knowledge_bases.tables import KnowledgeBaseTables
 from ragson_server.application.mcp.activity import AgentActivityLog, RecordNames
 from ragson_server.application.providers.adapters.registry import provider_adapter_for
+from ragson_server.application.providers.adapters.schemas import SubscriptionCatalogs
 from ragson_server.application.providers.call_settings import ModelCallSettingsService
 from ragson_server.application.providers.connection_testing import (
     probe_read_only_provider_connections,
@@ -352,6 +353,12 @@ def vercel_ai_gateway_catalog_cache() -> VercelAIGatewayCatalogCache:
 
 
 @lru_cache
+def get_subscription_catalogs() -> SubscriptionCatalogs:
+    """One cache of the public model list for each subscription that has one."""
+    return {}
+
+
+@lru_cache
 def get_provider_connection_service() -> ProviderConnectionService:
     settings = get_settings()
     return ProviderConnectionService(
@@ -365,6 +372,7 @@ def get_provider_connection_service() -> ProviderConnectionService:
         model_verifier=ModelVerifier(
             openrouter_catalog=openrouter_catalog_cache(),
             vercel_ai_gateway_catalog=vercel_ai_gateway_catalog_cache(),
+            subscription_catalogs=get_subscription_catalogs(),
         ),
     )
 
@@ -419,6 +427,7 @@ def get_provider_factory() -> ProviderFactory:
         call_attempts=CallAttempts(default=get_model_call_settings_service().attempts_per_call),
         http_client=get_http_client(),
         chatgpt_tokens=get_chatgpt_sessions().token_source,
+        subscription_catalogs=get_subscription_catalogs(),
     )
 
 
@@ -1039,12 +1048,17 @@ async def _prepare_providers(app: FastAPI) -> None:
         rotated_event="provider_secrets_rotated",
         not_rotated_event="provider_secrets_not_rotated",
     )
-    reads_vercel_ai_gateway_catalog = any(
-        provider_adapter_for(connection.provider_type).reads_vercel_ai_gateway_catalog
-        for connection in await connections.list_connections()
-    )
-    if reads_vercel_ai_gateway_catalog:
+    connected_types = {
+        connection.provider_type for connection in await connections.list_connections()
+    }
+    if any(
+        provider_adapter_for(connected_type).reads_vercel_ai_gateway_catalog
+        for connected_type in connected_types
+    ):
         app.state.vercel_ai_gateway_catalog.warm_up()
+    for provider_type, catalog in get_subscription_catalogs().items():
+        if provider_type in connected_types:
+            catalog.warm_up()
 
 
 async def _start_default_reranker_download(app: FastAPI) -> None:

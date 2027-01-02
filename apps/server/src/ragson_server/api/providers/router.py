@@ -13,7 +13,10 @@ from ragson_server.api.schemas import (
     ConnectionCatalogResponse,
 )
 from ragson_server.application.chatgpt_plan.sessions import ChatGPTSessions
-from ragson_server.application.providers.adapters.schemas import LiveListingAccess
+from ragson_server.application.providers.adapters.schemas import (
+    LiveListingAccess,
+    SubscriptionCatalogs,
+)
 from ragson_server.application.providers.call_settings import ModelCallSettingsService
 from ragson_server.application.providers.catalog_views import provider_type_views
 from ragson_server.application.providers.connection_testing import (
@@ -60,6 +63,7 @@ from ragson_server.composition import (
     get_provider_connection_service,
     get_provider_factory,
     get_settings,
+    get_subscription_catalogs,
     get_vercel_ai_gateway_catalog_cache,
 )
 from ragson_server.config import Settings
@@ -213,6 +217,7 @@ async def list_provider_connection_models(
     vercel_ai_gateway_catalog_cache: VercelAIGatewayCatalogCache = Depends(
         get_vercel_ai_gateway_catalog_cache
     ),
+    subscription_catalogs: SubscriptionCatalogs = Depends(get_subscription_catalogs),
     http_client: httpx.AsyncClient = Depends(get_http_client),
     chatgpt_sessions: ChatGPTSessions = Depends(get_chatgpt_sessions),
 ) -> list[ProviderModelOption]:
@@ -225,6 +230,7 @@ async def list_provider_connection_models(
             local_models=local_models,
             openrouter_catalog=openrouter_catalog.catalog(),
             vercel_ai_gateway_catalog_cache=vercel_ai_gateway_catalog_cache,
+            subscription_catalogs=subscription_catalogs,
             access=LiveListingAccess(
                 settings=settings,
                 http_client=http_client,

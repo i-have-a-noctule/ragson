@@ -7,6 +7,7 @@ from ragson_server.application.providers.adapters.schemas import (
     LiveListingAccess,
     ModelListingRequest,
     ProviderCatalogs,
+    SubscriptionCatalogs,
 )
 from ragson_server.application.providers.model_options import bare_model_id, model_cost_ids
 from ragson_server.application.providers.schemas import (
@@ -15,6 +16,10 @@ from ragson_server.application.providers.schemas import (
     VercelAIGatewayCatalog,
 )
 from ragson_server.application.providers.service import ProviderConnectionService
+from ragson_server.application.providers.subscription_catalog import (
+    EMPTY_SUBSCRIPTION_CATALOG,
+    SubscriptionCatalog,
+)
 from ragson_server.application.providers.vercel_ai_gateway_catalog import (
     EMPTY_VERCEL_AI_GATEWAY_CATALOG,
     VercelAIGatewayCatalogCache,
@@ -109,6 +114,7 @@ async def list_models(
     local_models: LocalModelManager,
     openrouter_catalog: OpenRouterCatalog,
     vercel_ai_gateway_catalog: VercelAIGatewayCatalog,
+    subscription_catalog: SubscriptionCatalog,
     access: LiveListingAccess,
 ) -> list[ProviderModelOption]:
     request = ModelListingRequest(
@@ -117,13 +123,24 @@ async def list_models(
         live=live,
         local_models=local_models,
         catalogs=ProviderCatalogs(
-            openrouter=openrouter_catalog, vercel_ai_gateway=vercel_ai_gateway_catalog
+            openrouter=openrouter_catalog,
+            vercel_ai_gateway=vercel_ai_gateway_catalog,
+            subscription=subscription_catalog,
         ),
         access=access,
     )
     adapter = provider_adapter_for(credentials.connection.provider_type)
     listed_options = await adapter.listed_options(request)
     return [_with_metadata(option, adapter, request) for option in listed_options]
+
+
+async def _subscription_catalog(
+    provider_type: ProviderType, catalogs: SubscriptionCatalogs, *, live: bool
+) -> SubscriptionCatalog:
+    cache = catalogs.get(provider_type)
+    if cache is None:
+        return EMPTY_SUBSCRIPTION_CATALOG
+    return await (cache.refresh_now() if live else cache.loaded())
 
 
 async def list_connection_models(
@@ -135,6 +152,7 @@ async def list_connection_models(
     local_models: LocalModelManager,
     openrouter_catalog: OpenRouterCatalog,
     vercel_ai_gateway_catalog_cache: VercelAIGatewayCatalogCache,
+    subscription_catalogs: SubscriptionCatalogs,
     access: LiveListingAccess,
 ) -> list[ProviderModelOption]:
     credentials = (
@@ -155,5 +173,8 @@ async def list_connection_models(
         local_models=local_models,
         openrouter_catalog=openrouter_catalog,
         vercel_ai_gateway_catalog=vercel_ai_gateway_catalog,
+        subscription_catalog=await _subscription_catalog(
+            credentials.connection.provider_type, subscription_catalogs, live=live
+        ),
         access=access,
     )

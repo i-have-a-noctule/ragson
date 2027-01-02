@@ -112,6 +112,7 @@ class ProviderModelOption(FrozenModel):
     input_cost_per_million_tokens: float | None = None
     output_cost_per_million_tokens: float | None = None
     supports_tool_calling: bool | None = None
+    trains_on_data: bool | None = None
     downloaded: bool | None = None
     benchmark: ModelBenchmark | None = None
     cost_per_thousand_queries: float | None = None
