@@ -6,6 +6,7 @@ Catches:
 - an answer, a judge or a search at the plan limit that counts as a wrong answer
 - a wrong key that passes the connection test, that costs a call, or that the message shows
 - more answers at a time than Ollama Cloud runs, in an experiment or in a re-score
+- a re-score at the plan limit that asks again for each answer, or that damages the scores
 - an install without these plans that still asks their public lists
 """
 
@@ -170,6 +171,31 @@ def test_ollama_cloud_runs_three_answers_at_a_time_and_scores_three_again(
 
     assert answered_at_once == 3
     assert most_slow_calls_at_once(lane) == 3
+
+
+def test_a_plan_limit_stops_a_re_score_and_keeps_the_scores(
+    server: RunningServer, lane: Lane, comparison: dict[str, Any]
+):
+    use_connection(server, "decision", OPENCODE, "topic-judge")
+    server.build_index(comparison["knowledge_base"])
+    questions: list[JsonObject] = [
+        {"question": "How long does a refund take?", "expected_answer": "Five days."},
+        {"question": "When does a refund arrive?", "expected_answer": "After five days."},
+    ]
+    comparison["testset"] = server.create_testset(comparison["knowledge_base"], questions)
+    experiment: dict[str, Any] = server.run_experiment(
+        **comparison, contender_options=answers_of(OPENCODE), max_concurrent_runs=1
+    )
+    judged = len(lane.requests_to("systemone"))
+    reach_plan_limit(lane, OPENCODE, "systemone", refused_calls=1)
+
+    server.client.post(f"/experiments/{experiment['experiment_id']}/rescore").raise_for_status()
+
+    rescored: dict[str, Any] = server.settled_experiment(experiment["experiment_id"])
+    assert "Your OpenCode Go subscription can not run more calls" in rescored["rescore_error"]
+    assert rescored["status"] == "completed"
+    assert rescored["scorecards"] == experiment["scorecards"]
+    assert len(lane.requests_to("systemone")) == judged + 1
 
 
 @pytest.mark.parametrize("connection_id", [OPENCODE, OLLAMA])

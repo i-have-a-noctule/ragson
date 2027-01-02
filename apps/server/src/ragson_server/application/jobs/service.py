@@ -563,10 +563,16 @@ async def _run_every_case(
                         _run_case(case_result, experiment, execution, run_slots, checkpoint)
                     )
     except ExceptionGroup as failures:
-        paused = failures.subgroup(ProviderAccountPausedError)
-        if paused is None:
-            raise
-        raise ExperimentStoppedError(_as_sentence(_first_message_of(paused))) from failures
+        raise _stop_or_failure(failures) from failures
+
+
+def _stop_or_failure(
+    failures: ExceptionGroup[Exception],
+) -> ExperimentStoppedError | ExceptionGroup[Exception]:
+    paused = failures.subgroup(ProviderAccountPausedError)
+    if paused is None:
+        return failures
+    return ExperimentStoppedError(_as_sentence(_first_message_of(paused)))
 
 
 def _first_message_of(failures: ExceptionGroup[Exception]) -> str:
@@ -954,6 +960,8 @@ async def _reevaluate_run(
         with overridden_call_attempts(execution.execution_tuning.provider_max_attempts):
             try:
                 await _evaluate_run(run, result, case, execution, experiment_id)
+            except ProviderAccountPausedError:
+                raise
             except Exception as error:  # re-score boundary: the failure becomes the rescore reason
                 run.evaluation_error = str(error) or type(error).__name__
                 logger.exception(
@@ -967,20 +975,23 @@ async def _reevaluate_stored_answers(
     experiment: Experiment, execution: ExperimentExecution
 ) -> None:
     run_slots = asyncio.Semaphore(execution.execution_tuning.max_concurrent_runs)
-    async with asyncio.TaskGroup() as task_group:
-        for case_result in experiment.cases:
-            for run in case_result.runs:
-                if run.result is not None:
-                    task_group.create_task(
-                        _reevaluate_run(
-                            run_slots,
-                            run,
-                            run.result,
-                            _case_with_category(case_result),
-                            execution,
-                            experiment.experiment_id,
+    try:
+        async with asyncio.TaskGroup() as task_group:
+            for case_result in experiment.cases:
+                for run in case_result.runs:
+                    if run.result is not None:
+                        task_group.create_task(
+                            _reevaluate_run(
+                                run_slots,
+                                run,
+                                run.result,
+                                _case_with_category(case_result),
+                                execution,
+                                experiment.experiment_id,
+                            )
                         )
-                    )
+    except ExceptionGroup as failures:
+        raise _stop_or_failure(failures) from failures
     for case_result in experiment.cases:
         _add_agreement(case_result.runs)
 
@@ -1087,6 +1098,13 @@ async def _rescore_until_settled(
                 experiment_id=experiment.experiment_id,
                 reason=failure,
             )
+    except ExperimentStoppedError as stopped:
+        experiment.rescore_error = str(stopped)
+        logger.warning(
+            "experiment_rescore_stopped",
+            experiment_id=experiment.experiment_id,
+            reason=str(stopped),
+        )
     except asyncio.CancelledError:
         experiment.rescore_error = RESCORE_CANCELLED_REASON
         raise
