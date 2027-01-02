@@ -1,5 +1,6 @@
 # pyright: reportMissingTypeStubs=false, reportUnknownMemberType=false
 # pyright: reportUnknownVariableType=false, reportUnknownArgumentType=false
+import math
 import struct
 import threading
 import zlib
@@ -16,6 +17,8 @@ from ragson_sdk.core.blocking import BlockingPool, run_blocking
 
 # A PDF point is 1/72 inch, so this draws 144 dots per inch.
 PIXELS_PER_POINT = 2
+# A PDF can declare a page of any size, and each pixel takes memory. An A1 page fits.
+MAXIMUM_PAGE_PIXELS = 20_000_000
 RGB_CHANNELS = 3
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 PNG_BIT_DEPTH = 8
@@ -65,9 +68,19 @@ def _page_count(content: bytes) -> int:
         return len(document)
 
 
+def _drawing_scale(page: PdfPage) -> float:
+    width, height = page.get_size()
+    return min(PIXELS_PER_POINT, math.sqrt(MAXIMUM_PAGE_PIXELS / (width * height)))
+
+
 def _page_png(content: bytes, page_index: int) -> bytes:
     with _opened(content) as document:
-        bitmap = document[page_index].render(scale=PIXELS_PER_POINT, rev_byteorder=True)
+        page = document[page_index]
+        bitmap = page.render(
+            # The library infers int from its default, and accepts any number.
+            scale=_drawing_scale(page),  # pyright: ignore[reportArgumentType]
+            rev_byteorder=True,
+        )
         row_bytes = bitmap.width * RGB_CHANNELS
         pixels = bytes(bitmap.buffer)
         rows = [

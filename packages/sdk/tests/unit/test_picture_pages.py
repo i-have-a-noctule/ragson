@@ -6,8 +6,10 @@ Catches:
 - a logo that counts as a figure, so an image question asks about nothing
 - a scan cut into strips that no longer counts as a scan
 - a page with no text and no picture that counts as a scan
+- a PDF with a huge page that takes all the memory of the server
 """
 
+import struct
 from ctypes import c_ushort
 from io import BytesIO
 
@@ -71,3 +73,15 @@ async def test_only_scans_and_large_figures_hold_a_picture():
         (2, PictureKind.SCANNED_PAGE),
         (3, PictureKind.SCANNED_PAGE),
     ]
+
+
+async def test_a_huge_page_is_drawn_smaller():
+    document = PdfDocument.new()
+    document.new_page(10_000, 5_000)
+    content = BytesIO()
+    document.save(content)
+
+    png = await PdfiumPages().png_image(content.getvalue(), 0)
+
+    width, height = struct.unpack(">II", png[16:24])
+    assert (width, height) == (6325, 3163)
