@@ -1026,10 +1026,6 @@
 }
 
 .provider-pick-name {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: var(--spacing-8);
 	font-size: var(--text-body-sm);
 	font-weight: var(--font-weight-medium);
 	color: var(--text-strong);
@@ -1038,6 +1034,17 @@
 .provider-pick-jobs {
 	font-size: var(--text-label-sm);
 	color: var(--text-subtle);
+}
+
+.provider-pick-connected {
+	color: var(--text-body);
+	white-space: nowrap;
+}
+
+.provider-pick-connected svg {
+	margin-right: var(--spacing-4);
+	vertical-align: -1px;
+	color: var(--accent-brand);
 }
 
 .setup-connected {

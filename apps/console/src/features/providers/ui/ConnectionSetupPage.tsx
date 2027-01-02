@@ -2,7 +2,7 @@ import { type SyntheticEvent, useState } from "react";
 import { Alert } from "@/shared/ui/Alert";
 import { BrandLogo } from "@/shared/ui/BrandLogo";
 import { Button } from "@/shared/ui/button";
-import { ArrowRightIcon, PlugIcon } from "@/shared/ui/icons";
+import { ArrowRightIcon, CheckIcon, PlugIcon } from "@/shared/ui/icons";
 import { Loader } from "@/shared/ui/Loader";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { StepBar } from "@/shared/ui/StepBar";
@@ -78,11 +78,19 @@ function ProviderPicker({
 									<span className="provider-pick-text">
 										<span className="provider-pick-name">
 											{providerType.display_name}
-											{connectedProviderTypes.has(
-												providerType.provider_type,
-											) && <span className="tag">Connected</span>}
 										</span>
 										<span className="provider-pick-jobs">
+											{connectedProviderTypes.has(
+												providerType.provider_type,
+											) && (
+												<>
+													<span className="provider-pick-connected">
+														<CheckIcon size={12} />
+														Connected
+													</span>
+													{" · "}
+												</>
+											)}
 											{providerType.capabilities
 												.map((capability) => CAPABILITY_LABELS[capability])
 												.join(" · ")}
