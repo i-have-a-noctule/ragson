@@ -19,11 +19,15 @@ import type {
 
 const LOCAL_PROVIDER_TYPE: ProviderType = "local";
 
-// Hosted providers come first: they are the accounts most people already have.
+// Subscriptions come first: they need no new account and no price for each call.
 const PROVIDER_GROUPS: {
 	label: string;
 	providerTypes: ProviderType[] | null;
 }[] = [
+	{
+		label: "Subscriptions",
+		providerTypes: ["chatgpt_plan", "opencode_go", "ollama_cloud"],
+	},
 	{ label: "Hosted", providerTypes: null },
 	{ label: "Local runtime", providerTypes: ["ollama"] },
 	{
