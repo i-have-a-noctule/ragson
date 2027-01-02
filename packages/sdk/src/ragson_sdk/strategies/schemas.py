@@ -1095,6 +1095,7 @@ class AuditStage(FrozenModel):
     dropped: tuple[AuditDrop, ...] = ()
     prompt: SentPrompt | None = None
     tool_arguments: JsonObject | None = None
+    tool_error: str | None = None
     answer: str | None = None
     cited_chunk_ids: tuple[str, ...] = ()
     note: str | None = None

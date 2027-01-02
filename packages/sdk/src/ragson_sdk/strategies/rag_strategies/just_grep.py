@@ -202,5 +202,7 @@ class _AgentToolCalls:
                     "result": clip_text(tool_output.text, self.max_result_characters),
                 }
             )
-        self.run.audit_tool_call(call.arguments, tool_output.touched_chunks)
+        self.run.audit_tool_call(
+            call.arguments, tool_output.touched_chunks, error=tool_output.error
+        )
         return tool_output

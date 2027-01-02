@@ -10,7 +10,12 @@ from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.latency import measure_latency
 from ragson_sdk.core.schemas import FrozenModel
 from ragson_sdk.language_models.schemas import ToolSpec
-from ragson_sdk.strategies.agent_tools.base import AgentTool, AgentToolContext, AgentToolOutput
+from ragson_sdk.strategies.agent_tools.base import (
+    AgentTool,
+    AgentToolContext,
+    AgentToolOutput,
+    failed_output,
+)
 from ragson_sdk.strategies.agent_tools.results import cut_text, markdown_rows, synthetic_chunk
 from ragson_sdk.strategies.agent_tools.search_filters import known_values_text
 from ragson_sdk.tables.base import TableStore
@@ -92,7 +97,7 @@ class QueryTableTool(AgentTool):
             None,
         )
         if knowledge_base_id is None:
-            return AgentToolOutput(text=f"table not found: {table_id}")
+            return failed_output(f"table not found: {table_id}")
         try:
             with measure_latency("tool_read"):
                 query_result = await run_blocking(
@@ -111,7 +116,7 @@ class QueryTableTool(AgentTool):
                     ),
                 )
         except TableError as error:
-            return AgentToolOutput(text=str(error))
+            return failed_output(str(error))
         rows_text = cut_text(markdown_rows(query_result), context.max_result_characters)
         return AgentToolOutput(
             text=rows_text,

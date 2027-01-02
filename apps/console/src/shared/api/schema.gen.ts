@@ -1954,6 +1954,8 @@ export interface components {
             tool_arguments?: {
                 [key: string]: components["schemas"]["JsonValue"];
             } | null;
+            /** Tool Error */
+            tool_error?: string | null;
             usage?: components["schemas"]["ModelUsage"] | null;
         };
         /** AuthSessionResponse */

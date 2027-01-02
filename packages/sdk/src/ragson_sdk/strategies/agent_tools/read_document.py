@@ -16,7 +16,12 @@ from ragson_sdk.language_models.schemas import ToolSpec
 from ragson_sdk.source_documents.base import SourceDocumentReader
 from ragson_sdk.source_documents.errors import SourceDocumentNotFoundError
 from ragson_sdk.source_documents.schemas import SourceDocumentRequest, SourceDocumentResult
-from ragson_sdk.strategies.agent_tools.base import AgentTool, AgentToolContext, AgentToolOutput
+from ragson_sdk.strategies.agent_tools.base import (
+    AgentTool,
+    AgentToolContext,
+    AgentToolOutput,
+    failed_output,
+)
 from ragson_sdk.strategies.agent_tools.results import cut_text, synthetic_chunk
 from ragson_sdk.strategies.agent_tools.visible_concepts import visible_concepts
 from ragson_sdk.tables.extraction import is_table_of_asset
@@ -105,9 +110,9 @@ class ReadDocumentTool(AgentTool):
         matches = _assets_named(concepts, file_name)
         asset_paths = tuple(dict.fromkeys(match.asset_path for match in matches))
         if len(asset_paths) > 1:
-            return AgentToolOutput(text=several_documents_named(file_name, asset_paths))
+            return failed_output(several_documents_named(file_name, asset_paths))
         if not matches:
-            return AgentToolOutput(text=f"document not found: {file_name}")
+            return failed_output(f"document not found: {file_name}")
         return await self._read(matches[0], context)
 
     async def _read(self, asset: LocatedAsset, context: AgentToolContext) -> AgentToolOutput:
@@ -121,10 +126,10 @@ class ReadDocumentTool(AgentTool):
                     ),
                 )
         except SourceDocumentNotFoundError:
-            return AgentToolOutput(text=f"document not found: {asset.asset_path}")
+            return failed_output(f"document not found: {asset.asset_path}")
         stored_table_ids = self._stored_table_ids(document)
         if stored_table_ids:
-            return AgentToolOutput(text=stored_table_answer(stored_table_ids))
+            return failed_output(stored_table_answer(stored_table_ids))
         document_text = cut_text(document.markdown, context.max_result_characters)
         return AgentToolOutput(
             text=document_text,

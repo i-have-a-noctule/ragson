@@ -12,7 +12,12 @@ from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.latency import measure_latency
 from ragson_sdk.core.schemas import FrozenModel
 from ragson_sdk.language_models.schemas import ToolSpec
-from ragson_sdk.strategies.agent_tools.base import AgentTool, AgentToolContext, AgentToolOutput
+from ragson_sdk.strategies.agent_tools.base import (
+    AgentTool,
+    AgentToolContext,
+    AgentToolOutput,
+    failed_output,
+)
 from ragson_sdk.strategies.agent_tools.knowledge_files import (
     MAXIMUM_GLOB_CHARACTERS,
     KnowledgeFile,
@@ -191,7 +196,7 @@ def _search_output(
     try:
         found = matching_files(files, pattern)
     except TimeoutError:
-        return AgentToolOutput(text=TOO_SLOW)
+        return failed_output(TOO_SLOW)
     if not found:
         return AgentToolOutput(text=NO_MATCHES)
     if grep.output == "files":
@@ -262,12 +267,12 @@ class GrepTool(AgentTool):
     ) -> AgentToolOutput:
         grep = GrepArguments.model_validate(arguments)
         if _calls_itself(grep.pattern):
-            return AgentToolOutput(text=RECURSION_REFUSED)
+            return failed_output(RECURSION_REFUSED)
         try:
             pattern = regex.compile(grep.pattern, regex.IGNORECASE if grep.ignore_case else 0)
         # The library raises a RuntimeError when a number in the pattern is too large.
         except (regex.error, RuntimeError, OverflowError) as error:
-            return AgentToolOutput(text=f"invalid pattern: {error}")
+            return failed_output(f"invalid pattern: {error}")
         files = [
             file
             for file in await self._files.visible(context)

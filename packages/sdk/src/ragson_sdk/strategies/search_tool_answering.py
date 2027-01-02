@@ -15,7 +15,7 @@ from ragson_sdk.core.schemas import FrozenModel
 from ragson_sdk.language_models.base import LanguageModel
 from ragson_sdk.language_models.schemas import ToolCall, ToolSpec
 from ragson_sdk.selection.parent_expansion import holds_whole_text
-from ragson_sdk.strategies.agent_tools.base import AgentToolOutput
+from ragson_sdk.strategies.agent_tools.base import AgentToolOutput, failed_output
 from ragson_sdk.strategies.agent_tools.search_filters import (
     SearchFilterArguments,
     search_filters_schema,
@@ -146,35 +146,45 @@ class _PassageSearches:
     async def reply(self, call: ToolCall) -> AgentToolOutput:
         """Only a search counts against the cap; a call to another tool gets an error text."""
         if call.name != SEARCH_TOOL_NAME:
-            return AgentToolOutput(text=f"unknown tool: {call.name}")
+            return failed_output(f"unknown tool: {call.name}")
         if not self.has_turns_left or self._passages_left <= 0:
             return AgentToolOutput(text=NO_SEARCH_LEFT)
-        return AgentToolOutput(text=await self._search_reply(call))
+        return await self._search_reply(call)
 
-    async def _search_reply(self, call: ToolCall) -> str:
+    async def _search_reply(self, call: ToolCall) -> AgentToolOutput:
         self.searches_made += 1
         tool_call_position = self._run.audit_position
         with self._run.stage(SEARCH_TOOL_STEP_NAME, input=call.arguments) as stage:
-            passages, reply = await self._searched(call)
-            stage.detail({"arguments": call.arguments, "passages": len(passages)})
-        self._run.audit_tool_call(call.arguments, passages, position=tool_call_position)
-        for passage in passages:
+            search_output = await self._searched(call)
+            stage.detail(
+                {"arguments": call.arguments, "passages": len(search_output.touched_chunks)}
+            )
+        self._run.audit_tool_call(
+            call.arguments,
+            search_output.touched_chunks,
+            position=tool_call_position,
+            error=search_output.error,
+        )
+        for passage in search_output.touched_chunks:
             self._found[passage.chunk_id] = passage
-        return reply
+        return search_output
 
-    async def _searched(self, call: ToolCall) -> tuple[tuple[RetrievedChunk, ...], str]:
+    async def _searched(self, call: ToolCall) -> AgentToolOutput:
         try:
             arguments = PipelineSearchArguments.model_validate(
                 call.arguments, context=self._answering.vocabulary
             )
         except ValidationError as error:
-            return (), f"invalid arguments for {SEARCH_TOOL_NAME}: {error}"
+            return failed_output(f"invalid arguments for {SEARCH_TOOL_NAME}: {error}")
         passages = self._new_passages(
             await self._search(arguments.query, arguments.filters.concept_filter())
         )
         if not passages:
-            return (), NO_NEW_PASSAGES_FOUND
-        return passages, PASSAGE_SEPARATOR.join(_passage_text(passage) for passage in passages)
+            return AgentToolOutput(text=NO_NEW_PASSAGES_FOUND)
+        return AgentToolOutput(
+            text=PASSAGE_SEPARATOR.join(_passage_text(passage) for passage in passages),
+            touched_chunks=passages,
+        )
 
     def _new_passages(self, passages: Sequence[RetrievedChunk]) -> tuple[RetrievedChunk, ...]:
         new_passages: list[RetrievedChunk] = []

@@ -6,7 +6,12 @@ from pydantic import Field, JsonValue
 from ragson_sdk.chunks.schemas import AgentToolName
 from ragson_sdk.core.schemas import FrozenModel
 from ragson_sdk.language_models.schemas import ToolSpec
-from ragson_sdk.strategies.agent_tools.base import AgentTool, AgentToolContext, AgentToolOutput
+from ragson_sdk.strategies.agent_tools.base import (
+    AgentTool,
+    AgentToolContext,
+    AgentToolOutput,
+    failed_output,
+)
 from ragson_sdk.strategies.agent_tools.knowledge_files import (
     KnowledgeFile,
     KnowledgeFiles,
@@ -25,7 +30,7 @@ class ReadFileArguments(FrozenModel):
 def _read(file: KnowledgeFile, request: ReadFileArguments, max_characters: int) -> AgentToolOutput:
     line_count = len(file.lines)
     if request.offset > line_count:
-        return AgentToolOutput(text=f"{file.path} has only {line_count} lines")
+        return failed_output(f"{file.path} has only {line_count} lines")
     last_wanted = min(line_count, request.offset + (request.limit or line_count) - 1)
     numbered: list[str] = []
     read: list[str] = []
@@ -58,12 +63,15 @@ def _read_each(
 ) -> AgentToolOutput:
     """Two knowledge bases can hold the same path, so each file shows under its knowledge base."""
     readings = [_read(file, request, max_characters // len(files)) for file in files]
+    text = "\n\n".join(
+        f"knowledge base {file.knowledge_base_id}:\n{reading.text}"
+        for file, reading in zip(files, readings, strict=True)
+    )
+    every_reading_failed = all(reading.error is not None for reading in readings)
     return AgentToolOutput(
-        text="\n\n".join(
-            f"knowledge base {file.knowledge_base_id}:\n{reading.text}"
-            for file, reading in zip(files, readings, strict=True)
-        ),
+        text=text,
         touched_chunks=tuple(chunk for reading in readings for chunk in reading.touched_chunks),
+        error=text if every_reading_failed else None,
     )
 
 
@@ -109,7 +117,7 @@ class ReadFileTool(AgentTool):
         request = ReadFileArguments.model_validate(arguments)
         files = [file for file in await self._files.visible(context) if file.path == request.path]
         if not files:
-            return AgentToolOutput(text=f"no such file: {request.path}")
+            return failed_output(f"no such file: {request.path}")
         if len(files) > 1:
             return _read_each(files, request, context.max_result_characters)
         return _read(files[0], request, context.max_result_characters)
