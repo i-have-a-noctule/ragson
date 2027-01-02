@@ -17,12 +17,12 @@ from io import BytesIO
 from typing import Any
 
 import pytest
+from pydantic import JsonValue
 from pypdfium2 import PdfBitmap, PdfDocument, PdfImage, PdfMatrix
 
 from ragson_testkit.server import (
     PROVIDER_CONNECTION_ID,
     JsonObject,
-    JsonValue,
     RunningServer,
 )
 from ragson_testkit.wiremock import Lane

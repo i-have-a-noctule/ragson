@@ -95,37 +95,44 @@ async def test_a_huge_page_is_drawn_smaller(
     assert struct.unpack(">II", png[16:24]) == drawn_size
 
 
-async def test_a_picture_in_a_scaled_form_counts_at_its_size_on_the_page():
-    source = PdfDocument.new()
-    source_page = source.new_page(PAGE_SIDE, PAGE_SIDE)
-    draw_picture(source, source_page, width=PAGE_SIDE, height=PAGE_SIDE)
-    source_page.gen_content()
+def saved(document: PdfDocument) -> bytes:
+    content = BytesIO()
+    document.save(content)
+    return content.getvalue()
+
+
+def scan(page_count: int) -> PdfDocument:
+    document = PdfDocument.new()
+    for _ in range(page_count):
+        page = document.new_page(PAGE_SIDE, PAGE_SIDE)
+        draw_picture(document, page, width=PAGE_SIDE, height=PAGE_SIDE)
+        page.gen_content()
+    return document
+
+
+def scan_in_forms(*scales: float) -> PdfDocument:
+    """One page for each scale, with a full-page picture in a form of that scale."""
+    source = PdfDocument(saved(scan(page_count=1)))
     document = PdfDocument.new()
     picture = source.page_as_xobject(0, document)
-    for scale in (0.05, 0.5):
+    for scale in scales:
         page = document.new_page(PAGE_SIDE, PAGE_SIDE)
         form = picture.as_pageobject()
         form.set_matrix(PdfMatrix().scale(scale, scale))
         page.insert_obj(form)
         page.gen_content()
-    content = BytesIO()
-    document.save(content)
+    return document
 
-    pages = await PdfiumPages().picture_pages(content.getvalue())
+
+async def test_a_picture_in_a_scaled_form_counts_at_its_size_on_the_page():
+    pages = await PdfiumPages().picture_pages(saved(scan_in_forms(0.05, 0.5)))
 
     assert [page.page_index for page in pages] == [1]
 
 
 async def test_a_damaged_page_does_not_hide_the_others():
-    document = PdfDocument.new()
-    for _ in range(2):
-        page = document.new_page(PAGE_SIDE, PAGE_SIDE)
-        draw_picture(document, page, width=PAGE_SIDE, height=PAGE_SIDE)
-        page.gen_content()
-    content = BytesIO()
-    document.save(content)
     # The first page points to an object that does not exist.
-    damaged = content.getvalue().replace(b"/Kids[ 4 0 R", b"/Kids[99 0 R")
+    damaged = saved(scan(page_count=2)).replace(b"/Kids[ 4 0 R", b"/Kids[99 0 R")
 
     pages = await PdfiumPages().picture_pages(damaged)
 
