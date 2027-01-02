@@ -75,24 +75,26 @@ class _ShownLine:
     is_match: bool
 
 
-def _may_match(file: KnowledgeFile, pattern: regex.Pattern[str]) -> bool:
-    try:
-        return bool(pattern.search(file.text, timeout=MAXIMUM_LINE_SECONDS, concurrent=True))
-    except TimeoutError:
-        # The limit is for one line, so only the lines can tell.
-        return True
-
-
 def matching_files(
-    files: Sequence[KnowledgeFile], pattern: regex.Pattern[str]
+    files: Sequence[KnowledgeFile],
+    pattern: regex.Pattern[str],
+    *,
+    maximum_seconds: float = MAXIMUM_SEARCH_SECONDS,
 ) -> tuple[FileMatches, ...]:
     """Raises TimeoutError when one line or the whole search takes more than its limit."""
-    deadline = perf_counter() + MAXIMUM_SEARCH_SECONDS
+    deadline = perf_counter() + maximum_seconds
     found: list[FileMatches] = []
     can_skip = SAME_MATCH_IN_THE_TEXT.fullmatch(pattern.pattern) is not None
     for file in files:
-        if can_skip and not _may_match(file, pattern):
-            continue
+        if perf_counter() > deadline:
+            raise TimeoutError
+        if can_skip:
+            try:
+                if not pattern.search(file.text, timeout=MAXIMUM_LINE_SECONDS, concurrent=True):
+                    continue
+            except TimeoutError:
+                # The limit is for one line, so only the lines can tell, here and in the next files.
+                can_skip = False
         match_starts: dict[int, int] = {}
         for line_number, line in enumerate(file.lines, start=1):
             if perf_counter() > deadline:

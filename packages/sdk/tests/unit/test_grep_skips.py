@@ -2,8 +2,10 @@
 
 Catches:
 - a file with a matching line that the skip drops, so the agent answers without its evidence
+- a slow pattern that passes the time limit of the search, because it skips every file
 """
 
+import pytest
 import regex
 from hypothesis import assume, example, given, settings
 from hypothesis import strategies as st
@@ -67,6 +69,12 @@ def lines_with_a_match(pattern: str, lines: tuple[str, ...]) -> dict[int, int]:
     return {number: match.start() for number, match in matches.items() if match is not None}
 
 
+def note(body: str) -> KnowledgeFile:
+    return KnowledgeFile(
+        knowledge_base_id="shop", document=parse_concept(body.encode(), "note.md"), front_matter=()
+    )
+
+
 @settings(max_examples=1500)
 @given(pattern=PATTERNS, body=st.text("aAb5 .\n\r\x0c\u2028", max_size=30))
 @example(pattern="^b", body="a\nb")
@@ -74,12 +82,15 @@ def lines_with_a_match(pattern: str, lines: tuple[str, ...]) -> dict[int, int]:
 @example(pattern=r"[^a]++a", body="b\nba")
 def test_the_skip_loses_no_matching_line(pattern: str, body: str):
     assume(compiles(pattern))
-    file = KnowledgeFile(
-        knowledge_base_id="shop", document=parse_concept(body.encode(), "note.md"), front_matter=()
-    )
+    file = note(body)
 
     found = matching_files([file], regex.compile(pattern))
 
     assert [dict(matches.match_starts) for matches in found] == list(
         filter(None, [lines_with_a_match(pattern, file.lines)])
     )
+
+
+def test_the_time_limit_covers_the_files_that_are_skipped():
+    with pytest.raises(TimeoutError):
+        matching_files([note("a refund")], regex.compile("shipping"), maximum_seconds=0)
