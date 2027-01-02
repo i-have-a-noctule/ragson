@@ -208,6 +208,6 @@ async def test_a_test_set_generation_stops_at_the_plan_limit_and_goes_on_after_a
 
     server.restart()
 
-    assert "plan limit was reached" in paused["error"]
+    assert "Your ChatGPT subscription limit was reached" in paused["error"]
     assert calls == 1
     await lane.wait_for_requests("chatgpt/responses", 2)
