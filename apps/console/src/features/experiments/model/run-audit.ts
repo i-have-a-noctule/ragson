@@ -351,23 +351,26 @@ function latestQueries(
 const keptOf = (stage: AuditStage) =>
 	stage.passages.filter((passage) => passage.kept);
 
-/** What reached the answer model: the passages an agent read, else the last ranking. */
+/** What reached the answer model: the last ranking and what the tools returned. */
 function evidenceBefore(
 	stages: readonly AuditStage[],
 	index: number,
 ): AuditPassage[] {
-	const toolPassages = stages
+	const toolCalls = stages
 		.slice(0, index)
-		.filter((stage) => stage.kind === "tool_call")
-		.flatMap((stage) => stage.passages);
-	if (toolPassages.length > 0)
-		return [
-			...new Map(
-				toolPassages.map((passage) => [passage.chunk_id, passage]),
-			).values(),
-		];
-	const ranking = previousRanking(stages, index);
-	return ranking === null ? [] : keptOf(ranking);
+		.filter((stage) => stage.kind === "tool_call");
+	// A search tool returns the passages of its own rankings that the model did not have yet.
+	const rankingIsInToolCalls = toolCalls.some(
+		(stage) => toolNameOf(stage) === "search",
+	);
+	const ranking = rankingIsInToolCalls ? null : previousRanking(stages, index);
+	const passages = [
+		...(ranking === null ? [] : keptOf(ranking)),
+		...toolCalls.flatMap((stage) => stage.passages),
+	];
+	return [
+		...new Map(passages.map((passage) => [passage.chunk_id, passage])).values(),
+	];
 }
 
 const fanThreads = (outputs: readonly AuditItem[]): Thread[] =>
