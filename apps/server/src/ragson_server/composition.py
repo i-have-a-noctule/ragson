@@ -786,6 +786,14 @@ async def get_batch_execution(
     )
 
 
+@lru_cache
+def get_shared_connection_gates() -> ConnectionGates:
+    """One gate for each provider connection, for the experiments and the index builds."""
+    return ConnectionGates(
+        runs_per_connection=get_settings().provider_max_concurrent_runs_per_connection
+    )
+
+
 async def get_ingestion_pipeline(
     embedding_key: ResolvedRoleKey,
     infrastructure_key: ResolvedInfrastructureKey,
@@ -797,6 +805,7 @@ async def get_ingestion_pipeline(
     )
     infrastructure_factory = get_infrastructure_factory()
     provider_factory = get_provider_factory()
+    connection_gates = get_shared_connection_gates()
     return IngestionPipeline(
         loader=get_knowledge_base_loader(),
         embedding_model=await provider_factory.embedding_model(embedding_key),
@@ -818,6 +827,7 @@ async def get_ingestion_pipeline(
                 chunk_overlap=settings.chunk_overlap_chars,
             ),
             embedding_provider_type=embedding_connection.provider_type.value,
+            embedding_requests_ahead=connection_gates.runs_per_connection,
             batch_min_chunks=settings.embedding_batch_min_chunks,
             batch_poll_interval_seconds=settings.embedding_batch_poll_interval_seconds,
         ),
@@ -830,6 +840,7 @@ async def get_ingestion_pipeline(
         ),
         parse_variants=get_document_parses(),
         vector_store_connection_id=infrastructure_key.vector_store.connection_id,
+        embedding_slot=partial(connection_gates.hold, [embedding_key.connection_id]),
         tracing=get_tracing(),
     )
 
@@ -1310,9 +1321,7 @@ def _set_up_state(app: FastAPI, settings: Settings) -> None:
     app.state.local_model_downloads = LocalModelDownloadRegistry()
     app.state.benchmark_installs = BenchmarkInstallRegistry()
     app.state.reindex_lock = asyncio.Lock()
-    app.state.connection_gates = ConnectionGates(
-        runs_per_connection=settings.provider_max_concurrent_runs_per_connection
-    )
+    app.state.connection_gates = get_shared_connection_gates()
     app.state.database_copy = DatabaseCopyTracker()
     app.state.knowledge_base_drafts = KnowledgeBaseDraftRegistry()
     app.state.knowledge_base_bootstrap = KnowledgeBaseBootstrapTracker()

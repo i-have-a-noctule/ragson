@@ -7,7 +7,7 @@ class ConnectionGates:
     """Bounds the runs in flight per provider connection, across every experiment."""
 
     def __init__(self, *, runs_per_connection: int) -> None:
-        self._runs_per_connection = runs_per_connection
+        self.runs_per_connection = runs_per_connection
         self._gates: dict[str, asyncio.Semaphore] = {}
 
     @asynccontextmanager
@@ -20,5 +20,5 @@ class ConnectionGates:
 
     def _gate(self, connection_id: str) -> asyncio.Semaphore:
         if connection_id not in self._gates:
-            self._gates[connection_id] = asyncio.Semaphore(self._runs_per_connection)
+            self._gates[connection_id] = asyncio.Semaphore(self.runs_per_connection)
         return self._gates[connection_id]

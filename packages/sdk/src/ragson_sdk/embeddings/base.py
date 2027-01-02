@@ -32,6 +32,10 @@ class EmbeddingModel(ModelBackedComponent):
         super().__init__(tracing=tracing)
         self._batch_size = batch_size
 
+    @property
+    def texts_per_request(self) -> int:
+        return self._batch_size
+
     @final
     async def embed(self, request: EmbeddingRequest) -> EmbeddingResult:
         span = SpanRequest(

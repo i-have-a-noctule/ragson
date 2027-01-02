@@ -74,6 +74,12 @@ def ask(server: RunningServer, knowledge_base_id: str, **options: Any) -> httpx.
     return server.ask(knowledge_base_id, strategy="hybrid_bm25", **options)
 
 
+def fail_both_documents(lane: Lane) -> None:
+    """A build sends its two documents at once, and each request has two attempts."""
+    for _attempt in range(4):
+        lane.fail_once("embeddings", status=500)
+
+
 def rebuild(server: RunningServer, knowledge_base_id: str) -> httpx.Response:
     return server.client.post(
         f"/knowledge-bases/{knowledge_base_id}/ingest", params={"rebuild": True}
@@ -108,8 +114,7 @@ async def test_a_failed_rebuild_keeps_the_old_index(
 def test_a_failed_rebuild_shows_its_error_on_the_old_index_until_a_rebuild_succeeds(
     server: RunningServer, lane: Lane, knowledge_base_id: str
 ):
-    lane.fail_once("embeddings", status=500)
-    lane.fail_once("embeddings", status=500)
+    fail_both_documents(lane)
 
     server.start_index_build(
         knowledge_base_id, chunking={"chunker": "whole_doc"}, replace_default=True

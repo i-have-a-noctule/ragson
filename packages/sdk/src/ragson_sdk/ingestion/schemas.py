@@ -21,6 +21,8 @@ class IngestionConfig(FrozenModel):
     default_chunking: ChunkingConfig
     embedding_provider_type: str
     embed_batch_size: int = Field(default=256, ge=1)
+    # The embedding requests sent before the oldest one is written.
+    embedding_requests_ahead: int = Field(default=1, ge=1)
     graph_batch_size: int = Field(default=100, ge=1)
     batch_min_chunks: int = Field(default=500, ge=1)
     batch_poll_interval_seconds: float = Field(default=30, gt=0)
