@@ -108,11 +108,8 @@ class QueryTableTool(AgentTool):
                         table_id=table_id,
                         sql=query_arguments.sql,
                         max_rows=self._max_rows,
-                        readable_table_ids=(
-                            None
-                            if context.concept_filter is None
-                            else frozenset(self._table_ids[knowledge_base_id])
-                        ),
+                        # The SQL can name a table that this tool does not list.
+                        readable_table_ids=frozenset(self._table_ids[knowledge_base_id]),
                     ),
                 )
         except TableError as error:

@@ -1,6 +1,8 @@
+from collections.abc import Iterable
 from datetime import date
 
 from ragson_sdk.integrations.litellm import model_catalog
+from ragson_sdk.strategies.schemas import ProviderProvenance
 from ragson_server.application.providers.adapters.base import ProviderAdapter
 from ragson_server.application.providers.adapters.registry import provider_adapter_for
 from ragson_server.application.providers.adapters.schemas import (
@@ -10,6 +12,7 @@ from ragson_server.application.providers.adapters.schemas import (
     SubscriptionCatalogs,
 )
 from ragson_server.application.providers.model_options import bare_model_id, model_cost_ids
+from ragson_server.application.providers.role_schemas import ProviderRole
 from ragson_server.application.providers.schemas import (
     OpenRouterCatalog,
     ProviderModelOption,
@@ -47,6 +50,15 @@ ARTIFICIAL_ANALYSIS_URL = "https://artificialanalysis.ai/leaderboards/models"
 def tool_calling_support(provider_type: ProviderType, model: str) -> bool | None:
     spec = provider_type_spec(provider_type)
     return model_catalog.tool_calling_support(model_cost_ids(spec, ProviderCapability.LLM, model))
+
+
+def cannot_call_tools(providers_used: Iterable[ProviderProvenance]) -> bool:
+    """True only when the catalog says that the answer model has no tools; unknown gets a try."""
+    return any(
+        tool_calling_support(ProviderType(provenance.provider_type), provenance.model) is False
+        for provenance in providers_used
+        if provenance.role == ProviderRole.LLM
+    )
 
 
 def vision_support(provider_type: ProviderType, model: str) -> bool | None:

@@ -1,3 +1,4 @@
+import type { TabularStrategy } from "@/features/knowledge-bases";
 import { Button } from "@/shared/ui/button";
 import { IconButton } from "@/shared/ui/IconButton";
 import {
@@ -23,6 +24,8 @@ import {
 import { ContenderTools } from "./ContenderTools";
 
 interface ContenderRowProps extends ContenderSettingsProps {
+	tableHandling: TabularStrategy | null;
+	modelsWithoutTools: ReadonlySet<string>;
 	canRemove: boolean;
 	isExpanded: boolean;
 	onToggle: () => void;
@@ -33,6 +36,8 @@ interface ContenderRowProps extends ContenderSettingsProps {
 
 /** One contender as one line that says what it changes; the row opens its settings. */
 export function ContenderRow({
+	tableHandling,
+	modelsWithoutTools,
 	canRemove,
 	isExpanded,
 	onToggle,
@@ -114,6 +119,8 @@ export function ContenderRow({
 					contender={contender}
 					catalog={catalog}
 					knowledgeBaseId={settings.knowledgeBaseId}
+					tableHandling={tableHandling}
+					modelsWithoutTools={modelsWithoutTools}
 				/>
 			)}
 			{!isExpanded && Object.keys(errors).length > 0 && (

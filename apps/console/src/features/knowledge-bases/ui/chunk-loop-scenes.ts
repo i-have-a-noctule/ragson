@@ -251,7 +251,7 @@ export const breadcrumbLoop: ExplainerScene = (root, timeline) => {
 	caption(root, timeline, "now the chunk says where it comes from", 2000);
 };
 
-/** One table read as a profile with SQL, or as chunks of rows. */
+/** One table read as a card with SQL, or as chunks of rows. */
 export const tableStrategyLoop: ExplainerScene = (root, timeline) => {
 	for (let row = 0; row < 5; row++)
 		for (let column = 0; column < 3; column++)
@@ -259,8 +259,8 @@ export const tableStrategyLoop: ExplainerScene = (root, timeline) => {
 				fill: row === 0 ? COLOR.strongBorder : REST,
 			});
 	draw(timeline, line(root, 84, 42, 112, 30, MODEL), 400, 300);
-	const profile = node(root, 114, 14, 74, 30, "Profile", FOUND);
-	timeline.show(hidden(profile.node), 600);
+	const card = node(root, 114, 14, 74, 30, "Card", FOUND);
+	timeline.show(hidden(card.node), 600);
 	const sql = node(root, 222, 14, 86, 30, "SQL on rows", MODEL, 11);
 	draw(timeline, line(root, 188, 29, 222, 29, MODEL), 900, 250);
 	timeline.show(hidden(sql.node), 1050);

@@ -20,5 +20,5 @@ class CiteFirstAnswerGenerator(SinglePromptAnswerGenerator):
     prompt_class: ClassVar[type[AnswerPrompt]] = CiteFirstAnswerPrompt
 
     @override
-    def _answer_text(self, completion_text: str) -> str:
+    def answer_text(self, completion_text: str) -> str:
         return _without_cited_passages_line(completion_text)

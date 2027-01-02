@@ -170,7 +170,12 @@ async def test_the_filter_leaves_the_queries_of_an_allowed_table(
     assert output.text == "| answer |\n| --- |\n| 10 |"
 
 
-async def test_a_question_with_no_filter_still_joins_every_table(query_table: QueryTableTool):
+async def test_a_question_with_no_filter_still_joins_every_table(knowledge_bases: Path):
+    query_table = QueryTableTool(
+        table_store=SqliteTableStore(database_path_of=lambda _: knowledge_bases / "tables.sqlite3"),
+        table_ids={"shop": (PRICES, SALARIES)},
+        max_rows=10,
+    )
     sql = f"SELECT s.amount FROM {PRICES} JOIN {SALARIES} s"
 
     output = await query_table.run({"table_id": PRICES, "sql": sql}, EVERY_FILE)

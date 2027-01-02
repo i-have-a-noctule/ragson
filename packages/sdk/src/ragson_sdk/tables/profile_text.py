@@ -1,3 +1,4 @@
+import re
 from collections.abc import Sequence
 
 from ragson_sdk.conversion.block_rendering import render_table
@@ -13,6 +14,8 @@ MORE_VALUES_MARKER = "..."
 VALUE_NOUN = "value"
 SECTION_SEPARATOR = "\n\n"
 MAXIMUM_CELL_CHARACTERS = 80
+# The first line that _origin_line writes.
+CARD_ORIGIN = re.compile(r"^Table `(?P<table_id>[a-z0-9_]+)` from ", re.MULTILINE)
 CUT_CELL_MARKER = "..."
 TYPE_WORDS = {
     ColumnType.INTEGER: "number",
@@ -77,6 +80,12 @@ def _sample_table(profile: TableProfile) -> str:
 def _origin_line(profile: TableProfile) -> str:
     sheet_phrase = f", sheet {profile.sheet}" if profile.sheet else ""
     return f"Table `{profile.table_id}` from {profile.source_file}{sheet_phrase}."
+
+
+def table_id_of_card(passage_text: str) -> str | None:
+    """The table that a passage describes; None for a passage that is no table card."""
+    origin = CARD_ORIGIN.search(passage_text)
+    return origin["table_id"] if origin else None
 
 
 def table_profile_text(profile: TableProfile, *, subject_paragraph: str | None = None) -> str:

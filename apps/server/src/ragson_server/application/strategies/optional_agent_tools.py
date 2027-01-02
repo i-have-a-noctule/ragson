@@ -51,6 +51,10 @@ class OptionalAgentTools:
         self._document_reader = document_reader
         self._has_parsed_documents = has_parsed_documents
 
+    @property
+    def table_store(self) -> TableStore:
+        return self._table_store
+
     async def for_query(
         self,
         query: RAGQuery,
@@ -59,7 +63,7 @@ class OptionalAgentTools:
     ) -> tuple[AgentTool, ...]:
         tools: list[AgentTool] = []
         queryable_table_ids = (
-            await self._queryable_table_ids(query, concept_lookup)
+            await self.queryable_table_ids(query, concept_lookup)
             if parameters.query_table_tool
             else {}
         )
@@ -85,9 +89,10 @@ class OptionalAgentTools:
             )
         return tuple(tools)
 
-    async def _queryable_table_ids(
+    async def queryable_table_ids(
         self, query: RAGQuery, concept_lookup: ConceptLookup
     ) -> dict[str, tuple[str, ...]]:
+        """The stored tables that the filter of the question allows."""
         stored_table_ids = await run_blocking(
             BlockingPool.FILES_AND_CPU, self._stored_table_ids, query.knowledge_base_ids
         )

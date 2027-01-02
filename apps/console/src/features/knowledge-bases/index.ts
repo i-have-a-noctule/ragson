@@ -14,7 +14,6 @@ export {
 	knowledgeBaseKeys,
 	knowledgeBasesQueryOptions,
 	useAssetRoutes,
-	useHoldsSpreadsheet,
 	useIndexCatalog,
 	useKnowledgeBases,
 	useReadyIndexCounts,
@@ -52,6 +51,7 @@ export {
 	knowledgeBaseDetailsSearchSchema,
 } from "./model/knowledge-base-detail-tabs";
 export { displayNameOf } from "./model/knowledge-base-details";
+export type { TabularStrategy } from "./model/knowledge-base-draft-types";
 export { knowledgeBasesSearchSchema } from "./model/knowledge-base-stages";
 export type {
 	IndexCatalog,

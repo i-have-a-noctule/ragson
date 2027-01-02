@@ -9,6 +9,16 @@ SEARCH_TOOL_SUMMARY = AgentToolSummary(
     ),
     enabled_by=SEARCH_TOOL_ONLY,
 )
+TABLE_TOOL_SUMMARY = AgentToolSummary(
+    name="query_table",
+    label="Query a table",
+    description=(
+        "Counts, sums and filters the rows of a CSV or Excel table with read-only SQL. Just grep "
+        "sees every table. The other architectures query a table after a search finds its card."
+    ),
+    need=AgentToolNeed.TABLES,
+)
+RANKED_TOOL_SUMMARIES = (SEARCH_TOOL_SUMMARY, TABLE_TOOL_SUMMARY)
 JUST_GREP_TOOL_SUMMARIES = (
     AgentToolSummary(
         name="grep",
@@ -32,12 +42,8 @@ JUST_GREP_TOOL_SUMMARIES = (
         enabled_by=ParameterCondition(parameter="read_document_tool", equals=True),
         need=AgentToolNeed.DOCUMENTS,
     ),
-    AgentToolSummary(
-        name="query_table",
-        label="Query a table",
-        description="Counts, sums and filters the rows of a CSV or Excel table with read-only SQL.",
-        enabled_by=ParameterCondition(parameter="query_table_tool", equals=True),
-        need=AgentToolNeed.TABLES,
+    TABLE_TOOL_SUMMARY.model_copy(
+        update={"enabled_by": ParameterCondition(parameter="query_table_tool", equals=True)}
     ),
     AgentToolSummary(
         name="follow_links",

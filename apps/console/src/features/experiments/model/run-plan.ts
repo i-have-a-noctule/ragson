@@ -1,4 +1,5 @@
 import { formatInt } from "@/shared/lib/format";
+import type { ContenderTool } from "./contender-tools";
 
 interface RunPlan {
 	caseCount: number;
@@ -42,6 +43,17 @@ export const extraFactFilterCalls = (
 	isOn: boolean,
 	searchCount: number,
 ): number => (isOn ? searchCount - 1 : 0);
+
+/** Each table query is one more call of the answer model. Just grep counts its queries as turns. */
+export const extraTableQueryCalls = (
+	tools: readonly ContenderTool[],
+	values: Readonly<Record<string, unknown>>,
+): number => {
+	const canQueryTables = tools.some(
+		(tool) => tool.name === "query_table" && tool.offReason === null,
+	);
+	return canQueryTables ? Number(values.max_table_queries ?? 0) : 0;
+};
 
 export interface ModelCallEstimate {
 	/** Answering calls plus the judge and evaluator calls of every answer. */

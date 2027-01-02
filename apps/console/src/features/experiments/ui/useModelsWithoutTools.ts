@@ -1,24 +1,16 @@
 import { useQueries } from "@tanstack/react-query";
 import { connectionModelsQueryOptions } from "@/features/providers";
-import {
-	answersThroughTools,
-	type ContenderDraft,
-	modelKeyOf,
-} from "../model/contender-draft";
+import { type ContenderDraft, modelKeyOf } from "../model/contender-draft";
 
-/** The own models of contenders that answer through tools that the model catalog says can not call tools. */
+/** The own models of the contenders that the model catalog says can not call tools. */
 export function useModelsWithoutTools(
 	contenders: readonly ContenderDraft[],
 ): ReadonlySet<string> {
 	const connectionIds = [
 		...new Set(
-			contenders
-				.filter(answersThroughTools)
-				.flatMap((contender) =>
-					contender.languageModel
-						? [contender.languageModel.connection_id]
-						: [],
-				),
+			contenders.flatMap((contender) =>
+				contender.languageModel ? [contender.languageModel.connection_id] : [],
+			),
 		),
 	];
 	return useQueries({

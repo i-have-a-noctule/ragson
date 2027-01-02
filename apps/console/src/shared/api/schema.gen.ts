@@ -2522,6 +2522,7 @@ export interface components {
              *         "fact_filter": true,
              *         "linked_fact_count": 5,
              *         "max_searches": 3,
+             *         "max_table_queries": 3,
              *         "minimum_passage_score": 0,
              *         "passage_diversity": 0,
              *         "passage_seed_weight": 0.05,
@@ -2542,6 +2543,7 @@ export interface components {
              *         "lexical_text_weight": 1,
              *         "lexical_title_weight": 1,
              *         "max_searches": 3,
+             *         "max_table_queries": 3,
              *         "minimum_passage_score": 0,
              *         "passage_diversity": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
@@ -2562,6 +2564,7 @@ export interface components {
              *         "lexical_text_weight": 1,
              *         "lexical_title_weight": 1,
              *         "max_searches": 3,
+             *         "max_table_queries": 3,
              *         "minimum_passage_score": 0,
              *         "passage_diversity": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
@@ -2583,6 +2586,7 @@ export interface components {
              *         "lexical_text_weight": 1,
              *         "lexical_title_weight": 1,
              *         "max_searches": 3,
+             *         "max_table_queries": 3,
              *         "minimum_passage_score": 0,
              *         "passage_diversity": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
@@ -2611,6 +2615,7 @@ export interface components {
              *         "enrichment_temperature": 0.3,
              *         "max_hops": 1,
              *         "max_searches": 3,
+             *         "max_table_queries": 3,
              *         "minimum_passage_score": 0,
              *         "neighbor_score_decay": 0.5,
              *         "passage_diversity": 0,
@@ -2624,6 +2629,7 @@ export interface components {
              *         "context_delivery": "inject",
              *         "enrichment_temperature": 0.3,
              *         "max_searches": 3,
+             *         "max_table_queries": 3,
              *         "minimum_passage_score": 0,
              *         "passage_diversity": 0,
              *         "rescore_quantized": true,
@@ -3164,6 +3170,12 @@ export interface components {
              */
             max_searches: number;
             /**
+             * Max table queries
+             * @description How many SQL queries the answer model may run on the tables whose cards the search found. A question that finds no table card runs none.
+             * @default 3
+             */
+            max_table_queries: number;
+            /**
              * Minimum passage score
              * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. A vector score is the cosine similarity, with a negative one at 0. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. A knowledge graph neighbor scores a seed score times the decay per hop, so a minimum above that drops the neighbors. 0 keeps every passage.
              * @default 0
@@ -3450,6 +3462,12 @@ export interface components {
              */
             max_searches: number;
             /**
+             * Max table queries
+             * @description How many SQL queries the answer model may run on the tables whose cards the search found. A question that finds no table card runs none.
+             * @default 3
+             */
+            max_table_queries: number;
+            /**
              * Minimum passage score
              * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. A vector score is the cosine similarity, with a negative one at 0. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. A knowledge graph neighbor scores a seed score times the decay per hop, so a minimum above that drops the neighbors. 0 keeps every passage.
              * @default 0
@@ -3519,6 +3537,7 @@ export interface components {
              *         "fact_filter": true,
              *         "linked_fact_count": 5,
              *         "max_searches": 3,
+             *         "max_table_queries": 3,
              *         "minimum_passage_score": 0,
              *         "passage_diversity": 0,
              *         "passage_seed_weight": 0.05,
@@ -3539,6 +3558,7 @@ export interface components {
              *         "lexical_text_weight": 1,
              *         "lexical_title_weight": 1,
              *         "max_searches": 3,
+             *         "max_table_queries": 3,
              *         "minimum_passage_score": 0,
              *         "passage_diversity": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
@@ -3559,6 +3579,7 @@ export interface components {
              *         "lexical_text_weight": 1,
              *         "lexical_title_weight": 1,
              *         "max_searches": 3,
+             *         "max_table_queries": 3,
              *         "minimum_passage_score": 0,
              *         "passage_diversity": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
@@ -3580,6 +3601,7 @@ export interface components {
              *         "lexical_text_weight": 1,
              *         "lexical_title_weight": 1,
              *         "max_searches": 3,
+             *         "max_table_queries": 3,
              *         "minimum_passage_score": 0,
              *         "passage_diversity": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
@@ -3608,6 +3630,7 @@ export interface components {
              *         "enrichment_temperature": 0.3,
              *         "max_hops": 1,
              *         "max_searches": 3,
+             *         "max_table_queries": 3,
              *         "minimum_passage_score": 0,
              *         "neighbor_score_decay": 0.5,
              *         "passage_diversity": 0,
@@ -3621,6 +3644,7 @@ export interface components {
              *         "context_delivery": "inject",
              *         "enrichment_temperature": 0.3,
              *         "max_searches": 3,
+             *         "max_table_queries": 3,
              *         "minimum_passage_score": 0,
              *         "passage_diversity": 0,
              *         "rescore_quantized": true,
@@ -4112,6 +4136,12 @@ export interface components {
              */
             max_searches: number;
             /**
+             * Max table queries
+             * @description How many SQL queries the answer model may run on the tables whose cards the search found. A question that finds no table card runs none.
+             * @default 3
+             */
+            max_table_queries: number;
+            /**
              * Minimum passage score
              * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. A vector score is the cosine similarity, with a negative one at 0. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. A knowledge graph neighbor scores a seed score times the decay per hop, so a minimum above that drops the neighbors. 0 keeps every passage.
              * @default 0
@@ -4228,6 +4258,12 @@ export interface components {
              * @default 3
              */
             max_searches: number;
+            /**
+             * Max table queries
+             * @description How many SQL queries the answer model may run on the tables whose cards the search found. A question that finds no table card runs none.
+             * @default 3
+             */
+            max_table_queries: number;
             /**
              * Minimum passage score
              * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. A vector score is the cosine similarity, with a negative one at 0. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. A knowledge graph neighbor scores a seed score times the decay per hop, so a minimum above that drops the neighbors. 0 keeps every passage.
@@ -4921,6 +4957,12 @@ export interface components {
              * @default 3
              */
             max_searches: number;
+            /**
+             * Max table queries
+             * @description How many SQL queries the answer model may run on the tables whose cards the search found. A question that finds no table card runs none.
+             * @default 3
+             */
+            max_table_queries: number;
             /**
              * Minimum passage score
              * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. A vector score is the cosine similarity, with a negative one at 0. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. A knowledge graph neighbor scores a seed score times the decay per hop, so a minimum above that drops the neighbors. 0 keeps every passage.
@@ -6182,6 +6224,12 @@ export interface components {
              */
             max_searches: number;
             /**
+             * Max table queries
+             * @description How many SQL queries the answer model may run on the tables whose cards the search found. A question that finds no table card runs none.
+             * @default 3
+             */
+            max_table_queries: number;
+            /**
              * Minimum passage score
              * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. A vector score is the cosine similarity, with a negative one at 0. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. A knowledge graph neighbor scores a seed score times the decay per hop, so a minimum above that drops the neighbors. 0 keeps every passage.
              * @default 0
@@ -6309,6 +6357,7 @@ export interface components {
              *       "fact_filter": true,
              *       "linked_fact_count": 5,
              *       "max_searches": 3,
+             *       "max_table_queries": 3,
              *       "minimum_passage_score": 0,
              *       "passage_diversity": 0,
              *       "passage_seed_weight": 0.05,
@@ -6332,6 +6381,7 @@ export interface components {
              *       "lexical_text_weight": 1,
              *       "lexical_title_weight": 1,
              *       "max_searches": 3,
+             *       "max_table_queries": 3,
              *       "minimum_passage_score": 0,
              *       "passage_diversity": 0,
              *       "rank_fusion": "reciprocal_rank_fusion",
@@ -6355,6 +6405,7 @@ export interface components {
              *       "lexical_text_weight": 1,
              *       "lexical_title_weight": 1,
              *       "max_searches": 3,
+             *       "max_table_queries": 3,
              *       "minimum_passage_score": 0,
              *       "passage_diversity": 0,
              *       "rank_fusion": "reciprocal_rank_fusion",
@@ -6379,6 +6430,7 @@ export interface components {
              *       "lexical_text_weight": 1,
              *       "lexical_title_weight": 1,
              *       "max_searches": 3,
+             *       "max_table_queries": 3,
              *       "minimum_passage_score": 0,
              *       "passage_diversity": 0,
              *       "rank_fusion": "reciprocal_rank_fusion",
@@ -6413,6 +6465,7 @@ export interface components {
              *       "enrichment_temperature": 0.3,
              *       "max_hops": 1,
              *       "max_searches": 3,
+             *       "max_table_queries": 3,
              *       "minimum_passage_score": 0,
              *       "neighbor_score_decay": 0.5,
              *       "passage_diversity": 0,
@@ -6429,6 +6482,7 @@ export interface components {
              *       "context_delivery": "inject",
              *       "enrichment_temperature": 0.3,
              *       "max_searches": 3,
+             *       "max_table_queries": 3,
              *       "minimum_passage_score": 0,
              *       "passage_diversity": 0,
              *       "rescore_quantized": true,

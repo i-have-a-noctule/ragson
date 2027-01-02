@@ -4,7 +4,7 @@ from typing import ClassVar, override
 
 from ragson_sdk.core.ranking import ranked_by_relevance
 from ragson_sdk.language_models.base import LanguageModel
-from ragson_sdk.language_models.schemas import ToolCall
+from ragson_sdk.language_models.schemas import ToolCall, ToolSpec
 from ragson_sdk.query_enrichment.chain import QueryEnrichmentChain
 from ragson_sdk.query_enrichment.schemas import EnrichmentTechnique
 from ragson_sdk.strategies.agent_toolbox import AgentToolbox
@@ -132,7 +132,6 @@ class JustGrepRAGStrategy(RAGStrategy):
         )
         loop = ToolLoop(
             language_model=self._language_model,
-            tool_specs=toolbox.tool_specs(),
             prompt_name=self._navigation_prompt.name.value,
             prompt_version=self._navigation_prompt.version(navigation_prompt_request),
             max_turns=self._parameters.max_iterations,
@@ -192,6 +191,9 @@ class _AgentToolCalls:
     run: StrategyRun
     max_result_characters: int
     has_turns_left: bool = True
+
+    def tool_specs(self) -> tuple[ToolSpec, ...]:
+        return self.toolbox.tool_specs()
 
     async def reply(self, call: ToolCall) -> AgentToolOutput:
         with self.run.stage(f"agent.tool:{call.name}", input=call.arguments) as stage:

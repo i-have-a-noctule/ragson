@@ -83,7 +83,7 @@ ANSWER_PROMPT_USES: tuple[_AnswerPromptUse, ...] = (
     ),
     _AnswerPromptUse(
         ForcedAnswerPrompt,
-        "Just grep and RAG as a tool, at the cap",
+        "Just grep, RAG as a tool and table queries, at the cap",
         ForcedAnswerRequest(question="", messages=()),
     ),
 )

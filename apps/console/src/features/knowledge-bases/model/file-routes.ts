@@ -50,7 +50,7 @@ const TABLES_COPY: RouteCopy = {
 	steps: [
 		"Kept exactly as you uploaded it.",
 		"Parsed to Markdown tables, one per sheet.",
-		"Each index reads them as table profiles with SQL, or as rows of text.",
+		"Each index reads them as table cards with SQL, or as rows of text.",
 	],
 	storedIn: "The original in the knowledge base, the tables in each index",
 	agentAccess:

@@ -7,6 +7,7 @@ import {
 	displayNameOf,
 	NO_INDEX_REASON,
 	orderKnowledgeBaseChoices,
+	useAssetRoutes,
 	useKnowledgeBases,
 	useReadyIndexCounts,
 } from "@/features/knowledge-bases";
@@ -100,6 +101,7 @@ import {
 	withSavedApproach,
 	withStrategy,
 } from "../model/contender-draft";
+import { contenderToolsOf } from "../model/contender-tools";
 import {
 	ENTITY_GRAPH_STRATEGY,
 	entityGraphProblem,
@@ -132,6 +134,7 @@ import {
 	describeScoringCalls,
 	enrichmentCallsPerQuestion,
 	extraFactFilterCalls,
+	extraTableQueryCalls,
 	modelCallEstimate,
 	runCountOf,
 	scoringCallsPerAnswer,
@@ -143,7 +146,6 @@ import { ExperimentSetupSummary } from "./ExperimentSetupSummary";
 import { PARALLEL_RUNS_LOOP } from "./metric-loops";
 import { ScoringFields } from "./ScoringFields";
 import { SweepBuilder } from "./SweepBuilder";
-import { TableToolNotice } from "./TableToolNotice";
 import { useContenderIndexes } from "./useContenderIndexes";
 import { useModelsWithoutTools } from "./useModelsWithoutTools";
 
@@ -306,17 +308,6 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 		changeContenders((current) => [...current, ...added]);
 		setOpenContenderId(added[0]?.contenderId ?? null);
 	};
-	// The architecture that queries tables, found by its tool and not by its name.
-	const tableCatalog = catalogs.find((catalog) =>
-		catalog.agent_tools?.some((tool) => tool.need === "tables"),
-	);
-	const canSuggestTableTool =
-		tableCatalog !== undefined &&
-		!unavailableStrategies.has(tableCatalog.strategy) &&
-		contenders.length < MAXIMUM_CONTENDERS &&
-		contenders.every(
-			(contender) => contender.strategy !== tableCatalog.strategy,
-		);
 	const replaceAt = (position: number, contender: ContenderDraft) =>
 		changeContenders((current) =>
 			current.map((item, index) => (index === position ? contender : item)),
@@ -399,6 +390,9 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 	};
 	const modelsWithoutTools = useModelsWithoutTools(contenders);
 	const runPlan = { caseCount, contenderCount: contenders.length };
+	const assetRoutes = useAssetRoutes(knowledgeBaseId);
+	const tableHandlingOf = (contender: ContenderDraft) =>
+		contenderIndexes.currentOf(contender)?.chunking?.tabular_strategy ?? null;
 	const callEstimate = modelCallEstimate(
 		caseCount,
 		contenders.flatMap((contender) => {
@@ -411,6 +405,16 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 				]),
 			);
 			const plan = modelCallsOf(catalog, values);
+			const tableQueryCalls = extraTableQueryCalls(
+				contenderToolsOf(
+					contender,
+					catalog,
+					assetRoutes,
+					tableHandlingOf(contender),
+					modelsWithoutTools,
+				),
+				values,
+			);
 			return [
 				{
 					callsPerQuestion:
@@ -426,8 +430,9 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 								requestedEnrichment(contender),
 								enrichmentCatalog,
 							),
-						),
-					isUpperBound: plan.isUpperBound,
+						) +
+						tableQueryCalls,
+					isUpperBound: plan.isUpperBound || tableQueryCalls > 0,
 				},
 			];
 		}),
@@ -925,17 +930,6 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 									)}
 								</Alert>
 							)}
-							{canSuggestTableTool && knowledgeBaseId && (
-								<TableToolNotice
-									knowledgeBaseId={knowledgeBaseId}
-									strategyLabel={tableCatalog.label}
-									onAdd={() =>
-										addContenders([
-											contenderFor(contenders, tableCatalog.strategy),
-										])
-									}
-								/>
-							)}
 							{contenders.length > 0 && (
 								<ol className="contender-list" aria-label="Contenders">
 									{contenders.map((contender, position) => (
@@ -947,6 +941,8 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 											directory={directory}
 											unavailableStrategies={unavailableStrategies}
 											knowledgeBaseId={knowledgeBaseId}
+											tableHandling={tableHandlingOf(contender)}
+											modelsWithoutTools={modelsWithoutTools}
 											sharedEmbedding={sharedEmbedding}
 											sharedLanguageModel={sharedLanguageModel}
 											sharedEnrichmentModel={sharedEnrichmentModel}

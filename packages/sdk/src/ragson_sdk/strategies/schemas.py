@@ -217,6 +217,8 @@ class ContextDeliveryName(StrEnum):
 
 DEFAULT_MAX_SEARCHES = 3
 MAXIMUM_SEARCHES = 10
+DEFAULT_MAX_TABLE_QUERIES = 3
+MAXIMUM_TABLE_QUERIES = 10
 CONTEXT_DELIVERY_OPTIONS = (
     ParameterOption(
         value=ContextDeliveryName.INJECT,
@@ -351,6 +353,19 @@ class RankedRetrievalParameters(AnsweringParameters):
             recommended_range="2-5",
             sources=(LANGGRAPH_AGENT_LIMITS_SOURCE,),
             shown_when=SEARCH_TOOL_ONLY,
+        ),
+    )
+    max_table_queries: int = Field(
+        default=DEFAULT_MAX_TABLE_QUERIES,
+        ge=1,
+        le=MAXIMUM_TABLE_QUERIES,
+        title="Max table queries",
+        description=(
+            "How many SQL queries the answer model may run on the tables whose cards the search "
+            "found. A question that finds no table card runs none."
+        ),
+        json_schema_extra=parameter_guidance(
+            recommended_range="2-5", sources=(LANGGRAPH_AGENT_LIMITS_SOURCE,)
         ),
     )
 

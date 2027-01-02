@@ -65,6 +65,7 @@ ANSWER = PipelineStageSpec(
     parameter_names=(
         "context_delivery",
         "max_searches",
+        "max_table_queries",
         "top_k",
         "answer_generator",
         "answer_temperature",
