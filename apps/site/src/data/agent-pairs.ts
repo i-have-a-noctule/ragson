@@ -10,6 +10,7 @@ import type { LogoKey } from "./logos";
 export const MCP_PORT = "8765";
 export const MCP_URL = `http://localhost:${MCP_PORT}/mcp`;
 const SERVER_NAME = "ragson";
+const MCP_REMOTE_PACKAGE = "mcp-remote@0.19.1";
 
 const json = (config: object) => JSON.stringify(config, null, 2);
 
@@ -33,7 +34,7 @@ export const AGENT_PAIRS: readonly AgentPair[] = [
 		setup: {
 			kind: "config",
 			file: "~/Library/Application Support/Claude/claude_desktop_config.json",
-			code: json({ mcpServers: { [SERVER_NAME]: { command: "npx", args: ["-y", "mcp-remote", MCP_URL] } } }),
+			code: json({ mcpServers: { [SERVER_NAME]: { command: "npx", args: ["-y", MCP_REMOTE_PACKAGE, MCP_URL] } } }),
 		},
 	},
 	{

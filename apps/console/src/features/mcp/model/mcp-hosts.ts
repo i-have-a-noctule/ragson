@@ -1,5 +1,6 @@
 import type { BrandLogoAsset } from "@/shared/ui/BrandLogo";
 import { cursorInstallLink, MCP_SERVER_NAME } from "./install-links";
+import { MCP_REMOTE_PACKAGE } from "./mcp-remote";
 
 export const MCP_HOST_IDS = [
 	"claude-code",
@@ -98,7 +99,7 @@ export const MCP_HOSTS: readonly McpHost[] = [
 			snippet: (mcpUrl) =>
 				mcpServersConfig({
 					command: "npx",
-					args: ["-y", "mcp-remote", mcpUrl],
+					args: ["-y", MCP_REMOTE_PACKAGE, mcpUrl],
 				}),
 		},
 		reload: {

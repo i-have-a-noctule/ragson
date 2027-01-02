@@ -21,7 +21,7 @@ const head = (tag = "") => `<header class="rs-head ${tag}"><div>${HEAD}<h2 class
 /** The command as a reader sees it: a long command folds at its flags, the JSON keeps short lists on a line. */
 const folded = ({ setup }) => {
 	if (setup.kind === "command") return `<span class="sign">$ </span>${esc(setup.code.replace(/ (?=--transport|--url|(?<!--url )http:)/g, " \\\n    "))}`;
-	const text = setup.code.replace(/\[\s*"-y",\s*"mcp-remote",\s*/, '["-y", "mcp-remote",\n               ').replace(/"\s*\]/, '"]');
+	const text = setup.code.replace(/\[\s*"-y",\s*"(mcp-remote[^"]*)",\s*/, '["-y", "$1",\n               ').replace(/"\s*\]/, '"]');
 	return esc(text).replace(/&quot;([^&]*)&quot;(:?)/g, (_, word, colon) => (colon ? `<span class="key">"${word}"</span>:` : `"${word}"`));
 };
 const whereOf = ({ setup }) =>
