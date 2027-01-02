@@ -1,14 +1,15 @@
 # pyright: reportMissingTypeStubs=false, reportUnknownMemberType=false
 # pyright: reportUnknownVariableType=false, reportUnknownArgumentType=false
+import hashlib
 import math
 import struct
 import threading
 import zlib
 from collections.abc import Generator
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from typing import override
 
-from pypdfium2 import PdfDocument, PdfiumError, PdfPage
+from pypdfium2 import PdfDocument, PdfiumError, PdfObject, PdfPage
 from pypdfium2.raw import FPDF_PAGEOBJ_IMAGE
 
 from ragson_sdk.conversion.errors import UnreadablePdfError
@@ -39,13 +40,10 @@ _pdfium_lock = threading.Lock()
 def _opened(content: bytes) -> Generator[PdfDocument, None, None]:
     with _pdfium_lock:
         try:
-            document = PdfDocument(content)
+            with closing(PdfDocument(content)) as document:
+                yield document
         except PdfiumError as error:
             raise UnreadablePdfError(reason=str(error)) from error
-        try:
-            yield document
-        finally:
-            document.close()
 
 
 def _png_chunk(kind: bytes, data: bytes) -> bytes:
@@ -100,15 +98,21 @@ def _page_png(content: bytes, page_index: int) -> bytes:
     return _png(width, height, rows)
 
 
+def _area_on_page(image: PdfObject) -> float:
+    """A form can scale what it holds, and PDFium measures the image inside its own form."""
+    bounds = image.get_bounds()
+    container = image.container
+    while container is not None:
+        bounds = container.get_matrix().on_rect(*bounds)
+        container = container.container
+    left, bottom, right, top = bounds
+    return (right - left) * (top - bottom)
+
+
 def _picture_kind(page: PdfPage) -> PictureKind | None:
     width, height = page.get_size()
     minimum_area = MINIMUM_PICTURE_SHARE * width * height
-    areas = [
-        (right - left) * (top - bottom)
-        for left, bottom, right, top in (
-            image.get_bounds() for image in page.get_objects(filter=[FPDF_PAGEOBJ_IMAGE])
-        )
-    ]
+    areas = [_area_on_page(image) for image in page.get_objects(filter=[FPDF_PAGEOBJ_IMAGE])]
     has_text = page.get_textpage().count_chars() >= MINIMUM_TEXT_CHARACTERS
     # A scanner can cut one page into strips, so the pictures of a page with no text count together.
     if not has_text:
@@ -116,9 +120,17 @@ def _picture_kind(page: PdfPage) -> PictureKind | None:
     return PictureKind.FIGURE if max(areas, default=0) >= minimum_area else None
 
 
+def _picture_kind_or_none(document: PdfDocument, page_index: int) -> PictureKind | None:
+    try:
+        return _picture_kind(document[page_index])
+    except PdfiumError:
+        # One damaged page does not hide the pictures of the others.
+        return None
+
+
 def _picture_pages(content: bytes) -> tuple[PicturePage, ...]:
     with _opened(content) as document:
-        kinds = [_picture_kind(page) for page in document]
+        kinds = [_picture_kind_or_none(document, page_index) for page_index in range(len(document))]
     return tuple(
         PicturePage(page_index=page_index, kind=kind)
         for page_index, kind in enumerate(kinds)
@@ -127,6 +139,10 @@ def _picture_pages(content: bytes) -> tuple[PicturePage, ...]:
 
 
 class PdfiumPages(PdfPages):
+    def __init__(self) -> None:
+        # Finding pictures reads every page, and a form asks again for each model that a user picks.
+        self._picture_pages_by_digest: dict[str, tuple[PicturePage, ...]] = {}
+
     @override
     async def count(self, content: bytes) -> int:
         return await run_blocking(BlockingPool.FILES_AND_CPU, _page_count, content)
@@ -137,4 +153,9 @@ class PdfiumPages(PdfPages):
 
     @override
     async def picture_pages(self, content: bytes) -> tuple[PicturePage, ...]:
-        return await run_blocking(BlockingPool.LONG_JOB, _picture_pages, content)
+        digest = hashlib.sha256(content).hexdigest()
+        if digest not in self._picture_pages_by_digest:
+            self._picture_pages_by_digest[digest] = await run_blocking(
+                BlockingPool.LONG_JOB, _picture_pages, content
+            )
+        return self._picture_pages_by_digest[digest]

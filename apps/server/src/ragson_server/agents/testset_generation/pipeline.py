@@ -69,7 +69,10 @@ INITIAL_WRITING_ROUNDS = 1
 SINGLE_STEP_TOTAL = 1
 PLANNING_STEP = "plan the test mix"
 IMAGE_TRIES_PER_CASE = 3
-IMAGE_CALL_FAILED_REASON = "{model} failed on an image, so Ragson stopped writing image questions"
+# One failure can be a short outage or a file that is too large; two mean that the model refuses.
+MAXIMUM_IMAGE_FAILURES_IN_A_ROW = 2
+IMAGE_CALLS_FAILED_REASON = "{model} failed on the images, so Ragson left out image questions"
+IMAGE_CASES_REFUSED_REASON = "{kept} of {planned} image questions passed the check"
 
 
 def _report_rate_limit_wait(
@@ -219,7 +222,7 @@ class CaseWriter:
             run_call=self._waited_call,
             record_usage=self._record_usage,
         )
-        self.images_skipped_reason: str | None = None
+        self._image_failures_in_a_row = checkpoint.image_failures_in_a_row
 
     async def write(self, quotas: Sequence[QueryTypeQuota]) -> None:
         self._report_progress()
@@ -230,6 +233,15 @@ class CaseWriter:
                 return
             for quota in missing_quotas:
                 await self._write_quota(quota)
+
+    def images_skipped_reason(self, quotas: Sequence[QueryTypeQuota]) -> str | None:
+        planned = sum(quota.count for quota in quotas if quota.query_type is QueryType.IMAGE)
+        kept = sum(case.query_type is QueryType.IMAGE for case in self.kept)
+        if kept >= planned:
+            return None
+        if self._image_failures_in_a_row > 0:
+            return IMAGE_CALLS_FAILED_REASON.format(model=self._language_model.model_name)
+        return IMAGE_CASES_REFUSED_REASON.format(kept=kept, planned=planned)
 
     def _missing_quotas(self, quotas: Sequence[QueryTypeQuota]) -> list[QueryTypeQuota]:
         kept_per_type = Counter(case.query_type for case in self.kept)
@@ -267,14 +279,15 @@ class CaseWriter:
             )
 
     async def _write_image_quota(self, quota: QueryTypeQuota) -> None:
-        """Tries a few images for each missing question, until the model fails on one."""
+        """Tries a few images for each missing question, until the model refuses them."""
         done_keys = set(self._checkpoint.done_seed_keys)
         new_images = [image for image in self._images if image_key(image) not in done_keys]
         tried_count = len(self._images) - len(new_images)
         wanted = len(self._kept_of_type(quota)) + quota.count
         self._rng.shuffle(new_images)
         for source in new_images[: max(0, wanted * IMAGE_TRIES_PER_CASE - tried_count)]:
-            if self.images_skipped_reason or len(self._kept_of_type(quota)) == wanted:
+            refuses_images = self._image_failures_in_a_row >= MAXIMUM_IMAGE_FAILURES_IN_A_ROW
+            if refuses_images or len(self._kept_of_type(quota)) == wanted:
                 return
             case = await self._image_case(source)
             if case is None:
@@ -291,7 +304,7 @@ class CaseWriter:
         if image is None:
             return None
         try:
-            return await self._image_case_writer.case_of(
+            case = await self._image_case_writer.case_of(
                 source,
                 image,
                 persona=self._rng.choice(self._depth_profile.personas),
@@ -300,14 +313,14 @@ class CaseWriter:
         except (ProviderRateLimitError, ProviderAccountPausedError):
             raise
         except LanguageModelRequestError as error:
-            self.images_skipped_reason = IMAGE_CALL_FAILED_REASON.format(
-                model=self._language_model.model_name
-            )
+            self._image_failures_in_a_row += 1
             logger.warning(
-                "testset_image_cases_stopped",
+                "testset_image_call_failed",
                 knowledge_base_id=self._bundle.knowledge_base_id,
+                asset_path=source.asset_path,
                 error=str(error),
             )
+            return None
         except AgentRunError as error:
             logger.warning(
                 "testset_image_case_failed",
@@ -315,7 +328,9 @@ class CaseWriter:
                 asset_path=source.asset_path,
                 error=str(error),
             )
-        return None
+            return None
+        self._image_failures_in_a_row = 0
+        return case
 
     def _skips_done_seed(self, seed: SeedSet) -> bool:
         key = seed_key(seed)
@@ -330,6 +345,7 @@ class CaseWriter:
                 "kept": tuple(self.kept),
                 "dropped": self.dropped,
                 "usage": self.usage,
+                "image_failures_in_a_row": self._image_failures_in_a_row,
                 "done_seed_keys": (
                     *self._checkpoint.done_seed_keys,
                     *new_seed_keys,
@@ -550,5 +566,5 @@ async def generate_testset(
         cases=tuple(writer.kept),
         cases_dropped=writer.dropped,
         usage=writer.usage,
-        images_skipped_reason=writer.images_skipped_reason,
+        images_skipped_reason=writer.images_skipped_reason(plan.quotas),
     )

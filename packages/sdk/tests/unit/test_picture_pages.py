@@ -6,6 +6,8 @@ Catches:
 - a logo that counts as a figure, so an image question asks about nothing
 - a scan cut into strips that no longer counts as a scan
 - a page with no text and no picture that counts as a scan
+- a figure inside a scaled form that is measured at the wrong size
+- one damaged page that hides the pictures of a whole PDF
 - a PDF with a huge page that takes all the memory of the server
 """
 
@@ -91,3 +93,40 @@ async def test_a_huge_page_is_drawn_smaller(
     png = await PdfiumPages().png_image(content.getvalue(), 0)
 
     assert struct.unpack(">II", png[16:24]) == drawn_size
+
+
+async def test_a_picture_in_a_scaled_form_counts_at_its_size_on_the_page():
+    source = PdfDocument.new()
+    source_page = source.new_page(PAGE_SIDE, PAGE_SIDE)
+    draw_picture(source, source_page, width=PAGE_SIDE, height=PAGE_SIDE)
+    source_page.gen_content()
+    document = PdfDocument.new()
+    picture = source.page_as_xobject(0, document)
+    for scale in (0.05, 0.5):
+        page = document.new_page(PAGE_SIDE, PAGE_SIDE)
+        form = picture.as_pageobject()
+        form.set_matrix(PdfMatrix().scale(scale, scale))
+        page.insert_obj(form)
+        page.gen_content()
+    content = BytesIO()
+    document.save(content)
+
+    pages = await PdfiumPages().picture_pages(content.getvalue())
+
+    assert [page.page_index for page in pages] == [1]
+
+
+async def test_a_damaged_page_does_not_hide_the_others():
+    document = PdfDocument.new()
+    for _ in range(2):
+        page = document.new_page(PAGE_SIDE, PAGE_SIDE)
+        draw_picture(document, page, width=PAGE_SIDE, height=PAGE_SIDE)
+        page.gen_content()
+    content = BytesIO()
+    document.save(content)
+    # The first page points to an object that does not exist.
+    damaged = content.getvalue().replace(b"/Kids[ 4 0 R", b"/Kids[99 0 R")
+
+    pages = await PdfiumPages().picture_pages(damaged)
+
+    assert [page.page_index for page in pages] == [1]

@@ -6,6 +6,7 @@ Catches:
 - an answer that the image does not show, kept as the expected answer of a case
 - a case that does not say which page of its file holds the answer
 - a model that refuses images and so loses the whole test set
+- one failed call that turns off the questions about every other image
 - a test set without image questions that does not say why
 - a form that announces another number of image questions than the generation writes
 """
@@ -153,13 +154,14 @@ def test_a_model_that_refuses_an_image_still_writes_the_other_questions(
 ):
     answer_the_text_questions(lane)
     lane.answer_next(CHAT_ROUTE, {"error": {"message": "no image input"}}, status=400)
+    lane.answer_next(CHAT_ROUTE, {"error": {"message": "no image input"}}, status=400)
 
     testset = generated_testset(server, knowledge_base)
 
     assert [case["category"] for case in testset["cases"]] == ["single_hop_fact"]
-    assert len(image_requests(lane)) == 1
+    assert len(image_requests(lane)) == 2
     assert testset["generation"]["images_skipped_reason"] == (
-        "careful failed on an image, so Ragson stopped writing image questions"
+        "careful failed on the images, so Ragson left out image questions"
     )
 
 
@@ -203,3 +205,33 @@ def test_the_form_knows_the_image_questions_of_each_depth(
         "reads_images": None,
     }
     assert text_only["reads_images"] is False
+
+
+def test_one_failed_image_does_not_stop_the_others(
+    server: RunningServer, lane: Lane, knowledge_base: str
+):
+    answer_the_text_questions(lane)
+    lane.answer_next(CHAT_ROUTE, {"error": {"message": "overloaded"}}, status=503)
+    lane.answer_next(
+        CHAT_ROUTE, output({"question": "What was the cost in May?", "expected_answer": "4"})
+    )
+    lane.answer_next(CHAT_ROUTE, output({"answer_from_image": "4", "agrees": True}))
+
+    testset = generated_testset(server, knowledge_base)
+
+    assert sorted(case["category"] for case in testset["cases"]) == ["image", "single_hop_fact"]
+    assert testset["generation"]["images_skipped_reason"] is None
+
+
+def test_images_that_show_no_fact_are_named_in_the_result(
+    server: RunningServer, lane: Lane, knowledge_base: str
+):
+    answer_the_text_questions(lane)
+    lane.answer_next(CHAT_ROUTE, output({"question": None, "expected_answer": None}))
+    lane.answer_next(CHAT_ROUTE, output({"question": None, "expected_answer": None}))
+
+    testset = generated_testset(server, knowledge_base)
+
+    assert testset["generation"]["images_skipped_reason"] == (
+        "0 of 1 image questions passed the check"
+    )

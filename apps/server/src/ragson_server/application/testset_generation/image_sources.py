@@ -9,7 +9,7 @@ from ragson_sdk.knowledge.errors import MissingAssetError
 from ragson_sdk.knowledge.schemas import KnowledgeBundle
 from ragson_sdk.language_models.schemas import ImagePart
 from ragson_server.agents.testset_generation.schemas import ImageSource
-from ragson_server.application.knowledge_base_drafts.bundle_files import original_file
+from ragson_server.application.knowledge_base_drafts.bundle_files import bundle_file
 from ragson_server.logging_config import get_logger
 
 PDF_SUFFIX = ".pdf"
@@ -92,4 +92,8 @@ class KnowledgeBaseImages:
 
 
 def _original_bytes(knowledge_base_root: Path, asset_path: str) -> bytes:
-    return original_file(knowledge_base_root, asset_path).read_bytes()
+    # The loader already matched the original with its concept, so only its place needs a check.
+    asset_file = bundle_file(knowledge_base_root, asset_path)
+    if asset_file is None:
+        raise MissingAssetError(asset_path=asset_path)
+    return asset_file.read_bytes()

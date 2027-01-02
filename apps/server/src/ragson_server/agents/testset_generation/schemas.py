@@ -164,6 +164,7 @@ class TestsetGenerationCheckpoint(FrozenModel):
     dropped: int = Field(default=0, ge=0)
     usage: ModelUsage = ModelUsage()
     done_seed_keys: tuple[str, ...] = ()
+    image_failures_in_a_row: int = Field(default=0, ge=0)
     testset_id: str | None = None
 
 
