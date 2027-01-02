@@ -3,6 +3,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { formatInt } from "@/shared/lib/format";
 import { scrollBehavior } from "@/shared/lib/motion";
+import { scrollWithin } from "@/shared/lib/scroll-within";
 import { toggled } from "@/shared/lib/set-membership";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
@@ -269,9 +270,8 @@ export function ChunkExplorer({
 
 	useEffect(() => {
 		if (shownPath === null) return;
-		tree.current
-			?.querySelector('[aria-current="true"]')
-			?.scrollIntoView({ block: "nearest" });
+		const shownRow = tree.current?.querySelector('[aria-current="true"]');
+		if (tree.current && shownRow) scrollWithin(tree.current, shownRow);
 		viewer.current?.scrollTo({ top: 0 });
 		setCurrentChunk(0);
 	}, [shownPath]);
