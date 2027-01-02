@@ -105,7 +105,7 @@
 
 .mcp-host-option:has(input:focus-visible) {
 	outline: var(--focus-ring);
-	outline-offset: 1px;
+	outline-offset: -2px;
 }
 
 .mcp-host-option input {
