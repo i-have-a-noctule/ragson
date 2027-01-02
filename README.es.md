@@ -33,7 +33,7 @@
 
 ## Inicio rápido
 
-Necesitas [Docker](https://docs.docker.com/get-docker/) con Compose 2.30 o posterior, y una clave de API de un proveedor de modelos, como OpenRouter u OpenAI. Un plan de ChatGPT puede responder las preguntas, pero el juez y los embeddings necesitan una clave o un modelo local. Funciona en Windows, macOS y Linux.
+Necesitas [Docker](https://docs.docker.com/get-docker/) con Compose 2.30 o posterior, y un proveedor de modelos: una clave de API, como OpenRouter u OpenAI, o [tu suscripción de ChatGPT](#preguntas-frecuentes) con modelos de embeddings locales. Funciona en Windows, macOS y Linux.
 
 ```bash
 git clone https://github.com/i-have-a-noctule/ragson.git
@@ -94,7 +94,7 @@ Instala un benchmark público desde la pantalla **Knowledge bases**, con sus doc
   </picture>
 </p>
 
-También Vertex AI, xAI, DeepSeek, Cerebras, Together AI, Fireworks AI, Jina AI, S3 Vectors y cualquier endpoint compatible con OpenAI.
+También tu suscripción de ChatGPT, Vertex AI, xAI, DeepSeek, Cerebras, Together AI, Fireworks AI, Jina AI, S3 Vectors y cualquier endpoint compatible con OpenAI.
 
 ## Tus datos, en tu máquina
 
@@ -139,9 +139,13 @@ Sí. Conecta Ollama o cualquier endpoint compatible con OpenAI. Los modelos de e
 </details>
 
 <details>
-<summary><b>¿Puedo usar mi plan de ChatGPT?</b></summary>
+<summary><b>¿Puedo usar mi suscripción de ChatGPT en lugar de pagar una clave de API?</b></summary>
 <br>
-Sí, para las respuestas, la generación de conjuntos de prueba y el resto del trabajo con LLM. Agrega una conexión ChatGPT plan en Models y continúa con ChatGPT. El plan no cubre el juez, los embeddings ni los modelos de rerank, y el inicio de sesión solo funciona desde una consola en tu propio equipo.
+Sí. Inicia sesión con tu propia cuenta de ChatGPT, y tu suscripción escribe las respuestas y los conjuntos de prueba, así que pruebas tus pipelines de RAG sin una factura extra de API por ellos. En Models, elige Add connection y luego ChatGPT subscription.
+<br><br>
+No cubre los embeddings, los rerankers ni el juez. Los modelos de embeddings y los rerankers locales son gratis y no necesitan clave. El juez necesita una clave de API o tu propio servidor, o puedes apagarlo y comparar con las demás comprobaciones.
+<br><br>
+OpenAI decide qué cuentas pueden usar esto, y se aplican sus límites. Un experimento que llega al límite se detiene, y puedes reanudarlo más tarde. Inicia sesión desde una consola en tu propio equipo.
 </details>
 
 <details>

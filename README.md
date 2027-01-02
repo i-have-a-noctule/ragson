@@ -33,7 +33,7 @@
 
 ## Quick start
 
-You need [Docker](https://docs.docker.com/get-docker/) with Compose 2.30 or later, and an API key from a model provider, such as OpenRouter or OpenAI. A ChatGPT plan can answer the questions, but the judge and the embeddings need a key or a local model. It works on Windows, macOS and Linux.
+You need [Docker](https://docs.docker.com/get-docker/) with Compose 2.30 or later, and a model provider: an API key, such as OpenRouter or OpenAI, or [your ChatGPT subscription](#faq) with local embedding models. It works on Windows, macOS and Linux.
 
 ```bash
 git clone https://github.com/i-have-a-noctule/ragson.git
@@ -94,7 +94,7 @@ Install a public benchmark from the **Knowledge bases** screen, with its documen
   </picture>
 </p>
 
-Also Vertex AI, xAI, DeepSeek, Cerebras, Together AI, Fireworks AI, Jina AI, S3 Vectors and any OpenAI-compatible endpoint.
+Also your ChatGPT subscription, Vertex AI, xAI, DeepSeek, Cerebras, Together AI, Fireworks AI, Jina AI, S3 Vectors and any OpenAI-compatible endpoint.
 
 ## Your data, your machine
 
@@ -139,9 +139,13 @@ Yes. Connect Ollama or any OpenAI-compatible endpoint. Local embedding models an
 </details>
 
 <details>
-<summary><b>Can I use my ChatGPT plan?</b></summary>
+<summary><b>Can I use my ChatGPT subscription instead of paying for an API key?</b></summary>
 <br>
-Yes, for the answers, the test set generation and the other LLM work. Add a ChatGPT plan connection in Models and continue with ChatGPT. The plan does not cover the judge, the embeddings or the rerank models, and the sign-in works only from a console on your own computer.
+Yes. Sign in with your own ChatGPT account, and your subscription writes the answers and the test sets, so you test your RAG pipelines with no extra API bill for them. In Models, choose Add connection, then ChatGPT subscription.
+<br><br>
+It does not cover embeddings, rerankers or the judge. Local embedding models and rerankers are free and need no key. The judge needs an API key or your own server, or you can turn it off and compare with the other checks.
+<br><br>
+OpenAI decides which accounts can use this, and its limits apply. An experiment that reaches the limit stops, and you can resume it later. Sign in from a console on your own computer.
 </details>
 
 <details>
