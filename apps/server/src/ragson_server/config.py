@@ -66,6 +66,7 @@ class Settings(BaseSettings):
     rerank_decision_model: str = ""
     rerank_model: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
     embedding_batch_size: int = 64
+    embedding_max_concurrent_requests: int = Field(default=8, ge=1, le=64)
     embedding_batches_enabled: bool = True
     embedding_batch_min_chunks: int = Field(default=500, ge=1)
     embedding_batch_poll_interval_seconds: float = Field(default=30.0, gt=0)

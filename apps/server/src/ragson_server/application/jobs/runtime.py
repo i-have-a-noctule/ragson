@@ -4,7 +4,7 @@ from contextlib import AsyncExitStack, asynccontextmanager
 
 
 class ConnectionGates:
-    """Bounds the runs in flight per provider connection, across every experiment."""
+    """Bounds the runs in flight per provider connection, across every job that shares it."""
 
     def __init__(self, *, runs_per_connection: int) -> None:
         self.runs_per_connection = runs_per_connection

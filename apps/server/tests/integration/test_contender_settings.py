@@ -5,7 +5,7 @@ Catches:
 - a default of the Models screen that no contender takes
 - a limit of a provider connection that an experiment ignores
 - a comparison of two experiments that shows a loss as a gain
-- an index build that waits for each embedding request, or passes the limit of its connection
+- an index build that ignores its own limit of embedding requests, or takes the one of the answers
 """
 
 import json
@@ -268,10 +268,15 @@ def test_a_provider_connection_never_gets_more_runs_than_its_limit(
     assert second[1] <= third[0]
 
 
-def test_two_index_builds_fill_the_limit_of_their_connection_and_never_pass_it(
+def test_two_index_builds_fill_their_own_limit_of_a_connection_and_never_pass_it(
     start_server: Callable[..., RunningServer], lane: Lane, unique_name: Callable[[str], str]
 ):
-    server = start_server({"PROVIDER_MAX_CONCURRENT_RUNS_PER_CONNECTION": "3"})
+    server = start_server(
+        {
+            "EMBEDDING_MAX_CONCURRENT_REQUESTS": "3",
+            "PROVIDER_MAX_CONCURRENT_RUNS_PER_CONNECTION": "1",
+        }
+    )
     documents = {f"refund-{number}.md": f"Refund {number}." for number in range(6)}
     first, second = unique_name("first"), unique_name("second")
     server.publish_documents(first, documents)
