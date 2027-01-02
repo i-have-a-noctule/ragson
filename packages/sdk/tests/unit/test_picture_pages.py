@@ -13,6 +13,7 @@ import struct
 from ctypes import c_ushort
 from io import BytesIO
 
+import pytest
 from pypdfium2 import PdfBitmap, PdfDocument, PdfImage, PdfMatrix, PdfPage
 from pypdfium2.raw import (
     FPDFPage_InsertObject,
@@ -75,13 +76,18 @@ async def test_only_scans_and_large_figures_hold_a_picture():
     ]
 
 
-async def test_a_huge_page_is_drawn_smaller():
+@pytest.mark.parametrize(
+    ("page_size", "drawn_size"),
+    [((10_000, 5_000), (6325, 3163)), ((1_000_000, 0.5), (10_000, 1))],
+)
+async def test_a_huge_page_is_drawn_smaller(
+    page_size: tuple[float, float], drawn_size: tuple[int, int]
+):
     document = PdfDocument.new()
-    document.new_page(10_000, 5_000)
+    document.new_page(*page_size)
     content = BytesIO()
     document.save(content)
 
     png = await PdfiumPages().png_image(content.getvalue(), 0)
 
-    width, height = struct.unpack(">II", png[16:24])
-    assert (width, height) == (6325, 3163)
+    assert struct.unpack(">II", png[16:24]) == drawn_size

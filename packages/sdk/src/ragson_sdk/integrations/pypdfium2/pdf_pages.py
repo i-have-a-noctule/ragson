@@ -19,6 +19,8 @@ from ragson_sdk.core.blocking import BlockingPool, run_blocking
 PIXELS_PER_POINT = 2
 # A PDF can declare a page of any size, and each pixel takes memory. An A1 page fits.
 MAXIMUM_PAGE_PIXELS = 20_000_000
+# A long, thin page rounds up to one pixel across, so its length needs its own limit.
+MAXIMUM_SIDE_PIXELS = 10_000
 RGB_CHANNELS = 3
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 PNG_BIT_DEPTH = 8
@@ -70,7 +72,14 @@ def _page_count(content: bytes) -> int:
 
 def _drawing_scale(page: PdfPage) -> float:
     width, height = page.get_size()
-    return min(PIXELS_PER_POINT, math.sqrt(MAXIMUM_PAGE_PIXELS / (width * height)))
+    has_usable_size = all(math.isfinite(side) and side > 0 for side in (width, height))
+    if not has_usable_size:
+        raise UnreadablePdfError(reason=f"a page is {width} by {height} points")
+    return min(
+        PIXELS_PER_POINT,
+        math.sqrt(MAXIMUM_PAGE_PIXELS / (width * height)),
+        MAXIMUM_SIDE_PIXELS / max(width, height),
+    )
 
 
 def _page_png(content: bytes, page_index: int) -> bytes:
