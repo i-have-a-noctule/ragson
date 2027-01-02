@@ -1,5 +1,6 @@
 import posixpath
 import re
+from collections.abc import Sequence
 from datetime import UTC, date, datetime
 from hashlib import sha256
 from pathlib import Path
@@ -12,6 +13,8 @@ from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, TypeAdapter,
 from ragson_sdk.knowledge.assets import asset_path_of, read_parse
 from ragson_sdk.knowledge.base import KnowledgeBaseLoader
 from ragson_sdk.knowledge.errors import InvalidSourceReferenceError
+from ragson_sdk.knowledge.file_walk import markdown_paths
+from ragson_sdk.knowledge.resource_field import read_resource
 from ragson_sdk.knowledge.schemas import (
     DEFAULT_CONCEPT_STATUS,
     ConceptDoc,
@@ -30,7 +33,6 @@ ROOT_INDEX_FILENAME = "index.md"
 UNKNOWN_TYPE = "unknown"
 RESERVED_FILENAMES = frozenset({ROOT_INDEX_FILENAME, "log.md"})
 HUMAN_VERIFIER_PREFIX = "human:"
-RESOURCE_FIELD = "resource"
 
 frontmatter_list_adapter = TypeAdapter(list[object])
 
@@ -251,18 +253,16 @@ class OKFKnowledgeBaseLoader(KnowledgeBaseLoader):
     def _load(self, source: KnowledgeBaseSource) -> KnowledgeBundle:
         concepts: list[ConceptDoc] = []
         okf_version: str | None = None
-        for file_path in sorted(_markdown_files(source.root)):
-            is_root_index = (
-                file_path.name == ROOT_INDEX_FILENAME and file_path.parent == source.root
-            )
-            if is_root_index:
+        for concept_path in markdown_paths(source.root):
+            file_path = source.root / concept_path
+            if concept_path == ROOT_INDEX_FILENAME:
                 okf_version = _root_index_version(file_path)
             if file_path.name in RESERVED_FILENAMES:
                 continue
             concepts.append(
                 parse_concept(
                     file_path.read_bytes(),
-                    file_path.relative_to(source.root).as_posix(),
+                    concept_path,
                     bundle_root=source.root,
                     parse_root=source.parse_root,
                 )
@@ -284,16 +284,14 @@ class OKFKnowledgeBaseLoader(KnowledgeBaseLoader):
 
 def metadata_paths_by_asset(bundle_root: Path) -> dict[str, str]:
     """Each original that a metadata file names in `resource`, with that metadata file."""
+    return _metadata_paths_by_asset(bundle_root, markdown_paths(bundle_root))
+
+
+def _metadata_paths_by_asset(bundle_root: Path, paths: Sequence[str]) -> dict[str, str]:
     claimed: dict[str, str] = {}
-    for file_path in sorted(_markdown_files(bundle_root)):
-        text = file_path.read_text(encoding="utf-8", errors="replace")
-        if RESOURCE_FIELD not in text:
-            continue
-        resource = frontmatter.loads(text).metadata.get(RESOURCE_FIELD)
-        concept_path = file_path.relative_to(bundle_root).as_posix()
-        asset_path = asset_path_of(
-            concept_path, resource if isinstance(resource, str) else None, bundle_root
-        )
+    for concept_path in paths:
+        resource = read_resource(f"{bundle_root}/{concept_path}")
+        asset_path = asset_path_of(concept_path, resource, bundle_root)
         if asset_path is not None:
             claimed.setdefault(asset_path, concept_path)
     return claimed
@@ -307,21 +305,12 @@ def claimed_asset_paths(bundle_root: Path) -> frozenset[str]:
 def count_concept_files(bundle_root: Path) -> int:
     if not bundle_root.is_dir():
         return 0
-    asset_paths = claimed_asset_paths(bundle_root)
+    paths = markdown_paths(bundle_root)
+    asset_paths = _metadata_paths_by_asset(bundle_root, paths)
     return sum(
-        1
-        for path in _markdown_files(bundle_root)
-        if path.name not in RESERVED_FILENAMES
-        and path.relative_to(bundle_root).as_posix() not in asset_paths
+        posixpath.basename(path) not in RESERVED_FILENAMES and path not in asset_paths
+        for path in paths
     )
-
-
-def _markdown_files(bundle_root: Path) -> list[Path]:
-    return [
-        path
-        for path in bundle_root.rglob("*.md")
-        if not any(part.startswith(".") for part in path.relative_to(bundle_root).parts)
-    ]
 
 
 def _root_index_version(index_path: Path) -> str | None:

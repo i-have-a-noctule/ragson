@@ -2,6 +2,7 @@ import posixpath
 from hashlib import sha256
 from pathlib import Path
 
+from ragson_sdk.knowledge.file_walk import is_file
 from ragson_sdk.knowledge.schemas import METADATA_SUFFIX, PARSE_CACHE_DIRECTORY
 
 URL_SCHEME_SEPARATOR = "://"
@@ -28,7 +29,7 @@ def asset_path_of(concept_path: str, resource: str | None, bundle_root: Path | N
     is_outside_bundle = asset_path.startswith(PARENT_DIRECTORY) or posixpath.isabs(asset_path)
     if is_outside_bundle:
         return None
-    is_missing = bundle_root is not None and not (bundle_root / asset_path).is_file()
+    is_missing = bundle_root is not None and not is_file(f"{bundle_root}/{asset_path}")
     return None if is_missing else asset_path
 
 

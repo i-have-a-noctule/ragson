@@ -7,6 +7,7 @@ from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.latency import measure_latency
 from ragson_sdk.core.lazy_loading import register_releasable
 from ragson_sdk.knowledge.base import KnowledgeBaseLoader
+from ragson_sdk.knowledge.file_walk import files_under
 from ragson_sdk.knowledge.schemas import (
     ConceptDoc,
     KnowledgeBaseSource,
@@ -19,7 +20,7 @@ NO_FILES_SIGNATURE = 0.0
 def newest_change(root: Path) -> float:
     """The newest modification time of any file under the root: the cache key of a bundle."""
     return max(
-        (path.stat().st_mtime for path in root.rglob("*") if path.is_file()),
+        (entry.stat().st_mtime for entry in files_under(root, include_hidden=True)),
         default=NO_FILES_SIGNATURE,
     )
 
