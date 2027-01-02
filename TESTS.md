@@ -72,6 +72,7 @@ A lane is a private path of the WireMock container: `/lanes/<lane id>/<scenario>
 | `lane.base_url()` | A healthy provider. The model `careful` answers from the passages, and `careless` gives a wrong answer |
 | `lane.base_url("unauthorized")` | Each request gets a 401 that repeats the key, so a test can prove that the message hides it |
 | `lane.fail_once("embeddings", status=429)` | The next request fails and the ones after it work |
+| `with lane.failing_requests_with("flat", "embeddings", status=500):` | Each request that holds this text fails until the block ends. Use it when the code sends several requests at once, because the one-time answers go by arrival |
 | `lane.answer_next("embeddings", {...})` | The next request gets this answer. Several calls queue up in their order. `delay_seconds` makes it slow |
 | `lane.drop_next("batches")` | The provider receives the next request and closes the connection |
 | `lane.requests_to("batches")` | The requests that arrived, the oldest first |

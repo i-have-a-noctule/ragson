@@ -1,7 +1,8 @@
 import json
 import re
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Generator, Mapping, Sequence
+from contextlib import contextmanager
 from datetime import UTC, datetime
 
 import httpx
@@ -91,6 +92,34 @@ class Lane:
             status=status,
             headers=headers,
         )
+
+    @contextmanager
+    def failing_requests_with(self, text: str, route: str, *, status: int) -> Generator[None]:
+        """Every request to the route that holds the text fails until the block ends.
+
+        The one-time answers go by arrival, so they can not say which of two requests that are
+        sent at the same time fails.
+        """
+        mapping = self._admin(
+            "/mappings",
+            {
+                "priority": ONE_TIME_ANSWER_PRIORITY,
+                "request": {
+                    "method": "ANY",
+                    "urlPathPattern": self._path_pattern(route),
+                    "bodyPatterns": [{"contains": text}],
+                },
+                "response": {
+                    "status": status,
+                    "headers": {"Content-Type": "application/json", **RETRY_AT_ONCE},
+                    "jsonBody": {"error": {"message": "lasting fault", "code": str(status)}},
+                },
+            },
+        ).json()
+        try:
+            yield
+        finally:
+            httpx.delete(f"{self._server_url}/__admin/mappings/{mapping['id']}").raise_for_status()
 
     def answer_next(
         self,
