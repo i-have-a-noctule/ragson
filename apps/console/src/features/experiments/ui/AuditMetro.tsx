@@ -184,7 +184,9 @@ export function AuditMetro({
 									</span>
 									<span className="audit-station-meta">
 										<span>
-											{formatAmount(flow.output.length, flow.outputUnit)}
+											{stage.tool_error
+												? "Failed"
+												: formatAmount(flow.output.length, flow.outputUnit)}
 										</span>
 										{stage.latency_ms !== null &&
 											stage.latency_ms !== undefined && (

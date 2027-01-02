@@ -10,6 +10,7 @@ import type {
 	AuditStage,
 	AuditStageKind,
 } from "./experiment-types";
+import { toolCallViewOf } from "./tool-calls";
 
 export const AUDIT_DROP_LABELS: Record<AuditDropReason, string> = {
 	cut_by_top_k: "Cut by top_k",
@@ -118,7 +119,10 @@ export function stageLabel(stage: AuditStage): string {
 			? entityGraphLabel
 			: `${entityGraphLabel} · query ${Number(suffix) + 1}`;
 	if (stage.kind === "tool_call")
-		return `${KIND_LABELS.tool_call} · ${stage.step.split(STEP_SUFFIX_SEPARATOR).at(-1)}`;
+		return (
+			toolCallViewOf(stage)?.title ??
+			`${KIND_LABELS.tool_call} · ${stage.step.split(STEP_SUFFIX_SEPARATOR).at(-1)}`
+		);
 	return KIND_LABELS[stage.kind];
 }
 

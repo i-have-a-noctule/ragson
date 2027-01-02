@@ -2479,6 +2479,31 @@
 	padding-top: var(--spacing-16);
 }
 
+.tool-call-detail,
+.tool-call-part {
+	display: grid;
+	gap: var(--spacing-8);
+	min-width: 0;
+}
+
+.tool-call-detail {
+	gap: var(--spacing-16);
+}
+
+.tool-call-detail:empty {
+	display: none;
+}
+
+.tool-call-detail .code-snippet pre {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.tool-call-error {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
 .audit-item-list {
 	display: grid;
 	margin: 0;

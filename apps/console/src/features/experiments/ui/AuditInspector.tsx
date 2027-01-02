@@ -27,8 +27,10 @@ import {
 	usageFacts,
 } from "../model/run-audit";
 import { formatStageTime } from "../model/stage-latency";
+import { toolCallViewOf } from "../model/tool-calls";
 import { AnswerText } from "./AnswerText";
 import { AuditThreads } from "./AuditThreads";
+import { ToolCallDetail } from "./ToolCallDetail";
 
 interface AuditInspectorProps {
 	stages: readonly AuditStage[];
@@ -101,6 +103,7 @@ export function AuditInspector({
 	const stage = stages[index];
 	const flow = stageFlow(stages, index, question);
 	const usage = usageFacts(stage);
+	const toolCall = toolCallViewOf(stage);
 	const titleId = `audit-step-${index}`;
 	const visibleTab =
 		tab === "dropped" && flow.dropped.length === 0 ? "output" : tab;
@@ -173,6 +176,7 @@ export function AuditInspector({
 				)}
 			</StatTiles>
 			{stage.note && <p className="hint">{stage.note}</p>}
+			{toolCall && <ToolCallDetail call={toolCall} />}
 			<AuditThreads key={index} flow={flow} />
 			<TabsPrimitive.Root
 				value={visibleTab}
