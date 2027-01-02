@@ -7,6 +7,7 @@ from pydantic import Field
 from ragson_sdk.conversion.schemas import DocumentFormat
 from ragson_sdk.core.schemas import FrozenModel
 from ragson_sdk.ingestion.index_options import DocumentParserName
+from ragson_sdk.language_models.schemas import ToolChoice
 from ragson_server.infrastructure.connections.schemas import (
     ConnectionCredentials,
     ConnectionTypeSpec,
@@ -188,6 +189,25 @@ class InfrastructureConnection(TypedConnection):
 
 ProviderCredentials = ConnectionCredentials[ProviderConnection]
 InfrastructureCredentials = ConnectionCredentials[InfrastructureConnection]
+
+
+class SubscriptionModelFacts(FrozenModel):
+    """What a public list says about a model. None means that the list does not say it."""
+
+    context_window_tokens: int | None = None
+    input_cost_per_million_tokens: float | None = None
+    output_cost_per_million_tokens: float | None = None
+    cache_read_cost_per_million_tokens: float | None = None
+    cache_write_cost_per_million_tokens: float | None = None
+    supports_tool_calling: bool | None = None
+    accepts_temperature: bool | None = None
+    tool_choices: tuple[ToolChoice, ...] | None = None
+    trains_on_data: bool | None = None
+
+
+class SubscriptionModel(SubscriptionModelFacts):
+    model_id: str
+    capability: ProviderCapability
 
 
 class ModelBenchmark(FrozenModel):
