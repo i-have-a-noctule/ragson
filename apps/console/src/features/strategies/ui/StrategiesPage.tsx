@@ -57,6 +57,7 @@ function ArchitectureMap({ search }: { search: StrategiesSearch }) {
 			<ArchitectureDetail
 				key={selected.strategy}
 				catalog={selected}
+				catalogs={catalogs}
 				overrides={overrides}
 				callPlan={modelCallsOf(
 					selected,
