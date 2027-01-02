@@ -40,6 +40,13 @@ MAXIMUM_SEARCH_SECONDS = 30.0
 # the call only, so no space, comment or missing end can hide one.
 ESCAPED_CHARACTER = regex.compile(r"\\.", regex.DOTALL)
 PATTERN_CALL = regex.compile(r"\(\?(?:R|\d|\+|-[^A-Za-z]|&|P[^<=])")
+# A pattern of these parts that matches a line also matches the whole text at that place, so a
+# file with no match in its text has none in its lines. It leaves out what a neighbour line can
+# change: an anchor, a lookaround, an atomic part (`a++`) and a flag.
+SAME_MATCH_IN_THE_TEXT = regex.compile(
+    r"(?:[\w ,:;/'\"%@&=<>!~_-]|\\[bdw.]"
+    r"|\.|\||\((?!\?)|\(\?:|\)|(?:[*+?]|\{\d+(?:,\d*)?\})(?![+]))+"
+)
 RECURSION_REFUSED = "invalid pattern: a pattern cannot call itself"
 NO_MATCHES = "no matches"
 TOO_SLOW = "the pattern takes too long to match: use a simpler pattern or a narrower glob"
@@ -68,13 +75,24 @@ class _ShownLine:
     is_match: bool
 
 
+def _may_match(file: KnowledgeFile, pattern: regex.Pattern[str]) -> bool:
+    try:
+        return bool(pattern.search(file.text, timeout=MAXIMUM_LINE_SECONDS, concurrent=True))
+    except TimeoutError:
+        # The limit is for one line, so only the lines can tell.
+        return True
+
+
 def matching_files(
     files: Sequence[KnowledgeFile], pattern: regex.Pattern[str]
 ) -> tuple[FileMatches, ...]:
     """Raises TimeoutError when one line or the whole search takes more than its limit."""
     deadline = perf_counter() + MAXIMUM_SEARCH_SECONDS
     found: list[FileMatches] = []
+    can_skip = SAME_MATCH_IN_THE_TEXT.fullmatch(pattern.pattern) is not None
     for file in files:
+        if can_skip and not _may_match(file, pattern):
+            continue
         match_starts: dict[int, int] = {}
         for line_number, line in enumerate(file.lines, start=1):
             if perf_counter() > deadline:
