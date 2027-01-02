@@ -2,6 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useRoleDefault } from "@/features/providers";
 import { isNotFound, messageOf } from "@/shared/api/api-error";
+import { useViewStart } from "@/shared/hooks/useViewStart";
 import { Alert } from "@/shared/ui/Alert";
 import { BackLink } from "@/shared/ui/BackLink";
 import { Button } from "@/shared/ui/button";
@@ -102,6 +103,7 @@ export function KnowledgeBaseCreatePage({
 		hasDraft: hasDraft || isPublished,
 		setupStep,
 	});
+	useViewStart(isPublished ? "published" : current);
 	const steps = creationSteps({
 		current,
 		organiseSkipReason: isImport

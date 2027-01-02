@@ -16,6 +16,7 @@ import {
 	useRoleDefault,
 } from "@/features/providers";
 import { messageOf } from "@/shared/api/api-error";
+import { useViewStart } from "@/shared/hooks/useViewStart";
 import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import { BrandLogo } from "@/shared/ui/BrandLogo";
@@ -320,10 +321,11 @@ export function IndexBuildForm({
 		hasMovedStep.current = true;
 		setStep(nextStep);
 	};
+	useViewStart(`${buildMode}-${step}`);
 	const focusStepTitle = (heading: HTMLHeadingElement | null) => {
 		if (heading && hasMovedStep.current) {
 			hasMovedStep.current = false;
-			heading.focus();
+			heading.focus({ preventScroll: true });
 		}
 	};
 
@@ -454,7 +456,7 @@ export function IndexBuildForm({
 				}
 			/>
 			<h2
-				className="sr-only index-step-title"
+				className="sr-only"
 				id="index-build-title"
 				key={step}
 				ref={focusStepTitle}

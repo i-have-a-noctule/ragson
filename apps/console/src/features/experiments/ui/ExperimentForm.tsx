@@ -35,6 +35,7 @@ import {
 	useTestsets,
 } from "@/features/testsets";
 import { messageOf } from "@/shared/api/api-error";
+import { useViewStart } from "@/shared/hooks/useViewStart";
 import { formatInt } from "@/shared/lib/format";
 import type { WholeNumberRead } from "@/shared/lib/number-range";
 import { Alert } from "@/shared/ui/Alert";
@@ -208,10 +209,11 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 		hasMovedStep.current = true;
 		setStep(next);
 	};
+	useViewStart(step);
 	const focusStepTitle = (heading: HTMLHeadingElement | null) => {
 		if (heading && hasMovedStep.current) {
 			hasMovedStep.current = false;
-			heading.focus();
+			heading.focus({ preventScroll: true });
 		}
 	};
 	const [name, setName] = useState("");

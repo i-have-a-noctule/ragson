@@ -159,10 +159,6 @@
 	letter-spacing: var(--tracking-body-sm);
 }
 
-.index-step-title {
-	scroll-margin-top: calc(var(--workspace-bar-height) + 120px);
-}
-
 /* One option as a card: a control (DESIGN.md, earned containers), with the 1px violet inset when chosen. */
 .pick-grid {
 	display: grid;

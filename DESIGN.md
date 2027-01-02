@@ -236,6 +236,7 @@ Rules:
 8. **A link to another section moves the sidebar.** Use one only when the target belongs to that section (open Models to fix a key). It opens the target section screen or its level 2 screen, never its drawer.
 9. **The primary action of a section opens a whole screen.** The Live Wire button on a level 1 screen (New experiment, New knowledge base, New testset, Add connection) goes to a level 2 screen with a Back arrow, never to a drawer or a dialog. Knowledge bases is the model: New knowledge base opens `/knowledge-bases/new`. Every other way to the same task (an empty state, an Add button on a row group, a Connect link on a provider card) goes to the same screen, with the fields it already knows filled in. Creating and editing a record share that screen (`/new` and `/$id/edit`), so one form has one shape.
 10. **The primary action of a level 2 screen does its task in place.** It saves, starts or continues (Save default, Generate testset, Add connection). It never opens a drawer or a dialog. A level 3 drawer or dialog has its own primary action in its footer, and that action closes it.
+11. **A new view or step starts at the top.** A route does this by itself, and the browser Back button returns to the earlier place. A step that replaces the content without a route uses `useViewStart` (`shared/hooks/useViewStart.ts`). A tab, a filter or a drawer never moves the page.
 
 Current map:
 

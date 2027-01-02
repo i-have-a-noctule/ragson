@@ -1,6 +1,7 @@
 import { useBlocker } from "@tanstack/react-router";
 import { type ReactNode, type SyntheticEvent, useRef, useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
+import { useViewStart } from "@/shared/hooks/useViewStart";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
 import {
@@ -87,6 +88,7 @@ export function MetricForm({
 	const isNew = mode === "new";
 	const [values, setValues] = useState(initial);
 	const [step, setStep] = useState<MetricFormStep>("prompt");
+	useViewStart(step);
 	const [showsErrors, setShowsErrors] = useState(false);
 	const [isSaving, setIsSaving] = useState(false);
 	const [failureMessage, setFailureMessage] = useState<string | null>(null);
