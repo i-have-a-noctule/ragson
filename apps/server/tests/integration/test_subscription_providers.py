@@ -252,7 +252,7 @@ def test_a_test_set_waits_for_a_rate_limit_of_ollama_cloud(
     assert len(lane.requests_to("chat/completions")) > 1
 
 
-@pytest.mark.parametrize("typed_key", [f"{API_KEY}\n", f"{API_KEY}\u200b"])
+@pytest.mark.parametrize("typed_key", [f"{API_KEY}\n", f"{API_KEY}\n{API_KEY}", f"{API_KEY}\u200b"])
 def test_a_badly_pasted_key_never_shows_and_never_breaks_the_test(
     start_server: Callable[..., RunningServer], lane: Lane, typed_key: str
 ):

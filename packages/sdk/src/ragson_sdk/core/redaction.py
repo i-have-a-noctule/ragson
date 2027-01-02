@@ -11,5 +11,11 @@ def redact_secrets(message: str, secrets: Iterable[str]) -> str:
         reverse=True,
     )
     for secret in redactable_secrets:
-        message = message.replace(secret, REDACTED_PLACEHOLDER)
+        for written_form in _written_forms(secret):
+            message = message.replace(written_form, REDACTED_PLACEHOLDER)
     return message
+
+
+def _written_forms(secret: str) -> tuple[str, str, str]:
+    """An HTTP error shows a header as Python writes it, with each line break escaped."""
+    return secret, repr(secret)[1:-1], repr(secret.encode())[2:-1]
