@@ -136,6 +136,10 @@ Nesting: a frame never holds another frame, except a control or the current sele
 
 Self-check before a UI change is done: name the role of every frame you added. If it has none, remove the frame.
 
+### A state never moves the layout
+
+A hover, a focus, a selection or a changed value keeps the size and the place of every element. Draw the state with a fill, a colour, an inset `box-shadow` or an `outline`, never with a border, padding, margin, size or font weight. Something that shows only in one state (Restore, the selection bar) keeps its place while it is hidden. A ring shows all four sides: give a scrolling or clipping box inner padding for it, or set `outline-offset: -2px`. A section that opens on purpose, such as a contender row, may still push content down. `make check` runs `pnpm --filter console check:layout`, which finds a style that breaks this rule.
+
 Elevation tokens:
 - `--elevation-hairline`: inset 0.5px white at 10%. Buttons, inputs, pickers, chips. Never a static block.
 - `--elevation-bevel`: top inset highlight. The primary button.

@@ -6,7 +6,7 @@ AGENT_DIRECTORY := apps/cli
 AGENT := PYTHONPATH= uv run --project $(AGENT_DIRECTORY)
 AGENT_TOOLS := cd $(AGENT_DIRECTORY) && PYTHONPATH= uv run
 
-.PHONY: install logo infra-up infra-down dev dev-server dev-web dev-mcp dev-ready build-web admin-reset-password test test-unit test-up test-down test-integration test-integration-server test-integration-agent test-durations test-stores test-e2e bench-experiments lint format check-api-contract check-judge refresh-model-benchmarks build-benchmarks check
+.PHONY: install logo infra-up infra-down dev dev-server dev-web dev-mcp dev-ready build-web admin-reset-password test test-unit test-up test-down test-integration test-integration-server test-integration-agent test-durations test-stores test-e2e bench-experiments lint format check-api-contract check-judge refresh-model-benchmarks build-benchmarks check-layout check
 
 install:
 	uv sync
@@ -123,4 +123,7 @@ refresh-model-benchmarks:
 build-benchmarks:
 	uv run python apps/server/scripts/build_benchmark_bundles.py $(ARGS)
 
-check: lint test-unit build-web
+check-layout:
+	$(WEB) check:layout
+
+check: lint test-unit check-layout build-web
