@@ -1,11 +1,12 @@
-from functools import partial
+from collections.abc import Mapping
+from functools import cached_property, partial
 from operator import attrgetter
 from typing import Final, override
 
 from pydantic import TypeAdapter, ValidationError
 
 from ragson_sdk.core.call_attempts import CallAttempts
-from ragson_sdk.core.schemas import ModelPrice, ModelUsage
+from ragson_sdk.core.schemas import JsonObject, ModelPrice, ModelUsage
 from ragson_sdk.embeddings.base import EmbeddingModel
 from ragson_sdk.embeddings.errors import (
     EmbeddingAuthenticationError,
@@ -17,7 +18,7 @@ from ragson_sdk.embeddings.schemas import (
     EmbeddingInputType,
     EmbeddingModelName,
 )
-from ragson_sdk.integrations.litellm.costs import completion_cost_usd, listed_openai_input_cost_usd
+from ragson_sdk.integrations.litellm.costs import completion_cost_usd, listed_input_cost_usd
 from ragson_sdk.integrations.litellm.error_translation import translated_litellm_errors
 from ragson_sdk.integrations.litellm.retries import call_with_retries
 from ragson_sdk.integrations.litellm.runtime import get_litellm
@@ -31,29 +32,58 @@ from ragson_sdk.tracing.base import TracingRuntime
 embedding_payloads_adapter = TypeAdapter(list[EmbeddingPayload])
 
 OPENAI_ROUTE: Final = "openai"
-AZURE_ROUTE: Final = "azure"
 PLAIN_JSON_ROUTE: Final = "hosted_vllm"
 API_BASE_ARGUMENT: Final = "api_base"
+API_KEY_ARGUMENT: Final = "api_key"
+BASE64_ENCODING: Final[JsonObject] = {"encoding_format": "base64"}
+# The providers whose documentation offers base64 vectors, with the field that asks for them.
+BASE64_ARGUMENTS_BY_ROUTE: Final[Mapping[str, JsonObject]] = {
+    OPENAI_ROUTE: BASE64_ENCODING,
+    "azure": BASE64_ENCODING,
+    "azure_ai": BASE64_ENCODING,
+    "cohere": BASE64_ENCODING,
+    "jina_ai": {"embedding_type": "base64"},
+    "mistral": BASE64_ENCODING,
+    "openrouter": BASE64_ENCODING,
+    "voyage": BASE64_ENCODING,
+}
+# LiteLLM calls these through the OpenAI client, and their documentation offers no base64.
+OPENAI_CLIENT_ROUTES: Final = frozenset({"fireworks_ai", "together_ai"})
 # How the plain JSON route reports an answer that holds no data.
 NO_VECTORS_MESSAGE: Final = "Invalid response object"
 
 
 def _vector_transport(call_arguments: LiteLLMCallArguments) -> LiteLLMCallArguments:
-    """Keeps the vectors away from the OpenAI client, which inspects each float in Python.
+    """Keeps the vectors away from code that reads or writes each float in Python.
 
-    OpenAI and Azure document base64, where a vector is one string. Another server behind the
-    OpenAI API may refuse that field, so it gets the same request as before on a route that only
-    parses the JSON.
+    The OpenAI client inspects each float, and LiteLLM writes some answers back to JSON for its
+    log. A base64 vector is one string for both. A server that may refuse base64 gets the same
+    request as before, on a route that only parses the JSON.
     """
     route, _, model = call_arguments.model.partition("/")
     arguments = call_arguments.keyword_arguments
-    if route == AZURE_ROUTE or (route == OPENAI_ROUTE and not arguments.get(API_BASE_ARGUMENT)):
-        return call_arguments.model_copy(
-            update={"keyword_arguments": {**arguments, "encoding_format": "base64"}}
-        )
-    if route == OPENAI_ROUTE:
+    is_custom_server = route == OPENAI_ROUTE and bool(arguments.get(API_BASE_ARGUMENT))
+    if is_custom_server:
         return call_arguments.model_copy(update={"model": f"{PLAIN_JSON_ROUTE}/{model}"})
-    return call_arguments
+    if route in OPENAI_CLIENT_ROUTES:
+        _, _, api_key, api_base = get_litellm().get_llm_provider(
+            model=call_arguments.model,
+            api_base=arguments.get(API_BASE_ARGUMENT),
+            api_key=arguments.get(API_KEY_ARGUMENT),
+        )
+        return call_arguments.model_copy(
+            update={
+                "model": f"{PLAIN_JSON_ROUTE}/{model}",
+                "keyword_arguments": {
+                    **arguments,
+                    API_BASE_ARGUMENT: api_base,
+                    API_KEY_ARGUMENT: api_key,
+                },
+            }
+        )
+    return call_arguments.model_copy(
+        update={"keyword_arguments": {**arguments, **BASE64_ARGUMENTS_BY_ROUTE.get(route, {})}}
+    )
 
 
 class LiteLLMEmbeddingModel(EmbeddingModel):
@@ -72,11 +102,14 @@ class LiteLLMEmbeddingModel(EmbeddingModel):
     ) -> None:
         super().__init__(batch_size=batch_size, tracing=tracing)
         self._call_arguments = call_arguments
-        self._transport = _vector_transport(call_arguments)
         self._display_model_name = display_model_name
         self._call_attempts = call_attempts
         self._random_seed = random_seed
         self._connection_price = connection_price
+
+    @cached_property
+    def _transport(self) -> LiteLLMCallArguments:
+        return _vector_transport(self._call_arguments)
 
     @property
     @override
@@ -142,7 +175,7 @@ class LiteLLMEmbeddingModel(EmbeddingModel):
             completion_tokens=0,
             connection_price=self._connection_price,
         )
-        # LiteLLM lists its OpenAI prices only under the OpenAI route.
+        # LiteLLM lists a price under the route of its provider, never under the plain one.
         if cost is None and self._transport.model != self._call_arguments.model:
-            return listed_openai_input_cost_usd(self._call_arguments.model, prompt_tokens)
+            return listed_input_cost_usd(self._call_arguments.model, prompt_tokens)
         return cost

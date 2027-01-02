@@ -7,7 +7,6 @@ RESPONSE_COST_HIDDEN_PARAM = "response_cost"
 BATCH_INPUT_COST_PER_TOKEN_FIELD = "input_cost_per_token_batches"
 INPUT_COST_PER_TOKEN_FIELD = "input_cost_per_token"
 COST_PROVIDER_FIELD = "litellm_provider"
-OPENAI_COST_PROVIDER = "openai"
 
 
 def _is_mapped_model(routed_model: str) -> bool:
@@ -67,12 +66,15 @@ def batch_input_cost_per_token(routed_model: str) -> float | None:
     return None
 
 
-def listed_openai_input_cost_usd(routed_model: str, prompt_tokens: int) -> float | None:
-    """What LiteLLM reports for an OpenAI model that another server offers under its own name."""
-    listed = get_litellm().model_cost.get(routed_model.rsplit("/", maxsplit=1)[-1], {})
-    price = listed.get(INPUT_COST_PER_TOKEN_FIELD)
-    if listed.get(COST_PROVIDER_FIELD) != OPENAI_COST_PROVIDER or not isinstance(
-        price, int | float
-    ):
-        return None
-    return float(price) * prompt_tokens
+def listed_input_cost_usd(routed_model: str, prompt_tokens: int) -> float | None:
+    """The listed price of a model that LiteLLM calls through another route than its own."""
+    route, _, model = routed_model.partition("/")
+    model_cost_map = get_litellm().model_cost
+    for name in (routed_model, model.rsplit("/", maxsplit=1)[-1]):
+        listed = model_cost_map.get(name, {})
+        price = listed.get(INPUT_COST_PER_TOKEN_FIELD)
+        # "fireworks_ai-embedding-models" is the cost provider of the route "fireworks_ai".
+        is_own_price = str(listed.get(COST_PROVIDER_FIELD, "")).startswith(route)
+        if is_own_price and isinstance(price, int | float):
+            return float(price) * prompt_tokens
+    return None
