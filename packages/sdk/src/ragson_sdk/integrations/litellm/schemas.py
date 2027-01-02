@@ -1,6 +1,8 @@
+from array import array
+from base64 import b64decode
 from typing import Protocol
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from ragson_sdk.core.schemas import FrozenModel, JsonObject
 from ragson_sdk.embeddings.schemas import EmbeddingVector
@@ -36,6 +38,16 @@ class EmbeddingPayload(BaseModel):
 
     index: int
     embedding: EmbeddingVector
+
+    @field_validator("embedding", mode="before")
+    @classmethod
+    def _decode_base64(cls, value: object) -> object:
+        """A base64 vector holds 32-bit floats; any other answer is validated as it is."""
+        if not isinstance(value, str):
+            return value
+        floats = array("f")
+        floats.frombytes(b64decode(value, validate=True))
+        return tuple(floats)
 
 
 class RerankResultPayload(BaseModel):

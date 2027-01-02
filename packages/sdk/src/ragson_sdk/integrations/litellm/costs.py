@@ -5,6 +5,9 @@ from ragson_sdk.integrations.litellm.runtime import get_litellm
 
 RESPONSE_COST_HIDDEN_PARAM = "response_cost"
 BATCH_INPUT_COST_PER_TOKEN_FIELD = "input_cost_per_token_batches"
+INPUT_COST_PER_TOKEN_FIELD = "input_cost_per_token"
+COST_PROVIDER_FIELD = "litellm_provider"
+OPENAI_COST_PROVIDER = "openai"
 
 
 def _is_mapped_model(routed_model: str) -> bool:
@@ -62,3 +65,14 @@ def batch_input_cost_per_token(routed_model: str) -> float | None:
         if isinstance(batch_price, int | float):
             return float(batch_price)
     return None
+
+
+def listed_openai_input_cost_usd(routed_model: str, prompt_tokens: int) -> float | None:
+    """What LiteLLM reports for an OpenAI model that another server offers under its own name."""
+    listed = get_litellm().model_cost.get(routed_model.rsplit("/", maxsplit=1)[-1], {})
+    price = listed.get(INPUT_COST_PER_TOKEN_FIELD)
+    if listed.get(COST_PROVIDER_FIELD) != OPENAI_COST_PROVIDER or not isinstance(
+        price, int | float
+    ):
+        return None
+    return float(price) * prompt_tokens

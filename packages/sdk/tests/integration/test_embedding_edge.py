@@ -6,7 +6,14 @@ Catches:
 - a provider that asks for a wait and does not get it
 - an incomplete answer that reaches the index as if it was complete
 - an API key in the text of an error
+- a compact vector that reaches the index with other numbers
+- a custom server that gets a field that it can refuse
+- a custom server that offers a priced model and shows no cost
 """
+
+import json
+from array import array
+from base64 import b64encode
 
 import pytest
 from pydantic import JsonValue
@@ -32,15 +39,20 @@ REFUND_AND_SHIPPING = EmbeddingRequest(
 
 
 def embedding_model(
-    lane: Lane, *, scenario: str = "ok", attempts: int = 1, batch_size: int = 16
+    lane: Lane,
+    *,
+    scenario: str = "ok",
+    attempts: int = 1,
+    batch_size: int = 16,
+    model: str = "topic-embedding",
 ) -> LiteLLMEmbeddingModel:
     return LiteLLMEmbeddingModel(
         call_arguments=LiteLLMCallArguments(
-            model="openai/topic-embedding",
+            model=f"openai/{model}",
             keyword_arguments={"api_key": API_KEY, "api_base": lane.base_url(scenario)},
             secret_values=(API_KEY,),
         ),
-        display_model_name="topic-embedding",
+        display_model_name=model,
         batch_size=batch_size,
         call_attempts=CallAttempts.fixed(attempts),
     )
@@ -52,6 +64,53 @@ def answer_with(*vectors: tuple[int, list[float]]) -> JsonValue:
         for index, vector in vectors
     ]
     return {"object": "list", "model": "topic-embedding", "data": data}
+
+
+async def test_azure_sends_compact_vectors_that_keep_their_numbers(lane: Lane):
+    vector = (0.5, -0.25, 0.125)
+    compact = b64encode(array("f", vector).tobytes()).decode()
+    lane.answer_next(
+        "embeddings",
+        {
+            "object": "list",
+            "model": "topic-embedding",
+            "data": [{"object": "embedding", "index": 0, "embedding": compact}],
+        },
+    )
+    model = LiteLLMEmbeddingModel(
+        call_arguments=LiteLLMCallArguments(
+            model="azure/topic-embedding",
+            keyword_arguments={
+                "api_key": API_KEY,
+                "api_base": lane.root_url(),
+                "api_version": "2024-10-21",
+            },
+            secret_values=(API_KEY,),
+        ),
+        display_model_name="topic-embedding",
+        batch_size=16,
+        call_attempts=CallAttempts.fixed(1),
+    )
+
+    result = await model.embed(REFUND)
+
+    [request] = lane.requests_to("embeddings")
+    assert result.vectors == (vector,)
+    assert json.loads(request.body)["encoding_format"] == "base64"
+
+
+async def test_a_custom_server_gets_only_the_model_and_the_texts(lane: Lane):
+    await embedding_model(lane).embed(REFUND)
+
+    [request] = lane.requests_to("embeddings")
+    assert json.loads(request.body) == {"model": "topic-embedding", "input": ["the refund rule"]}
+
+
+async def test_a_custom_server_with_an_openai_model_keeps_the_listed_price(lane: Lane):
+    result = await embedding_model(lane, model="text-embedding-3-small").embed(REFUND)
+
+    # Three tokens at 0.02 USD for each million.
+    assert result.usage.cost_usd == pytest.approx(0.00000006)
 
 
 async def test_each_text_gets_its_own_vector_when_the_answer_has_another_order(lane: Lane):
@@ -100,9 +159,11 @@ async def test_a_rejected_key_is_an_authentication_error_that_hides_the_key(lane
     assert len(lane.requests_to("embeddings")) == 1
 
 
-async def test_an_answer_with_no_vectors_is_an_embedding_error(lane: Lane):
+async def test_an_answer_with_no_vectors_is_an_embedding_error_and_is_not_paid_twice(lane: Lane):
     with pytest.raises(EmbeddingRequestError, match="unreadable"):
-        await embedding_model(lane, scenario="empty").embed(REFUND)
+        await embedding_model(lane, scenario="empty", attempts=2).embed(REFUND)
+
+    assert len(lane.requests_to("embeddings")) == 1
 
 
 @pytest.mark.parametrize(
