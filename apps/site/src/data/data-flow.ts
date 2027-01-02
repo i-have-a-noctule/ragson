@@ -61,7 +61,7 @@ export const FLOW_PARTS: readonly FlowPart[] = [
 		kind: "LLM",
 		icon: "answer",
 		local: { label: "Ollama", logo: "ollama", note: "Any LLM you pulled into Ollama, no key", line: "Your LLM in Ollama" },
-		hosted: { label: "Anthropic", logo: "anthropic", note: "Sends the question and the passages it reads", line: "Question and passages" },
+		hosted: { label: "ChatGPT Sub", logo: "chatgptSubscription", note: "Your subscription, no API key. Sends the question and passages", line: "Question and passages" },
 	},
 	{
 		id: "judge",
@@ -84,5 +84,5 @@ export const ALWAYS_HERE: readonly { label: string; icon: IconName }[] = [
 export const WAYS: readonly { id: string; label: string; icon: IconName; text: string; hosted: readonly string[] }[] = [
 	{ id: "local", label: "Local models", icon: "server", text: "No API key. Nothing leaves your machine.", hosted: [] },
 	{ id: "mix", label: "Mix both", icon: "arrow-left-right", text: "Choose local or hosted for each part.", hosted: ["answers", "judge"] },
-	{ id: "hosted", label: "Hosted models", icon: "cloud", text: "The quickest start, with your own API keys.", hosted: ["embeddings", "rerank", "answers", "judge"] },
+	{ id: "hosted", label: "Hosted models", icon: "cloud", text: "The quickest start, with API keys or ChatGPT.", hosted: ["embeddings", "rerank", "answers", "judge"] },
 ];

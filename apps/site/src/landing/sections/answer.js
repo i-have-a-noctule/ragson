@@ -15,6 +15,7 @@ const ROLES = [
 /** What each provider can do, from the provider catalog of the server: LLM, embedding, rerank, decision. */
 const CAN = {
 	OpenRouter: "LERD",
+	"ChatGPT subscription": "L",
 	"Vercel AI Gateway": "LER",
 	OpenAI: "LED",
 	Anthropic: "L",
@@ -45,7 +46,7 @@ const can = (label, role) => CAN[label].includes(role.needs);
 const ableOf = (role) => PROVIDERS.filter((provider) => can(provider.label, role));
 const mark = (provider) => (provider.logo ? logo(provider.logo) : icon(provider.icon));
 const TITLE = "Use the providers you already pay for.";
-const BODY = `Connect ${PROVIDER_VENDORS} model providers, or your own endpoint. Keys stay encrypted on your machine.`;
+const BODY = `Connect ${PROVIDER_VENDORS} model providers, your ChatGPT subscription or your own endpoint. Keys stay encrypted on your machine.`;
 const ROLE_LINE = "Choose a default model for each role. A contender can override any of them, except the judge: one judge scores every contender.";
 const head = (stacked = false, body = BODY) =>
 	`<header class="rs-head${stacked ? " is-stacked" : ""}"><div>${stageHead("06", "Answer", "with your own keys")}<h2 class="h2">${TITLE}</h2></div><p class="body">${body}</p></header>`;

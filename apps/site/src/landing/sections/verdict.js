@@ -12,7 +12,7 @@ const BODY = "You need Docker and your models, local or hosted. Demo documents a
 /** What to do after the four commands, as the README says it. */
 const NEXT = [
 	["Open the setup link", "The terminal prints it. Create your account there."],
-	["Add your models", "Connect Ollama or your own server, or paste an API key."],
+	["Add your models", "Connect Ollama or your ChatGPT subscription, or paste an API key."],
 	["Run your first comparison", "Use the demo handbook, or your own documents."],
 ];
 const intro = `<header class="rs-head"><div>${HEAD}<h2 class="h2">${TITLE}</h2></div><p class="body">${BODY}</p></header>`;
