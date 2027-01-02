@@ -220,16 +220,13 @@ MAXIMUM_SEARCHES = 10
 CONTEXT_DELIVERY_OPTIONS = (
     ParameterOption(
         value=ContextDeliveryName.INJECT,
-        label="Inject passages",
-        description="The pipeline retrieves first, then the passages go in the answer prompt.",
+        label="Classic RAG",
+        description="Ragson searches once and gives the passages to the model.",
     ),
     ParameterOption(
         value=ContextDeliveryName.SEARCH_TOOL,
-        label="Search tool",
-        description=(
-            "The answer model calls a search tool that runs this pipeline, with its own search "
-            "queries and metadata filters, then answers from what it found."
-        ),
+        label="RAG as a tool",
+        description="The model writes its own searches and can search again before it answers.",
     ),
 )
 SEARCH_TOOL_ONLY = ParameterCondition(
@@ -330,14 +327,14 @@ class RankedRetrievalParameters(AnsweringParameters):
 
     context_delivery: ContextDeliveryName = Field(
         default=ContextDeliveryName.INJECT,
-        title="Context",
+        title="Who searches",
         description=(
-            "How the answer model gets the context. Search tool lets the model choose its "
-            "search queries and filter by type, tags, status, trust tier and folder."
+            "How the model gets its context. With RAG as a tool, the model chooses its search "
+            "queries and filters by type, tags, status, trust tier and folder."
         ),
         json_schema_extra=choice_guidance(
             options=CONTEXT_DELIVERY_OPTIONS,
-            recommended_range="Inject passages",
+            recommended_range="Classic RAG",
             sources=(AGENT_FAILURE_MODES_SOURCE,),
         ),
     )

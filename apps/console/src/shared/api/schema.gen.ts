@@ -3085,8 +3085,8 @@ export interface components {
              */
             answer_temperature: number;
             /**
-             * Context
-             * @description How the answer model gets the context. Search tool lets the model choose its search queries and filter by type, tags, status, trust tier and folder.
+             * Who searches
+             * @description How the model gets its context. With RAG as a tool, the model chooses its search queries and filters by type, tags, status, trust tier and folder.
              * @default inject
              */
             context_delivery: components["schemas"]["ContextDeliveryName"];
@@ -3341,8 +3341,8 @@ export interface components {
              */
             answer_temperature: number;
             /**
-             * Context
-             * @description How the answer model gets the context. Search tool lets the model choose its search queries and filter by type, tags, status, trust tier and folder.
+             * Who searches
+             * @description How the model gets its context. With RAG as a tool, the model chooses its search queries and filters by type, tags, status, trust tier and folder.
              * @default inject
              */
             context_delivery: components["schemas"]["ContextDeliveryName"];
@@ -4005,8 +4005,8 @@ export interface components {
              */
             answer_temperature: number;
             /**
-             * Context
-             * @description How the answer model gets the context. Search tool lets the model choose its search queries and filter by type, tags, status, trust tier and folder.
+             * Who searches
+             * @description How the model gets its context. With RAG as a tool, the model chooses its search queries and filters by type, tags, status, trust tier and folder.
              * @default inject
              */
             context_delivery: components["schemas"]["ContextDeliveryName"];
@@ -4122,8 +4122,8 @@ export interface components {
              */
             answer_temperature: number;
             /**
-             * Context
-             * @description How the answer model gets the context. Search tool lets the model choose its search queries and filter by type, tags, status, trust tier and folder.
+             * Who searches
+             * @description How the model gets its context. With RAG as a tool, the model chooses its search queries and filters by type, tags, status, trust tier and folder.
              * @default inject
              */
             context_delivery: components["schemas"]["ContextDeliveryName"];
@@ -4839,8 +4839,8 @@ export interface components {
              */
             answer_temperature: number;
             /**
-             * Context
-             * @description How the answer model gets the context. Search tool lets the model choose its search queries and filter by type, tags, status, trust tier and folder.
+             * Who searches
+             * @description How the model gets its context. With RAG as a tool, the model chooses its search queries and filters by type, tags, status, trust tier and folder.
              * @default inject
              */
             context_delivery: components["schemas"]["ContextDeliveryName"];
@@ -6105,8 +6105,8 @@ export interface components {
              */
             answer_temperature: number;
             /**
-             * Context
-             * @description How the answer model gets the context. Search tool lets the model choose its search queries and filter by type, tags, status, trust tier and folder.
+             * Who searches
+             * @description How the model gets its context. With RAG as a tool, the model chooses its search queries and filters by type, tags, status, trust tier and folder.
              * @default inject
              */
             context_delivery: components["schemas"]["ContextDeliveryName"];

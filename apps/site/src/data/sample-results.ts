@@ -264,7 +264,7 @@ export const SETUP: readonly { label: string; rows: readonly { id: string; label
 			{ id: "rerank_candidates", label: "Candidates to rerank", values: HYBRID_ONLY("40") },
 			{ id: "top_k", label: "Passages per answer", values: ["10", "5", null, "5"] },
 			{ id: "minimum_score", label: "Minimum passage score", values: ["30%", "30%", null, "0%"] },
-			{ id: "context", label: "Context", values: ["Inject passages", "Inject passages", null, "Inject passages"] },
+			{ id: "context", label: "Who searches", values: ["Classic RAG", "Classic RAG", null, "Classic RAG"] },
 			{ id: "agent_turns", label: "Maximum agent turns", values: [null, null, "8", null] },
 			{ id: "result_characters", label: "Characters per tool result", values: [null, null, "4,000", null] },
 		],

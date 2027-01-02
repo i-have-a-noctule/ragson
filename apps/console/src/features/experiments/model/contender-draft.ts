@@ -247,7 +247,7 @@ export function toolCallingProblem(
 	if (model === null || !answersThroughTools(contender)) return null;
 	if (!modelsWithoutTools.has(modelKeyOf(model))) return null;
 	return answersWithSearchTool(contender)
-		? `${model.model} can not call tools. Pick another model, or inject the passages.`
+		? `${model.model} can not call tools. Pick another model, or use Classic RAG.`
 		: `${model.model} can not call tools. Pick another model.`;
 }
 
