@@ -1,0 +1,73 @@
+# pyright: reportMissingTypeStubs=false, reportUnknownMemberType=false
+# pyright: reportUnknownVariableType=false, reportUnknownArgumentType=false
+"""Which pages of a PDF hold a picture that a question can ask about.
+
+Catches:
+- a logo that counts as a figure, so an image question asks about nothing
+- a scan cut into strips that no longer counts as a scan
+- a page with no text and no picture that counts as a scan
+"""
+
+from ctypes import c_ushort
+from io import BytesIO
+
+from pypdfium2 import PdfBitmap, PdfDocument, PdfImage, PdfMatrix, PdfPage
+from pypdfium2.raw import (
+    FPDFPage_InsertObject,
+    FPDFPageObj_NewTextObj,
+    FPDFPageObj_Transform,
+    FPDFText_SetText,
+)
+
+from ragson_sdk.conversion.page_counting import PictureKind
+from ragson_sdk.integrations.pypdfium2.pdf_pages import PdfiumPages
+
+PAGE_SIDE = 400
+TEXT = "The quarterly results of the north region."
+
+
+def write_text(document: PdfDocument, page: PdfPage) -> None:
+    text = FPDFPageObj_NewTextObj(document, b"Helvetica", 12)
+    encoded = (TEXT + "\0").encode("utf-16-le")
+    FPDFText_SetText(text, (c_ushort * (len(encoded) // 2)).from_buffer_copy(encoded))
+    FPDFPageObj_Transform(text, 1, 0, 0, 1, 20, 350)
+    FPDFPage_InsertObject(page, text)
+
+
+def draw_picture(
+    document: PdfDocument, page: PdfPage, *, width: int, height: int, bottom: int = 0
+) -> None:
+    image = PdfImage.new(document)
+    image.set_bitmap(PdfBitmap.new_native(4, 4, 2))
+    image.set_matrix(PdfMatrix().scale(width, height).translate(0, bottom))
+    page.insert_obj(image)
+
+
+async def test_only_scans_and_large_figures_hold_a_picture():
+    document = PdfDocument.new()
+    text_page, figure_page, scan_page, strips_page, logo_page, _empty_page = (
+        document.new_page(PAGE_SIDE, PAGE_SIDE) for _ in range(6)
+    )
+    write_text(document, text_page)
+    text_page.gen_content()
+    write_text(document, figure_page)
+    draw_picture(document, figure_page, width=200, height=100)
+    draw_picture(document, scan_page, width=PAGE_SIDE, height=PAGE_SIDE)
+    draw_picture(document, strips_page, width=PAGE_SIDE, height=15)
+    draw_picture(document, strips_page, width=PAGE_SIDE, height=15, bottom=15)
+    write_text(document, logo_page)
+    draw_picture(document, logo_page, width=20, height=20)
+    figure_page.gen_content()
+    scan_page.gen_content()
+    strips_page.gen_content()
+    logo_page.gen_content()
+    content = BytesIO()
+    document.save(content)
+
+    found = await PdfiumPages().picture_pages(content.getvalue())
+
+    assert [(page.page_index, page.kind) for page in found] == [
+        (1, PictureKind.FIGURE),
+        (2, PictureKind.SCANNED_PAGE),
+        (3, PictureKind.SCANNED_PAGE),
+    ]

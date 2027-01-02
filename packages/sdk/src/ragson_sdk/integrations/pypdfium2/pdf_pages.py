@@ -7,10 +7,11 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from typing import override
 
-from pypdfium2 import PdfDocument, PdfiumError
+from pypdfium2 import PdfDocument, PdfiumError, PdfPage
+from pypdfium2.raw import FPDF_PAGEOBJ_IMAGE
 
 from ragson_sdk.conversion.errors import UnreadablePdfError
-from ragson_sdk.conversion.page_counting import PdfPages
+from ragson_sdk.conversion.page_counting import PdfPages, PictureKind, PicturePage
 from ragson_sdk.core.blocking import BlockingPool, run_blocking
 
 # A PDF point is 1/72 inch, so this draws 144 dots per inch.
@@ -20,6 +21,10 @@ PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 PNG_BIT_DEPTH = 8
 PNG_RGB_COLOR_TYPE = 2
 UNFILTERED_ROW = b"\x00"
+# A scan can hold a stamp or a page number as text.
+MINIMUM_TEXT_CHARACTERS = 20
+# A smaller picture is a logo or an icon, which answers no question.
+MINIMUM_PICTURE_SHARE = 0.05
 
 # PDFium keeps global state and is not thread-safe.
 _pdfium_lock = threading.Lock()
@@ -73,6 +78,32 @@ def _page_png(content: bytes, page_index: int) -> bytes:
     return _png(width, height, rows)
 
 
+def _picture_kind(page: PdfPage) -> PictureKind | None:
+    width, height = page.get_size()
+    minimum_area = MINIMUM_PICTURE_SHARE * width * height
+    areas = [
+        (right - left) * (top - bottom)
+        for left, bottom, right, top in (
+            image.get_bounds() for image in page.get_objects(filter=[FPDF_PAGEOBJ_IMAGE])
+        )
+    ]
+    has_text = page.get_textpage().count_chars() >= MINIMUM_TEXT_CHARACTERS
+    # A scanner can cut one page into strips, so the pictures of a page with no text count together.
+    if not has_text:
+        return PictureKind.SCANNED_PAGE if sum(areas) >= minimum_area else None
+    return PictureKind.FIGURE if max(areas, default=0) >= minimum_area else None
+
+
+def _picture_pages(content: bytes) -> tuple[PicturePage, ...]:
+    with _opened(content) as document:
+        kinds = [_picture_kind(page) for page in document]
+    return tuple(
+        PicturePage(page_index=page_index, kind=kind)
+        for page_index, kind in enumerate(kinds)
+        if kind is not None
+    )
+
+
 class PdfiumPages(PdfPages):
     @override
     async def count(self, content: bytes) -> int:
@@ -81,3 +112,7 @@ class PdfiumPages(PdfPages):
     @override
     async def png_image(self, content: bytes, page_index: int) -> bytes:
         return await run_blocking(BlockingPool.LONG_JOB, _page_png, content, page_index)
+
+    @override
+    async def picture_pages(self, content: bytes) -> tuple[PicturePage, ...]:
+        return await run_blocking(BlockingPool.LONG_JOB, _picture_pages, content)
