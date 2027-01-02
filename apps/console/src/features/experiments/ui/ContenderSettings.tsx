@@ -27,6 +27,7 @@ import {
 } from "@/shared/ui/icons";
 import { Input } from "@/shared/ui/input";
 import {
+	CONTEXT_DELIVERY,
 	type ContenderDraft,
 	type ContenderSetting,
 	contenderName,
@@ -49,6 +50,7 @@ import { ContenderModelPicker } from "./ContenderModelPicker";
 import { ParameterSettingControl } from "./ParameterSettingControl";
 import { PipelineStages } from "./PipelineStages";
 import { QueryEnrichmentControl } from "./QueryEnrichmentControl";
+import { SearchModeSelect } from "./SearchModeSelect";
 import { useContenderIndexes } from "./useContenderIndexes";
 
 const CONTENDER_NAME_MAXIMUM_LENGTH = 120;
@@ -207,8 +209,11 @@ function ContenderIdentity({
 	otherGraphIndexes: readonly ContenderIndexChoice[];
 }) {
 	const nameId = `${contender.contenderId}-name`;
+	const searchMode = catalog?.parameters.find(
+		(spec) => spec.name === CONTEXT_DELIVERY,
+	);
 	return (
-		<div className="contender-identity">
+		<div className="contender-basics">
 			<ArchitectureSelect
 				id={`${contender.contenderId}-architecture`}
 				strategy={contender.strategy}
@@ -219,6 +224,17 @@ function ContenderIdentity({
 				knowledgeBaseId={knowledgeBaseId}
 				onStrategyChange={onStrategyChange}
 			/>
+			{searchMode && (
+				<SearchModeSelect
+					id={`${contender.contenderId}-${searchMode.name}`}
+					spec={searchMode}
+					value={String(parameterValueOf(contender, searchMode))}
+					isChanged={searchMode.name in contender.parameters}
+					onValueChange={(value) =>
+						onChange(withShownParameter(contender, searchMode, value, catalog))
+					}
+				/>
+			)}
 			<CompactField
 				id={nameId}
 				label="Name"

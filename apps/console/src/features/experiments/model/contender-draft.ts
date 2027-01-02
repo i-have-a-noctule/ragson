@@ -216,7 +216,8 @@ export const withShownParameter = (
 	});
 };
 
-const CONTEXT_DELIVERY = "context_delivery";
+export const CONTEXT_DELIVERY = "context_delivery";
+export const MAX_SEARCHES = "max_searches";
 const SEARCH_TOOL_DELIVERY = "search_tool";
 
 export const answersWithSearchTool = (contender: ContenderDraft): boolean =>
@@ -255,6 +256,19 @@ export const parameterValueOf = (
 	contender: ContenderDraft,
 	spec: ParameterSpec,
 ): ParameterValue => contender.parameters[spec.name] ?? spec.default;
+
+/** "Classic RAG" or "RAG as a tool"; null for an architecture without the choice, such as Just grep. */
+export function searchModeLabelOf(
+	contender: ContenderDraft,
+	catalog: StrategyParameterCatalog | undefined,
+): string | null {
+	const spec = catalog?.parameters.find(
+		({ name }) => name === CONTEXT_DELIVERY,
+	);
+	return spec
+		? formatParameterValue(spec, parameterValueOf(contender, spec))
+		: null;
+}
 
 /** The default index can have no entity graph, so a contender that needs one keeps its index. */
 const needsItsOwnIndex = (contender: ContenderDraft) =>
@@ -360,10 +374,10 @@ export function contenderName(
 ): string {
 	const changes = (catalog?.parameters ?? [])
 		.filter((spec) => spec.name in contender.parameters)
-		.map(
-			(spec) =>
-				`${spec.title} ${formatParameterValue(spec, contender.parameters[spec.name])}`,
-		);
+		.map((spec) => {
+			const value = formatParameterValue(spec, contender.parameters[spec.name]);
+			return spec.name === CONTEXT_DELIVERY ? value : `${spec.title} ${value}`;
+		});
 	if (contender.indexId !== DEFAULT_INDEX_ID)
 		changes.push(indexLabelOf(contender.indexId).text);
 	for (const model of [

@@ -2,7 +2,12 @@ import type {
 	ParameterSpec,
 	StrategyParameterCatalog,
 } from "@/features/strategies";
-import type { ContenderDraft, ContenderSetting } from "./contender-draft";
+import {
+	CONTEXT_DELIVERY,
+	type ContenderDraft,
+	type ContenderSetting,
+	MAX_SEARCHES,
+} from "./contender-draft";
 import {
 	type ContenderStageColumn,
 	contenderColumns,
@@ -15,6 +20,7 @@ import { RESCORE_PARAMETER } from "./rescore-setting";
 // Every other parameter is advanced, so a new server parameter never makes the pipeline taller.
 const KEY_PARAMETERS: ReadonlySet<string> = new Set([
 	"top_k",
+	MAX_SEARCHES,
 	RESCORE_PARAMETER,
 	FACT_FILTER_PARAMETER,
 ]);
@@ -46,7 +52,8 @@ export interface ContenderLayout {
 /**
  * The pipeline of an open contender, always shown: each stage holds the settings most comparisons
  * change and folds its other parameters into its own advanced list. Each control has one place.
- * The rescore shows only for a contender that searches a quantized index.
+ * The rescore shows only for a contender that searches a quantized index. Who searches is not here,
+ * because the contender shows it beside its architecture.
  */
 export function contenderLayout(
 	contender: Pick<ContenderDraft, "parameters"> &
@@ -62,7 +69,9 @@ export function contenderLayout(
 	const stages = contenderColumns(catalog, contender.parameters).map(
 		(column): StageLayout => {
 			const parameters = column.parameters.filter(
-				(spec) => showsRescore || spec.name !== RESCORE_PARAMETER,
+				(spec) =>
+					spec.name !== CONTEXT_DELIVERY &&
+					(showsRescore || spec.name !== RESCORE_PARAMETER),
 			);
 			const advancedParameters = parameters.filter(
 				(spec) => !KEY_PARAMETERS.has(spec.name),

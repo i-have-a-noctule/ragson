@@ -12,6 +12,7 @@ import {
 	changedSettingCount,
 	contenderParameterErrors,
 	contenderTitle,
+	searchModeLabelOf,
 	withDefaults,
 } from "../model/contender-draft";
 import { markerAt } from "../model/contender-labels";
@@ -44,6 +45,7 @@ export function ContenderRow({
 	const isBaseline = position === 0;
 	const changedCount = changedSettingCount(contender);
 	const errors = contenderParameterErrors(contender, catalog);
+	const searchModeLabel = searchModeLabelOf(contender, catalog);
 	return (
 		<li
 			className="contender-row"
@@ -68,6 +70,7 @@ export function ContenderRow({
 						{title}
 					</span>
 				</button>
+				{searchModeLabel && <span className="tag">{searchModeLabel}</span>}
 				{isBaseline && (
 					<span className="tag">
 						<FlagIcon size={12} aria-hidden="true" />

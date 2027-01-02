@@ -357,7 +357,7 @@ A setting with a default is one unframed row, never a card: the label, its hint 
 A changed value turns its control violet and shows Restore. The options that were compared before this rule, with the reasons, are in the [Setting card: 12 replacement options](https://claude.ai/artifact/7Ccn185EcHekY9SawfND68) canvas.
 
 ### Inputs and pickers
-Carbon fill, 8px radius, hairline, a violet 1px inset on focus. Labels are 12-13px medium in Cloud. Model and store pickers show the vendor logo before the mono model name.
+Carbon fill, 8px radius, hairline, a violet 1px inset on focus. Labels are 12-13px medium in Cloud. Model and store pickers show the vendor logo before the mono model name. A select whose options are hard to tell apart by name may play the scene of its highlighted option beside the list (`SearchModeSelect`).
 
 ### Chips and tags
 24px chips on Graphite with a 12px icon (architectures, roles). Tags are 20px on Carbon with a hairline. The brand tag (`default`, `Changed`) uses `--tint-brand` and violet text.
