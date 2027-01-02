@@ -57,7 +57,7 @@ class ContenderCannotCallToolsError(ValueError):
         self.contender_name = contender_name
         self.model = model
         remedy = (
-            "Pick another language model for it, or inject the passages."
+            "Pick another language model for it, or use Classic RAG."
             if can_inject_passages
             else "Pick another language model for it."
         )

@@ -3,6 +3,7 @@ from contextlib import contextmanager
 
 from fastapi import Depends, HTTPException, status
 
+from ragson_sdk.conversion.page_counting import PdfPages
 from ragson_sdk.knowledge.base import KnowledgeBaseLoader
 from ragson_sdk.knowledge.errors import UnknownKnowledgeBaseError
 from ragson_sdk.tracing.base import TracingRuntime
@@ -12,6 +13,7 @@ from ragson_server.application.jobs.registry import JobRegistry
 from ragson_server.application.jobs.runtime import ConnectionGates
 from ragson_server.application.providers.factory import ProviderFactory
 from ragson_server.application.providers.resolution import ProviderSelectionResolver
+from ragson_server.application.providers.role_schemas import ProviderSelection
 from ragson_server.application.testset_generation.errors import (
     TestsetGenerationNotRunningError,
     TestsetGenerationTooLargeError,
@@ -28,6 +30,7 @@ from ragson_server.composition import (
     get_client_leases,
     get_connection_gates,
     get_knowledge_base_loader,
+    get_pdf_pages,
     get_provider_factory,
     get_provider_selection_resolver,
     get_settings,
@@ -51,6 +54,7 @@ UNAVAILABLE_ERRORS = (AppDatabaseOperationError,)
 GENERATION_NOT_FOUND_ERRORS = (UnknownKnowledgeBaseError, UnknownTestsetGenerationError)
 GENERATION_UNPROCESSABLE_ERRORS = (TestsetGenerationTooLargeError,)
 GENERATION_CONFLICT_ERRORS = (TestsetGenerationNotRunningError,)
+INCOMPLETE_MODEL_SELECTION_DETAIL = "send both connection_id and model, or neither"
 
 logger = get_logger(__name__)
 
@@ -75,6 +79,7 @@ def get_testset_generation_service(
     tracing: TracingRuntime = Depends(get_tracing),
     open_app_database: AppDatabaseOpener = Depends(get_app_database_opener),
     connection_gates: ConnectionGates = Depends(get_connection_gates),
+    pdf_pages: PdfPages = Depends(get_pdf_pages),
 ) -> TestsetGenerationService:
     return TestsetGenerationService(
         registry=registry,
@@ -87,7 +92,22 @@ def get_testset_generation_service(
         tracing=tracing,
         open_app_database=open_app_database,
         connection_gates=connection_gates,
+        pdf_pages=pdf_pages,
     )
+
+
+def requested_generation_model(
+    connection_id: str | None = None, model: str | None = None
+) -> ProviderSelection | None:
+    """None asks for the default language model."""
+    if connection_id is None and model is None:
+        return None
+    if not connection_id or not model:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=INCOMPLETE_MODEL_SELECTION_DETAIL,
+        )
+    return ProviderSelection(connection_id=connection_id, model=model)
 
 
 def get_testset_generation_events(

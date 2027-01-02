@@ -4,6 +4,7 @@ import {
 	formatDateTime,
 	formatInt,
 } from "@/shared/lib/format";
+import { Alert } from "@/shared/ui/Alert";
 import { SparklesIcon } from "@/shared/ui/icons";
 import { Markdown } from "@/shared/ui/Markdown";
 import { GENERATION_DEPTHS } from "../model/generation-depths";
@@ -36,6 +37,9 @@ export function TestsetGenerationBlock({
 						` Depth: ${GENERATION_DEPTHS[generation.depth].title}.`}
 				</p>
 			</div>
+			{generation.images_skipped_reason && (
+				<Alert tone="notice">{generation.images_skipped_reason}.</Alert>
+			)}
 			<Markdown className="subhead" text={generation.plan.summary} />
 			<TestPlanTable plan={generation.plan} />
 		</section>

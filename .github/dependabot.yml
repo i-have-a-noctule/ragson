@@ -6,6 +6,8 @@ updates:
     target-branch: develop
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       python:
         patterns: ["*"]
@@ -14,6 +16,8 @@ updates:
     target-branch: develop
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       cli:
         patterns: ["*"]
@@ -22,6 +26,8 @@ updates:
     target-branch: develop
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       javascript:
         patterns: ["*"]
@@ -30,8 +36,12 @@ updates:
     target-branch: develop
     schedule:
       interval: monthly
+    cooldown:
+      default-days: 7
   - package-ecosystem: github-actions
     directory: /
     target-branch: develop
     schedule:
       interval: monthly
+    cooldown:
+      default-days: 7

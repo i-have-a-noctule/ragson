@@ -7,6 +7,7 @@ import {
 	displayNameOf,
 	NO_INDEX_REASON,
 	orderKnowledgeBaseChoices,
+	useAssetRoutes,
 	useKnowledgeBases,
 	useReadyIndexCounts,
 } from "@/features/knowledge-bases";
@@ -35,6 +36,7 @@ import {
 	useTestsets,
 } from "@/features/testsets";
 import { messageOf } from "@/shared/api/api-error";
+import { useViewStart } from "@/shared/hooks/useViewStart";
 import { formatInt } from "@/shared/lib/format";
 import type { WholeNumberRead } from "@/shared/lib/number-range";
 import { Alert } from "@/shared/ui/Alert";
@@ -99,6 +101,7 @@ import {
 	withSavedApproach,
 	withStrategy,
 } from "../model/contender-draft";
+import { contenderToolsOf } from "../model/contender-tools";
 import {
 	ENTITY_GRAPH_STRATEGY,
 	entityGraphProblem,
@@ -131,6 +134,7 @@ import {
 	describeScoringCalls,
 	enrichmentCallsPerQuestion,
 	extraFactFilterCalls,
+	extraTableQueryCalls,
 	modelCallEstimate,
 	runCountOf,
 	scoringCallsPerAnswer,
@@ -208,10 +212,11 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 		hasMovedStep.current = true;
 		setStep(next);
 	};
+	useViewStart(step);
 	const focusStepTitle = (heading: HTMLHeadingElement | null) => {
 		if (heading && hasMovedStep.current) {
 			hasMovedStep.current = false;
-			heading.focus();
+			heading.focus({ preventScroll: true });
 		}
 	};
 	const [name, setName] = useState("");
@@ -385,6 +390,9 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 	};
 	const modelsWithoutTools = useModelsWithoutTools(contenders);
 	const runPlan = { caseCount, contenderCount: contenders.length };
+	const assetRoutes = useAssetRoutes(knowledgeBaseId);
+	const tableHandlingOf = (contender: ContenderDraft) =>
+		contenderIndexes.currentOf(contender)?.chunking?.tabular_strategy ?? null;
 	const callEstimate = modelCallEstimate(
 		caseCount,
 		contenders.flatMap((contender) => {
@@ -397,6 +405,16 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 				]),
 			);
 			const plan = modelCallsOf(catalog, values);
+			const tableQueryCalls = extraTableQueryCalls(
+				contenderToolsOf(
+					contender,
+					catalog,
+					assetRoutes,
+					tableHandlingOf(contender),
+					modelsWithoutTools,
+				),
+				values,
+			);
 			return [
 				{
 					callsPerQuestion:
@@ -412,8 +430,9 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 								requestedEnrichment(contender),
 								enrichmentCatalog,
 							),
-						),
-					isUpperBound: plan.isUpperBound,
+						) +
+						tableQueryCalls,
+					isUpperBound: plan.isUpperBound || tableQueryCalls > 0,
 				},
 			];
 		}),
@@ -922,6 +941,8 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 											directory={directory}
 											unavailableStrategies={unavailableStrategies}
 											knowledgeBaseId={knowledgeBaseId}
+											tableHandling={tableHandlingOf(contender)}
+											modelsWithoutTools={modelsWithoutTools}
 											sharedEmbedding={sharedEmbedding}
 											sharedLanguageModel={sharedLanguageModel}
 											sharedEnrichmentModel={sharedEnrichmentModel}

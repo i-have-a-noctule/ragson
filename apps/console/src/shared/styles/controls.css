@@ -1032,7 +1032,9 @@ legend.field-label + * {
 }
 
 .setting-row .setting-row-switch {
+	justify-content: flex-start;
 	gap: var(--spacing-8);
+	min-width: 80px;
 	min-height: 32px;
 	height: 32px;
 	padding: 0 var(--spacing-8);
@@ -1149,6 +1151,10 @@ legend.field-label + * {
 	font-size: var(--text-label-sm);
 }
 
+.setting-row .setting-row-restore:disabled {
+	visibility: hidden;
+}
+
 .setting-row-error {
 	max-width: 32ch;
 	margin: 0;
@@ -1190,6 +1196,7 @@ legend.field-label + * {
 }
 
 .compact-stepper {
+	position: relative;
 	display: inline-flex;
 	align-items: center;
 	height: 32px;
@@ -1244,6 +1251,7 @@ legend.field-label + * {
 }
 
 .compact-setting .compact-switch {
+	min-width: 64px;
 	min-height: 32px;
 	height: 32px;
 	padding: 0 var(--spacing-16);
@@ -1253,7 +1261,6 @@ legend.field-label + * {
 	font-size: var(--text-label-sm);
 }
 
-.compact-setting[data-changed] .compact-stepper,
 .compact-setting .compact-setting-select.select-trigger {
 	width: auto;
 	max-width: 100%;
@@ -1268,6 +1275,16 @@ legend.field-label + * {
 .compact-setting[data-changed] .select-trigger,
 .compact-setting[data-changed] .contender-model-trigger {
 	box-shadow: var(--elevation-selected);
+}
+
+/* Above the buttons, because their hover fill would cover the sides of a ring under them. */
+.compact-setting[data-changed]:not([data-invalid]) .compact-stepper::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+	box-shadow: var(--elevation-selected);
+	pointer-events: none;
 }
 
 .compact-setting[data-changed] .compact-setting-input,

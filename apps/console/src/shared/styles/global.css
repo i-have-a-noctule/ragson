@@ -34,4 +34,5 @@
 @import "./sections/prompts.css";
 @import "./sections/evals.css";
 @import "./sections/explainer-loops.css";
+@import "./sections/search-mode.css";
 @import "./sections/experiment-results.css";

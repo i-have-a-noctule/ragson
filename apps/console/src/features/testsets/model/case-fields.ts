@@ -5,6 +5,7 @@ export const CASE_COLUMNS = [
 	"expected_answer",
 	"category",
 	"expected_source_paths",
+	"source_page",
 	"case_id",
 ] as const;
 
@@ -46,6 +47,13 @@ export const CASE_FIELDS: Record<CaseColumn, CaseField> = {
 		description:
 			"Files of the knowledge base that hold the answer. Source recall uses them.",
 		csvHint: `Separate several paths with ${CSV_SOURCE_PATH_SEPARATOR}.`,
+	},
+	source_page: {
+		label: "Source page",
+		isRequired: false,
+		description:
+			"The page of the first source path that holds the answer. Scores do not use it.",
+		csvHint: "A whole number from 1.",
 	},
 	case_id: {
 		label: "Case id",

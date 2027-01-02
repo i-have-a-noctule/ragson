@@ -208,7 +208,9 @@ export function DataTable<Row>({
 			? sortRows(rows, sortColumn.sortValue, sort.direction)
 			: (rows ?? []);
 	const isSelectable = (row: Row) => selection?.isSelectable?.(row) ?? true;
-	const selectableKeys = shownRows.filter(isSelectable).map(rowKey);
+	const selectableKeys = selection
+		? shownRows.filter(isSelectable).map(rowKey)
+		: [];
 	// A deleted or filtered row leaves the selection by itself.
 	const selectedKeys = chosenKeys.filter((key) => selectableKeys.includes(key));
 	const selectedRows = shownRows.filter((row) =>
@@ -237,6 +239,8 @@ export function DataTable<Row>({
 		setAnchorKey(key);
 	};
 
+	const hasToolbarContent =
+		Boolean(toolbar) || Boolean(summary) || groups.length > 0;
 	const bar =
 		selection && selectedRows.length > 0 ? (
 			<div
@@ -257,7 +261,7 @@ export function DataTable<Row>({
 					{selection.actions(selectedRows, clear)}
 				</div>
 			</div>
-		) : toolbar || summary || groups.length > 0 ? (
+		) : hasToolbarContent || selectableKeys.length > 0 ? (
 			<div className="data-table-bar">
 				{groups.length > 0 && (
 					<DataTableGroupMenu
@@ -267,6 +271,7 @@ export function DataTable<Row>({
 					/>
 				)}
 				{toolbar}
+				{!hasToolbarContent && <span>Select rows to act on them</span>}
 				{summary && <span className="data-table-summary">{summary}</span>}
 			</div>
 		) : null;

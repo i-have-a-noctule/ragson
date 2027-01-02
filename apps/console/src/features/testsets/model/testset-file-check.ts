@@ -30,12 +30,14 @@ const CSV_DELIMITERS = [",", ";", "\t"] as const;
 const BYTE_ORDER_MARK = "﻿";
 const FIRST_CSV_DATA_ROW = 2;
 const COMMA_SEPARATED_PATHS = /,/;
+const PAGE_NUMBER = /^[1-9]\d*$/;
 
 const jsonCaseSchema = z.object({
 	question: z.string(),
 	expected_answer: z.string(),
 	category: z.string().nullish(),
 	expected_source_paths: z.array(z.string()).optional(),
+	source_page: z.number().nullish(),
 	case_id: z.string().nullish(),
 });
 
@@ -127,6 +129,12 @@ function caseIssues(
 	else if (caseId && seenCaseIds.has(caseId))
 		errors.push({ row, message: `Case id "${caseId}" is used twice.` });
 	if (caseId) seenCaseIds.add(caseId);
+	const sourcePage = cells.source_page?.trim();
+	if (sourcePage && !PAGE_NUMBER.test(sourcePage))
+		errors.push({
+			row,
+			message: `Source page "${sourcePage}" is not a whole number from 1.`,
+		});
 	const paths = cells.expected_source_paths ?? "";
 	if (
 		COMMA_SEPARATED_PATHS.test(paths) &&
@@ -232,6 +240,7 @@ function checkJson(text: string): TestsetFileCheck {
 				expected_source_paths: (testsetCase.expected_source_paths ?? []).join(
 					CSV_SOURCE_PATH_SEPARATOR,
 				),
+				source_page: testsetCase.source_page?.toString() ?? "",
 				case_id: testsetCase.case_id ?? "",
 			},
 		})),

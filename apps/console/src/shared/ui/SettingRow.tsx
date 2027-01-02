@@ -115,19 +115,18 @@ function SettingRow({
 			<div className="setting-row-value">
 				{children}
 				<div className="setting-row-meta">
+					<Button
+						type="button"
+						variant="text"
+						className="setting-row-restore"
+						aria-label={`Restore ${defaultText} for ${title}`}
+						disabled={!isChanged}
+						onClick={onRestore}
+					>
+						<RotateCcwIcon size={12} aria-hidden="true" />
+						Restore {defaultText}
+					</Button>
 					<span id={`${id}-recommendation`}>{recommendation}</span>
-					{isChanged && (
-						<Button
-							type="button"
-							variant="text"
-							className="setting-row-restore"
-							aria-label={`Restore ${defaultText} for ${title}`}
-							onClick={onRestore}
-						>
-							<RotateCcwIcon size={12} aria-hidden="true" />
-							Restore {defaultText}
-						</Button>
-					)}
 				</div>
 				{error && (
 					<p className="setting-row-error" id={`${id}-error`} role="alert">

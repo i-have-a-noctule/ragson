@@ -11,7 +11,7 @@ NULL_CHARACTER = "\x00"
 HIDDEN_PATH_PREFIX = "."
 
 
-def _bundle_file(bundle_root: Path, file_path: str) -> Path | None:
+def bundle_file(bundle_root: Path, file_path: str) -> Path | None:
     """The file at `file_path` (from a URL), or None outside the bundle or in a hidden folder."""
     if NULL_CHARACTER in file_path:
         return None
@@ -36,7 +36,7 @@ def _asset_metadata(resolved_root: Path, asset_path: str) -> tuple[ConceptDoc, P
 
 def read_bundle_file(bundle_root: Path, file_path: str) -> DraftFileContent | None:
     """An original returns its metadata file and its parse; a Markdown file returns itself."""
-    requested_file = _bundle_file(bundle_root, file_path)
+    requested_file = bundle_file(bundle_root, file_path)
     if requested_file is None:
         return None
     resolved_root = bundle_root.resolve()
@@ -57,7 +57,7 @@ def read_bundle_file(bundle_root: Path, file_path: str) -> DraftFileContent | No
 
 
 def original_file(bundle_root: Path, file_path: str) -> Path:
-    requested_file = _bundle_file(bundle_root, file_path)
+    requested_file = bundle_file(bundle_root, file_path)
     if requested_file is None:
         raise MissingAssetError(asset_path=file_path)
     resolved_root = bundle_root.resolve()

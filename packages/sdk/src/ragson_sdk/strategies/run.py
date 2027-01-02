@@ -174,6 +174,7 @@ class StrategyRun:
         touched_chunks: Sequence[RetrievedChunk],
         *,
         position: int | None = None,
+        error: str | None = None,
     ) -> None:
         """Audits the tool step just recorded, before the stages its search recorded when given."""
         self._audit.insert(
@@ -183,6 +184,7 @@ class StrategyRun:
                 step=self._steps[-1].step,
                 latency_ms=self.last_step_latency_ms,
                 tool_arguments=arguments,
+                tool_error=error,
                 passages=audit_passages(
                     touched_chunks, kept_chunk_ids=chunk_ids_of(touched_chunks), previous_ranks={}
                 ),

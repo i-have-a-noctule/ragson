@@ -1,0 +1,25 @@
+/* The "Who searches" menu: the modes, and beside them the scene of the highlighted one. */
+.search-mode-menu {
+	width: min(620px, calc(100vw - var(--spacing-24)));
+}
+
+.search-mode-menu .select-viewport {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	align-items: center;
+	gap: var(--spacing-12);
+}
+
+/* A data canvas: its size is fixed, so a change of scene never moves the modes. */
+.search-mode-preview {
+	aspect-ratio: 320 / 150;
+	border-radius: var(--radius-badges);
+	background: var(--surface-card);
+	overflow: hidden;
+}
+
+@media (max-width: 600px) {
+	.search-mode-menu .select-viewport {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}

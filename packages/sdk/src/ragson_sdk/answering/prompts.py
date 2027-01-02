@@ -7,8 +7,11 @@ from ragson_sdk.core.schemas import FrozenModel
 from ragson_sdk.prompts.base import Prompt
 from ragson_sdk.prompts.passages import passage_block
 from ragson_sdk.prompts.schemas import PromptName
+from ragson_sdk.tables.profile_text import table_id_of_card
 
 MAX_ANSWER_PASSAGE_CHARACTERS = 1500
+# The model needs the name of every column to write SQL, and a cut card hides some.
+MAX_TABLE_CARD_CHARACTERS = 6000
 PASSAGE_SEPARATOR = "\n\n"
 
 NO_MECHANICS = ""
@@ -62,9 +65,14 @@ class AnswerPromptRequest(FrozenModel):
 
 
 def prompt_text(chunk: RetrievedChunk) -> str:
-    """A parent is the context the index chose, so it reaches the model whole."""
+    """A parent is the context the index chose, so it reaches the model whole. So do SQL rows."""
     is_parent = chunk.signals.matched_text is not None
-    return chunk.text if is_parent else chunk.text[:MAX_ANSWER_PASSAGE_CHARACTERS]
+    is_query_result = chunk.signals.found_by == "query_table"
+    if is_parent or is_query_result:
+        return chunk.text
+    is_table_card = table_id_of_card(chunk.text) is not None
+    limit = MAX_TABLE_CARD_CHARACTERS if is_table_card else MAX_ANSWER_PASSAGE_CHARACTERS
+    return chunk.text[:limit]
 
 
 def answer_prompt_request(question: str, chunks: Sequence[RetrievedChunk]) -> AnswerPromptRequest:

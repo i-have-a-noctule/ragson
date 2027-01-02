@@ -1,4 +1,5 @@
 import { type SyntheticEvent, useState } from "react";
+import { useViewStart } from "@/shared/hooks/useViewStart";
 import { Alert } from "@/shared/ui/Alert";
 import { BrandLogo } from "@/shared/ui/BrandLogo";
 import { Button } from "@/shared/ui/button";
@@ -199,6 +200,7 @@ function ConnectionSetup({
 	const [step, setStep] = useState<SetupStepId>(
 		firstSetupStep(initialProviderType, signedInConnection),
 	);
+	useViewStart(step);
 	const [providerType, setProviderType] = useState(initialProviderType);
 	const [savedConnection, setSavedConnection] =
 		useState<ProviderConnectionView | null>(signedInConnection);

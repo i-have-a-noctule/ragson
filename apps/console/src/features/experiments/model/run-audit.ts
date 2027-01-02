@@ -10,6 +10,7 @@ import type {
 	AuditStage,
 	AuditStageKind,
 } from "./experiment-types";
+import { toolCallViewOf, toolNameOf } from "./tool-calls";
 
 export const AUDIT_DROP_LABELS: Record<AuditDropReason, string> = {
 	cut_by_top_k: "Cut by top_k",
@@ -69,7 +70,7 @@ const SEARCH_PREFIX = "retrieve.";
 const STEP_SUFFIX_SEPARATOR = ":";
 
 /** The colour family of a station: teal finds passages, silver scores them, violet is a model. */
-export type StationTone = "retrieval" | "scoring" | "model";
+export type StationTone = "retrieval" | "scoring" | "model" | "error";
 
 const KIND_TONES: Record<AuditStageKind, StationTone> = {
 	query: "retrieval",
@@ -93,8 +94,12 @@ const baseStepOf = (stage: AuditStage) =>
 const isFactFilter = (stage: AuditStage) =>
 	baseStepOf(stage) === FACT_FILTER_STEP;
 
-export const stationTone = (stage: AuditStage): StationTone =>
-	isEnrichment(stage) || isFactFilter(stage) ? "model" : KIND_TONES[stage.kind];
+export function stationTone(stage: AuditStage): StationTone {
+	if (stage.tool_error) return "error";
+	return isEnrichment(stage) || isFactFilter(stage)
+		? "model"
+		: KIND_TONES[stage.kind];
+}
 
 const capitalized = (text: string) =>
 	text.charAt(0).toUpperCase() + text.slice(1).replaceAll("_", " ");
@@ -118,7 +123,10 @@ export function stageLabel(stage: AuditStage): string {
 			? entityGraphLabel
 			: `${entityGraphLabel} · query ${Number(suffix) + 1}`;
 	if (stage.kind === "tool_call")
-		return `${KIND_LABELS.tool_call} · ${stage.step.split(STEP_SUFFIX_SEPARATOR).at(-1)}`;
+		return (
+			toolCallViewOf(stage)?.title ??
+			`${KIND_LABELS.tool_call} · ${toolNameOf(stage)}`
+		);
 	return KIND_LABELS[stage.kind];
 }
 
@@ -343,23 +351,26 @@ function latestQueries(
 const keptOf = (stage: AuditStage) =>
 	stage.passages.filter((passage) => passage.kept);
 
-/** What reached the answer model: the passages an agent read, else the last ranking. */
+/** What reached the answer model: the last ranking and what the tools returned. */
 function evidenceBefore(
 	stages: readonly AuditStage[],
 	index: number,
 ): AuditPassage[] {
-	const toolPassages = stages
+	const toolCalls = stages
 		.slice(0, index)
-		.filter((stage) => stage.kind === "tool_call")
-		.flatMap((stage) => stage.passages);
-	if (toolPassages.length > 0)
-		return [
-			...new Map(
-				toolPassages.map((passage) => [passage.chunk_id, passage]),
-			).values(),
-		];
-	const ranking = previousRanking(stages, index);
-	return ranking === null ? [] : keptOf(ranking);
+		.filter((stage) => stage.kind === "tool_call");
+	// A search tool returns the passages of its own rankings that the model did not have yet.
+	const rankingIsInToolCalls = toolCalls.some(
+		(stage) => toolNameOf(stage) === "search",
+	);
+	const ranking = rankingIsInToolCalls ? null : previousRanking(stages, index);
+	const passages = [
+		...(ranking === null ? [] : keptOf(ranking)),
+		...toolCalls.flatMap((stage) => stage.passages),
+	];
+	return [
+		...new Map(passages.map((passage) => [passage.chunk_id, passage])).values(),
+	];
 }
 
 const fanThreads = (outputs: readonly AuditItem[]): Thread[] =>

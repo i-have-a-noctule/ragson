@@ -21,6 +21,7 @@ from ragson_server.api.testsets.dependencies import (
     get_testset_generation_events,
     get_testset_generation_service,
     get_testset_service,
+    requested_generation_model,
     testset_errors_to_http,
     testset_generation_errors_to_http,
 )
@@ -29,8 +30,10 @@ from ragson_server.api.testsets.schemas import (
     TestsetBatchDeleteRequest,
     TestsetGenerationSubmission,
 )
+from ragson_server.application.providers.role_schemas import ProviderSelection
 from ragson_server.application.testset_generation.events import GenerationEvents
 from ragson_server.application.testset_generation.schemas import (
+    GenerationImages,
     TestsetGeneration,
     TestsetGenerationRequest,
 )
@@ -146,6 +149,17 @@ def list_testset_generations(
     generations: TestsetGenerationService = Depends(get_testset_generation_service),
 ) -> list[TestsetGeneration]:
     return generations.list_all()
+
+
+# Before the routes of one generation, which would read "images" as its id.
+@router.get("/generations/images", response_model=GenerationImages)
+async def get_generation_images(
+    knowledge_base_id: Annotated[str, Query(min_length=1)],
+    language_model: ProviderSelection | None = Depends(requested_generation_model),
+    generations: TestsetGenerationService = Depends(get_testset_generation_service),
+) -> GenerationImages:
+    with testset_generation_errors_to_http():
+        return await generations.images_of(knowledge_base_id, language_model)
 
 
 @router.post("/generations/{generation_id}/cancel", response_model=TestsetGeneration)

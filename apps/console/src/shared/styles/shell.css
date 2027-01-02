@@ -263,8 +263,11 @@ svg[data-signal-tone="error"] {
 	color: var(--text-subtle);
 }
 
-/* A section that needs attention shows its problem in place of its description. */
+/* A section that needs attention shows its problem in place of its description. The side padding is
+   room for the halo of the light, which the overflow would cut. */
 .rail-status[data-level] {
+	margin-left: -3px;
+	padding-left: 3px;
 	display: flex;
 	align-items: center;
 	gap: var(--spacing-8);

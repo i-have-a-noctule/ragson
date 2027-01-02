@@ -1,6 +1,7 @@
 from abc import abstractmethod
 from typing import ClassVar, final, override
 
+from ragson_sdk.answering.prompts import AnswerPrompt
 from ragson_sdk.answering.schemas import AnswerGeneratorName, AnswerRequest, GeneratedAnswer
 from ragson_sdk.core.component import ModelBackedComponent
 from ragson_sdk.core.latency import measure_latency
@@ -38,6 +39,14 @@ class AnswerGenerator(ModelBackedComponent):
             measure_latency("answer_generation"),
         ):
             return await self._generate(request)
+
+    @abstractmethod
+    def answer_prompt(self) -> AnswerPrompt:
+        """The prompt of this answer style."""
+
+    @abstractmethod
+    def answer_text(self, completion_text: str) -> str:
+        """The answer in what the model wrote."""
 
     @abstractmethod
     async def _generate(self, request: AnswerRequest) -> GeneratedAnswer: ...

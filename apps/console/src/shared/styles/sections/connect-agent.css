@@ -39,7 +39,9 @@
 		flex: 0 1 auto;
 		min-height: 0;
 		overflow-y: auto;
-		padding-right: var(--spacing-8);
+		/* Room for the focus rings, which an overflow box would cut. */
+		margin: -4px 0 -4px -4px;
+		padding: 4px var(--spacing-8) 4px 4px;
 	}
 }
 

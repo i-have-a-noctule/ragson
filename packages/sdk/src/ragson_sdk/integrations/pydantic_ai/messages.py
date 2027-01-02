@@ -1,6 +1,7 @@
 from collections.abc import Iterator, Sequence
 
 from pydantic_ai.messages import (
+    BinaryContent,
     ModelMessage,
     ModelRequest,
     ModelResponse,
@@ -15,7 +16,13 @@ from pydantic_ai.messages import (
 from pydantic_ai.models import ModelRequestParameters
 from pydantic_ai.usage import RequestUsage
 
-from ragson_sdk.language_models.schemas import ChatMessage, CompletionResult, ToolCall, ToolSpec
+from ragson_sdk.language_models.schemas import (
+    ChatMessage,
+    CompletionResult,
+    ImagePart,
+    ToolCall,
+    ToolSpec,
+)
 
 TEXT_PART_SEPARATOR = "\n"
 
@@ -25,15 +32,28 @@ def _request_messages(request: ModelRequest) -> Iterator[ChatMessage]:
         if isinstance(part, SystemPromptPart):
             yield ChatMessage.system(part.content)
         elif isinstance(part, UserPromptPart):
-            if not isinstance(part.content, str):
-                raise TypeError("agents send text prompts only; multimodal content is unsupported")
-            yield ChatMessage.user(part.content)
+            yield _user_message(part)
         elif isinstance(part, ToolReturnPart):
             yield ChatMessage(
                 role="tool", tool_call_id=part.tool_call_id, content=part.model_response_str()
             )
         else:
             yield _retry_message(part)
+
+
+def _user_message(part: UserPromptPart) -> ChatMessage:
+    if isinstance(part.content, str):
+        return ChatMessage.user(part.content)
+    texts = [content for content in part.content if isinstance(content, str)]
+    images = tuple(
+        ImagePart.model_validate({"media_type": content.media_type, "data": content.data})
+        for content in part.content
+        if isinstance(content, BinaryContent)
+    )
+    holds_other_content = len(texts) + len(images) != len(part.content)
+    if holds_other_content:
+        raise TypeError("agents send text and images only")
+    return ChatMessage(role="user", content=TEXT_PART_SEPARATOR.join(texts), images=images)
 
 
 def _retry_message(part: RetryPromptPart) -> ChatMessage:

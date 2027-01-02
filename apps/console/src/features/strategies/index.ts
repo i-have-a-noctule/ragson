@@ -21,6 +21,7 @@ export {
 export {
 	ANSWER_STAGE_ID,
 	columnParameters,
+	meetsCondition,
 	type StageKind,
 	unstagedParameters,
 	visibleParameters,
@@ -46,6 +47,7 @@ export {
 	strategyUsesIndex,
 } from "./model/strategy-directory";
 export type {
+	AgentToolSummary,
 	ParameterSpec,
 	ParameterValue,
 	PipelineStage,
@@ -57,5 +59,6 @@ export type {
 export { parameterLoopOf } from "./ui/parameter-loops";
 export { QueryEnrichmentExplainer } from "./ui/QueryEnrichmentExplainer";
 export { StrategiesPage } from "./ui/StrategiesPage";
+export { SEARCH_MODE_SCENES } from "./ui/search-mode-scenes";
 export { useStrategyDirectory } from "./ui/useStrategyDirectory";
 export { useStrategyParameters } from "./ui/useStrategyParameters";

@@ -188,7 +188,7 @@ make test-stores STORE=chroma   # the store contracts on one optional store
 make test-e2e           # builds the app images and drives the console in Chromium
 make bench-experiments  # the speed of an experiment on the real server, as one JSON line
 make test-down          # removes the test containers and their data
-make check              # lint + test-unit + build-web
+make check              # lint + test-unit + check-layout + build-web
 ```
 
 - Ragson runs in Docker: `git clone`, `cp .env.example .env` and `docker compose up` are the whole setup on Windows, macOS and Linux, and users have no other mode. It needs no `make` and no script on the host, so a new setup step goes into `docker-compose.yml` or `docker/`. The app keeps its files in the `ragson_data` volume; only `data/inbox` is a folder of the host. Each release publishes the images that Compose downloads (`publish-images.yml`), and `docker compose up --build` builds them from the code. `make dev` and `make infra-up` are tools to work on the code, so only `CONTRIBUTING.md` and this file name them; the READMEs, the site, the console and the CLI never do.

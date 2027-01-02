@@ -16,6 +16,8 @@ from ragson_sdk.strategies.rag_strategies.knowledge_graph import KnowledgeGraphR
 from ragson_sdk.strategies.rag_strategies.simple import SimpleRAGStrategy
 from ragson_sdk.strategies.schemas import (
     STRATEGY_PARAMETER_MODELS,
+    AgentToolNeed,
+    AgentToolSummary,
     StrategyName,
     StrategyParameterCatalog,
     StrategyRequirement,
@@ -48,6 +50,23 @@ def unsupported_enrichments(
     return tuple(technique for technique in config.techniques if technique not in supported)
 
 
+def _with_availability(
+    tool: AgentToolSummary,
+    *,
+    satisfied_requirements: frozenset[StrategyRequirement],
+    requirement_reasons: Mapping[StrategyRequirement, str],
+) -> AgentToolSummary:
+    lacks_graph_store = (
+        tool.need is AgentToolNeed.GRAPH_STORE
+        and StrategyRequirement.GRAPH_STORE not in satisfied_requirements
+    )
+    if not lacks_graph_store:
+        return tool
+    return tool.model_copy(
+        update={"unavailable_reason": requirement_reasons[StrategyRequirement.GRAPH_STORE]}
+    )
+
+
 def _catalog_entry(
     strategy_class: type[RAGStrategy],
     *,
@@ -69,6 +88,14 @@ def _catalog_entry(
             technique
             for technique in ENRICHMENT_ORDER
             if technique in strategy_class.supported_enrichments
+        ],
+        agent_tools=[
+            _with_availability(
+                tool,
+                satisfied_requirements=satisfied_requirements,
+                requirement_reasons=requirement_reasons,
+            )
+            for tool in strategy_class.agent_tools
         ],
         uses_index=strategy_class.uses_index,
         available=reason is None,

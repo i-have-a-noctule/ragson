@@ -17,7 +17,7 @@ from pydantic.json_schema import JsonSchemaValue
 from pydantic_core import CoreSchema, InitErrorDetails, PydanticUndefined, core_schema
 
 from ragson_sdk.answering.schemas import AnswerApproach, AnswerGeneratorName, SentPrompt
-from ragson_sdk.chunks.schemas import ConceptFilter, RetrievedChunk
+from ragson_sdk.chunks.schemas import AgentToolName, ConceptFilter, RetrievedChunk
 from ragson_sdk.core.parameters import (
     ParameterCondition,
     ParameterOption,
@@ -217,19 +217,18 @@ class ContextDeliveryName(StrEnum):
 
 DEFAULT_MAX_SEARCHES = 3
 MAXIMUM_SEARCHES = 10
+DEFAULT_MAX_TABLE_QUERIES = 3
+MAXIMUM_TABLE_QUERIES = 10
 CONTEXT_DELIVERY_OPTIONS = (
     ParameterOption(
         value=ContextDeliveryName.INJECT,
-        label="Inject passages",
-        description="The pipeline retrieves first, then the passages go in the answer prompt.",
+        label="Classic RAG",
+        description="Ragson searches once and gives the passages to the model.",
     ),
     ParameterOption(
         value=ContextDeliveryName.SEARCH_TOOL,
-        label="Search tool",
-        description=(
-            "The answer model calls a search tool that runs this pipeline, with its own search "
-            "queries and metadata filters, then answers from what it found."
-        ),
+        label="RAG as a tool",
+        description="The model writes its own searches and can search again before it answers.",
     ),
 )
 SEARCH_TOOL_ONLY = ParameterCondition(
@@ -330,14 +329,14 @@ class RankedRetrievalParameters(AnsweringParameters):
 
     context_delivery: ContextDeliveryName = Field(
         default=ContextDeliveryName.INJECT,
-        title="Context",
+        title="Who searches",
         description=(
-            "How the answer model gets the context. Search tool lets the model choose its "
-            "search queries and filter by type, tags, status, trust tier and folder."
+            "How the model gets its context. With RAG as a tool, the model chooses its search "
+            "queries and filters by type, tags, status, trust tier and folder."
         ),
         json_schema_extra=choice_guidance(
             options=CONTEXT_DELIVERY_OPTIONS,
-            recommended_range="Inject passages",
+            recommended_range="Classic RAG",
             sources=(AGENT_FAILURE_MODES_SOURCE,),
         ),
     )
@@ -354,6 +353,19 @@ class RankedRetrievalParameters(AnsweringParameters):
             recommended_range="2-5",
             sources=(LANGGRAPH_AGENT_LIMITS_SOURCE,),
             shown_when=SEARCH_TOOL_ONLY,
+        ),
+    )
+    max_table_queries: int = Field(
+        default=DEFAULT_MAX_TABLE_QUERIES,
+        ge=1,
+        le=MAXIMUM_TABLE_QUERIES,
+        title="Max table queries",
+        description=(
+            "How many SQL queries the answer model may run on the tables whose cards the search "
+            "found. A question that finds no table card runs none."
+        ),
+        json_schema_extra=parameter_guidance(
+            recommended_range="2-5", sources=(LANGGRAPH_AGENT_LIMITS_SOURCE,)
         ),
     )
 
@@ -957,6 +969,23 @@ class StrategyParameterSet(RootModel[dict[StrategyName, SerializeAsAny[StrategyP
         return {**handler(_STRATEGY_PARAMETER_SET_SHAPE), "title": cls.__name__}
 
 
+class AgentToolNeed(StrEnum):
+    TABLES = "tables"
+    DOCUMENTS = "documents"
+    GRAPH_STORE = "graph_store"
+
+
+class AgentToolSummary(FrozenModel):
+    """One tool that an architecture gives to the model, worded for people."""
+
+    name: AgentToolName
+    label: str
+    description: str
+    enabled_by: ParameterCondition | None = None
+    need: AgentToolNeed | None = None
+    unavailable_reason: str | None = None
+
+
 class StrategyParameterCatalog(FrozenModel):
     strategy: StrategyName
     label: str
@@ -967,6 +996,7 @@ class StrategyParameterCatalog(FrozenModel):
     enrichment_techniques: list[EnrichmentTechnique] = Field(
         default_factory=list[EnrichmentTechnique]
     )
+    agent_tools: list[AgentToolSummary] = Field(default_factory=list[AgentToolSummary])
     uses_index: bool = True
     available: bool = True
     unavailable_reason: str | None = None
@@ -1080,6 +1110,7 @@ class AuditStage(FrozenModel):
     dropped: tuple[AuditDrop, ...] = ()
     prompt: SentPrompt | None = None
     tool_arguments: JsonObject | None = None
+    tool_error: str | None = None
     answer: str | None = None
     cited_chunk_ids: tuple[str, ...] = ()
     note: str | None = None

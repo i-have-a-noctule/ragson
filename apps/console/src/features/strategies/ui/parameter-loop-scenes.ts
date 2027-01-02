@@ -184,7 +184,7 @@ export const rescoreLoop: ExplainerScene = (root, timeline) => {
 
 export const contextDeliveryLoop: ExplainerScene = (root, timeline) => {
 	const left = group(root);
-	text(left, 12, 16, "Inject passages", { size: 11, color: COLOR.subtle });
+	text(left, 12, 16, "Classic RAG", { size: 11, color: COLOR.subtle });
 	for (let index = 0; index < 3; index++) {
 		const sheet = page(left, 12, 26 + index * 26, 26, 20, FOUND, 3);
 		timeline.show(sheet.node, 100 + index * 80);
@@ -194,7 +194,7 @@ export const contextDeliveryLoop: ExplainerScene = (root, timeline) => {
 	pulse(timeline, once.frame, 900);
 	line(root, 154, 12, 154, 108, COLOR.strongBorder).style.strokeDashoffset =
 		"0";
-	text(root, 170, 16, "Search tool", { size: 11, color: COLOR.subtle });
+	text(root, 170, 16, "RAG as a tool", { size: 11, color: COLOR.subtle });
 	const model = node(root, 170, 46, 54, 32, "Model");
 	const search = node(root, 254, 46, 54, 32, "Search", FOUND);
 	[0, 1].forEach((round) => {

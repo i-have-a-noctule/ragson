@@ -13,6 +13,7 @@ export {
 	indexesQueryOptions,
 	knowledgeBaseKeys,
 	knowledgeBasesQueryOptions,
+	useAssetRoutes,
 	useIndexCatalog,
 	useKnowledgeBases,
 	useReadyIndexCounts,
@@ -23,6 +24,7 @@ export {
 	entityGraphSearchOf,
 	entityGraphSearchSchema,
 } from "./model/entity-graph";
+export type { FileRouteGroupName } from "./model/file-routes";
 export {
 	indexDescriptionsFor,
 	selectableIndexes,
@@ -49,6 +51,7 @@ export {
 	knowledgeBaseDetailsSearchSchema,
 } from "./model/knowledge-base-detail-tabs";
 export { displayNameOf } from "./model/knowledge-base-details";
+export type { TabularStrategy } from "./model/knowledge-base-draft-types";
 export { knowledgeBasesSearchSchema } from "./model/knowledge-base-stages";
 export type {
 	IndexCatalog,

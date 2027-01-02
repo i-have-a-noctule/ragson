@@ -10,7 +10,12 @@ from ragson_sdk.graph_stores.base import GraphStore
 from ragson_sdk.graph_stores.schemas import NeighborhoodRequest
 from ragson_sdk.knowledge.concept_lookup import ConceptLookup
 from ragson_sdk.language_models.schemas import ToolSpec
-from ragson_sdk.strategies.agent_tools.base import AgentTool, AgentToolContext, AgentToolOutput
+from ragson_sdk.strategies.agent_tools.base import (
+    AgentTool,
+    AgentToolContext,
+    AgentToolOutput,
+    failed_output,
+)
 from ragson_sdk.strategies.agent_tools.results import cut_text
 from ragson_sdk.strategies.agent_tools.visible_concepts import visible_concepts
 
@@ -60,7 +65,7 @@ class FollowLinksTool(AgentTool):
             (located for located in visible if located.concept.path == path), None
         )
         if located_concept is None:
-            return AgentToolOutput(text=f"no such file: {path}")
+            return failed_output(f"no such file: {path}")
         with measure_latency("graph_traversal"):
             neighborhood = await self._graph_store.neighborhood(
                 NeighborhoodRequest(

@@ -94,6 +94,13 @@ const PARAMETER_LOOPS = new Map<string, ParameterLoop>([
 		},
 	],
 	[
+		"max_table_queries",
+		{
+			question: "How many SQL queries may the model run before it must answer?",
+			loadScene: () => modelCalls().then((scenes) => scenes.turnCapLoop),
+		},
+	],
+	[
 		"max_iterations",
 		{
 			question: "How many turns does the agent get before it must answer?",

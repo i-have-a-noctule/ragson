@@ -34,9 +34,11 @@ from ragson_sdk.strategies.schemas import (
     StrategyRequirement,
 )
 from ragson_sdk.strategies.search_tool_answering import SearchToolAnswering
+from ragson_sdk.strategies.table_answering import TableAnswering
 from ragson_sdk.tracing.base import TracingRuntime
 from ragson_sdk.vector_stores.naming import CollectionNamer
 from ragson_server.application.knowledge_bases.vocabulary import KnowledgeBaseVocabularies
+from ragson_server.application.providers.model_listing import cannot_call_tools
 from ragson_server.application.strategies.optional_agent_tools import OptionalAgentTools
 from ragson_server.application.strategies.schemas import StrategyComponents
 from ragson_server.application.strategies.unavailable_reasons import (
@@ -119,6 +121,26 @@ class StrategyParts:
             vocabulary=await self.vocabulary(knowledge_base_ids),
             max_searches=parameters.max_searches,
             passage_budget=parameters.top_k,
+            temperature=parameters.answer_temperature,
+            approach_text=self.approach_text,
+        )
+
+    async def tables(
+        self, parameters: RankedRetrievalParameters, query: RAGQuery
+    ) -> TableAnswering | None:
+        """None when no table can be queried, or when the model is known to have no tools."""
+        if cannot_call_tools(self.components.provenance):
+            return None
+        optional_tools = self.resources.optional_agent_tools
+        table_ids = await optional_tools.queryable_table_ids(query, self.resources.concept_lookup)
+        if not table_ids:
+            return None
+        return TableAnswering(
+            language_model=self.components.language_model,
+            table_store=optional_tools.table_store,
+            concept_lookup=self.resources.concept_lookup,
+            table_ids=table_ids,
+            max_queries=parameters.max_table_queries,
             temperature=parameters.answer_temperature,
             approach_text=self.approach_text,
         )

@@ -1539,6 +1539,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/testsets/generations/images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Generation Images */
+        get: operations["get_generation_images_testsets_generations_images_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/testsets/generations/{generation_id}": {
         parameters: {
             query?: never;
@@ -1719,6 +1736,30 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AgentToolNeed
+         * @enum {string}
+         */
+        AgentToolNeed: "tables" | "documents" | "graph_store";
+        /**
+         * AgentToolSummary
+         * @description One tool that an architecture gives to the model, worded for people.
+         */
+        AgentToolSummary: {
+            /** Description */
+            description: string;
+            enabled_by?: components["schemas"]["ParameterCondition"] | null;
+            /** Label */
+            label: string;
+            /**
+             * Name
+             * @enum {string}
+             */
+            name: "grep" | "glob" | "read_file" | "follow_links" | "read_document" | "query_table" | "search" | "read_concept";
+            need?: components["schemas"]["AgentToolNeed"] | null;
+            /** Unavailable Reason */
+            unavailable_reason?: string | null;
+        };
         /**
          * AnswerApproach
          * @description How the answer model works toward its answer; it never changes the answer rules.
@@ -1930,6 +1971,8 @@ export interface components {
             tool_arguments?: {
                 [key: string]: components["schemas"]["JsonValue"];
             } | null;
+            /** Tool Error */
+            tool_error?: string | null;
             usage?: components["schemas"]["ModelUsage"] | null;
         };
         /** AuthSessionResponse */
@@ -2479,6 +2522,7 @@ export interface components {
              *         "fact_filter": true,
              *         "linked_fact_count": 5,
              *         "max_searches": 3,
+             *         "max_table_queries": 3,
              *         "minimum_passage_score": 0,
              *         "passage_diversity": 0,
              *         "passage_seed_weight": 0.05,
@@ -2499,6 +2543,7 @@ export interface components {
              *         "lexical_text_weight": 1,
              *         "lexical_title_weight": 1,
              *         "max_searches": 3,
+             *         "max_table_queries": 3,
              *         "minimum_passage_score": 0,
              *         "passage_diversity": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
@@ -2519,6 +2564,7 @@ export interface components {
              *         "lexical_text_weight": 1,
              *         "lexical_title_weight": 1,
              *         "max_searches": 3,
+             *         "max_table_queries": 3,
              *         "minimum_passage_score": 0,
              *         "passage_diversity": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
@@ -2540,6 +2586,7 @@ export interface components {
              *         "lexical_text_weight": 1,
              *         "lexical_title_weight": 1,
              *         "max_searches": 3,
+             *         "max_table_queries": 3,
              *         "minimum_passage_score": 0,
              *         "passage_diversity": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
@@ -2568,6 +2615,7 @@ export interface components {
              *         "enrichment_temperature": 0.3,
              *         "max_hops": 1,
              *         "max_searches": 3,
+             *         "max_table_queries": 3,
              *         "minimum_passage_score": 0,
              *         "neighbor_score_decay": 0.5,
              *         "passage_diversity": 0,
@@ -2581,6 +2629,7 @@ export interface components {
              *         "context_delivery": "inject",
              *         "enrichment_temperature": 0.3,
              *         "max_searches": 3,
+             *         "max_table_queries": 3,
              *         "minimum_passage_score": 0,
              *         "passage_diversity": 0,
              *         "rescore_quantized": true,
@@ -3085,8 +3134,8 @@ export interface components {
              */
             answer_temperature: number;
             /**
-             * Context
-             * @description How the answer model gets the context. Search tool lets the model choose its search queries and filter by type, tags, status, trust tier and folder.
+             * Who searches
+             * @description How the model gets its context. With RAG as a tool, the model chooses its search queries and filters by type, tags, status, trust tier and folder.
              * @default inject
              */
             context_delivery: components["schemas"]["ContextDeliveryName"];
@@ -3120,6 +3169,12 @@ export interface components {
              * @default 3
              */
             max_searches: number;
+            /**
+             * Max table queries
+             * @description How many SQL queries the answer model may run on the tables whose cards the search found. A question that finds no table card runs none.
+             * @default 3
+             */
+            max_table_queries: number;
             /**
              * Minimum passage score
              * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. A vector score is the cosine similarity, with a negative one at 0. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. A knowledge graph neighbor scores a seed score times the decay per hop, so a minimum above that drops the neighbors. 0 keeps every passage.
@@ -3341,8 +3396,8 @@ export interface components {
              */
             answer_temperature: number;
             /**
-             * Context
-             * @description How the answer model gets the context. Search tool lets the model choose its search queries and filter by type, tags, status, trust tier and folder.
+             * Who searches
+             * @description How the model gets its context. With RAG as a tool, the model chooses its search queries and filters by type, tags, status, trust tier and folder.
              * @default inject
              */
             context_delivery: components["schemas"]["ContextDeliveryName"];
@@ -3406,6 +3461,12 @@ export interface components {
              * @default 3
              */
             max_searches: number;
+            /**
+             * Max table queries
+             * @description How many SQL queries the answer model may run on the tables whose cards the search found. A question that finds no table card runs none.
+             * @default 3
+             */
+            max_table_queries: number;
             /**
              * Minimum passage score
              * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. A vector score is the cosine similarity, with a negative one at 0. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. A knowledge graph neighbor scores a seed score times the decay per hop, so a minimum above that drops the neighbors. 0 keeps every passage.
@@ -3476,6 +3537,7 @@ export interface components {
              *         "fact_filter": true,
              *         "linked_fact_count": 5,
              *         "max_searches": 3,
+             *         "max_table_queries": 3,
              *         "minimum_passage_score": 0,
              *         "passage_diversity": 0,
              *         "passage_seed_weight": 0.05,
@@ -3496,6 +3558,7 @@ export interface components {
              *         "lexical_text_weight": 1,
              *         "lexical_title_weight": 1,
              *         "max_searches": 3,
+             *         "max_table_queries": 3,
              *         "minimum_passage_score": 0,
              *         "passage_diversity": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
@@ -3516,6 +3579,7 @@ export interface components {
              *         "lexical_text_weight": 1,
              *         "lexical_title_weight": 1,
              *         "max_searches": 3,
+             *         "max_table_queries": 3,
              *         "minimum_passage_score": 0,
              *         "passage_diversity": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
@@ -3537,6 +3601,7 @@ export interface components {
              *         "lexical_text_weight": 1,
              *         "lexical_title_weight": 1,
              *         "max_searches": 3,
+             *         "max_table_queries": 3,
              *         "minimum_passage_score": 0,
              *         "passage_diversity": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
@@ -3565,6 +3630,7 @@ export interface components {
              *         "enrichment_temperature": 0.3,
              *         "max_hops": 1,
              *         "max_searches": 3,
+             *         "max_table_queries": 3,
              *         "minimum_passage_score": 0,
              *         "neighbor_score_decay": 0.5,
              *         "passage_diversity": 0,
@@ -3578,6 +3644,7 @@ export interface components {
              *         "context_delivery": "inject",
              *         "enrichment_temperature": 0.3,
              *         "max_searches": 3,
+             *         "max_table_queries": 3,
              *         "minimum_passage_score": 0,
              *         "passage_diversity": 0,
              *         "rescore_quantized": true,
@@ -3964,6 +4031,22 @@ export interface components {
              */
             status: "passed" | "failed" | "not_evaluated";
         };
+        /**
+         * GenerationImages
+         * @description What a generation would do with the images of a knowledge base, before it starts.
+         */
+        GenerationImages: {
+            /** Image Cases */
+            image_cases: {
+                [key: string]: number;
+            };
+            /** Image Count */
+            image_count: number;
+            /** Model */
+            model: string;
+            /** Reads Images */
+            reads_images: boolean | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -4005,8 +4088,8 @@ export interface components {
              */
             answer_temperature: number;
             /**
-             * Context
-             * @description How the answer model gets the context. Search tool lets the model choose its search queries and filter by type, tags, status, trust tier and folder.
+             * Who searches
+             * @description How the model gets its context. With RAG as a tool, the model chooses its search queries and filters by type, tags, status, trust tier and folder.
              * @default inject
              */
             context_delivery: components["schemas"]["ContextDeliveryName"];
@@ -4052,6 +4135,12 @@ export interface components {
              * @default 3
              */
             max_searches: number;
+            /**
+             * Max table queries
+             * @description How many SQL queries the answer model may run on the tables whose cards the search found. A question that finds no table card runs none.
+             * @default 3
+             */
+            max_table_queries: number;
             /**
              * Minimum passage score
              * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. A vector score is the cosine similarity, with a negative one at 0. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. A knowledge graph neighbor scores a seed score times the decay per hop, so a minimum above that drops the neighbors. 0 keeps every passage.
@@ -4122,8 +4211,8 @@ export interface components {
              */
             answer_temperature: number;
             /**
-             * Context
-             * @description How the answer model gets the context. Search tool lets the model choose its search queries and filter by type, tags, status, trust tier and folder.
+             * Who searches
+             * @description How the model gets its context. With RAG as a tool, the model chooses its search queries and filters by type, tags, status, trust tier and folder.
              * @default inject
              */
             context_delivery: components["schemas"]["ContextDeliveryName"];
@@ -4169,6 +4258,12 @@ export interface components {
              * @default 3
              */
             max_searches: number;
+            /**
+             * Max table queries
+             * @description How many SQL queries the answer model may run on the tables whose cards the search found. A question that finds no table card runs none.
+             * @default 3
+             */
+            max_table_queries: number;
             /**
              * Minimum passage score
              * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. A vector score is the cosine similarity, with a negative one at 0. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. A knowledge graph neighbor scores a seed score times the decay per hop, so a minimum above that drops the neighbors. 0 keeps every passage.
@@ -4839,8 +4934,8 @@ export interface components {
              */
             answer_temperature: number;
             /**
-             * Context
-             * @description How the answer model gets the context. Search tool lets the model choose its search queries and filter by type, tags, status, trust tier and folder.
+             * Who searches
+             * @description How the model gets its context. With RAG as a tool, the model chooses its search queries and filters by type, tags, status, trust tier and folder.
              * @default inject
              */
             context_delivery: components["schemas"]["ContextDeliveryName"];
@@ -4862,6 +4957,12 @@ export interface components {
              * @default 3
              */
             max_searches: number;
+            /**
+             * Max table queries
+             * @description How many SQL queries the answer model may run on the tables whose cards the search found. A question that finds no table card runs none.
+             * @default 3
+             */
+            max_table_queries: number;
             /**
              * Minimum passage score
              * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. A vector score is the cosine similarity, with a negative one at 0. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. A knowledge graph neighbor scores a seed score times the decay per hop, so a minimum above that drops the neighbors. 0 keeps every passage.
@@ -5413,7 +5514,7 @@ export interface components {
          * PromptName
          * @enum {string}
          */
-        PromptName: "rerank.llm_listwise" | "rerank.evidence_judge" | "answer.generate" | "answer.cite_first" | "answer.forced" | "answer.search_tool" | "agent.navigate" | "agent.navigate_without_graph" | "enrich.rewrite" | "enrich.decompose" | "enrich.expand" | "enrich.hypothetical_answer" | "authoring.folder_plan" | "authoring.file_catalogue" | "ingest.chunk_context" | "entity_graph.entities" | "entity_graph.facts" | "retrieval.fact_filter" | "conversion.page_transcription" | "testset.test_plan" | "testset.case_writing";
+        PromptName: "rerank.llm_listwise" | "rerank.evidence_judge" | "answer.generate" | "answer.cite_first" | "answer.forced" | "answer.search_tool" | "agent.navigate" | "agent.navigate_without_graph" | "enrich.rewrite" | "enrich.decompose" | "enrich.expand" | "enrich.hypothetical_answer" | "authoring.folder_plan" | "authoring.file_catalogue" | "ingest.chunk_context" | "entity_graph.entities" | "entity_graph.facts" | "retrieval.fact_filter" | "conversion.page_transcription" | "testset.test_plan" | "testset.case_writing" | "testset.image_case_writing" | "testset.image_case_check";
         /** PromptWrite */
         PromptWrite: {
             /**
@@ -5583,7 +5684,7 @@ export interface components {
          * QueryType
          * @enum {string}
          */
-        QueryType: "single_hop_fact" | "exact_term" | "paraphrase" | "multi_hop" | "comparative" | "abstract" | "trust_trap" | "unanswerable";
+        QueryType: "single_hop_fact" | "exact_term" | "paraphrase" | "multi_hop" | "comparative" | "abstract" | "trust_trap" | "image" | "unanswerable";
         /** QueryTypeQuota */
         QueryTypeQuota: {
             /** Count */
@@ -6105,8 +6206,8 @@ export interface components {
              */
             answer_temperature: number;
             /**
-             * Context
-             * @description How the answer model gets the context. Search tool lets the model choose its search queries and filter by type, tags, status, trust tier and folder.
+             * Who searches
+             * @description How the model gets its context. With RAG as a tool, the model chooses its search queries and filters by type, tags, status, trust tier and folder.
              * @default inject
              */
             context_delivery: components["schemas"]["ContextDeliveryName"];
@@ -6122,6 +6223,12 @@ export interface components {
              * @default 3
              */
             max_searches: number;
+            /**
+             * Max table queries
+             * @description How many SQL queries the answer model may run on the tables whose cards the search found. A question that finds no table card runs none.
+             * @default 3
+             */
+            max_table_queries: number;
             /**
              * Minimum passage score
              * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. A vector score is the cosine similarity, with a negative one at 0. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. A knowledge graph neighbor scores a seed score times the decay per hop, so a minimum above that drops the neighbors. 0 keeps every passage.
@@ -6206,6 +6313,8 @@ export interface components {
         };
         /** StrategyParameterCatalog */
         StrategyParameterCatalog: {
+            /** Agent Tools */
+            agent_tools?: components["schemas"]["AgentToolSummary"][];
             /**
              * Available
              * @default true
@@ -6248,6 +6357,7 @@ export interface components {
              *       "fact_filter": true,
              *       "linked_fact_count": 5,
              *       "max_searches": 3,
+             *       "max_table_queries": 3,
              *       "minimum_passage_score": 0,
              *       "passage_diversity": 0,
              *       "passage_seed_weight": 0.05,
@@ -6271,6 +6381,7 @@ export interface components {
              *       "lexical_text_weight": 1,
              *       "lexical_title_weight": 1,
              *       "max_searches": 3,
+             *       "max_table_queries": 3,
              *       "minimum_passage_score": 0,
              *       "passage_diversity": 0,
              *       "rank_fusion": "reciprocal_rank_fusion",
@@ -6294,6 +6405,7 @@ export interface components {
              *       "lexical_text_weight": 1,
              *       "lexical_title_weight": 1,
              *       "max_searches": 3,
+             *       "max_table_queries": 3,
              *       "minimum_passage_score": 0,
              *       "passage_diversity": 0,
              *       "rank_fusion": "reciprocal_rank_fusion",
@@ -6318,6 +6430,7 @@ export interface components {
              *       "lexical_text_weight": 1,
              *       "lexical_title_weight": 1,
              *       "max_searches": 3,
+             *       "max_table_queries": 3,
              *       "minimum_passage_score": 0,
              *       "passage_diversity": 0,
              *       "rank_fusion": "reciprocal_rank_fusion",
@@ -6352,6 +6465,7 @@ export interface components {
              *       "enrichment_temperature": 0.3,
              *       "max_hops": 1,
              *       "max_searches": 3,
+             *       "max_table_queries": 3,
              *       "minimum_passage_score": 0,
              *       "neighbor_score_decay": 0.5,
              *       "passage_diversity": 0,
@@ -6368,6 +6482,7 @@ export interface components {
              *       "context_delivery": "inject",
              *       "enrichment_temperature": 0.3,
              *       "max_searches": 3,
+             *       "max_table_queries": 3,
              *       "minimum_passage_score": 0,
              *       "passage_diversity": 0,
              *       "rescore_quantized": true,
@@ -6548,6 +6663,8 @@ export interface components {
             expected_source_paths: string[];
             /** Question */
             question: string;
+            /** Source Page */
+            source_page?: number | null;
         };
         /** TestsetCaseDraft */
         TestsetCaseDraft: {
@@ -6562,6 +6679,8 @@ export interface components {
             expected_source_paths: string[];
             /** Question */
             question: string;
+            /** Source Page */
+            source_page?: number | null;
         };
         /** TestsetCasePatch */
         TestsetCasePatch: {
@@ -6573,6 +6692,8 @@ export interface components {
             expected_source_paths?: string[] | null;
             /** Question */
             question?: string | null;
+            /** Source Page */
+            source_page?: number | null;
         };
         /**
          * TestsetDepth
@@ -6636,6 +6757,8 @@ export interface components {
             expected_source_paths: string[];
             /** Question */
             question: string;
+            /** Source Page */
+            source_page?: number | null;
         };
         /** TestsetGeneration */
         TestsetGeneration: {
@@ -6717,6 +6840,8 @@ export interface components {
              * Format: date-time
              */
             generated_at: string;
+            /** Images Skipped Reason */
+            images_skipped_reason?: string | null;
             /** Model */
             model: string;
             plan: components["schemas"]["TestPlan"];
@@ -10488,6 +10613,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TestsetGenerationSubmission"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_generation_images_testsets_generations_images_get: {
+        parameters: {
+            query: {
+                knowledge_base_id: string;
+                connection_id?: string | null;
+                model?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GenerationImages"];
                 };
             };
             /** @description Validation Error */

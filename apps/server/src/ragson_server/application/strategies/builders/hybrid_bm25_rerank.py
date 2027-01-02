@@ -49,5 +49,6 @@ class HybridBM25RerankStrategyBuilder(StrategyBuilder):
             search_tool=await context.parts.search_tool(
                 parameters, context.query.knowledge_base_ids
             ),
+            tables=await context.parts.tables(parameters, context.query),
             tracing=context.parts.tracing,
         )

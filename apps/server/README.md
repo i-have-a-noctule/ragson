@@ -58,6 +58,10 @@ dependencias es siempre hacia dentro: `api → application → domain ← infras
 | `knowledge_graph` | siembra vectorial → expansión en grafo Neo4j → decay por saltos |
 | `just_grep` | agente que busca en el texto de los archivos con `grep` / `glob` / `read_file`, sin índice; también `follow_links`, `read_document` y `query_table` |
 
+Cada tabla de un CSV o Excel tiene una tarjeta en el índice. Cuando la búsqueda de cualquier estrategia
+con índice encuentra esa tarjeta, el modelo puede consultar las filas de esa tabla con `query_table`
+(`max_table_queries`, 3 por defecto). `just_grep` ve todas las tablas.
+
 ## Embeddings
 
 Tres opciones seleccionables **por petición** (parámetro `embedding` en `/rag/execute`,

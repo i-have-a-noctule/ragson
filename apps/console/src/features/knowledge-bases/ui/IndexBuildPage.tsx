@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
+import { useViewStart } from "@/shared/hooks/useViewStart";
 import { Alert } from "@/shared/ui/Alert";
 import { BackLink } from "@/shared/ui/BackLink";
 import { Button } from "@/shared/ui/button";
@@ -31,6 +32,7 @@ export function IndexBuildPage({ knowledgeBaseId, from }: IndexBuildPageProps) {
 	const embedding = DEFAULT_EMBEDDING;
 	const indexes = useQuery(indexesQueryOptions(knowledgeBaseId, embedding));
 	const [started, setStarted] = useState<IndexBuildStart | null>(null);
+	useViewStart(started ? "progress" : "form");
 	const knowledgeBase = knowledgeBases.data?.find(
 		(each) => each.id === knowledgeBaseId,
 	);

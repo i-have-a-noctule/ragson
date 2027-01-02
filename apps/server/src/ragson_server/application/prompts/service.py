@@ -68,7 +68,7 @@ ANSWER_PROMPT_USES: tuple[_AnswerPromptUse, ...] = (
     ),
     _AnswerPromptUse(
         SearchToolAnswerPrompt,
-        "Context: Search tool",
+        "Who searches: RAG as a tool",
         SearchToolPromptRequest(question="", max_searches=1),
     ),
     _AnswerPromptUse(
@@ -83,7 +83,7 @@ ANSWER_PROMPT_USES: tuple[_AnswerPromptUse, ...] = (
     ),
     _AnswerPromptUse(
         ForcedAnswerPrompt,
-        "Just grep and Search tool, at the cap",
+        "Just grep, RAG as a tool and table queries, at the cap",
         ForcedAnswerRequest(question="", messages=()),
     ),
 )

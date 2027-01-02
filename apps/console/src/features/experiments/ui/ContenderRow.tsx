@@ -1,3 +1,4 @@
+import type { TabularStrategy } from "@/features/knowledge-bases";
 import { Button } from "@/shared/ui/button";
 import { IconButton } from "@/shared/ui/IconButton";
 import {
@@ -12,6 +13,7 @@ import {
 	changedSettingCount,
 	contenderParameterErrors,
 	contenderTitle,
+	searchModeLabelOf,
 	withDefaults,
 } from "../model/contender-draft";
 import { markerAt } from "../model/contender-labels";
@@ -19,8 +21,11 @@ import {
 	ContenderSettings,
 	type ContenderSettingsProps,
 } from "./ContenderSettings";
+import { ContenderTools } from "./ContenderTools";
 
 interface ContenderRowProps extends ContenderSettingsProps {
+	tableHandling: TabularStrategy | null;
+	modelsWithoutTools: ReadonlySet<string>;
 	canRemove: boolean;
 	isExpanded: boolean;
 	onToggle: () => void;
@@ -31,6 +36,8 @@ interface ContenderRowProps extends ContenderSettingsProps {
 
 /** One contender as one line that says what it changes; the row opens its settings. */
 export function ContenderRow({
+	tableHandling,
+	modelsWithoutTools,
 	canRemove,
 	isExpanded,
 	onToggle,
@@ -44,6 +51,7 @@ export function ContenderRow({
 	const isBaseline = position === 0;
 	const changedCount = changedSettingCount(contender);
 	const errors = contenderParameterErrors(contender, catalog);
+	const searchModeLabel = searchModeLabelOf(contender, catalog);
 	return (
 		<li
 			className="contender-row"
@@ -68,6 +76,7 @@ export function ContenderRow({
 						{title}
 					</span>
 				</button>
+				{searchModeLabel && <span className="tag">{searchModeLabel}</span>}
 				{isBaseline && (
 					<span className="tag">
 						<FlagIcon size={12} aria-hidden="true" />
@@ -105,6 +114,15 @@ export function ContenderRow({
 				</span>
 			</div>
 			{isExpanded && <ContenderSettings {...settings} />}
+			{catalog && (
+				<ContenderTools
+					contender={contender}
+					catalog={catalog}
+					knowledgeBaseId={settings.knowledgeBaseId}
+					tableHandling={tableHandling}
+					modelsWithoutTools={modelsWithoutTools}
+				/>
+			)}
 			{!isExpanded && Object.keys(errors).length > 0 && (
 				<p className="field-error contender-collapsed-error">
 					{Object.values(errors)[0]}{" "}

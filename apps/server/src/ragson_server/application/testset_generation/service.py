@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from functools import partial
 from uuid import uuid4
 
+from ragson_sdk.conversion.page_counting import PdfPages
 from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.cancellation import finish_before_cancel
 from ragson_sdk.core.errors import (
@@ -14,12 +15,17 @@ from ragson_sdk.core.errors import (
 )
 from ragson_sdk.core.progress import ProgressUpdate
 from ragson_sdk.knowledge.base import KnowledgeBaseLoader
+from ragson_sdk.knowledge.schemas import KnowledgeBundle
 from ragson_sdk.language_models.base import LanguageModel
 from ragson_sdk.tracing.base import TracingRuntime
 from ragson_sdk.tracing.schemas import ObservationUpdate, RootObservationRequest
 from ragson_server.agents.testset_generation.depth import DEPTH_PROFILES
 from ragson_server.agents.testset_generation.errors import TestsetGenerationAgentError
-from ragson_server.agents.testset_generation.pipeline import generate_testset
+from ragson_server.agents.testset_generation.pipeline import (
+    generate_testset,
+    target_case_count_of,
+)
+from ragson_server.agents.testset_generation.quotas import image_case_count
 from ragson_server.agents.testset_generation.schemas import (
     GENERATION_STEP_SAVING,
     GeneratedCase,
@@ -56,7 +62,9 @@ from ragson_server.application.testset_generation.errors import (
     UnknownTestsetGenerationError,
 )
 from ragson_server.application.testset_generation.events import GenerationEvents
+from ragson_server.application.testset_generation.image_sources import KnowledgeBaseImages
 from ragson_server.application.testset_generation.schemas import (
+    GenerationImages,
     TestsetGeneration,
     TestsetGenerationRequest,
 )
@@ -90,6 +98,7 @@ SINGLE_STEP_TOTAL = 1
 TESTSET_NAME_TEMPLATE = "{knowledge_base} · generated {day}"
 CASE_ID_TEMPLATE = "{knowledge_base_id}-{position:03d}"
 TRACE_TAG = "testset_generation"
+TEXT_ONLY_MODEL_REASON = "{model} cannot read images, so this test set has no image questions"
 
 
 def _record_progress(generation: TestsetGeneration, update: ProgressUpdate) -> None:
@@ -153,6 +162,7 @@ def _testset_cases(
             expected_answer=generated_case.expected_answer,
             category=generated_case.query_type.value,
             expected_source_paths=generated_case.expected_source_paths,
+            source_page=generated_case.source_page,
         )
         for position, generated_case in enumerate(generated_cases, start=1)
     )
@@ -172,6 +182,7 @@ class TestsetGenerationService:
         tracing: TracingRuntime,
         open_app_database: AppDatabaseOpener,
         connection_gates: ConnectionGates,
+        pdf_pages: PdfPages,
     ) -> None:
         self._registry = registry
         self._resolver = resolver
@@ -183,6 +194,7 @@ class TestsetGenerationService:
         self._tracing = tracing
         self._open_app_database = open_app_database
         self._connection_gates = connection_gates
+        self._pdf_pages = pdf_pages
         self._checkpoints = AppDatabaseTestsetGenerationCheckpoints(
             open_app_database=open_app_database
         )
@@ -209,6 +221,32 @@ class TestsetGenerationService:
         if not await self._registry.cancel(generation_id):
             raise TestsetGenerationNotRunningError(generation_id=generation_id)
         return generation
+
+    async def images_of(
+        self, knowledge_base_id: str, selection: ProviderSelection | None
+    ) -> GenerationImages:
+        """The image questions of each depth, by the same rule as the quota of a generation."""
+        key = await self._resolver.resolve_language_model(selection)
+        bundle = await self._bundle_of(knowledge_base_id)
+        case_counts = {
+            depth: target_case_count_of(depth_profile, concept_count=len(bundle.concepts))
+            for depth, depth_profile in DEPTH_PROFILES.items()
+        }
+        image_count = await self._knowledge_base_images(bundle).count_up_to(
+            max(
+                image_case_count(case_count, image_count=case_count)
+                for case_count in case_counts.values()
+            )
+        )
+        return GenerationImages(
+            image_count=image_count,
+            image_cases={
+                depth: image_case_count(case_count, image_count=image_count)
+                for depth, case_count in case_counts.items()
+            },
+            model=key.model,
+            reads_images=await self._resolver.reads_images(key),
+        )
 
     async def start(self, request: TestsetGenerationRequest) -> TestsetGeneration:
         ensure_knowledge_base_exists(request.knowledge_base_id, self._settings)
@@ -377,17 +415,15 @@ class TestsetGenerationService:
         request: TestsetGenerationRequest,
         language_model: LanguageModel,
     ) -> GenerationOutput:
-        bundle = await run_blocking(
-            BlockingPool.FILES_AND_CPU,
-            load_knowledge_base_bundle,
-            request.knowledge_base_id,
-            self._loader,
-            self._settings,
-        )
+        bundle = await self._bundle_of(request.knowledge_base_id)
+        knowledge_base_images = self._knowledge_base_images(bundle)
+        images = [source async for source in knowledge_base_images.sources()]
+        is_text_only = await self._is_text_only(generation.language_model)
         output = await generate_testset(
             GenerationInput(
                 generation_id=generation.generation_id,
                 bundle=bundle,
+                images=() if is_text_only else tuple(images),
                 depth_profile=DEPTH_PROFILES[request.depth],
                 random_seed=self._settings.execution_random_seed,
             ),
@@ -400,9 +436,34 @@ class TestsetGenerationService:
                 self._connection_gates.hold, [generation.language_model.connection_id]
             ),
             event_listener=generation.events.add,
+            read_image=knowledge_base_images.read,
         )
         generation.usage = output.usage
+        if images and is_text_only:
+            reason = TEXT_ONLY_MODEL_REASON.format(model=generation.language_model.model)
+            return output.model_copy(update={"images_skipped_reason": reason})
         return output
+
+    async def _bundle_of(self, knowledge_base_id: str) -> KnowledgeBundle:
+        return await run_blocking(
+            BlockingPool.FILES_AND_CPU,
+            load_knowledge_base_bundle,
+            knowledge_base_id,
+            self._loader,
+            self._settings,
+        )
+
+    def _knowledge_base_images(self, bundle: KnowledgeBundle) -> KnowledgeBaseImages:
+        return KnowledgeBaseImages(
+            bundle=bundle,
+            knowledge_base_root=self._settings.knowledge_bases_directory / bundle.knowledge_base_id,
+            pdf_pages=self._pdf_pages,
+        )
+
+    async def _is_text_only(self, selection: ProviderSelection) -> bool:
+        """Only an explicit "no" counts: a model that the catalog does not know gets a try."""
+        key = await self._resolver.resolve_language_model(selection)
+        return await self._resolver.reads_images(key) is False
 
     async def _save(
         self,
@@ -429,6 +490,7 @@ class TestsetGenerationService:
                 usage=output.usage,
                 generated_at=finished_at,
                 depth=request.depth,
+                images_skipped_reason=output.images_skipped_reason,
             ),
         )
         await self._record_saved_testset(generation.generation_id, testset.testset_id)

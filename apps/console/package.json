@@ -16,7 +16,8 @@
     "generate:api": "cd ../.. && PYTHONPATH=packages/sdk/src:apps/server/src uv run python apps/console/scripts/dump_openapi.py > apps/console/openapi.json && pnpm --package=typescript@5.9.3 --package=openapi-typescript@7.13.0 dlx openapi-typescript apps/console/openapi.json -o apps/console/src/shared/api/schema.gen.ts",
     "format": "biome format --write",
     "lint": "biome lint",
-    "check": "biome check"
+    "check": "biome check",
+    "check:layout": "node scripts/check-layout-shift.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.2",

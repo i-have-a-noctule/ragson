@@ -38,6 +38,11 @@ export const QUERY_TYPES: Record<QueryType, QueryTypeDescription> = {
 		label: "Trust trap",
 		tests: "An outdated or unverified concept conflicts with a current one.",
 	},
+	image: {
+		label: "Image",
+		tests:
+			"A fact that only an image or a scanned page shows, where a parser with OCR wins.",
+	},
 	unanswerable: {
 		label: "Not covered",
 		tests:

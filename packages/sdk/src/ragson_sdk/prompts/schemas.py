@@ -25,6 +25,8 @@ class PromptName(StrEnum):
     CONVERSION_PAGE_TRANSCRIPTION = "conversion.page_transcription"
     TESTSET_TEST_PLAN = "testset.test_plan"
     TESTSET_CASE_WRITING = "testset.case_writing"
+    TESTSET_IMAGE_CASE_WRITING = "testset.image_case_writing"
+    TESTSET_IMAGE_CASE_CHECK = "testset.image_case_check"
 
 
 class ExamplePair(FrozenModel):

@@ -1,11 +1,13 @@
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from datetime import datetime
 from enum import StrEnum
 
 from pydantic import Field
+from pydantic.json_schema import SkipJsonSchema
 
 from ragson_sdk.core.schemas import FrozenModel, ModelUsage
 from ragson_sdk.knowledge.schemas import ConceptDoc, KnowledgeBundle
+from ragson_sdk.language_models.schemas import ImagePart
 from ragson_server.agents.testset_generation.depth import DepthProfile
 from ragson_server.infrastructure.app_database.schemas import QueryType, TestPlan
 
@@ -32,6 +34,20 @@ class GeneratedCase(FrozenModel):
     expected_answer: str = Field(min_length=1, max_length=MAXIMUM_ANSWER_LENGTH)
     expected_source_paths: tuple[str, ...] = ()
     evidence: tuple[EvidenceQuote, ...] = ()
+    # Hidden from the model that writes the text cases: only an image case has a page.
+    source_page: SkipJsonSchema[int | None] = Field(default=None, ge=1)
+
+
+class ImageSource(FrozenModel):
+    """One image of the original files: an image file, or a page of a PDF."""
+
+    concept_path: str
+    asset_path: str
+    page_number: int | None = Field(default=None, ge=1)
+
+
+# None when the image can not be read any more.
+ImageReader = Callable[[ImageSource], Awaitable[ImagePart | None]]
 
 
 class FolderProfile(FrozenModel):
@@ -51,6 +67,7 @@ class KnowledgeBaseProfile(FrozenModel):
     link_count: int = Field(ge=0)
     trust_trap_candidates: int = Field(ge=0)
     largest_folder_size: int = Field(ge=0)
+    image_count: int = Field(default=0, ge=0)
     top_tags: tuple[str, ...]
 
 
@@ -92,9 +109,38 @@ class CaseWritingPromptRequest(FrozenModel):
     styles: tuple[str, ...] = Field(min_length=1)
 
 
+class ImageCasePromptRequest(FrozenModel):
+    file_name: str
+    persona: str
+    style: str
+
+
+class ImageCheckPromptRequest(FrozenModel):
+    question: str
+    expected_answer: str
+
+
+class ImageCaseOutput(FrozenModel):
+    """Both fields are null when the image shows nothing that a user would ask about."""
+
+    question: str | None = Field(
+        default=None, min_length=MINIMUM_QUESTION_LENGTH, max_length=MAXIMUM_QUESTION_LENGTH
+    )
+    expected_answer: str | None = Field(
+        default=None, min_length=1, max_length=MAXIMUM_ANSWER_LENGTH
+    )
+
+
+class ImageCheckOutput(FrozenModel):
+    answer_from_image: str
+    agrees: bool
+
+
 class GenerationInput(FrozenModel):
     generation_id: str
     bundle: KnowledgeBundle
+    # Empty for a knowledge base without images and for a model that reads only text.
+    images: tuple[ImageSource, ...] = ()
     depth_profile: DepthProfile
     random_seed: int
 
@@ -104,6 +150,7 @@ class GenerationOutput(FrozenModel):
     cases: tuple[GeneratedCase, ...]
     cases_dropped: int = Field(ge=0)
     usage: ModelUsage
+    images_skipped_reason: str | None = None
 
 
 class TestsetGenerationCheckpoint(FrozenModel):
@@ -117,6 +164,7 @@ class TestsetGenerationCheckpoint(FrozenModel):
     dropped: int = Field(default=0, ge=0)
     usage: ModelUsage = ModelUsage()
     done_seed_keys: tuple[str, ...] = ()
+    image_failures_in_a_row: int = Field(default=0, ge=0)
     testset_id: str | None = None
 
 

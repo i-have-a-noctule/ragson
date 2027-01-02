@@ -1,6 +1,6 @@
 import random
 from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from datetime import UTC, datetime
 from functools import partial
 
@@ -9,11 +9,13 @@ from pydantic_ai.usage import UsageLimits
 
 from ragson_sdk.core.batching import batched
 from ragson_sdk.core.blocking import BlockingPool, run_blocking
+from ragson_sdk.core.errors import ProviderAccountPausedError, ProviderRateLimitError
 from ragson_sdk.core.progress import ProgressListener, ProgressUpdate
 from ragson_sdk.core.schemas import ModelUsage
 from ragson_sdk.integrations.pydantic_ai.language_model_adapter import LanguageModelAgentModel
 from ragson_sdk.knowledge.schemas import ConceptDoc, KnowledgeBundle
 from ragson_sdk.language_models.base import LanguageModel
+from ragson_sdk.language_models.errors import LanguageModelRequestError
 from ragson_server.agents.testset_generation.agents import case_writing_agent, planning_agent
 from ragson_server.agents.testset_generation.checkpoints import TestsetGenerationCheckpoints
 from ragson_server.agents.testset_generation.concept_trust import current_concept_paths
@@ -27,6 +29,7 @@ from ragson_server.agents.testset_generation.evidence import (
     evidence_failure,
     with_fixed_unanswerable_answer,
 )
+from ragson_server.agents.testset_generation.image_cases import ImageCaseWriter
 from ragson_server.agents.testset_generation.profiling import knowledge_base_profile
 from ragson_server.agents.testset_generation.prompts import CaseWritingPrompt, TestPlanPrompt
 from ragson_server.agents.testset_generation.provider_waits import (
@@ -35,7 +38,7 @@ from ragson_server.agents.testset_generation.provider_waits import (
     with_rate_limit_waits,
 )
 from ragson_server.agents.testset_generation.quotas import normalised_quotas
-from ragson_server.agents.testset_generation.sampling import seed_key, seed_sets
+from ragson_server.agents.testset_generation.sampling import image_key, seed_key, seed_sets
 from ragson_server.agents.testset_generation.schemas import (
     GENERATION_STEP_PLANNING,
     GENERATION_STEP_READING,
@@ -47,6 +50,8 @@ from ragson_server.agents.testset_generation.schemas import (
     GenerationEventListener,
     GenerationInput,
     GenerationOutput,
+    ImageReader,
+    ImageSource,
     KnowledgeBaseProfile,
     SeedSet,
     TestPlanPromptRequest,
@@ -54,7 +59,7 @@ from ragson_server.agents.testset_generation.schemas import (
 )
 from ragson_server.agents.testset_generation.tools import PlanningDeps
 from ragson_server.config import Settings
-from ragson_server.infrastructure.app_database.schemas import QueryTypeQuota, TestPlan
+from ragson_server.infrastructure.app_database.schemas import QueryType, QueryTypeQuota, TestPlan
 from ragson_server.logging_config import get_logger
 
 logger = get_logger(__name__)
@@ -63,6 +68,11 @@ SEED_REUSES_PER_CONCEPT = 3
 INITIAL_WRITING_ROUNDS = 1
 SINGLE_STEP_TOTAL = 1
 PLANNING_STEP = "plan the test mix"
+IMAGE_TRIES_PER_CASE = 3
+# One failure can be a short outage or a file that is too large; two mean that the model refuses.
+MAXIMUM_IMAGE_FAILURES_IN_A_ROW = 2
+IMAGE_CALLS_FAILED_REASON = "{model} failed on the images, so Ragson left out image questions"
+IMAGE_CASES_REFUSED_REASON = "{kept} of {planned} image questions passed the check"
 
 
 def _report_rate_limit_wait(
@@ -102,8 +112,8 @@ def _report_planner_tool_call(
     )
 
 
-def _target_case_count(depth_profile: DepthProfile, profile: KnowledgeBaseProfile) -> int:
-    return min(depth_profile.case_count, profile.concept_count * SEED_REUSES_PER_CONCEPT)
+def target_case_count_of(depth_profile: DepthProfile, *, concept_count: int) -> int:
+    return min(depth_profile.case_count, concept_count * SEED_REUSES_PER_CONCEPT)
 
 
 async def _planned_test_mix(
@@ -178,6 +188,8 @@ class CaseWriter:
         checkpoint: TestsetGenerationCheckpoint,
         call_gate: CallGate,
         event_listener: GenerationEventListener,
+        images: Sequence[ImageSource],
+        read_image: ImageReader,
     ) -> None:
         self._bundle = bundle
         self._language_model = language_model
@@ -202,6 +214,15 @@ class CaseWriter:
         self.kept: list[GeneratedCase] = list(checkpoint.kept)
         self.dropped = checkpoint.dropped
         self.usage = checkpoint.usage
+        self._images = tuple(images)
+        self._read_image = read_image
+        self._image_case_writer = ImageCaseWriter(
+            language_model=language_model,
+            settings=settings,
+            run_call=self._waited_call,
+            record_usage=self._record_usage,
+        )
+        self._image_failures_in_a_row = checkpoint.image_failures_in_a_row
 
     async def write(self, quotas: Sequence[QueryTypeQuota]) -> None:
         self._report_progress()
@@ -213,6 +234,15 @@ class CaseWriter:
             for quota in missing_quotas:
                 await self._write_quota(quota)
 
+    def images_skipped_reason(self, quotas: Sequence[QueryTypeQuota]) -> str | None:
+        planned = sum(quota.count for quota in quotas if quota.query_type is QueryType.IMAGE)
+        kept = sum(case.query_type is QueryType.IMAGE for case in self.kept)
+        if kept >= planned:
+            return None
+        if self._image_failures_in_a_row > 0:
+            return IMAGE_CALLS_FAILED_REASON.format(model=self._language_model.model_name)
+        return IMAGE_CASES_REFUSED_REASON.format(kept=kept, planned=planned)
+
     def _missing_quotas(self, quotas: Sequence[QueryTypeQuota]) -> list[QueryTypeQuota]:
         kept_per_type = Counter(case.query_type for case in self.kept)
         return [
@@ -222,6 +252,9 @@ class CaseWriter:
         ]
 
     async def _write_quota(self, quota: QueryTypeQuota) -> None:
+        if quota.query_type is QueryType.IMAGE:
+            await self._write_image_quota(quota)
+            return
         seeds = seed_sets(
             quota.query_type,
             quota.count,
@@ -238,17 +271,66 @@ class CaseWriter:
             cases = await self._written_cases(seed_batch)
             for case in cases:
                 self._keep_or_drop(case, quota, wanted_of_type)
-            await self._save_checkpoint(seed_batch)
-            self._event_listener(
-                GenerationEvent(
-                    kind=GenerationEventKind.BATCH_WRITTEN,
-                    at=datetime.now(UTC),
-                    query_type=quota.query_type,
-                    kept=len(self.kept) - kept_before,
-                    dropped=self.dropped - dropped_before,
-                )
+            await self._save_checkpoint([seed_key(seed) for seed in seed_batch])
+            self._report_batch(
+                quota.query_type,
+                kept=len(self.kept) - kept_before,
+                dropped=self.dropped - dropped_before,
             )
-            self._report_progress()
+
+    async def _write_image_quota(self, quota: QueryTypeQuota) -> None:
+        """Tries a few images for each missing question, until the model refuses them."""
+        done_keys = set(self._checkpoint.done_seed_keys)
+        new_images = [image for image in self._images if image_key(image) not in done_keys]
+        tried_count = len(self._images) - len(new_images)
+        wanted = len(self._kept_of_type(quota)) + quota.count
+        self._rng.shuffle(new_images)
+        for source in new_images[: max(0, wanted * IMAGE_TRIES_PER_CASE - tried_count)]:
+            refuses_images = self._image_failures_in_a_row >= MAXIMUM_IMAGE_FAILURES_IN_A_ROW
+            if refuses_images or len(self._kept_of_type(quota)) == wanted:
+                return
+            case = await self._image_case(source)
+            if case is None:
+                self.dropped += 1
+            else:
+                self.kept.append(case)
+            await self._save_checkpoint([image_key(source)])
+            self._report_batch(
+                quota.query_type, kept=int(case is not None), dropped=int(case is None)
+            )
+
+    async def _image_case(self, source: ImageSource) -> GeneratedCase | None:
+        image = await self._read_image(source)
+        if image is None:
+            return None
+        try:
+            case = await self._image_case_writer.case_of(
+                source,
+                image,
+                persona=self._rng.choice(self._depth_profile.personas),
+                style=self._rng.choice(self._depth_profile.styles),
+            )
+        except (ProviderRateLimitError, ProviderAccountPausedError):
+            raise
+        except LanguageModelRequestError as error:
+            self._image_failures_in_a_row += 1
+            logger.warning(
+                "testset_image_call_failed",
+                knowledge_base_id=self._bundle.knowledge_base_id,
+                asset_path=source.asset_path,
+                error=str(error),
+            )
+            return None
+        except AgentRunError as error:
+            logger.warning(
+                "testset_image_case_failed",
+                knowledge_base_id=self._bundle.knowledge_base_id,
+                asset_path=source.asset_path,
+                error=str(error),
+            )
+            return None
+        self._image_failures_in_a_row = 0
+        return case
 
     def _skips_done_seed(self, seed: SeedSet) -> bool:
         key = seed_key(seed)
@@ -257,15 +339,16 @@ class CaseWriter:
         self._skips_left[key] -= 1
         return True
 
-    async def _save_checkpoint(self, seed_batch: tuple[SeedSet, ...]) -> None:
+    async def _save_checkpoint(self, new_seed_keys: Sequence[str]) -> None:
         self._checkpoint = self._checkpoint.model_copy(
             update={
                 "kept": tuple(self.kept),
                 "dropped": self.dropped,
                 "usage": self.usage,
+                "image_failures_in_a_row": self._image_failures_in_a_row,
                 "done_seed_keys": (
                     *self._checkpoint.done_seed_keys,
-                    *(seed_key(seed) for seed in seed_batch),
+                    *new_seed_keys,
                 ),
             }
         )
@@ -295,16 +378,7 @@ class CaseWriter:
             usage_limits=UsageLimits(request_limit=self._settings.agent_request_limit),
         )
         try:
-            run = await with_rate_limit_waits(
-                partial(gated_call, self._call_gate, batch_run),
-                wait_seconds=self._settings.testset_generation_rate_limit_wait_seconds,
-                on_wait=partial(
-                    _report_rate_limit_wait,
-                    self._bundle.knowledge_base_id,
-                    len(self._settings.testset_generation_rate_limit_wait_seconds),
-                    self._event_listener,
-                ),
-            )
+            run = await self._waited_call(batch_run)
         except AgentRunError as error:
             logger.warning(
                 "testset_case_batch_failed",
@@ -316,8 +390,23 @@ class CaseWriter:
             self.dropped += len(seed_batch)
             return ()
         finally:
-            self.usage = self.usage.plus(model.usage)
+            self._record_usage(model.usage)
         return run.output.cases
+
+    async def _waited_call[Result](self, call: Callable[[], Awaitable[Result]]) -> Result:
+        return await with_rate_limit_waits(
+            partial(gated_call, self._call_gate, call),
+            wait_seconds=self._settings.testset_generation_rate_limit_wait_seconds,
+            on_wait=partial(
+                _report_rate_limit_wait,
+                self._bundle.knowledge_base_id,
+                len(self._settings.testset_generation_rate_limit_wait_seconds),
+                self._event_listener,
+            ),
+        )
+
+    def _record_usage(self, usage: ModelUsage) -> None:
+        self.usage = self.usage.plus(usage)
 
     def _keep_or_drop(self, case: GeneratedCase, quota: QueryTypeQuota, wanted: int) -> None:
         fixed_case = with_fixed_unanswerable_answer(case)
@@ -340,6 +429,18 @@ class CaseWriter:
 
     def _kept_of_type(self, quota: QueryTypeQuota) -> list[GeneratedCase]:
         return [case for case in self.kept if case.query_type is quota.query_type]
+
+    def _report_batch(self, query_type: QueryType, *, kept: int, dropped: int) -> None:
+        self._event_listener(
+            GenerationEvent(
+                kind=GenerationEventKind.BATCH_WRITTEN,
+                at=datetime.now(UTC),
+                query_type=query_type,
+                kept=kept,
+                dropped=dropped,
+            )
+        )
+        self._report_progress()
 
     def _report_progress(self) -> None:
         self._progress(
@@ -403,6 +504,7 @@ async def generate_testset(
     checkpoints: TestsetGenerationCheckpoints,
     call_gate: CallGate,
     event_listener: GenerationEventListener,
+    read_image: ImageReader,
 ) -> GenerationOutput:
     bundle = generation_input.bundle
     now = datetime.now(UTC)
@@ -412,10 +514,14 @@ async def generate_testset(
         )
     )
     profile = await run_blocking(
-        BlockingPool.FILES_AND_CPU, knowledge_base_profile, bundle, now=now
+        BlockingPool.FILES_AND_CPU,
+        knowledge_base_profile,
+        bundle,
+        now=now,
+        image_count=len(generation_input.images),
     )
     depth_profile = generation_input.depth_profile
-    target_case_count = _target_case_count(depth_profile, profile)
+    target_case_count = target_case_count_of(depth_profile, concept_count=profile.concept_count)
     if target_case_count == 0:
         raise EmptyKnowledgeBaseError(knowledge_base_id=bundle.knowledge_base_id)
     plan, checkpoint = await _planned_checkpoint(
@@ -443,6 +549,8 @@ async def generate_testset(
         checkpoint=checkpoint,
         call_gate=call_gate,
         event_listener=event_listener,
+        images=generation_input.images,
+        read_image=read_image,
     )
     await writer.write(plan.quotas)
     if not writer.kept:
@@ -458,4 +566,5 @@ async def generate_testset(
         cases=tuple(writer.kept),
         cases_dropped=writer.dropped,
         usage=writer.usage,
+        images_skipped_reason=writer.images_skipped_reason(plan.quotas),
     )

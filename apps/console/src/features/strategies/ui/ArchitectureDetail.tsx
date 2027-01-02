@@ -2,7 +2,12 @@ import { Tabs as TabsPrimitive } from "radix-ui";
 import { useState } from "react";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
-import { PlayIcon, RotateCcwIcon, SlidersIcon } from "@/shared/ui/icons";
+import {
+	PlayIcon,
+	RotateCcwIcon,
+	SlidersIcon,
+	WrenchIcon,
+} from "@/shared/ui/icons";
 import { Section } from "@/shared/ui/Section";
 import type { ModelCall, ModelCallPlan } from "../model/model-calls";
 import {
@@ -19,26 +24,28 @@ import {
 	STAGE_KIND_LABELS,
 	unstagedParameters,
 } from "../model/pipeline-stages";
-import type { ArchitectureView } from "../model/strategies-search";
+import {
+	type ArchitectureView,
+	isArchitectureView,
+} from "../model/strategies-search";
 import type {
 	ParameterSpec,
 	StrategyParameterCatalog,
 	StrategyParameterOverrides,
 } from "../model/strategy-types";
+import { AgentToolList } from "./AgentToolList";
 import { ArchitectureExplainer } from "./ArchitectureExplainer";
 import { StrategyParameterSetting } from "./StrategyParameterSetting";
 
 interface ArchitectureDetailProps {
 	catalog: StrategyParameterCatalog;
+	catalogs: readonly StrategyParameterCatalog[];
 	overrides: StrategyParameterOverrides;
 	callPlan: ModelCallPlan;
 	view: ArchitectureView;
 	onViewChange: (view: ArchitectureView) => void;
 	onOverridesChange: (overrides: StrategyParameterOverrides) => void;
 }
-
-const isArchitectureView = (value: string): value is ArchitectureView =>
-	value === "settings" || value === "explain";
 
 const defaultDraftOf = (spec: ParameterSpec): FieldDraft =>
 	typeof spec.default === "boolean" ? spec.default : String(spec.default);
@@ -83,6 +90,7 @@ function PipelineFlow({
 
 export function ArchitectureDetail({
 	catalog,
+	catalogs,
 	overrides,
 	callPlan,
 	view,
@@ -209,6 +217,10 @@ export function ArchitectureDetail({
 						<PlayIcon size={14} aria-hidden="true" />
 						How it works
 					</TabsPrimitive.Trigger>
+					<TabsPrimitive.Trigger value="tools" className="view-tab">
+						<WrenchIcon size={14} aria-hidden="true" />
+						Tools of the model
+					</TabsPrimitive.Trigger>
 				</TabsPrimitive.List>
 				<TabsPrimitive.Content value="settings" className="architecture-tab">
 					<ol className="stage-sections">
@@ -285,6 +297,9 @@ export function ArchitectureDetail({
 				</TabsPrimitive.Content>
 				<TabsPrimitive.Content value="explain" className="architecture-tab">
 					<ArchitectureExplainer catalog={catalog} />
+				</TabsPrimitive.Content>
+				<TabsPrimitive.Content value="tools" className="architecture-tab">
+					<AgentToolList catalogs={catalogs} selected={catalog} />
 				</TabsPrimitive.Content>
 			</TabsPrimitive.Root>
 		</Section>

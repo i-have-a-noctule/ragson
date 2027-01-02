@@ -17,7 +17,8 @@ const EXAMPLE_CASES: Partial<Record<CaseColumn, string>>[] = [
 		expected_answer:
 			"The team manager approves remote work within 5 working days.",
 		category: "multi_hop",
-		expected_source_paths: "policies/remote-work.md|teams/managers.md",
+		expected_source_paths: "policies/remote-work.pdf.md|teams/managers.md",
+		source_page: "2",
 		case_id: "remote-work-approval",
 	},
 	{

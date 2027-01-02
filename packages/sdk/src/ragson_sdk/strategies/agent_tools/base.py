@@ -22,6 +22,12 @@ class AgentToolContext(FrozenModel):
 class AgentToolOutput(FrozenModel):
     text: str
     touched_chunks: tuple[RetrievedChunk, ...] = ()
+    # Why the call failed, for the audit; the model reads the same words in `text`.
+    error: str | None = None
+
+
+def failed_output(reason: str) -> AgentToolOutput:
+    return AgentToolOutput(text=reason, error=reason)
 
 
 class AgentTool(ABC):

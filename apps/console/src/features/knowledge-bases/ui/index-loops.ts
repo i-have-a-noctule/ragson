@@ -27,7 +27,7 @@ export const INDEX_LOOPS = {
 	},
 	tables: {
 		name: "Tables",
-		question: "Is a table one profile with SQL behind it, or text by rows?",
+		question: "Is a table one card with SQL behind it, or text by rows?",
 		loadScene: () => chunks().then((scenes) => scenes.tableStrategyLoop),
 	},
 	breadcrumb: {

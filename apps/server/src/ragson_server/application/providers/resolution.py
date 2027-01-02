@@ -129,10 +129,14 @@ class ProviderSelectionResolver:
                 ProviderRole.VISION_LLM,
                 ProviderSelection(connection_id=key.connection_id, model=model),
             )
-        provider_type = (await self._connections.get_connection(key.connection_id)).provider_type
-        if vision_support(provider_type, key.model) is False:
+        if await self.reads_images(key) is False:
             raise ModelCannotReadImagesError(model=key.model)
         return key
+
+    async def reads_images(self, key: ResolvedRoleKey) -> bool | None:
+        """None when the catalog does not know the model."""
+        provider_type = (await self._connections.get_connection(key.connection_id)).provider_type
+        return vision_support(provider_type, key.model)
 
     async def resolve_tool_calling_language_model(
         self, selection: ProviderSelection | None

@@ -50,7 +50,7 @@ const TABLES_COPY: RouteCopy = {
 	steps: [
 		"Kept exactly as you uploaded it.",
 		"Parsed to Markdown tables, one per sheet.",
-		"Each index reads them as table profiles with SQL, or as rows of text.",
+		"Each index reads them as table cards with SQL, or as rows of text.",
 	],
 	storedIn: "The original in the knowledge base, the tables in each index",
 	agentAccess:
@@ -176,21 +176,13 @@ export function handledAs(
 	}
 }
 
-/** Whether an original of the bundle is a spreadsheet, so an index has a table strategy to choose. */
-export const holdsSpreadsheetAsset = (
+/** The routes of the originals in the bundle, which decide what its tools can read. */
+export const assetRoutesOf = (
 	entries: readonly DraftTreeEntry[],
 	routes: readonly FileRoute[],
-): boolean =>
-	hasSpreadsheet(
+): ReadonlySet<FileRouteGroupName> =>
+	new Set(
 		entries
 			.filter((entry) => entry.kind === "asset")
-			.map((entry) => entry.path),
-		routes,
+			.map((entry) => routeOfFile(entry.path, routes)),
 	);
-
-/** Whether any of these files is a spreadsheet, so an index has a table strategy to choose. */
-export const hasSpreadsheet = (
-	fileNames: readonly string[],
-	routes: readonly FileRoute[],
-): boolean =>
-	fileNames.some((fileName) => routeOfFile(fileName, routes) === "tables");

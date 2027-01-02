@@ -24,7 +24,7 @@ export function TestPlanTable({ plan }: { plan: TestPlan }) {
 						Query type
 					</TableHead>
 					<TableHead scope="col" icon={ListIcon}>
-						Cases
+						Planned cases
 					</TableHead>
 					<TableHead scope="col" icon={InfoIcon}>
 						Why

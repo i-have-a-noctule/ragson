@@ -6,6 +6,7 @@ Catches:
 - a file of an imported bundle that no converter reads, which blocks Just grep for ever
 - a spreadsheet that the agent can not query, because its index stores no table profiles
 - a tool that shows a file or a table outside the filter of the question
+- an audit that shows a failed table query with no reason
 - a first answer that looks slow, because it paid for the load of the files
 - a strategy that needs an index and runs without one
 """
@@ -221,3 +222,27 @@ def test_every_tool_stays_inside_the_filter_of_the_question(
         "no such file: salaries.csv.md",
         "document not found: salaries.csv",
     ]
+
+
+def test_the_audit_says_why_a_table_query_failed(
+    running_server: RunningServer, running_lane: Lane, unique_name: Callable[[str], str]
+):
+    knowledge_base_id = unique_name("failed_query")
+    running_server.publish_documents(
+        knowledge_base_id, {"sales.csv": "region,amount\nnorth,10\nsouth,20\n"}
+    )
+    running_server.build_index(knowledge_base_id)
+    table_id = asset_table_identifier("sales.csv")
+    running_lane.answer_next(
+        CHAT_ROUTE,
+        tool_calls(
+            ("query_table", {"table_id": table_id, "sql": f"SELECT price FROM {table_id}"}),
+            ("query_table", {"table_id": table_id, "sql": f"SELECT amount FROM {table_id}"}),
+        ),
+    )
+
+    answer = running_server.ask(knowledge_base_id, strategy="just_grep").json()
+
+    errors = [stage["tool_error"] for stage in answer["audit"] if stage["kind"] == "tool_call"]
+    assert errors[1] is None
+    assert "no such column: price" in errors[0]

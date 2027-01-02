@@ -4,7 +4,7 @@ from typing import ClassVar, override
 
 from ragson_sdk.core.ranking import ranked_by_relevance
 from ragson_sdk.language_models.base import LanguageModel
-from ragson_sdk.language_models.schemas import ToolCall
+from ragson_sdk.language_models.schemas import ToolCall, ToolSpec
 from ragson_sdk.query_enrichment.chain import QueryEnrichmentChain
 from ragson_sdk.query_enrichment.schemas import EnrichmentTechnique
 from ragson_sdk.strategies.agent_toolbox import AgentToolbox
@@ -16,6 +16,7 @@ from ragson_sdk.strategies.agent_tools.base import (
 )
 from ragson_sdk.strategies.agent_tools.follow_links import FOLLOW_LINKS_TOOL_NAME
 from ragson_sdk.strategies.agent_tools.grep import GREP_TOOL_NAME
+from ragson_sdk.strategies.agent_tools.summaries import JUST_GREP_TOOL_SUMMARIES
 from ragson_sdk.strategies.audit import answer_stage
 from ragson_sdk.strategies.base import RAGStrategy
 from ragson_sdk.strategies.pipeline import ModelCallSpec, PipelineStageSpec
@@ -78,6 +79,7 @@ class JustGrepRAGStrategy(RAGStrategy):
     )
     pipeline = ((AGENT_TURN,), (AGENT_TOOLS,), (FORCED_ANSWER,))
     uses_index = False
+    agent_tools = JUST_GREP_TOOL_SUMMARIES
     supported_enrichments: ClassVar[frozenset[EnrichmentTechnique]] = frozenset(
         {EnrichmentTechnique.REWRITING}
     )
@@ -130,7 +132,6 @@ class JustGrepRAGStrategy(RAGStrategy):
         )
         loop = ToolLoop(
             language_model=self._language_model,
-            tool_specs=toolbox.tool_specs(),
             prompt_name=self._navigation_prompt.name.value,
             prompt_version=self._navigation_prompt.version(navigation_prompt_request),
             max_turns=self._parameters.max_iterations,
@@ -191,6 +192,9 @@ class _AgentToolCalls:
     max_result_characters: int
     has_turns_left: bool = True
 
+    def tool_specs(self) -> tuple[ToolSpec, ...]:
+        return self.toolbox.tool_specs()
+
     async def reply(self, call: ToolCall) -> AgentToolOutput:
         with self.run.stage(f"agent.tool:{call.name}", input=call.arguments) as stage:
             tool_output = await self.toolbox.execute(call)
@@ -200,5 +204,7 @@ class _AgentToolCalls:
                     "result": clip_text(tool_output.text, self.max_result_characters),
                 }
             )
-        self.run.audit_tool_call(call.arguments, tool_output.touched_chunks)
+        self.run.audit_tool_call(
+            call.arguments, tool_output.touched_chunks, error=tool_output.error
+        )
         return tool_output

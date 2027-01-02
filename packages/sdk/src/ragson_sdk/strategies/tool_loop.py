@@ -32,6 +32,10 @@ class ToolRunner(Protocol):
     @property
     def has_turns_left(self) -> bool: ...
 
+    def tool_specs(self) -> tuple[ToolSpec, ...]:
+        """The tools of the next turn: a result can open another one."""
+        ...
+
     async def reply(self, call: ToolCall) -> AgentToolOutput: ...
 
 
@@ -40,7 +44,6 @@ class ToolLoop:
     """A model that calls tools turn after turn, then answers; at the cap, a forced answer."""
 
     language_model: LanguageModel
-    tool_specs: tuple[ToolSpec, ...]
     prompt_name: str
     prompt_version: str
     max_turns: int
@@ -80,7 +83,7 @@ async def run_tool_loop(
             completion = await loop.language_model.complete(
                 CompletionRequest(
                     messages=tuple(messages),
-                    tools=loop.tool_specs,
+                    tools=tools.tool_specs(),
                     prompt_name=loop.prompt_name,
                     prompt_version=loop.prompt_version,
                     temperature=loop.turn_temperature,

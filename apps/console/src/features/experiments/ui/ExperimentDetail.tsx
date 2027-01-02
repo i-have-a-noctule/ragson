@@ -355,7 +355,10 @@ export function ExperimentDetail({
 						onCompare={(question) => updateSearch({ question })}
 						onOpenResult={() => {
 							flushSync(() => setHasWatchedRun(false));
-							document.getElementById(OVERVIEW_TITLE_ID)?.focus();
+							window.scrollTo({ top: 0, behavior: "instant" });
+							document
+								.getElementById(OVERVIEW_TITLE_ID)
+								?.focus({ preventScroll: true });
 						}}
 					/>
 				)}

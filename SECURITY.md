@@ -26,3 +26,26 @@ Out of scope:
 
 - Problems that need the stack to be exposed to a network, against the documentation.
 - Problems in the model providers or the stores themselves. Report those to their vendors.
+
+## New dependency versions wait 7 days
+
+A malicious release is usually found and removed within days. So a new version must be public for 7 days before Ragson can use it. The delay is `exclude-newer` in `pyproject.toml` and in `apps/cli/pyproject.toml` for uv, `minimumReleaseAge` in `pnpm-workspace.yaml` for pnpm, and `cooldown` in `.github/dependabot.yml`.
+
+An urgent security fix can enter earlier through a named exception. Dependabot opens its security pull requests without the delay, but uv and pnpm still refuse the version until the exception is there. In one pull request, add the exception for that package only, then update the lock file. Write the advisory and the date to remove it in the comment.
+
+For uv, in the `[tool.uv]` table of the project that uses the package:
+
+```toml
+exclude-newer-package = { some-package = false } # GHSA-xxxx, remove after 2027-01-20
+```
+
+Then run `uv lock --upgrade-package some-package`, with `--project apps/cli` for the CLI.
+
+For pnpm, in `pnpm-workspace.yaml`:
+
+```yaml
+minimumReleaseAgeExclude:
+  - some-package@1.2.3 # GHSA-xxxx, remove after 2027-01-20
+```
+
+Then run `pnpm update some-package --recursive`.

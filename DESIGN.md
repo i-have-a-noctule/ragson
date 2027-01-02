@@ -136,6 +136,10 @@ Nesting: a frame never holds another frame, except a control or the current sele
 
 Self-check before a UI change is done: name the role of every frame you added. If it has none, remove the frame.
 
+### A state never moves the layout
+
+A hover, a focus, a selection or a changed value keeps the size and the place of every element. Draw the state with a fill, a colour, an inset `box-shadow` or an `outline`, never with a border, padding, margin, size or font weight. Something that shows only in one state (Restore, the selection bar) keeps its place while it is hidden. A ring shows all four sides: give a scrolling or clipping box inner padding for it, or set `outline-offset: -2px`. A section that opens on purpose, such as a contender row, may still push content down. `make check` runs `pnpm --filter console check:layout`, which finds a style that breaks this rule.
+
 Elevation tokens:
 - `--elevation-hairline`: inset 0.5px white at 10%. Buttons, inputs, pickers, chips. Never a static block.
 - `--elevation-bevel`: top inset highlight. The primary button.
@@ -236,6 +240,7 @@ Rules:
 8. **A link to another section moves the sidebar.** Use one only when the target belongs to that section (open Models to fix a key). It opens the target section screen or its level 2 screen, never its drawer.
 9. **The primary action of a section opens a whole screen.** The Live Wire button on a level 1 screen (New experiment, New knowledge base, New testset, Add connection) goes to a level 2 screen with a Back arrow, never to a drawer or a dialog. Knowledge bases is the model: New knowledge base opens `/knowledge-bases/new`. Every other way to the same task (an empty state, an Add button on a row group, a Connect link on a provider card) goes to the same screen, with the fields it already knows filled in. Creating and editing a record share that screen (`/new` and `/$id/edit`), so one form has one shape.
 10. **The primary action of a level 2 screen does its task in place.** It saves, starts or continues (Save default, Generate testset, Add connection). It never opens a drawer or a dialog. A level 3 drawer or dialog has its own primary action in its footer, and that action closes it.
+11. **A new view or step starts at the top.** A route does this by itself, and the browser Back button returns to the earlier place. A step that replaces the content without a route uses `useViewStart` (`shared/hooks/useViewStart.ts`). A tab, a filter or a drawer never moves the page.
 
 Current map:
 
@@ -280,7 +285,7 @@ A data canvas (role 4 in "Earned containers"): dashboard instruments and stat gr
 The unframed group for configure and detail screens (Architectures, Models, Storage, drawers). A heading row (14px medium Paper title, 16px icon, optional meta or actions on the right), then the content on the parent surface. Two sections that follow each other are split by one hairline and 24px of space. A section never gets a fill or a stroke.
 
 ### Tabs
-Tabs that switch the whole body of a screen (Models: Default models, Connections and Model settings; Architectures: Settings and How it works) are underline tabs: a hairline under the row, a 2px violet line under the current tab. The segmented control is for a view switch inside one component. A tab count is a 6px-radius mono badge on Graphite; on the current tab it turns violet on `--tint-brand`. The focus ring sits inside the tab (`outline-offset: -2px`), because the tab row scrolls and clips anything outside it. To narrow one list of records by a value, use filter selects in the data table toolbar, never tabs. A list whose records have a state shows it the same way everywhere: a Status column with a `StatusPill` and a status filter (Knowledge bases by status; Testsets by status, knowledge base and source; Experiments by knowledge base).
+Tabs that switch the whole body of a screen (Models: Default models, Connections and Model settings; Architectures: Settings, How it works and Tools of the model) are underline tabs: a hairline under the row, a 2px violet line under the current tab. The segmented control is for a view switch inside one component. A tab count is a 6px-radius mono badge on Graphite; on the current tab it turns violet on `--tint-brand`. The focus ring sits inside the tab (`outline-offset: -2px`), because the tab row scrolls and clips anything outside it. To narrow one list of records by a value, use filter selects in the data table toolbar, never tabs. A list whose records have a state shows it the same way everywhere: a Status column with a `StatusPill` and a status filter (Knowledge bases by status; Testsets by status, knowledge base and source; Experiments by knowledge base).
 
 ### Status pill (`shared/ui/StatusPill`)
 22px high, 6px radius, Graphite fill, 12px medium text, a 13px icon from the status table. Failed pills use `--tint-error` and Coral text.
@@ -352,7 +357,7 @@ A setting with a default is one unframed row, never a card: the label, its hint 
 A changed value turns its control violet and shows Restore. The options that were compared before this rule, with the reasons, are in the [Setting card: 12 replacement options](https://claude.ai/artifact/7Ccn185EcHekY9SawfND68) canvas.
 
 ### Inputs and pickers
-Carbon fill, 8px radius, hairline, a violet 1px inset on focus. Labels are 12-13px medium in Cloud. Model and store pickers show the vendor logo before the mono model name.
+Carbon fill, 8px radius, hairline, a violet 1px inset on focus. Labels are 12-13px medium in Cloud. Model and store pickers show the vendor logo before the mono model name. A select whose options are hard to tell apart by name may play the scene of its highlighted option beside the list (`SearchModeSelect`).
 
 ### Chips and tags
 24px chips on Graphite with a 12px icon (architectures, roles). Tags are 20px on Carbon with a hairline. The brand tag (`default`, `Changed`) uses `--tint-brand` and violet text.

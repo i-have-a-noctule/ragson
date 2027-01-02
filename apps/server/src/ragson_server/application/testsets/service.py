@@ -62,6 +62,7 @@ def _case_from_draft(draft: TestsetCaseDraft, *, case_id: str) -> TestsetCase:
         expected_answer=draft.expected_answer,
         category=draft.category,
         expected_source_paths=draft.expected_source_paths,
+        source_page=draft.source_page,
     )
 
 
@@ -72,6 +73,7 @@ def _case_from_file(file_case: TestsetFileCase) -> TestsetCase:
         expected_answer=file_case.expected_answer,
         category=file_case.category,
         expected_source_paths=file_case.expected_source_paths,
+        source_page=file_case.source_page,
     )
 
 
@@ -103,6 +105,7 @@ def testset_file_of(testset: Testset) -> TestsetFile:
                 expected_answer=case.expected_answer,
                 category=case.category,
                 expected_source_paths=case.expected_source_paths,
+                source_page=case.source_page,
             )
             for case in testset.cases
         ),
@@ -114,6 +117,17 @@ def _case_of(testset: Testset, case_id: str) -> TestsetCase:
     if matching_case is None:
         raise UnknownTestsetCaseError(testset_id=testset.testset_id, case_id=case_id)
     return matching_case
+
+
+def _patched_case(case: TestsetCase, patch: TestsetCasePatch) -> TestsetCase:
+    """A new first source clears the old page, which counted the pages of another file."""
+    changes = patch.model_dump(exclude_unset=True)
+    patched_case = TestsetCase.model_validate({**case.model_dump(), **changes})
+    has_new_source = patched_case.expected_source_paths[:1] != case.expected_source_paths[:1]
+    has_outdated_page = has_new_source and "source_page" not in changes
+    if has_outdated_page:
+        return patched_case.model_copy(update={"source_page": None})
+    return patched_case
 
 
 def _newly_assigned_knowledge_base_ids(
@@ -295,9 +309,7 @@ class TestsetService:
         self, testset_id: str, case_id: str, patch: TestsetCasePatch
     ) -> TestsetCase:
         current_case = _case_of(await self._store.get(testset_id), case_id)
-        updated_case = TestsetCase.model_validate(
-            {**current_case.model_dump(), **patch.model_dump(exclude_unset=True)}
-        )
+        updated_case = _patched_case(current_case, patch)
         await self._store.save_case(testset_id, updated_case, updated_at=datetime.now(UTC))
         logger.info("testset_case_updated", testset_id=testset_id, case_id=case_id)
         return updated_case

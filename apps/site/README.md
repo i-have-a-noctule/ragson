@@ -49,7 +49,7 @@ The repository is connected in the Cloudflare dashboard (Workers & Pages, `ragso
 | Production branch | `main`, with the builds of other branches off |
 | Root directory | `/` (the repository root, so pnpm sees the workspace) |
 | Build command | `pnpm install --frozen-lockfile --filter site && pnpm --filter site build` |
-| Deploy command | `npx wrangler deploy --config apps/site/wrangler.jsonc` |
+| Deploy command | `pnpm --filter site exec wrangler deploy`, the version that `pnpm-lock.yaml` locks |
 | Build variables | `NODE_VERSION=22.23.4`, and `SKIP_DEPENDENCY_INSTALL=true` because the build command installs only what the site needs |
 
 To check a deploy without one, build the site and run the deploy command with `--dry-run`.

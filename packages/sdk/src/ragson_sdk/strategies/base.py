@@ -19,11 +19,12 @@ from ragson_sdk.retrieval.schemas import RetrievalRequest, RetrievalResult
 from ragson_sdk.selection.base import ContextSelector
 from ragson_sdk.selection.diversity import PassageDiversifier
 from ragson_sdk.strategies.agent_tools.search_filters import search_scope
-from ragson_sdk.strategies.answering_step import answer_with
+from ragson_sdk.strategies.agent_tools.summaries import RANKED_TOOL_SUMMARIES
 from ragson_sdk.strategies.errors import StrategyMismatchError
 from ragson_sdk.strategies.pipeline import PipelineColumns
 from ragson_sdk.strategies.run import StrategyRun
 from ragson_sdk.strategies.schemas import (
+    AgentToolSummary,
     ContextSelection,
     RAGQuery,
     RAGResult,
@@ -33,6 +34,7 @@ from ragson_sdk.strategies.schemas import (
 )
 from ragson_sdk.strategies.search_tool_answering import SearchToolAnswering, answer_with_search_tool
 from ragson_sdk.strategies.selection_step import record_selection, select_context
+from ragson_sdk.strategies.table_answering import TableAnswering, answer_from_passages
 from ragson_sdk.tracing.base import TracingRuntime
 
 
@@ -46,6 +48,7 @@ class RAGStrategy(ModelBackedComponent):
     description: ClassVar[str]
     pipeline: ClassVar[PipelineColumns]
     uses_index: ClassVar[bool] = True
+    agent_tools: ClassVar[tuple[AgentToolSummary, ...]] = ()
 
     @final
     async def execute(self, query: RAGQuery) -> RAGResult:
@@ -80,6 +83,8 @@ class RAGStrategy(ModelBackedComponent):
 
 
 class RetrieveAndAnswerStrategy(RAGStrategy):
+    agent_tools = RANKED_TOOL_SUMMARIES
+
     def __init__(
         self,
         *,
@@ -90,6 +95,7 @@ class RetrieveAndAnswerStrategy(RAGStrategy):
         context_selectors: Sequence[ContextSelector] = (),
         diversifier: PassageDiversifier | None = None,
         search_tool: SearchToolAnswering | None = None,
+        tables: TableAnswering | None = None,
         tracing: TracingRuntime | None = None,
     ) -> None:
         super().__init__(tracing=tracing)
@@ -101,6 +107,7 @@ class RetrieveAndAnswerStrategy(RAGStrategy):
         self._context_selectors = tuple(context_selectors)
         self._diversifier = diversifier
         self._search_tool = search_tool
+        self._tables = tables
 
     @property
     @override
@@ -110,7 +117,12 @@ class RetrieveAndAnswerStrategy(RAGStrategy):
     @override
     async def _execute(self, query: RAGQuery, run: StrategyRun) -> StrategyOutcome:
         return await _delivered_answer(
-            self._search_tool, self._answer_generator, query, self._passages_for, run
+            self._search_tool,
+            self._tables,
+            self._answer_generator,
+            query,
+            self._passages_for,
+            run,
         )
 
     async def _passages_for(
@@ -136,6 +148,7 @@ class RerankAndAnswerStrategy(RAGStrategy):
     requirements: ClassVar[frozenset[StrategyRequirement]] = frozenset(
         {StrategyRequirement.RERANKER}
     )
+    agent_tools = RANKED_TOOL_SUMMARIES
 
     def __init__(
         self,
@@ -149,6 +162,7 @@ class RerankAndAnswerStrategy(RAGStrategy):
         diversifier: PassageDiversifier | None = None,
         rerank_temperature: float | None = None,
         search_tool: SearchToolAnswering | None = None,
+        tables: TableAnswering | None = None,
         tracing: TracingRuntime | None = None,
     ) -> None:
         super().__init__(tracing=tracing)
@@ -161,6 +175,7 @@ class RerankAndAnswerStrategy(RAGStrategy):
         self._context_selectors = tuple(context_selectors)
         self._diversifier = diversifier
         self._search_tool = search_tool
+        self._tables = tables
 
     @property
     @override
@@ -170,7 +185,12 @@ class RerankAndAnswerStrategy(RAGStrategy):
     @override
     async def _execute(self, query: RAGQuery, run: StrategyRun) -> StrategyOutcome:
         return await _delivered_answer(
-            self._search_tool, self._answer_generator, query, self._passages_for, run
+            self._search_tool,
+            self._tables,
+            self._answer_generator,
+            query,
+            self._passages_for,
+            run,
         )
 
     async def _passages_for(
@@ -234,6 +254,7 @@ class _PassagesFor(Protocol):
 
 async def _delivered_answer(
     search_tool: SearchToolAnswering | None,
+    tables: TableAnswering | None,
     answer_generator: AnswerGenerator,
     query: RAGQuery,
     passages_for: _PassagesFor,
@@ -242,9 +263,9 @@ async def _delivered_answer(
     """Inject mode retrieves once for the question; tool mode lets the answer model search."""
     if search_tool is not None:
         search = partial(passages_for, query=query, run=run)
-        return await answer_with_search_tool(search_tool, query, search, run)
+        return await answer_with_search_tool(search_tool, tables, query, search, run)
     passages = await passages_for(query.query, None, query=query, run=run)
-    return await answer_with(answer_generator, query, passages, run)
+    return await answer_from_passages(tables, answer_generator, query, passages, run)
 
 
 async def _retrieved(

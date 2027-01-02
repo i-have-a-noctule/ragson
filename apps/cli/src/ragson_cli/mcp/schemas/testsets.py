@@ -30,6 +30,7 @@ class TestsetCaseView(ApiReadModel):
     expected_answer: str
     category: str | None = None
     expected_source_paths: list[str] = Field(default_factory=list[str])
+    source_page: int | None = None
 
 
 class TestsetView(ApiReadModel):
@@ -57,6 +58,9 @@ class TestsetCaseInput(ToolOutput):
     expected_answer: str = Field(min_length=1)
     category: str | None = None
     expected_source_paths: list[str] = Field(default_factory=list[str])
+    source_page: int | None = Field(
+        default=None, ge=1, description="The page of the first source that holds the answer."
+    )
 
 
 class TestsetCaseChange(ToolOutput):
@@ -67,6 +71,9 @@ class TestsetCaseChange(ToolOutput):
     expected_answer: str | None = None
     category: str | None = None
     expected_source_paths: list[str] | None = None
+    source_page: int | None = Field(
+        default=None, ge=1, description="The page of the first source that holds the answer."
+    )
 
 
 class TestsetGenerationSubmissionView(ApiReadModel):

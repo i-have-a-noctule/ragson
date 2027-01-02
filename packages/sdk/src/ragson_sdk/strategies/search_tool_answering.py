@@ -15,7 +15,8 @@ from ragson_sdk.core.schemas import FrozenModel
 from ragson_sdk.language_models.base import LanguageModel
 from ragson_sdk.language_models.schemas import ToolCall, ToolSpec
 from ragson_sdk.selection.parent_expansion import holds_whole_text
-from ragson_sdk.strategies.agent_tools.base import AgentToolOutput
+from ragson_sdk.strategies.agent_tools.base import AgentToolOutput, failed_output
+from ragson_sdk.strategies.agent_tools.query_table import QUERY_TABLE_TOOL_NAME
 from ragson_sdk.strategies.agent_tools.search_filters import (
     SearchFilterArguments,
     search_filters_schema,
@@ -25,6 +26,7 @@ from ragson_sdk.strategies.audit import answer_stage
 from ragson_sdk.strategies.rag_strategies.just_grep_prompts import ForcedAnswerPrompt
 from ragson_sdk.strategies.run import StrategyRun
 from ragson_sdk.strategies.schemas import RAGQuery, StrategyOutcome
+from ragson_sdk.strategies.table_answering import FoundTables, TableAnswering
 from ragson_sdk.strategies.tool_loop import ToolLoop, run_tool_loop
 
 SEARCH_TOOL_NAME = "search"
@@ -78,20 +80,25 @@ def search_tool_spec(vocabulary: KnowledgeBaseVocabulary) -> ToolSpec:
 
 
 async def answer_with_search_tool(
-    answering: SearchToolAnswering, query: RAGQuery, search: PassageSearch, run: StrategyRun
+    answering: SearchToolAnswering,
+    table_answering: TableAnswering | None,
+    query: RAGQuery,
+    search: PassageSearch,
+    run: StrategyRun,
 ) -> StrategyOutcome:
     """The answer model searches with the pipeline as a tool, then answers from what it found."""
     prompt = SearchToolAnswerPrompt(approach_text=answering.approach_text)
     prompt_request = SearchToolPromptRequest(
         question=query.query, max_searches=answering.max_searches
     )
-    searches = _PassageSearches(answering, search, run)
+    tables = FoundTables(table_answering, query, run) if table_answering else None
+    searches = _PassageSearches(answering, search, run, tables)
+    max_table_queries = table_answering.max_queries if table_answering else 0
     loop = ToolLoop(
         language_model=answering.language_model,
-        tool_specs=(search_tool_spec(answering.vocabulary),),
         prompt_name=prompt.name.value,
         prompt_version=prompt.version(prompt_request),
-        max_turns=answering.max_searches,
+        max_turns=answering.max_searches + max_table_queries,
         turn_temperature=answering.temperature,
         answer_temperature=answering.temperature,
         forced_answer_prompt=ForcedAnswerPrompt(approach_text=answering.approach_text),
@@ -103,19 +110,28 @@ async def answer_with_search_tool(
         tools=searches,
         run=run,
     )
+    table_reads = tables.reads if tables else ()
     run.step(
         ANSWER_STEP_NAME,
-        {"passages": len(searches.found_passages), "searches": searches.searches_made},
+        {
+            "passages": len(searches.found_passages),
+            "searches": searches.searches_made,
+            "table_queries": tables.queries_made if tables else 0,
+        },
     )
     run.audit_stage(
         answer_stage(
-            ANSWER_STEP_NAME, outcome.answer, latency_ms=None, evidence=searches.found_passages
+            ANSWER_STEP_NAME,
+            outcome.answer,
+            latency_ms=None,
+            evidence=(*searches.found_passages, *table_reads),
         )
     )
     return StrategyOutcome(
         answer=outcome.answer,
         chunks=ranked_by_relevance(searches.found_passages),
         refused=not searches.found_passages,
+        tool_reads=table_reads,
     )
 
 
@@ -123,11 +139,16 @@ class _PassageSearches:
     """The search tool: the searches together return at most `passage_budget` passages."""
 
     def __init__(
-        self, answering: SearchToolAnswering, search: PassageSearch, run: StrategyRun
+        self,
+        answering: SearchToolAnswering,
+        search: PassageSearch,
+        run: StrategyRun,
+        tables: FoundTables | None,
     ) -> None:
         self._answering = answering
         self._search = search
         self._run = run
+        self._tables = tables
         self._found: dict[str, RetrievedChunk] = {}
         self.searches_made = 0
 
@@ -137,6 +158,14 @@ class _PassageSearches:
 
     @property
     def has_turns_left(self) -> bool:
+        return self._has_searches_left or (self._tables is not None and self._tables.has_turns_left)
+
+    def tool_specs(self) -> tuple[ToolSpec, ...]:
+        table_specs = self._tables.tool_specs() if self._tables else ()
+        return (search_tool_spec(self._answering.vocabulary), *table_specs)
+
+    @property
+    def _has_searches_left(self) -> bool:
         return self.searches_made < self._answering.max_searches
 
     @property
@@ -144,37 +173,51 @@ class _PassageSearches:
         return self._answering.passage_budget - len(self._found)
 
     async def reply(self, call: ToolCall) -> AgentToolOutput:
-        """Only a search counts against the cap; a call to another tool gets an error text."""
+        """Searches and table queries have their own caps; an unknown tool gets an error text."""
+        if self._tables is not None and call.name == QUERY_TABLE_TOOL_NAME:
+            return await self._tables.reply(call)
         if call.name != SEARCH_TOOL_NAME:
-            return AgentToolOutput(text=f"unknown tool: {call.name}")
-        if not self.has_turns_left or self._passages_left <= 0:
+            return failed_output(f"unknown tool: {call.name}")
+        if not self._has_searches_left or self._passages_left <= 0:
             return AgentToolOutput(text=NO_SEARCH_LEFT)
-        return AgentToolOutput(text=await self._search_reply(call))
+        return await self._search_reply(call)
 
-    async def _search_reply(self, call: ToolCall) -> str:
+    async def _search_reply(self, call: ToolCall) -> AgentToolOutput:
         self.searches_made += 1
         tool_call_position = self._run.audit_position
         with self._run.stage(SEARCH_TOOL_STEP_NAME, input=call.arguments) as stage:
-            passages, reply = await self._searched(call)
-            stage.detail({"arguments": call.arguments, "passages": len(passages)})
-        self._run.audit_tool_call(call.arguments, passages, position=tool_call_position)
-        for passage in passages:
+            search_output = await self._searched(call)
+            stage.detail(
+                {"arguments": call.arguments, "passages": len(search_output.touched_chunks)}
+            )
+        self._run.audit_tool_call(
+            call.arguments,
+            search_output.touched_chunks,
+            position=tool_call_position,
+            error=search_output.error,
+        )
+        for passage in search_output.touched_chunks:
             self._found[passage.chunk_id] = passage
-        return reply
+        if self._tables is not None:
+            await self._tables.open_cards_of(search_output.touched_chunks)
+        return search_output
 
-    async def _searched(self, call: ToolCall) -> tuple[tuple[RetrievedChunk, ...], str]:
+    async def _searched(self, call: ToolCall) -> AgentToolOutput:
         try:
             arguments = PipelineSearchArguments.model_validate(
                 call.arguments, context=self._answering.vocabulary
             )
         except ValidationError as error:
-            return (), f"invalid arguments for {SEARCH_TOOL_NAME}: {error}"
+            return failed_output(f"invalid arguments for {SEARCH_TOOL_NAME}: {error}")
         passages = self._new_passages(
             await self._search(arguments.query, arguments.filters.concept_filter())
         )
         if not passages:
-            return (), NO_NEW_PASSAGES_FOUND
-        return passages, PASSAGE_SEPARATOR.join(_passage_text(passage) for passage in passages)
+            return AgentToolOutput(text=NO_NEW_PASSAGES_FOUND)
+        return AgentToolOutput(
+            text=PASSAGE_SEPARATOR.join(_passage_text(passage) for passage in passages),
+            touched_chunks=passages,
+        )
 
     def _new_passages(self, passages: Sequence[RetrievedChunk]) -> tuple[RetrievedChunk, ...]:
         new_passages: list[RetrievedChunk] = []
