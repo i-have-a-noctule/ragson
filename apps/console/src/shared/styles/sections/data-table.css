@@ -20,7 +20,7 @@
 	flex-wrap: wrap;
 	align-items: center;
 	gap: var(--spacing-8) var(--spacing-12);
-	min-height: 60px;
+	min-height: 65px;
 	padding: var(--spacing-12) var(--spacing-16) var(--spacing-12)
 		var(--spacing-20);
 	border-bottom: 1px solid var(--border-hairline);

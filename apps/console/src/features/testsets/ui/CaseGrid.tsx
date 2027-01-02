@@ -411,9 +411,10 @@ export function CaseGrid({ testset }: { testset: Testset }) {
 					</Select>
 				</div>
 			)}
-			{chosenIds.length > 0 && (
+			{chosenIds.length > 0 ? (
 				<div
 					className="case-selection"
+					data-selecting=""
 					role="toolbar"
 					aria-label="Selected cases"
 				>
@@ -440,6 +441,14 @@ export function CaseGrid({ testset }: { testset: Testset }) {
 						onClick={() => setSelectedIds([])}
 					/>
 				</div>
+			) : (
+				shownIds.length > 0 && (
+					<div className="case-selection">
+						<span className="hint">
+							Select cases to change their category or delete them.
+						</span>
+					</div>
+				)
 			)}
 			{failureMessage && <Alert>{failureMessage}</Alert>}
 			<Table

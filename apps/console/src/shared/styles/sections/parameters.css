@@ -190,6 +190,11 @@
 	gap: var(--spacing-20);
 }
 
+/* The height of Restore defaults, which shows only after a change. */
+.architecture-detail > .page-section-head {
+	min-height: 40px;
+}
+
 .architecture-detail .page-section-title {
 	font-size: var(--text-subheading);
 	line-height: var(--leading-subheading);

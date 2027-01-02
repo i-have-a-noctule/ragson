@@ -200,8 +200,12 @@
 	flex-wrap: wrap;
 	align-items: center;
 	gap: var(--spacing-12);
+	min-height: 64px;
 	padding: var(--spacing-8) var(--spacing-8) var(--spacing-8) var(--spacing-20);
 	border-radius: var(--radius-buttons);
+}
+
+.case-selection[data-selecting] {
 	background: var(--surface-raised);
 	box-shadow: var(--elevation-card);
 }
