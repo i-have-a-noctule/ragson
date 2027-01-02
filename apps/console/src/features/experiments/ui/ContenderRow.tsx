@@ -20,6 +20,7 @@ import {
 	ContenderSettings,
 	type ContenderSettingsProps,
 } from "./ContenderSettings";
+import { ContenderTools } from "./ContenderTools";
 
 interface ContenderRowProps extends ContenderSettingsProps {
 	canRemove: boolean;
@@ -108,6 +109,13 @@ export function ContenderRow({
 				</span>
 			</div>
 			{isExpanded && <ContenderSettings {...settings} />}
+			{catalog && (
+				<ContenderTools
+					contender={contender}
+					catalog={catalog}
+					knowledgeBaseId={settings.knowledgeBaseId}
+				/>
+			)}
 			{!isExpanded && Object.keys(errors).length > 0 && (
 				<p className="field-error contender-collapsed-error">
 					{Object.values(errors)[0]}{" "}

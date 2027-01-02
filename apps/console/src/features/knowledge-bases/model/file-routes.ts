@@ -176,6 +176,17 @@ export function handledAs(
 	}
 }
 
+/** The routes of the originals in the bundle, which decide what its tools can read. */
+export const assetRoutesOf = (
+	entries: readonly DraftTreeEntry[],
+	routes: readonly FileRoute[],
+): ReadonlySet<FileRouteGroupName> =>
+	new Set(
+		entries
+			.filter((entry) => entry.kind === "asset")
+			.map((entry) => routeOfFile(entry.path, routes)),
+	);
+
 /** Whether an original of the bundle is a spreadsheet, so an index has a table strategy to choose. */
 export const holdsSpreadsheetAsset = (
 	entries: readonly DraftTreeEntry[],

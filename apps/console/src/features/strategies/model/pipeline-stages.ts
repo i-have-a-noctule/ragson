@@ -1,4 +1,5 @@
 import type {
+	ParameterCondition,
 	ParameterSpec,
 	ParameterValue,
 	PipelineStage,
@@ -64,10 +65,18 @@ export function visibleParameters(
 ): ParameterSpec[] {
 	return specs.filter((spec) => {
 		const condition = spec.shown_when;
-		if (!condition) return true;
-		const owner = specs.find(
-			(candidate) => candidate.name === condition.parameter,
-		);
-		return (values[condition.parameter] ?? owner?.default) === condition.equals;
+		return !condition || meetsCondition(condition, specs, values);
 	});
+}
+
+/** Whether the parameter of the condition (its value, else its default) equals the expected value. */
+export function meetsCondition(
+	condition: ParameterCondition,
+	specs: readonly ParameterSpec[],
+	values: Readonly<Record<string, ParameterValue>>,
+): boolean {
+	const owner = specs.find(
+		(candidate) => candidate.name === condition.parameter,
+	);
+	return (values[condition.parameter] ?? owner?.default) === condition.equals;
 }

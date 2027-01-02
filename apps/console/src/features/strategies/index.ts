@@ -21,6 +21,7 @@ export {
 export {
 	ANSWER_STAGE_ID,
 	columnParameters,
+	meetsCondition,
 	type StageKind,
 	unstagedParameters,
 	visibleParameters,
@@ -46,6 +47,7 @@ export {
 	strategyUsesIndex,
 } from "./model/strategy-directory";
 export type {
+	AgentToolSummary,
 	ParameterSpec,
 	ParameterValue,
 	PipelineStage,

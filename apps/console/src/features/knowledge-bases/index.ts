@@ -13,6 +13,7 @@ export {
 	indexesQueryOptions,
 	knowledgeBaseKeys,
 	knowledgeBasesQueryOptions,
+	useAssetRoutes,
 	useIndexCatalog,
 	useKnowledgeBases,
 	useReadyIndexCounts,
@@ -23,6 +24,7 @@ export {
 	entityGraphSearchOf,
 	entityGraphSearchSchema,
 } from "./model/entity-graph";
+export type { FileRouteGroupName } from "./model/file-routes";
 export {
 	indexDescriptionsFor,
 	selectableIndexes,
