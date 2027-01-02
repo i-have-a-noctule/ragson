@@ -15,3 +15,5 @@ onlyBuiltDependencies:
 overrides:
   svgo>css-select: ^7.0.0
   svgo>css-what: ^8.1.0
+  # miniflare, which wrangler uses, pins a ws with known vulnerabilities. Remove this when it does not.
+  miniflare>ws: ^8.23.4
