@@ -66,6 +66,7 @@ Ragson keeps its files in the Docker volume `ragson_data`, which the server sees
 | `data/providers.sqlite3` | Table `admin_account`: username, bcrypt hash of the password and session version |
 | `data/auth/session-signing.key` | Key that signs the session cookies (created on first start, mode 0600) |
 | `data/auth/secrets-master.key` | Key that encrypts the secrets saved from the UI, if `PROVIDER_SECRETS_MASTER_KEYS` is empty |
+| `data/auth/chatgpt-host-id` | Name of this installation at OpenAI, created at the first ChatGPT sign-in |
 
 Back up `data/providers.sqlite3` and `data/auth/` together:
 `docker compose cp server:/app/data ./ragson-backup` copies every file. If you delete `session-signing.key`,

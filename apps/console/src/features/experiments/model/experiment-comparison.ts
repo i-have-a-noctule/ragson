@@ -1,4 +1,8 @@
-import { formatCost, MILLISECONDS_PER_SECOND } from "@/shared/lib/format";
+import {
+	estimated,
+	formatCost,
+	MILLISECONDS_PER_SECOND,
+} from "@/shared/lib/format";
 
 const PERCENT = 100;
 const RATE_DECIMAL_PLACES = 0;
@@ -27,11 +31,19 @@ const signed = (magnitude: string, delta: number) => {
 	return magnitude;
 };
 
-export function formatDelta(metric: string, delta: number) {
+export function formatDelta(
+	metric: string,
+	delta: number,
+	isCostEstimated = false,
+) {
 	if (metric === LATENCY_METRIC) {
 		return `${signed((Math.abs(delta) / MILLISECONDS_PER_SECOND).toFixed(SECONDS_DECIMAL_PLACES), delta)} s`;
 	}
-	if (metric === COST_METRIC) return signed(formatCost(Math.abs(delta)), delta);
+	if (metric === COST_METRIC)
+		return estimated(
+			signed(formatCost(Math.abs(delta)), delta),
+			isCostEstimated,
+		);
 	return `${signed((Math.abs(delta) * PERCENT).toFixed(RATE_DECIMAL_PLACES), delta)}%`;
 }
 

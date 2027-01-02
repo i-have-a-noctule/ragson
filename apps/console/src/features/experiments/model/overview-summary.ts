@@ -59,6 +59,7 @@ const rightText = (outcome: ContenderOutcome) =>
 export function standoutsOf(
 	verdict: Verdict,
 	{ pick, isClear, isPick }: Recommendation,
+	estimatedIds: ReadonlySet<string>,
 ): Standout[] {
 	const mostRight = verdict.rows.reduce(
 		(best, row) => (row.right_answers > best.right_answers ? row : best),
@@ -69,7 +70,12 @@ export function standoutsOf(
 	const wait =
 		fastest?.latency_ms != null ? formatSeconds(fastest.latency_ms) : null;
 	const price =
-		cheapest?.cost_usd != null ? formatCostPer100(cheapest.cost_usd) : null;
+		cheapest?.cost_usd != null
+			? formatCostPer100(
+					cheapest.cost_usd,
+					estimatedIds.has(cheapest.contender_id),
+				)
+			: null;
 	const standouts: Standout[] = isPick
 		? [
 				{
@@ -109,7 +115,7 @@ export function standoutsOf(
 	if (cheapest && price)
 		standouts.push({
 			id: "cheap",
-			label: "Cheapest",
+			label: estimatedIds.size > 0 ? "Cheapest at API price" : "Cheapest",
 			outcome: cheapest,
 			text: `${price} for 100 answers`,
 		});
@@ -177,7 +183,10 @@ export interface OverviewColumn {
 const NOT_REPORTED = "Not reported";
 
 /** The three things to compare; a time or a cost that no contender reports gets no column. */
-export function overviewColumnsOf(verdict: Verdict): OverviewColumn[] {
+export function overviewColumnsOf(
+	verdict: Verdict,
+	estimatedIds: ReadonlySet<string>,
+): OverviewColumn[] {
 	const columnOf = (
 		facts: Pick<OverviewColumn, "id" | "label" | "valueOf" | "textOf">,
 		direction: "higher" | "lower",
@@ -225,7 +234,12 @@ export function overviewColumnsOf(verdict: Verdict): OverviewColumn[] {
 				label: "Price of 100 answers",
 				valueOf: (row) => row.cost_usd,
 				textOf: (row) =>
-					row.cost_usd === null ? NOT_REPORTED : formatCostPer100(row.cost_usd),
+					row.cost_usd === null
+						? NOT_REPORTED
+						: formatCostPer100(
+								row.cost_usd,
+								estimatedIds.has(row.contender_id),
+							),
 			},
 			"lower",
 		),

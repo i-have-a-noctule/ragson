@@ -3,7 +3,11 @@ import { Link } from "@tanstack/react-router";
 import { messageOf } from "@/shared/api/api-error";
 import { ApiError, HTTP_NOT_FOUND } from "@/shared/api/errors";
 import { useRotatingMessage } from "@/shared/hooks/useRotatingMessage";
-import { formatCost, formatInt } from "@/shared/lib/format";
+import {
+	ESTIMATED_COST_LABEL,
+	formatCost,
+	formatInt,
+} from "@/shared/lib/format";
 import { progressPercent } from "@/shared/lib/progress";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
@@ -103,7 +107,12 @@ function FinishedGeneration({ generation }: { generation: TestsetGeneration }) {
 				<span>
 					{formatInt(generation.cases_kept)} cases kept,{" "}
 					{formatInt(generation.cases_dropped)} dropped by the evidence check.
-					Cost: {formatCost(generation.usage?.cost_usd)}.
+					Cost:{" "}
+					{formatCost(
+						generation.usage?.cost_usd,
+						generation.usage?.cost_is_estimated,
+					)}
+					{generation.usage?.cost_is_estimated && ` ${ESTIMATED_COST_LABEL}`}.
 				</span>
 				<StatusPill status="done" label="Saved" />
 			</div>

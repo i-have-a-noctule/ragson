@@ -77,7 +77,7 @@ function TieAnswer({
 }) {
 	const factTexts: Record<TieBreak, string> = {
 		latency: formatSeconds(side.latencyMs),
-		cost: formatCost(side.costUsd),
+		cost: formatCost(side.costUsd, side.isCostEstimated),
 	};
 	return (
 		<div className="tie-answer" data-wins={isWinner || undefined}>

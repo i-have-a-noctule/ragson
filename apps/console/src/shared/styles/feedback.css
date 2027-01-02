@@ -37,6 +37,12 @@
 	gap: var(--spacing-8);
 }
 
+.alert-links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--spacing-16);
+}
+
 .alert code {
 	overflow-wrap: anywhere;
 }

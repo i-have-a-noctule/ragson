@@ -19,9 +19,16 @@ export default defineConfig({
 		viteReact(),
 	],
 	server: {
+		// OpenAI returns a ChatGPT sign-in to 127.0.0.1, never to localhost.
+		host: "127.0.0.1",
 		port: 5174,
 		strictPort: true,
 		proxy: {
+			"/auth/callback": {
+				target: RAG_API_URL,
+				rewrite: (path) =>
+					path.replace("/auth/callback", "/providers/chatgpt-plan/callback"),
+			},
 			"/api": {
 				target: RAG_API_URL,
 				changeOrigin: true,

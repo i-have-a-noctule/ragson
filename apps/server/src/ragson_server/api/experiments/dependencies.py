@@ -24,6 +24,7 @@ from ragson_server.application.jobs.errors import (
     ContenderCannotCallToolsError,
     CustomEvaluatorsNeedDecisionModelError,
     ExperimentNotRescorableError,
+    ExperimentNotResumableError,
     ExperimentNotRunningError,
     ExperimentStillRunningError,
     UnknownExperimentRunError,
@@ -71,6 +72,7 @@ CONFLICT_ERRORS = (
     TestsetNotAssignedError,
     EmptyTestsetSelectionError,
     ExperimentNotRescorableError,
+    ExperimentNotResumableError,
     ExperimentNotRunningError,
     ExperimentStillRunningError,
 )

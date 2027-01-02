@@ -9,10 +9,10 @@ import { lateChunkingProblem } from "../model/chunk-context";
 import type { ChunkContextMode } from "../model/knowledge-base-types";
 
 /** The model that writes the contexts: the default of its role in Models, else the LLM default. */
-export function useContextModel(): string | null {
+export function useContextSelection(): ProviderSelection | null {
 	const ownDefault = useRoleDefault("chunk_context_llm");
 	const languageModel = useRoleDefault("llm");
-	return (ownDefault ?? languageModel)?.model ?? null;
+	return ownDefault ?? languageModel;
 }
 
 /** Why late chunking can not run with the chosen embedding model, or with the default one. */

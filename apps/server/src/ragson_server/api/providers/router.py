@@ -12,6 +12,8 @@ from ragson_server.api.schemas import (
     ConnectionBatchDeleteRequest,
     ConnectionCatalogResponse,
 )
+from ragson_server.application.chatgpt_plan.sessions import ChatGPTSessions
+from ragson_server.application.providers.adapters.schemas import LiveListingAccess
 from ragson_server.application.providers.call_settings import ModelCallSettingsService
 from ragson_server.application.providers.catalog_views import provider_type_views
 from ragson_server.application.providers.connection_testing import (
@@ -48,6 +50,7 @@ from ragson_server.application.providers.vercel_ai_gateway_catalog import (
     VercelAIGatewayCatalogCache,
 )
 from ragson_server.composition import (
+    get_chatgpt_sessions,
     get_generation_settings_service,
     get_http_client,
     get_local_model_downloads,
@@ -211,6 +214,7 @@ async def list_provider_connection_models(
         get_vercel_ai_gateway_catalog_cache
     ),
     http_client: httpx.AsyncClient = Depends(get_http_client),
+    chatgpt_sessions: ChatGPTSessions = Depends(get_chatgpt_sessions),
 ) -> list[ProviderModelOption]:
     with provider_errors_to_http():
         return await list_connection_models(
@@ -219,10 +223,13 @@ async def list_provider_connection_models(
             live=live,
             connections=connections,
             local_models=local_models,
-            settings=settings,
             openrouter_catalog=openrouter_catalog.catalog(),
             vercel_ai_gateway_catalog_cache=vercel_ai_gateway_catalog_cache,
-            http_client=http_client,
+            access=LiveListingAccess(
+                settings=settings,
+                http_client=http_client,
+                chatgpt_tokens=chatgpt_sessions.token_source,
+            ),
         )
 
 

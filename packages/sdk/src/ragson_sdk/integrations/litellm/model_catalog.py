@@ -17,6 +17,7 @@ class ModelCatalogEntry(FrozenModel):
     max_input_tokens: int | None = None
     input_cost_per_token: float | None = None
     output_cost_per_token: float | None = None
+    cache_read_input_token_cost: float | None = None
     input_cost_per_query: float | None = None
     supports_function_calling: bool | None = None
 
@@ -37,6 +38,7 @@ def _entry_of(model_id: str, details: Mapping[str, object]) -> ModelCatalogEntry
         max_input_tokens=max_input_tokens if isinstance(max_input_tokens, int) else None,
         input_cost_per_token=_number(details.get("input_cost_per_token")),
         output_cost_per_token=_number(details.get("output_cost_per_token")),
+        cache_read_input_token_cost=_number(details.get("cache_read_input_token_cost")),
         input_cost_per_query=_number(details.get("input_cost_per_query")),
         supports_function_calling=(
             supports_function_calling if isinstance(supports_function_calling, bool) else None

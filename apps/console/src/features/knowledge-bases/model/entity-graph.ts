@@ -78,8 +78,8 @@ export const describeExtractionCalls = (
 	graph: Pick<EntityGraphInfo, "model_calls">,
 ): string =>
 	graph.model_calls === 0
-		? "No paid model calls: every chunk has its facts."
-		: `Up to ${formatInt(graph.model_calls)} paid model calls, two for each chunk. A chunk that has its facts is free.`;
+		? "No model calls: every chunk has its facts."
+		: `Up to ${formatInt(graph.model_calls)} model calls, two for each chunk. A chunk that has its facts is free.`;
 
 // The server saves the facts of any agent under this name (AGENT_EXTRACTOR).
 const AGENT_EXTRACTOR = "agent";

@@ -53,8 +53,16 @@ export function formatBytes(byteCount: number): string {
 
 const COST_DECIMAL_PLACES = 4;
 export const UNREPORTED_COST_LABEL = "Not reported";
+export const ESTIMATED_COST_LABEL = "API price";
 
-export const formatCost = (costUsd: number | null | undefined) =>
+/** Marks an amount that a plan covers: the API price of its tokens, which the user did not pay. */
+export const estimated = (amount: string, isEstimated: boolean) =>
+	isEstimated ? `≈ ${amount}` : amount;
+
+export const formatCost = (
+	costUsd: number | null | undefined,
+	isEstimated = false,
+) =>
 	typeof costUsd === "number"
-		? `$${costUsd.toFixed(COST_DECIMAL_PLACES)}`
+		? estimated(`$${costUsd.toFixed(COST_DECIMAL_PLACES)}`, isEstimated)
 		: UNREPORTED_COST_LABEL;

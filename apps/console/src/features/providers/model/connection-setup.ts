@@ -2,6 +2,7 @@ import { ROLE_CAPABILITY } from "./provider-roles";
 import type {
 	ProviderConnectionView,
 	ProviderSelection,
+	ProviderType,
 } from "./provider-types";
 import { ROLE_TABS, ROLE_TITLES, type RoleTab } from "./role-tabs";
 
@@ -31,6 +32,15 @@ export interface SetupProgress {
 	connectionName: string | null;
 	/** Null while the default models step is not finished; an empty list when it was skipped. */
 	savedDefaults: readonly RoleTab[] | null;
+}
+
+/** A sign-in leaves the console and returns to it, so the setup continues after the step it left. */
+export function firstSetupStep(
+	providerType: ProviderType | null,
+	signedInConnection: ProviderConnectionView | null,
+): SetupStepId {
+	if (signedInConnection) return "models";
+	return providerType ? "connect" : "provider";
 }
 
 export const setupStepNumber = (step: SetupStepId) =>

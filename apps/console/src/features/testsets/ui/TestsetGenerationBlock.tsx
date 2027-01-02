@@ -1,4 +1,9 @@
-import { formatCost, formatDateTime, formatInt } from "@/shared/lib/format";
+import {
+	ESTIMATED_COST_LABEL,
+	formatCost,
+	formatDateTime,
+	formatInt,
+} from "@/shared/lib/format";
 import { SparklesIcon } from "@/shared/ui/icons";
 import { Markdown } from "@/shared/ui/Markdown";
 import { GENERATION_DEPTHS } from "../model/generation-depths";
@@ -22,7 +27,11 @@ export function TestsetGenerationBlock({
 					{formatInt(generation.cases_kept)} cases on{" "}
 					{formatDateTime(generation.generated_at)}. The evidence check dropped{" "}
 					{formatInt(generation.cases_dropped)}. Cost:{" "}
-					{formatCost(generation.usage?.cost_usd)}.
+					{formatCost(
+						generation.usage?.cost_usd,
+						generation.usage?.cost_is_estimated,
+					)}
+					{generation.usage?.cost_is_estimated && ` ${ESTIMATED_COST_LABEL}`}.
 					{generation.depth &&
 						` Depth: ${GENERATION_DEPTHS[generation.depth].title}.`}
 				</p>

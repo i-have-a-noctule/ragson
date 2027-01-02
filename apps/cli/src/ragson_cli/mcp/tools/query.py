@@ -58,6 +58,7 @@ def _answer_of(result: QueryResultView) -> QueryAnswer:
         latency_ms=result.latency_ms,
         stage_latency_ms=result.latency_breakdown,
         cost_usd=result.token_usage.cost_usd,
+        cost_is_estimated=result.token_usage.cost_is_estimated,
         model=result.model,
         enrichment=result.enrichment,
         stages=[audit_stage_view(stage) for stage in result.audit],

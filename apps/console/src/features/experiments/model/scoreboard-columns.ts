@@ -255,11 +255,12 @@ export const summaryOf = (
 export function formatColumnValue(
 	scoreColumn: Pick<ScoreboardColumn, "format">,
 	value: number,
+	isCostEstimated = false,
 ): string {
 	if (scoreColumn.format === "percent") return formatPercent(value);
 	if (scoreColumn.format === "score") return formatScore(value);
 	if (scoreColumn.format === "seconds") return formatSeconds(value);
-	if (scoreColumn.format === "cost") return formatCost(value);
+	if (scoreColumn.format === "cost") return formatCost(value, isCostEstimated);
 	return formatInt(value);
 }
 

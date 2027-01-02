@@ -3,6 +3,7 @@ import type { ProviderModelOption, ProviderType } from "./provider-types";
 // Ordered by how widely each provider is used, so the common choices are always first.
 export const PROVIDER_POPULARITY: readonly ProviderType[] = [
 	"openai",
+	"chatgpt_plan",
 	"anthropic",
 	"openrouter",
 	"vercel_ai_gateway",

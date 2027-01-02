@@ -3,7 +3,12 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { infrastructureDefaultsQueryOptions } from "@/features/infrastructure";
 import { CodingAgentOption } from "@/features/mcp";
-import { useRoleDefault } from "@/features/providers";
+import {
+	PlanUsageNotice,
+	type ProviderSelection,
+	useRoleDefault,
+	useUsesPlan,
+} from "@/features/providers";
 import { messageOf } from "@/shared/api/api-error";
 import { formatInt } from "@/shared/lib/format";
 import { PERCENT_MAX, progressPercent } from "@/shared/lib/progress";
@@ -232,10 +237,10 @@ function ReadyEntityGraph({
 	);
 }
 
-function useExtractionModel(): string | null {
+function useExtractionSelection(): ProviderSelection | null {
 	const ownDefault = useRoleDefault("entity_extraction_llm");
 	const languageModel = useRoleDefault("llm");
-	return (ownDefault ?? languageModel)?.model ?? null;
+	return ownDefault ?? languageModel;
 }
 
 function EntityGraphBuildForm({
@@ -247,7 +252,9 @@ function EntityGraphBuildForm({
 }) {
 	// The agent comes first: the screen never chooses the paid way alone.
 	const [extractor, setExtractor] = useState<EntityGraphExtractor>("agent");
-	const extractionModel = useExtractionModel();
+	const extractionSelection = useExtractionSelection();
+	const extractionModel = extractionSelection?.model ?? null;
+	const usesPlan = useUsesPlan([extractionSelection]);
 	const storeDefaults = useQuery(infrastructureDefaultsQueryOptions());
 	const build = useBuildEntityGraph(index);
 	const lacksGraphStore =
@@ -320,6 +327,9 @@ function EntityGraphBuildForm({
 			{build.isError && (
 				<Alert>{messageOf(build.error, "The build could not start.")}</Alert>
 			)}
+			{extractor === "model" && graph.model_calls !== 0 && (
+				<PlanUsageNotice selections={[extractionSelection]} />
+			)}
 			<fieldset className="form-step">
 				<legend className="sr-only">Who finds the facts</legend>
 				<div className="choice-grid">
@@ -342,7 +352,10 @@ function EntityGraphBuildForm({
 						icon={<CpuIcon size={16} aria-hidden="true" />}
 						title="With an API model"
 						summary="The server reads each chunk that has no facts: one call names the entities, and one writes the facts."
-						facts={["Paid by the call", "Runs alone"]}
+						facts={[
+							usesPlan ? "Uses your ChatGPT subscription" : "Paid by the call",
+							"Runs alone",
+						]}
 						onChoose={() => setExtractor("model")}
 					>
 						{extractor === "model" && (

@@ -1,3 +1,4 @@
+from base64 import b64encode
 from enum import StrEnum
 from typing import Literal
 
@@ -12,6 +13,7 @@ ImageMediaType = Literal["image/png", "image/jpeg", "image/webp"]
 
 class LanguageModelName(StrEnum):
     LITELLM = "litellm"
+    CHATGPT_PLAN = "chatgpt_plan"
 
 
 class ToolCall(FrozenModel):
@@ -29,6 +31,10 @@ class ToolSpec(FrozenModel):
 class ImagePart(FrozenModel):
     media_type: ImageMediaType
     data: bytes = Field(repr=False)
+
+    @property
+    def data_uri(self) -> str:
+        return f"data:{self.media_type};base64,{b64encode(self.data).decode()}"
 
 
 class ChatMessage(FrozenModel):

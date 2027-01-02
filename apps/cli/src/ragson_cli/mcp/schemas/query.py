@@ -17,6 +17,11 @@ class QueryAnswer(ToolOutput):
     latency_ms: float
     stage_latency_ms: dict[str, float]
     cost_usd: float | None
+    cost_is_estimated: bool = Field(
+        default=False,
+        description="True when a subscription covers the tokens, so cost_usd is their API price "
+        "and the user did not pay it.",
+    )
     model: str
     enrichment: JsonValue
     stages: list[AuditStageView]

@@ -105,6 +105,8 @@ class ConnectionFailureCause(StrEnum):
     UNREACHABLE = "unreachable"
     TIMEOUT = "timeout"
     RATE_LIMITED = "rate_limited"
+    SIGN_IN_EXPIRED = "sign_in_expired"
+    PLAN_LIMIT_REACHED = "plan_limit_reached"
 
 
 class ConnectionCheck(FrozenModel):

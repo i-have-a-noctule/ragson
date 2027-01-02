@@ -3,6 +3,7 @@ from typing import ClassVar, override
 from pydantic import TypeAdapter, ValidationError
 
 from ragson_sdk.chunks.schemas import EvidenceVerdict
+from ragson_sdk.core.errors import ProviderAccountPausedError
 from ragson_sdk.core.ranking import unit_interval
 from ragson_sdk.language_models.base import LanguageModel
 from ragson_sdk.language_models.errors import JsonOutputParseError, LanguageModelRequestError
@@ -50,6 +51,8 @@ class EvidenceJudgeReranker(Reranker):
             completion = await self._judge_language_model.complete(
                 self._prompt.completion_request(prompt_request, temperature=request.temperature)
             )
+        except ProviderAccountPausedError:
+            raise
         except LanguageModelRequestError as error:
             raise RerankingFailedError(f"evidence judge request failed: {error}") from error
         try:

@@ -18,6 +18,7 @@ class ProviderType(StrEnum):
     OPENROUTER = "openrouter"
     VERCEL_AI_GATEWAY = "vercel_ai_gateway"
     OPENAI = "openai"
+    CHATGPT_PLAN = "chatgpt_plan"
     ANTHROPIC = "anthropic"
     GEMINI = "gemini"
     XAI = "xai"
@@ -103,6 +104,8 @@ class ProviderTypeSpec(ConnectionTypeSpec):
     supports_live_model_listing: bool = False
     supports_embedding_batches: bool = False
     user_selectable_capabilities: bool = False
+    # The provider issues the secrets of a connection, so no form can create one.
+    signs_in_with_browser: bool = False
     model_cost_providers: tuple[str, ...] = ()
     model_routing_prefix_by_capability: dict[ProviderCapability, str] = Field(default_factory=dict)
     openrouter_creator: str | None = None

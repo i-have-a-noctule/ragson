@@ -1,11 +1,10 @@
 from datetime import date
 
-import httpx
-
 from ragson_sdk.integrations.litellm import model_catalog
 from ragson_server.application.providers.adapters.base import ProviderAdapter
 from ragson_server.application.providers.adapters.registry import provider_adapter_for
 from ragson_server.application.providers.adapters.schemas import (
+    LiveListingAccess,
     ModelListingRequest,
     ProviderCatalogs,
 )
@@ -20,7 +19,6 @@ from ragson_server.application.providers.vercel_ai_gateway_catalog import (
     EMPTY_VERCEL_AI_GATEWAY_CATALOG,
     VercelAIGatewayCatalogCache,
 )
-from ragson_server.config import Settings
 from ragson_server.infrastructure.catalogs.model_benchmark_catalog import model_benchmark
 from ragson_server.infrastructure.catalogs.provider_catalog import provider_type_spec
 from ragson_server.infrastructure.catalogs.schemas import (
@@ -109,21 +107,19 @@ async def list_models(
     *,
     live: bool,
     local_models: LocalModelManager,
-    settings: Settings,
     openrouter_catalog: OpenRouterCatalog,
     vercel_ai_gateway_catalog: VercelAIGatewayCatalog,
-    http_client: httpx.AsyncClient,
+    access: LiveListingAccess,
 ) -> list[ProviderModelOption]:
     request = ModelListingRequest(
         credentials=credentials,
         capability=capability,
         live=live,
         local_models=local_models,
-        settings=settings,
         catalogs=ProviderCatalogs(
             openrouter=openrouter_catalog, vercel_ai_gateway=vercel_ai_gateway_catalog
         ),
-        http_client=http_client,
+        access=access,
     )
     adapter = provider_adapter_for(credentials.connection.provider_type)
     listed_options = await adapter.listed_options(request)
@@ -137,10 +133,9 @@ async def list_connection_models(
     live: bool,
     connections: ProviderConnectionService,
     local_models: LocalModelManager,
-    settings: Settings,
     openrouter_catalog: OpenRouterCatalog,
     vercel_ai_gateway_catalog_cache: VercelAIGatewayCatalogCache,
-    http_client: httpx.AsyncClient,
+    access: LiveListingAccess,
 ) -> list[ProviderModelOption]:
     credentials = (
         await connections.get_credentials(connection_id)
@@ -158,8 +153,7 @@ async def list_connection_models(
         capability,
         live=live,
         local_models=local_models,
-        settings=settings,
         openrouter_catalog=openrouter_catalog,
         vercel_ai_gateway_catalog=vercel_ai_gateway_catalog,
-        http_client=http_client,
+        access=access,
     )

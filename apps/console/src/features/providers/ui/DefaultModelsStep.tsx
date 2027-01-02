@@ -183,7 +183,7 @@ export function DefaultModelsStep({
 			<p className="hint">
 				You can stop here. Experiments keep their current default models until
 				you pick a new one below, or later on Models. A test makes one small
-				paid call for each model, and Save tests any choice you did not test.
+				call for each model, and Save tests any choice you did not test.
 			</p>
 			{error && <Alert>{error}</Alert>}
 			<ul className="setup-roles">

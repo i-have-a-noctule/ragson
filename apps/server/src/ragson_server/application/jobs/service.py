@@ -14,7 +14,7 @@ from pydantic import ConfigDict, Field, ValidationError
 from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.call_attempts import overridden_call_attempts
 from ragson_sdk.core.cancellation import finish_before_cancel
-from ragson_sdk.core.errors import RagSdkError
+from ragson_sdk.core.errors import ProviderAccountPausedError, RagSdkError
 from ragson_sdk.core.latency import LATENCY_DECIMAL_PLACES, elapsed_milliseconds_since
 from ragson_sdk.core.schemas import ModelUsage, summed_usage
 from ragson_sdk.core.usage_recording import recording_usage
@@ -57,8 +57,10 @@ from ragson_server.application.jobs.contenders import (
 )
 from ragson_server.application.jobs.errors import (
     ExperimentNotRescorableError,
+    ExperimentNotResumableError,
     ExperimentNotRunningError,
     ExperimentStillRunningError,
+    ExperimentStoppedError,
     UnknownJobError,
     UnreadableExperimentError,
 )
@@ -100,6 +102,8 @@ CHECKPOINT_INTERVAL_SECONDS = 5.0
 UNFINISHED_STATUSES = frozenset({JobStatus.PENDING, JobStatus.RUNNING})
 RESCORABLE_STATUSES = frozenset({JobStatus.COMPLETED, JobStatus.FAILED, JobStatus.CANCELLED})
 UNFINISHED_RUN_STATUSES = frozenset({RunStatus.PENDING, RunStatus.RUNNING})
+# A run that waits for its first answer, or one that a stop or a cancel ended before it answered.
+MISSING_RUN_STATUSES = frozenset({RunStatus.PENDING, RunStatus.CANCELLED})
 RESCORE_CANCELLED_REASON = "the re-score was cancelled"
 INTERRUPTED_RUN_ERROR = "interrupted"
 RESULT_NOT_SAVED_REASON = "the result could not be saved"
@@ -182,6 +186,9 @@ async def _execute_run(
     try:
         run.result = await _execute_query(run_query, contender_execution, execution, scope)
         run.status = RunStatus.DONE
+    except ProviderAccountPausedError:
+        run.status = RunStatus.PENDING
+        raise
     except RUN_FAILURES as error:
         run.error = str(error)
         run.status = RunStatus.FAILED
@@ -226,11 +233,14 @@ async def _run_and_evaluate(
             recording_usage() as usage_recorder,
         ):
             try:
-                await _execute_run(
-                    run, run_query, contender_execution, execution, scope, experiment_id
-                )
+                if run.result is None:
+                    await _execute_run(
+                        run, run_query, contender_execution, execution, scope, experiment_id
+                    )
                 if run.result is not None:
                     await _evaluate_run(run, run.result, case, execution, experiment_id)
+            except ProviderAccountPausedError:
+                raise
             # Run boundary: one broken run must not cancel the other cases.
             except Exception as error:
                 _record_unexpected_failure(run, error)
@@ -347,8 +357,10 @@ async def _evaluate_run(
     execution: ExperimentExecution,
     experiment_id: str,
 ) -> None:
+    # A stop between the two steps must leave the run without an evaluation, so a resume scores it.
+    evaluation: AnswerEvaluation | None = None
     try:
-        run.evaluation = await execution.evaluator.evaluate(
+        evaluation = await execution.evaluator.evaluate(
             AnswerEvaluationRequest(
                 result=result,
                 case=case,
@@ -357,9 +369,12 @@ async def _evaluate_run(
             )
         )
         run.evaluation = await execution.custom_scoring.scored(
-            CustomScoringRequest(evaluation=run.evaluation, result=result, case=case)
+            CustomScoringRequest(evaluation=evaluation, result=result, case=case)
         )
+    except ProviderAccountPausedError:
+        raise
     except RagSdkError as error:
+        run.evaluation = evaluation
         run.evaluation_error = str(error)
         logger.exception(
             "run_evaluation_failed",
@@ -405,6 +420,11 @@ def _case_session_id(experiment_id: str, case_id: str) -> str:
     return f"{experiment_id}:{case_id}"
 
 
+def _is_missing(run: StrategyRun) -> bool:
+    lacks_evaluation = run.evaluation is None and run.evaluation_error is None
+    return run.status in MISSING_RUN_STATUSES or (run.result is not None and lacks_evaluation)
+
+
 async def _run_case(
     case_result: EvaluationCaseResult,
     experiment: Experiment,
@@ -418,6 +438,8 @@ async def _run_case(
     )
     async with asyncio.TaskGroup() as task_group:
         for run, contender_execution in zip(case_result.runs, execution.contenders, strict=True):
+            if not _is_missing(run):
+                continue
             run_query = _contender_query(
                 contender_execution.contender, case.question, experiment.knowledge_base_id
             )
@@ -458,6 +480,7 @@ def _scored_answers(experiment: Experiment) -> list[ScoredAnswer]:
             total_tokens=run.result.token_usage.prompt_tokens
             + run.result.token_usage.completion_tokens,
             cost_usd=run.result.token_usage.cost_usd,
+            cost_is_estimated=run.result.token_usage.cost_is_estimated,
             latency_breakdown=run.result.latency_breakdown,
             category=case_result.category,
         )
@@ -528,6 +551,33 @@ def _finished_scoring(experiment: Experiment, execution: ExperimentExecution) ->
     return scored_answers
 
 
+async def _run_every_case(
+    experiment: Experiment, execution: ExperimentExecution, checkpoint: ExperimentCheckpoint
+) -> None:
+    run_slots = asyncio.Semaphore(execution.execution_tuning.max_concurrent_runs)
+    try:
+        async with asyncio.TaskGroup() as task_group:
+            for case_result in experiment.cases:
+                if any(_is_missing(run) for run in case_result.runs):
+                    task_group.create_task(
+                        _run_case(case_result, experiment, execution, run_slots, checkpoint)
+                    )
+    except ExceptionGroup as failures:
+        paused = failures.subgroup(ProviderAccountPausedError)
+        if paused is None:
+            raise
+        raise ExperimentStoppedError(_as_sentence(_first_message_of(paused))) from failures
+
+
+def _first_message_of(failures: ExceptionGroup[Exception]) -> str:
+    first = failures.exceptions[0]
+    return _first_message_of(first) if isinstance(first, ExceptionGroup) else str(first)
+
+
+def _as_sentence(message: str) -> str:
+    return f"{message[:1].upper()}{message[1:]}"
+
+
 async def _run_experiment(
     experiment: Experiment, execution: ExperimentExecution, checkpoint: ExperimentCheckpoint
 ) -> list[ScoredAnswer]:
@@ -536,12 +586,7 @@ async def _run_experiment(
     await _warm_up_every_embedding_model(experiment, execution)
     await _warm_up_local_models(experiment, execution)
     await _warm_up_files(experiment, execution)
-    run_slots = asyncio.Semaphore(execution.execution_tuning.max_concurrent_runs)
-    async with asyncio.TaskGroup() as task_group:
-        for case_result in experiment.cases:
-            task_group.create_task(
-                _run_case(case_result, experiment, execution, run_slots, checkpoint)
-            )
+    await _run_every_case(experiment, execution, checkpoint)
     # A cancel of this last step would throw away the scores of answers that are all there.
     scored_answers = await finish_before_cancel(
         run_blocking(BlockingPool.FILES_AND_CPU, _finished_scoring, experiment, execution)
@@ -736,7 +781,9 @@ async def _run_and_record_experiment(
         await _run_until_settled(experiment, execution, store, experiments_registry)
 
 
-def _mark_unfinished_runs_cancelled(experiment: Experiment) -> None:
+def _settle_unfinished_runs(experiment: Experiment, execution: ExperimentExecution) -> None:
+    """Records the judge too, because a resume must score the missing answers with the same one."""
+    experiment.judge = _judge_provenance(experiment, execution)
     for case_result in experiment.cases:
         for run in case_result.runs:
             if run.status in UNFINISHED_RUN_STATUSES:
@@ -770,11 +817,18 @@ async def _run_until_settled(
                 experiment_id=experiment.experiment_id,
                 name=experiment.name,
             )
+    except ExperimentStoppedError as stopped:
+        _settle_unfinished_runs(experiment, execution)
+        experiment.stopped_reason = str(stopped)
+        final_status = JobStatus.CANCELLED
+        logger.warning(
+            "experiment_stopped", experiment_id=experiment.experiment_id, reason=str(stopped)
+        )
     except asyncio.CancelledError:
         if experiment.scorecards:
             final_status = JobStatus.COMPLETED
         else:
-            _mark_unfinished_runs_cancelled(experiment)
+            _settle_unfinished_runs(experiment, execution)
             # A shutdown cancels too, and that experiment failed: the user did not ask for it.
             if experiments_registry.is_cancel_requested(experiment.experiment_id):
                 final_status = JobStatus.CANCELLED
@@ -1095,6 +1149,50 @@ async def submit_rescore_job(
     return rescoring
 
 
+def ensure_resumable(experiment: Experiment, experiments_registry: JobRegistry[Experiment]) -> None:
+    is_running = experiments_registry.is_running(experiment.experiment_id)
+    if is_running or experiment.status in UNFINISHED_STATUSES:
+        raise ExperimentNotResumableError(
+            experiment_id=experiment.experiment_id, reason="it is still running"
+        )
+    if not any(_is_missing(run) for case_result in experiment.cases for run in case_result.runs):
+        raise ExperimentNotResumableError(
+            experiment_id=experiment.experiment_id, reason="it has no missing answer"
+        )
+
+
+def submit_resume_job(
+    experiment: Experiment,
+    *,
+    execution: ExperimentExecution,
+    experiments_registry: JobRegistry[Experiment],
+    store: ExperimentStore,
+    leases: ClientLeases,
+) -> Experiment:
+    """Runs only the missing answers. The scores wait until every contender has them all."""
+    resuming = experiment_snapshot(experiment).model_copy(
+        update={
+            "status": JobStatus.PENDING,
+            "stopped_reason": None,
+            "error": None,
+            "rescore_error": None,
+            "finished_at": None,
+            "scorecards": [],
+            "calibration": None,
+        }
+    )
+    for case_result in resuming.cases:
+        for run in case_result.runs:
+            if run.status is RunStatus.CANCELLED:
+                run.status = RunStatus.PENDING
+    logger.info("experiment_resumed", experiment_id=resuming.experiment_id)
+    experiments_registry.track(
+        resuming,
+        _run_and_record_experiment(resuming, execution, store, leases.fork(), experiments_registry),
+    )
+    return resuming
+
+
 class _ResultWithoutStages(RAGResult):
     """Leaves the trace and the audit of a stored result unread: nine tenths of its bytes."""
 
@@ -1363,6 +1461,9 @@ def build_experiment_comparison(
                 metric_deltas=_metric_deltas(comparison_scorecard, baseline_scorecard),
                 configuration_changed=not runs_the_same_configuration(
                     comparison_contender, baseline_contender
+                ),
+                cost_is_estimated=(
+                    comparison_scorecard.cost_is_estimated or baseline_scorecard.cost_is_estimated
                 ),
             )
         )

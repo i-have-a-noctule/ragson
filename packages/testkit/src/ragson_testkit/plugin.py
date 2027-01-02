@@ -9,6 +9,7 @@ import httpx
 import pytest
 from hypothesis import settings
 
+from ragson_testkit.chatgpt_account import ChatGPTAccount
 from ragson_testkit.relay import TcpRelay
 from ragson_testkit.server import RunningServer, server_environment
 from ragson_testkit.stack import TestStack
@@ -102,6 +103,11 @@ def _new_lane(stack: TestStack) -> Lane:
 @pytest.fixture
 def lane(stack: TestStack) -> Lane:
     return _new_lane(stack)
+
+
+@pytest.fixture
+def chatgpt_account(lane: Lane) -> ChatGPTAccount:
+    return ChatGPTAccount(lane)
 
 
 @pytest.fixture

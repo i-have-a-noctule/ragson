@@ -2,8 +2,10 @@ import { useNavigate } from "@tanstack/react-router";
 import { type SyntheticEvent, useState } from "react";
 import {
 	LanguageModelPicker,
+	PlanUsageNotice,
 	type ProviderSelection,
 	useProviders,
+	useRoleDefault,
 } from "@/features/providers";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
@@ -54,6 +56,7 @@ function GenerationForm({
 	// No pick means the server default: the llm role default on the Models screen.
 	const [languageModel, setChosenLanguageModel] =
 		useState<ProviderSelection | null>(null);
+	const defaultLanguageModel = useRoleDefault("llm");
 	const [depth, setDepth] = useState<TestsetDepth>(DEFAULT_GENERATION_DEPTH);
 	const [name, setName] = useState("");
 	const [failureMessage, setFailureMessage] = useState<string | null>(null);
@@ -142,6 +145,7 @@ function GenerationForm({
 				selection={languageModel}
 				onSelectionChange={setChosenLanguageModel}
 			/>
+			<PlanUsageNotice selections={[languageModel ?? defaultLanguageModel]} />
 			<fieldset className="field">
 				<legend className="field-label">
 					<GaugeIcon className="field-label-icon" aria-hidden="true" />

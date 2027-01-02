@@ -10,6 +10,18 @@ class ProviderRateLimitError(RagSdkError):
     pass
 
 
+class ProviderAccountPausedError(RagSdkError):
+    """Every later call of this account fails the same way, so a job stops here."""
+
+
+class ProviderPlanLimitError(ProviderAccountPausedError, ProviderRateLimitError):
+    pass
+
+
+class ProviderSignInExpiredError(ProviderAccountPausedError, ProviderAuthenticationError):
+    pass
+
+
 class ModelUnavailableError(RagSdkError):
     def __init__(self, *, model_name: str) -> None:
         self.model_name = model_name

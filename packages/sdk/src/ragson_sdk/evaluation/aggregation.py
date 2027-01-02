@@ -197,6 +197,7 @@ def build_scorecards(
                     else _paired_differences(answers, baseline_answers, random_seed=random_seed)
                 ),
                 fallback_runs=sum(1 for answer in answers if answer.used_fallback),
+                cost_is_estimated=any(answer.cost_is_estimated for answer in answers),
             )
         )
     return scorecards

@@ -173,6 +173,7 @@ class ChunkView(ApiReadModel):
 
 class TokenUsageView(ApiReadModel):
     cost_usd: float | None = None
+    cost_is_estimated: bool = False
 
 
 class ResultView(ApiReadModel):
@@ -264,6 +265,11 @@ class ContenderAnswer(ToolOutput):
     latency_ms: float | None
     stage_latency_ms: dict[str, float]
     cost_usd: float | None
+    cost_is_estimated: bool = Field(
+        default=False,
+        description="True when a subscription covers the tokens, so cost_usd is their API price "
+        "and the user did not pay it.",
+    )
 
 
 class CaseDetail(ToolOutput):

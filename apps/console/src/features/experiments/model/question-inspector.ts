@@ -205,6 +205,7 @@ export interface InspectedRun {
 	enrichment: EnrichmentView | null;
 	latencyMs: number | null;
 	costUsd: number | null;
+	isCostEstimated: boolean;
 }
 
 function scoreText(metric: string, value: number | null | undefined) {
@@ -338,5 +339,6 @@ export function inspectedRun(
 		enrichment: result ? enrichmentView(result) : null,
 		latencyMs: result?.latency_ms ?? null,
 		costUsd: result?.token_usage.cost_usd ?? null,
+		isCostEstimated: result?.token_usage.cost_is_estimated ?? false,
 	};
 }
