@@ -6576,6 +6576,8 @@ export interface components {
             expected_source_paths: string[];
             /** Question */
             question: string;
+            /** Source Page */
+            source_page?: number | null;
         };
         /** TestsetCaseDraft */
         TestsetCaseDraft: {
@@ -6590,6 +6592,8 @@ export interface components {
             expected_source_paths: string[];
             /** Question */
             question: string;
+            /** Source Page */
+            source_page?: number | null;
         };
         /** TestsetCasePatch */
         TestsetCasePatch: {
@@ -6601,6 +6605,8 @@ export interface components {
             expected_source_paths?: string[] | null;
             /** Question */
             question?: string | null;
+            /** Source Page */
+            source_page?: number | null;
         };
         /**
          * TestsetDepth
@@ -6664,6 +6670,8 @@ export interface components {
             expected_source_paths: string[];
             /** Question */
             question: string;
+            /** Source Page */
+            source_page?: number | null;
         };
         /** TestsetGeneration */
         TestsetGeneration: {

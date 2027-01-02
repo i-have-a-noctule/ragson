@@ -18,6 +18,7 @@ class TestsetCaseDraft(FrozenModel):
     expected_answer: str = Field(min_length=1)
     category: str | None = Field(default=None, min_length=1, max_length=MAXIMUM_CATEGORY_LENGTH)
     expected_source_paths: tuple[str, ...] = ()
+    source_page: int | None = Field(default=None, ge=1)
 
 
 class TestsetCasePatch(FrozenModel):
@@ -25,9 +26,10 @@ class TestsetCasePatch(FrozenModel):
     expected_answer: str | None = Field(default=None, min_length=1)
     category: str | None = Field(default=None, min_length=1, max_length=MAXIMUM_CATEGORY_LENGTH)
     expected_source_paths: tuple[str, ...] | None = None
+    source_page: int | None = Field(default=None, ge=1)
 
     @model_validator(mode="after")
-    def _only_category_can_be_cleared(self) -> Self:
+    def _only_optional_fields_can_be_cleared(self) -> Self:
         cleared_field_names = {
             field_name
             for field_name, field_value in self.model_dump(exclude_unset=True).items()
@@ -35,7 +37,7 @@ class TestsetCasePatch(FrozenModel):
         }
         clears_a_required_field = bool(cleared_field_names & NON_CLEARABLE_CASE_FIELDS)
         if clears_a_required_field:
-            raise ValueError("only category can be cleared with null")
+            raise ValueError("only category and source_page can be cleared with null")
         return self
 
 

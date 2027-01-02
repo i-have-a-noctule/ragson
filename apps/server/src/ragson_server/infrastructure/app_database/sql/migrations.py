@@ -13,6 +13,7 @@ from ragson_server.infrastructure.app_database.sql.just_grep_rename import (
 from ragson_server.infrastructure.app_database.sql.tables import (
     EXPERIMENTS,
     LEGACY_EVALUATION_DATASETS,
+    TESTSET_CASES,
     TESTSETS,
     testset_source_condition,
 )
@@ -21,6 +22,7 @@ from ragson_server.logging_config import get_logger
 
 EXPERIMENT_COLUMNS_ADDED_LATER = ("testset_name", "knowledge_base_id", "contender_names")
 TESTSET_GENERATION_COLUMN = "generation"
+CASE_SOURCE_PAGE_COLUMN = "source_page"
 TESTSET_SOURCE_CONSTRAINT = "testsets_source_check"
 NEWEST_SOURCE_LITERAL = "'benchmark'"
 REBUILT_TESTSETS_TABLE = "testsets_new"
@@ -40,6 +42,7 @@ def migrate_sql_app_database(connection: Connection) -> None:
         if not is_sqlite:
             _allow_every_testset_source(connection)
         _add_testset_generation_column(connection)
+        _add_case_source_page_column(connection)
         migrated_testset_count = _migrate_legacy_evaluation_datasets(connection)
         renamed_experiment_count = rename_agentic_in_experiments(connection)
     if renamed_experiment_count:
@@ -141,6 +144,16 @@ def _add_testset_generation_column(connection: Connection) -> None:
     if TESTSET_GENERATION_COLUMN not in existing_column_names:
         connection.execute(
             text(f"ALTER TABLE {TESTSETS.name} ADD COLUMN {TESTSET_GENERATION_COLUMN} TEXT")
+        )
+
+
+def _add_case_source_page_column(connection: Connection) -> None:
+    existing_column_names = {
+        column["name"] for column in inspect(connection).get_columns(TESTSET_CASES.name)
+    }
+    if CASE_SOURCE_PAGE_COLUMN not in existing_column_names:
+        connection.execute(
+            text(f"ALTER TABLE {TESTSET_CASES.name} ADD COLUMN {CASE_SOURCE_PAGE_COLUMN} INTEGER")
         )
 
 

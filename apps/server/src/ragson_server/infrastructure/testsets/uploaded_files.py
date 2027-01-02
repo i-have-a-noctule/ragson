@@ -76,12 +76,15 @@ def _source_paths(cell: str) -> tuple[str, ...]:
 
 def _csv_case(cells: Mapping[str, str], row_number: int) -> TestsetFileCase:
     try:
-        return TestsetFileCase(
-            case_id=cells.get("case_id") or None,
-            question=cells.get("question", ""),
-            expected_answer=cells.get("expected_answer", ""),
-            category=cells.get("category") or None,
-            expected_source_paths=_source_paths(cells.get("expected_source_paths", "")),
+        return TestsetFileCase.model_validate(
+            {
+                "case_id": cells.get("case_id") or None,
+                "question": cells.get("question", ""),
+                "expected_answer": cells.get("expected_answer", ""),
+                "category": cells.get("category") or None,
+                "expected_source_paths": _source_paths(cells.get("expected_source_paths", "")),
+                "source_page": cells.get("source_page") or None,
+            }
         )
     except ValidationError as error:
         raise TestsetFileFormatError(_first_issue(error), row=row_number) from error

@@ -19,6 +19,7 @@ class TestsetFileCase(FrozenModel):
     expected_answer: str = Field(min_length=1)
     category: str | None = Field(default=None, min_length=1, max_length=MAXIMUM_CATEGORY_LENGTH)
     expected_source_paths: tuple[str, ...] = ()
+    source_page: int | None = Field(default=None, ge=1)
 
 
 class TestsetFile(FrozenModel):

@@ -1,5 +1,5 @@
 import { QUERY_TYPES } from "./query-types";
-import { formatSourcePaths, parseSourcePaths } from "./testset-cases";
+import { formatSources, parseSources } from "./testset-cases";
 import type {
 	TestsetCase,
 	TestsetCaseDraft,
@@ -26,7 +26,7 @@ const REQUIRED_FIELD_MESSAGES = {
 
 export const cellText = (testsetCase: TestsetCase, field: CaseTextField) =>
 	field === "expected_source_paths"
-		? formatSourcePaths(testsetCase.expected_source_paths)
+		? formatSources(testsetCase)
 		: testsetCase[field];
 
 export function cellEdit(
@@ -35,13 +35,10 @@ export function cellEdit(
 	typedText: string,
 ): CellEdit {
 	if (field === "expected_source_paths") {
-		const paths = parseSourcePaths(typedText);
-		const isSame =
-			formatSourcePaths(paths) ===
-			formatSourcePaths(testsetCase.expected_source_paths);
-		return isSame
+		const sources = parseSources(typedText);
+		return formatSources(sources) === formatSources(testsetCase)
 			? { kind: "unchanged" }
-			: { kind: "patch", patch: { expected_source_paths: paths } };
+			: { kind: "patch", patch: sources };
 	}
 	const text = typedText.trim();
 	if (text === testsetCase[field]) return { kind: "unchanged" };
@@ -92,6 +89,6 @@ export function caseDraftFrom({
 		question: question.trim(),
 		expected_answer: expectedAnswer.trim(),
 		category: category === NO_CATEGORY ? null : category,
-		expected_source_paths: parseSourcePaths(sourcePaths),
+		...parseSources(sourcePaths),
 	};
 }

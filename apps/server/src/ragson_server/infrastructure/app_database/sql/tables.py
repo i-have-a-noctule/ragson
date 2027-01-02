@@ -43,6 +43,7 @@ TESTSET_CASES = Table(
     Column("expected_answer", Text, nullable=False),
     Column("category", Text),
     Column("expected_source_paths", Text, nullable=False),
+    Column("source_page", Integer),
 )
 
 TESTSET_KNOWLEDGE_BASES = Table(

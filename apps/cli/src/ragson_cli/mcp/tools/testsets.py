@@ -131,7 +131,7 @@ async def create_testset(
                     "name": name,
                     "description": source.description,
                     "knowledge_base_ids": [knowledge_base_id],
-                    "cases": [case.model_dump() for case in source.cases],
+                    "cases": [case.model_dump(exclude_none=True) for case in source.cases],
                 },
             )
     return _detail_of(services, TestsetView.model_validate(testset), LISTED_CASES)

@@ -296,7 +296,7 @@ function DraftCaseRow({
 				<Textarea
 					value={sourcePaths}
 					rows={1}
-					placeholder="policies/leave.md, ..."
+					placeholder="policies/leave.pdf.md, page 4"
 					aria-label="New case expected source paths"
 					onChange={(event) => setSourcePaths(event.target.value)}
 					onKeyDown={submitOnEnter}
@@ -379,7 +379,8 @@ export function CaseGrid({ testset }: { testset: Testset }) {
 				<p className="hint">
 					Select a cell to edit it. Enter saves, Shift+Enter adds a line, Escape
 					cancels. Source paths are files of the knowledge base, separated by
-					commas.
+					commas. End with a page, such as page 4, when one page of the first
+					file holds the answer.
 				</p>
 				<p className="hint" role="status">
 					{isSaving ? "Saving" : "All changes saved"}

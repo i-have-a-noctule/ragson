@@ -59,6 +59,7 @@ def _case_row(testset_id: str, case: TestsetCase, position: int) -> JsonObject:
         "expected_answer": case.expected_answer,
         "category": case.category,
         "expected_source_paths": json.dumps(case.expected_source_paths),
+        "source_page": case.source_page,
     }
 
 
@@ -75,6 +76,7 @@ def _case_from_row(row: RowMapping) -> TestsetCase:
         expected_answer=row["expected_answer"],
         category=row["category"],
         expected_source_paths=tuple(json.loads(row["expected_source_paths"])),
+        source_page=row["source_page"],
     )
 
 
