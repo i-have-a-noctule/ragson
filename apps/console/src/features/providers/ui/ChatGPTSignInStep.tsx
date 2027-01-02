@@ -24,7 +24,7 @@ interface ChatGPTSignInStepProps {
 	onBack: () => void;
 }
 
-/** The Connect step of a ChatGPT plan: no form, because OpenAI asks for the account. */
+/** The Connect step of a ChatGPT subscription: no form, because OpenAI asks for the account. */
 export function ChatGPTSignInStep({
 	stepHeading,
 	failure,
@@ -42,7 +42,7 @@ export function ChatGPTSignInStep({
 						<span className="form-step-number">{stepHeading}</span>
 						<h2 className="panel-title" id="chatgpt-sign-in-title">
 							<PlugIcon className="title-icon" aria-hidden="true" />
-							Connect your ChatGPT plan
+							Connect your ChatGPT subscription
 						</h2>
 					</div>
 				}
@@ -58,7 +58,7 @@ export function ChatGPTSignInStep({
 							aria-busy={signIn.isPending || undefined}
 							onClick={() => signIn.mutate(null)}
 						>
-							<BrandLogo logo={PROVIDER_LOGOS.chatgpt_plan} />
+							<BrandLogo logo={PROVIDER_LOGOS.openai} />
 							Continue with ChatGPT
 						</Button>
 					</>
@@ -70,7 +70,7 @@ export function ChatGPTSignInStep({
 			</p>
 			<div className="plan-coverage">
 				<CoverageList
-					title="Your plan pays for"
+					title="Your subscription covers"
 					icon={CheckIcon}
 					jobs={PLAN_PAYS_FOR}
 					isCovered

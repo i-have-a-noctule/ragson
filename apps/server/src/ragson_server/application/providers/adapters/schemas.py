@@ -15,7 +15,7 @@ from ragson_server.infrastructure.catalogs.schemas import (
 )
 from ragson_server.infrastructure.local_models.local_model_manager import LocalModelManager
 
-# Gives the live tokens of one ChatGPT plan connection.
+# Gives the live tokens of one ChatGPT subscription connection.
 ChatGPTTokens = Callable[[str], AccessTokenSource]
 
 

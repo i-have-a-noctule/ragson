@@ -17,13 +17,15 @@ export function useUsesPlan(selections: Selections): boolean {
 	);
 }
 
-/** Before a large job: names the plan that it uses, when one of its models runs on a ChatGPT plan. */
+/** Before a large job: names the plan that it uses, when one of its models runs on a ChatGPT subscription. */
 export function PlanUsageNotice({ selections }: { selections: Selections }) {
 	const usesPlan = useUsesPlan(selections);
 	if (!usesPlan) return null;
 	return (
 		<Alert tone="notice">
-			<span>Uses your ChatGPT plan. Large jobs can reach its limit.</span>
+			<span>
+				Uses your ChatGPT subscription. Large jobs can reach its limit.
+			</span>
 			<ManageUsageLink />
 		</Alert>
 	);

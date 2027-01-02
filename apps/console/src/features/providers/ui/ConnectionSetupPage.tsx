@@ -149,7 +149,8 @@ function ProviderStep({
 			/>
 			<p className="hint">
 				Pick the company or the endpoint you have an account with. Ragson uses
-				your own key or your own plan, so that company bills you directly.
+				your own key or your own subscription, so that company bills you
+				directly.
 			</p>
 			<ProviderPicker
 				providerTypes={state.catalog.types}

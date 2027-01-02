@@ -1022,7 +1022,7 @@ async def _test_read_only_connections(app: FastAPI, stop_requested: asyncio.Even
 async def _prepare_providers(app: FastAPI) -> None:
     overridden_provider(app, get_local_model_manager)().adopt_existing_cache()
     connections = overridden_provider(app, get_provider_connection_service)()
-    # It listens to deletes, which can come before the first call of a ChatGPT plan.
+    # It listens to deletes, which can come before the first call of a ChatGPT subscription.
     overridden_provider(app, get_chatgpt_sessions)()
     _log_secret_rotation(
         await connections.rotate_secrets(),

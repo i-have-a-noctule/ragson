@@ -39,7 +39,7 @@ export const CONNECTION_FAILURE_COPY: Record<
 		fix: "Sign in again with the same account. Nothing that uses this connection changes.",
 	},
 	plan_limit_reached: {
-		title: "Your ChatGPT plan limit was reached",
+		title: "Your ChatGPT subscription limit was reached",
 		fix: "Wait until the limit resets, or look at your usage on ChatGPT.",
 	},
 };

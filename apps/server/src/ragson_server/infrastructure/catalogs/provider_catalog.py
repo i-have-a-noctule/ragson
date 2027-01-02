@@ -124,7 +124,7 @@ _PROVIDER_SPECS: tuple[ProviderTypeSpec, ...] = (
     ),
     ProviderTypeSpec(
         provider_type=ProviderType.CHATGPT_PLAN,
-        display_name="ChatGPT plan",
+        display_name="ChatGPT subscription",
         model_routing_prefix=ProviderType.OPENAI.value,
         capabilities=frozenset({LLM}),
         credential_fields=(),

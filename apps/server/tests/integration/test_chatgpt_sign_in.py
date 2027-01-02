@@ -1,4 +1,4 @@
-"""The sign-in of a ChatGPT plan and the life of its session, against a stand-in for OpenAI.
+"""The sign-in of a ChatGPT subscription and the life of its session, against a stand-in for OpenAI.
 
 Catches:
 - a sign-in that a stranger forged, that belongs to another attempt or that is used twice

@@ -1,4 +1,4 @@
-"""A ChatGPT plan on the real server, from the sign-in to an answer.
+"""A ChatGPT subscription on the real server, from the sign-in to an answer.
 
 Catches:
 - a sign-in that starts at an address where OpenAI can not return

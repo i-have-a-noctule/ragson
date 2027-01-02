@@ -12,8 +12,8 @@ import type { ProviderConnectionView } from "./provider-types";
 const signedIn: ProviderConnectionView = {
 	connection_id: "plan-1",
 	provider_type: "chatgpt_plan",
-	provider_display_name: "ChatGPT plan",
-	display_name: "ChatGPT plan",
+	provider_display_name: "ChatGPT subscription",
+	display_name: "ChatGPT subscription",
 	enabled_capabilities: ["llm"],
 	settings: {},
 	secret_hints: { account: "user@example.com" },

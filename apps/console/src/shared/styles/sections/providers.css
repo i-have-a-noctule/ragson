@@ -1177,7 +1177,7 @@
 	width: 48px;
 }
 
-/* What a ChatGPT plan pays for, beside what it does not. */
+/* What a ChatGPT subscription pays for, beside what it does not. */
 .plan-coverage {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));

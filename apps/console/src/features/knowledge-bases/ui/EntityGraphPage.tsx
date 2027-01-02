@@ -353,7 +353,7 @@ function EntityGraphBuildForm({
 						title="With an API model"
 						summary="The server reads each chunk that has no facts: one call names the entities, and one writes the facts."
 						facts={[
-							usesPlan ? "Uses your ChatGPT plan" : "Paid by the call",
+							usesPlan ? "Uses your ChatGPT subscription" : "Paid by the call",
 							"Runs alone",
 						]}
 						onChoose={() => setExtractor("model")}

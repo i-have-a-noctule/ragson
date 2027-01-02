@@ -79,7 +79,7 @@ def test_a_plan_limit_stops_the_experiment_and_keeps_its_answers(
     stopped: dict[str, Any] = server.run_experiment(**comparison)
 
     assert stopped["status"] == "cancelled"
-    assert stopped["stopped_reason"] == "Your ChatGPT plan limit was reached."
+    assert stopped["stopped_reason"] == "Your ChatGPT subscription limit was reached."
     assert run_statuses(stopped) == ["done", "cancelled", "cancelled", "cancelled"]
     assert stopped["scorecards"] == []
     assert stopped["judge"]["judged_answer_count"] == 1

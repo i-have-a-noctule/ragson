@@ -51,7 +51,7 @@ def _sign_in_expired_status(error: ChatGPTSessionEndedError) -> ConnectionStatus
 
 
 class ChatGPTSessions:
-    """The live tokens of each ChatGPT plan connection. A renewal replaces the refresh token."""
+    """The live tokens of each ChatGPT connection. A renewal replaces the refresh token."""
 
     def __init__(
         self, *, connections: ProviderConnectionService, oauth: ChatGPTOAuthClient

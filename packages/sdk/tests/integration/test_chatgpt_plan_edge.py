@@ -1,4 +1,4 @@
-"""Prompts that a ChatGPT plan pays for, over real HTTP.
+"""Prompts that a ChatGPT subscription pays for, over real HTTP.
 
 Catches:
 - a refused account that fails call by call, so its contender loses a comparison it did not run

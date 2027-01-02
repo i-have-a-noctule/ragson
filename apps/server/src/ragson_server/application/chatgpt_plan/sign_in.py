@@ -99,7 +99,9 @@ class ChatGPTSignIn:
     async def _reauthorized(self, connection_id: str) -> ReauthorizedConnection:
         connection = await self._connections.get_connection(connection_id)
         if connection.provider_type is not ProviderType.CHATGPT_PLAN:
-            raise InvalidConnectionConfigurationError(f"{connection_id} is not a ChatGPT plan")
+            raise InvalidConnectionConfigurationError(
+                f"{connection_id} is not a ChatGPT subscription"
+            )
         try:
             session = await self._sessions.session(connection_id)
         except SecretDecryptionError:

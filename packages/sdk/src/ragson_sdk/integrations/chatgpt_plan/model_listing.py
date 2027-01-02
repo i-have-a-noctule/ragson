@@ -30,11 +30,15 @@ async def fetch_chatgpt_plan_models(
         )
     except httpx.HTTPError as error:
         message = redact_secrets(str(error) or type(error).__name__, secrets)
-        raise LanguageModelRequestError(f"ChatGPT plan model list failed: {message}") from None
+        raise LanguageModelRequestError(
+            f"ChatGPT subscription model list failed: {message}"
+        ) from None
     if not response.is_success:
         raise (await plan_failure(response)).as_error(secrets=secrets)
     try:
         listing = ModelListResponse.model_validate_json(response.content)
     except ValidationError as error:
-        raise LanguageModelRequestError("the ChatGPT plan model list is unreadable") from error
+        raise LanguageModelRequestError(
+            "the ChatGPT subscription model list is unreadable"
+        ) from error
     return [model.slug for model in listing.models if model.visibility == LISTED_VISIBILITY]

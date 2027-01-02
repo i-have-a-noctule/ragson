@@ -31,7 +31,7 @@ ACCESS_CODES = frozenset(
         "chatpass_v2_invalid_authorization_context",
     }
 )
-PLAN_LIMIT_MESSAGE = "Your ChatGPT plan limit was reached."
+PLAN_LIMIT_MESSAGE = "Your ChatGPT subscription limit was reached."
 MAXIMUM_ERROR_CHARACTERS = 500
 
 
@@ -78,20 +78,20 @@ class PlanFailure(FrozenModel):
         if self.is_plan_limit:
             return LanguageModelPlanLimitError(PLAN_LIMIT_MESSAGE)
         detail = redact_secrets(self.message, secrets)[:MAXIMUM_ERROR_CHARACTERS]
-        refusal = f"OpenAI refused the ChatGPT plan of this connection: {detail}"
+        refusal = f"OpenAI refused the ChatGPT subscription of this connection: {detail}"
         if self.is_unauthorized or self.code in ACCESS_CODES:
             return LanguageModelAccountRefusedError(refusal)
         # Without a code, OpenAI can refuse one model and still answer with another one.
         if self.status_code == HTTPStatus.FORBIDDEN:
             return LanguageModelAuthenticationError(refusal)
         if self.is_rate_limited:
-            return LanguageModelRateLimitError(f"ChatGPT plan rate limit: {detail}")
+            return LanguageModelRateLimitError(f"ChatGPT subscription rate limit: {detail}")
         if self.code == UNSUPPORTED_CAPABILITY_CODE:
             return LanguageModelRequestError(
-                f"a ChatGPT plan does not support {self.param or 'a part of this request'}: "
-                f"{detail}"
+                "a ChatGPT subscription does not support "
+                f"{self.param or 'a part of this request'}: {detail}"
             )
-        return LanguageModelRequestError(f"ChatGPT plan request failed: {detail}")
+        return LanguageModelRequestError(f"ChatGPT subscription request failed: {detail}")
 
 
 def failure_of(detail: ErrorDetail) -> PlanFailure:

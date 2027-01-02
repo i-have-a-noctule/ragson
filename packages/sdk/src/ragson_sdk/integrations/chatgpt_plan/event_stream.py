@@ -29,7 +29,7 @@ def _event_of(line: str) -> StreamEvent | None:
     try:
         return StreamEvent.model_validate_json(data)
     except ValidationError as error:
-        raise LanguageModelRequestError("the ChatGPT plan stream is unreadable") from error
+        raise LanguageModelRequestError("the ChatGPT subscription stream is unreadable") from error
 
 
 def _text_of(items: Iterable[OutputItem]) -> str | None:
@@ -92,4 +92,6 @@ async def collected_response(
                 ).as_error(secrets=secrets)
             case _:
                 continue
-    raise LanguageModelRequestError("the ChatGPT plan stream ended before the answer was whole")
+    raise LanguageModelRequestError(
+        "the ChatGPT subscription stream ended before the answer was whole"
+    )

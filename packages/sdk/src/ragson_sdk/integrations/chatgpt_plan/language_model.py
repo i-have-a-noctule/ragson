@@ -30,7 +30,7 @@ RESPONSES_PATH = "/responses"
 
 
 class ChatGPTPlanLanguageModel(LanguageModel):
-    """Answers with the ChatGPT plan of a user, through the Responses API of OpenAI."""
+    """Answers with the ChatGPT subscription of a user, through the Responses API of OpenAI."""
 
     name = LanguageModelName.CHATGPT_PLAN
 
@@ -109,7 +109,9 @@ class ChatGPTPlanLanguageModel(LanguageModel):
             # The model can still be at work after a read timeout, and it uses the plan.
             may_have_answered = has_opened or isinstance(error, httpx.ReadTimeout)
             if may_have_answered:
-                raise LanguageModelRequestError(f"ChatGPT plan request failed: {message}") from None
+                raise LanguageModelRequestError(
+                    f"ChatGPT subscription request failed: {message}"
+                ) from None
             return PlanFailure(message=message, lost_connection=True)
 
     def _result(self, collected: CollectedResponse) -> CompletionResult:

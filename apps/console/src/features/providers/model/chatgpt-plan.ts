@@ -43,10 +43,10 @@ export const signInErrorSchema = z
 
 export const SIGN_IN_FAILURE_TEXTS: Record<SignInFailure, string> = {
 	declined:
-		"You did not give Ragson access to your ChatGPT plan. Sign in again to try once more.",
+		"You did not give Ragson access to your ChatGPT subscription. Sign in again to try once more.",
 	failed: "OpenAI did not finish the sign-in. Try again.",
 	plan_usage_missing:
-		"You signed in, but did not allow Ragson to use your plan. Sign in again and allow plan usage, or add an OpenAI connection with an API key.",
+		"You signed in, but did not allow Ragson to use your subscription. Sign in again and allow it, or add an OpenAI connection with an API key.",
 	wrong_account:
 		"This connection belongs to another ChatGPT account. Sign in with that account.",
 };
