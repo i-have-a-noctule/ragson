@@ -186,22 +186,3 @@ export const assetRoutesOf = (
 			.filter((entry) => entry.kind === "asset")
 			.map((entry) => routeOfFile(entry.path, routes)),
 	);
-
-/** Whether an original of the bundle is a spreadsheet, so an index has a table strategy to choose. */
-export const holdsSpreadsheetAsset = (
-	entries: readonly DraftTreeEntry[],
-	routes: readonly FileRoute[],
-): boolean =>
-	hasSpreadsheet(
-		entries
-			.filter((entry) => entry.kind === "asset")
-			.map((entry) => entry.path),
-		routes,
-	);
-
-/** Whether any of these files is a spreadsheet, so an index has a table strategy to choose. */
-export const hasSpreadsheet = (
-	fileNames: readonly string[],
-	routes: readonly FileRoute[],
-): boolean =>
-	fileNames.some((fileName) => routeOfFile(fileName, routes) === "tables");

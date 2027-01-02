@@ -10,7 +10,7 @@ import type {
 	AuditStage,
 	AuditStageKind,
 } from "./experiment-types";
-import { toolCallViewOf } from "./tool-calls";
+import { toolCallViewOf, toolNameOf } from "./tool-calls";
 
 export const AUDIT_DROP_LABELS: Record<AuditDropReason, string> = {
 	cut_by_top_k: "Cut by top_k",
@@ -121,7 +121,7 @@ export function stageLabel(stage: AuditStage): string {
 	if (stage.kind === "tool_call")
 		return (
 			toolCallViewOf(stage)?.title ??
-			`${KIND_LABELS.tool_call} · ${stage.step.split(STEP_SUFFIX_SEPARATOR).at(-1)}`
+			`${KIND_LABELS.tool_call} · ${toolNameOf(stage)}`
 		);
 	return KIND_LABELS[stage.kind];
 }

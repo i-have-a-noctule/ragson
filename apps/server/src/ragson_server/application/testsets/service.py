@@ -124,8 +124,10 @@ def _patched_case(case: TestsetCase, patch: TestsetCasePatch) -> TestsetCase:
     changes = patch.model_dump(exclude_unset=True)
     patched_case = TestsetCase.model_validate({**case.model_dump(), **changes})
     has_new_source = patched_case.expected_source_paths[:1] != case.expected_source_paths[:1]
-    keeps_old_page = has_new_source and "source_page" not in changes
-    return patched_case.model_copy(update={"source_page": None}) if keeps_old_page else patched_case
+    has_outdated_page = has_new_source and "source_page" not in changes
+    if has_outdated_page:
+        return patched_case.model_copy(update={"source_page": None})
+    return patched_case
 
 
 def _newly_assigned_knowledge_base_ids(

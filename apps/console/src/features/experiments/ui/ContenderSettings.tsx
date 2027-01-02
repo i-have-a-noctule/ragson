@@ -27,12 +27,12 @@ import {
 } from "@/shared/ui/icons";
 import { Input } from "@/shared/ui/input";
 import {
-	CONTEXT_DELIVERY,
 	type ContenderDraft,
 	type ContenderSetting,
 	contenderName,
 	contenderParameterErrors,
 	parameterValueOf,
+	searchModeSpecOf,
 	withAnswerApproach,
 	withShownParameter,
 } from "../model/contender-draft";
@@ -209,9 +209,7 @@ function ContenderIdentity({
 	otherGraphIndexes: readonly ContenderIndexChoice[];
 }) {
 	const nameId = `${contender.contenderId}-name`;
-	const searchMode = catalog?.parameters.find(
-		(spec) => spec.name === CONTEXT_DELIVERY,
-	);
+	const searchMode = searchModeSpecOf(catalog);
 	return (
 		<div className="contender-basics">
 			<ArchitectureSelect

@@ -257,14 +257,18 @@ export const parameterValueOf = (
 	spec: ParameterSpec,
 ): ParameterValue => contender.parameters[spec.name] ?? spec.default;
 
-/** "Classic RAG" or "RAG as a tool"; null for an architecture without the choice, such as Just grep. */
+/** The "Who searches" setting; undefined for an architecture without the choice, such as Just grep. */
+export const searchModeSpecOf = (
+	catalog: StrategyParameterCatalog | undefined,
+): ParameterSpec | undefined =>
+	catalog?.parameters.find(({ name }) => name === CONTEXT_DELIVERY);
+
+/** "Classic RAG" or "RAG as a tool"; null for an architecture without the choice. */
 export function searchModeLabelOf(
 	contender: ContenderDraft,
 	catalog: StrategyParameterCatalog | undefined,
 ): string | null {
-	const spec = catalog?.parameters.find(
-		({ name }) => name === CONTEXT_DELIVERY,
-	);
+	const spec = searchModeSpecOf(catalog);
 	return spec
 		? formatParameterValue(spec, parameterValueOf(contender, spec))
 		: null;

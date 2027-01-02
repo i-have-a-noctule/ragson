@@ -89,7 +89,7 @@ def normalised_quotas(
         if query_type in planned and planned[query_type].count > 0
     }
     weights = planned_weights or dict.fromkeys(answerable_types, 1)
-    image_count = (
+    image_question_count = (
         min(
             image_case_count(case_count, image_count=profile.image_count),
             case_count - unanswerable_count,
@@ -98,8 +98,8 @@ def normalised_quotas(
         else 0
     )
     counts = {
-        **_largest_remainder_split(weights, case_count - unanswerable_count - image_count),
-        QueryType.IMAGE: image_count,
+        **_largest_remainder_split(weights, case_count - unanswerable_count - image_question_count),
+        QueryType.IMAGE: image_question_count,
         QueryType.UNANSWERABLE: unanswerable_count,
     }
     return tuple(

@@ -17,11 +17,7 @@ import {
 	WHOLE_DOCUMENT_CHUNKING,
 } from "../model/chunking-preview";
 import type { EntityGraphSearch } from "../model/entity-graph";
-import {
-	assetRoutesOf,
-	type FileRouteGroupName,
-	holdsSpreadsheetAsset,
-} from "../model/file-routes";
+import { assetRoutesOf, type FileRouteGroupName } from "../model/file-routes";
 import { readyIndexCount } from "../model/index-catalog";
 import {
 	DEFAULT_INDEX_OPTIONS,
@@ -294,12 +290,7 @@ export function useKnowledgeBaseFiles(knowledgeBaseId: string) {
 
 /** Whether the knowledge base holds a spreadsheet, so its indexes choose a table strategy. */
 export function useHoldsSpreadsheet(knowledgeBaseId: string): boolean {
-	const files = useKnowledgeBaseFiles(knowledgeBaseId);
-	const fileHandling = useFileHandling();
-	return holdsSpreadsheetAsset(
-		files.data ?? [],
-		fileHandling.data?.routes ?? [],
-	);
+	return useAssetRoutes(knowledgeBaseId)?.has("tables") ?? false;
 }
 
 /** The routes of the files in the knowledge base; null until they load, so nothing is called missing too early. */

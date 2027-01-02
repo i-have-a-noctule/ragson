@@ -6,7 +6,6 @@ from ragson_sdk.core.schemas import FrozenModel
 
 
 class PictureKind(StrEnum):
-    IMAGE_FILE = "image_file"
     SCANNED_PAGE = "scanned_page"
     FIGURE = "figure"
 

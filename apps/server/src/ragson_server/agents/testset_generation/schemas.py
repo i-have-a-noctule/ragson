@@ -5,7 +5,6 @@ from enum import StrEnum
 from pydantic import Field
 from pydantic.json_schema import SkipJsonSchema
 
-from ragson_sdk.conversion.page_counting import PictureKind
 from ragson_sdk.core.schemas import FrozenModel, ModelUsage
 from ragson_sdk.knowledge.schemas import ConceptDoc, KnowledgeBundle
 from ragson_sdk.language_models.schemas import ImagePart
@@ -45,7 +44,6 @@ class ImageSource(FrozenModel):
     concept_path: str
     asset_path: str
     page_number: int | None = Field(default=None, ge=1)
-    kind: PictureKind
 
 
 # None when the image can not be read any more.

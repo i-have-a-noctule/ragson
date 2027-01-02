@@ -232,14 +232,17 @@ class TestsetGenerationService:
             depth: target_case_count_of(depth_profile, concept_count=len(bundle.concepts))
             for depth, depth_profile in DEPTH_PROFILES.items()
         }
-        image_count = await self._images_of(bundle).count_up_to(
-            max(image_case_count(count, image_count=count) for count in case_counts.values())
+        image_count = await self._knowledge_base_images(bundle).count_up_to(
+            max(
+                image_case_count(case_count, image_count=case_count)
+                for case_count in case_counts.values()
+            )
         )
         return GenerationImages(
             image_count=image_count,
             image_cases={
-                depth: image_case_count(count, image_count=image_count)
-                for depth, count in case_counts.items()
+                depth: image_case_count(case_count, image_count=image_count)
+                for depth, case_count in case_counts.items()
             },
             model=key.model,
             reads_images=await self._resolver.reads_images(key),
@@ -413,7 +416,7 @@ class TestsetGenerationService:
         language_model: LanguageModel,
     ) -> GenerationOutput:
         bundle = await self._bundle_of(request.knowledge_base_id)
-        knowledge_base_images = self._images_of(bundle)
+        knowledge_base_images = self._knowledge_base_images(bundle)
         images = [source async for source in knowledge_base_images.sources()]
         is_text_only = await self._is_text_only(generation.language_model)
         output = await generate_testset(
@@ -450,7 +453,7 @@ class TestsetGenerationService:
             self._settings,
         )
 
-    def _images_of(self, bundle: KnowledgeBundle) -> KnowledgeBaseImages:
+    def _knowledge_base_images(self, bundle: KnowledgeBundle) -> KnowledgeBaseImages:
         return KnowledgeBaseImages(
             bundle=bundle,
             knowledge_base_root=self._settings.knowledge_bases_directory / bundle.knowledge_base_id,

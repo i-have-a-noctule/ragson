@@ -3,7 +3,7 @@ from pathlib import Path, PurePosixPath
 
 from ragson_sdk.conversion.converters.vision import IMAGE_MEDIA_TYPES
 from ragson_sdk.conversion.errors import UnreadablePdfError
-from ragson_sdk.conversion.page_counting import PdfPages, PictureKind
+from ragson_sdk.conversion.page_counting import PdfPages
 from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.knowledge.errors import MissingAssetError
 from ragson_sdk.knowledge.schemas import KnowledgeBundle
@@ -35,11 +35,7 @@ class KnowledgeBaseImages:
                 continue
             suffix = PurePosixPath(concept.asset_path).suffix.lower()
             if suffix in IMAGE_MEDIA_TYPES:
-                yield ImageSource(
-                    concept_path=concept.path,
-                    asset_path=concept.asset_path,
-                    kind=PictureKind.IMAGE_FILE,
-                )
+                yield ImageSource(concept_path=concept.path, asset_path=concept.asset_path)
             elif suffix == PDF_SUFFIX:
                 for source in await self._pdf_sources(concept.path, concept.asset_path):
                     yield source
@@ -77,7 +73,6 @@ class KnowledgeBaseImages:
                 concept_path=concept_path,
                 asset_path=asset_path,
                 page_number=page.page_index + 1,
-                kind=page.kind,
             )
             for page in pages
         )

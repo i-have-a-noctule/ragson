@@ -24,7 +24,7 @@ interface ToolWords {
 const SQL_TOOL = "query_table";
 const SQL_ARGUMENT = "sql";
 const MAXIMUM_SUBJECT_CHARACTERS = 60;
-// Mirrors AUDIT_TEXT_CHARACTERS of the SDK (ragson_sdk/strategies/audit.py).
+// Mirrors AUDIT_TEXT_CHARACTERS of the SDK (ragson_sdk/strategies/schemas.py).
 const SAVED_TEXT_CHARACTERS = 400;
 const TOOL_STEP_SEPARATOR = ":";
 const TEXT_SEPARATOR = "\n\n";
@@ -66,24 +66,33 @@ const TOOL_WORDS: Record<string, ToolWords> = {
 	},
 };
 
+/** The tool of a step such as "agent.tool:grep". */
+export const toolNameOf = (stage: AuditStage): string =>
+	stage.step.split(TOOL_STEP_SEPARATOR).at(-1) ?? "";
+
 /** One tool call in words; null for a stage that is no tool call, or a tool this console does not know. */
 export function toolCallViewOf(stage: AuditStage): ToolCallView | null {
 	if (stage.kind !== "tool_call") return null;
-	const toolName = stage.step.split(TOOL_STEP_SEPARATOR).at(-1) ?? "";
+	const toolName = toolNameOf(stage);
 	const words = TOOL_WORDS[toolName];
 	const subject = words && argumentOf(stage, words.argument);
 	if (!words || !subject) return null;
 	const sql = toolName === SQL_TOOL ? argumentOf(stage, SQL_ARGUMENT) : null;
 	return {
 		title: words.titleOf(shortened(subject)),
-		request: sql
-			? { label: "SQL", text: sql }
-			: words.requestLabel
-				? { label: words.requestLabel, text: subject }
-				: null,
+		request: requestOf(words, subject, sql),
 		result: sql ? queryResultOf(stage, sql) : null,
 		error: stage.tool_error ?? null,
 	};
+}
+
+function requestOf(
+	{ requestLabel }: ToolWords,
+	subject: string,
+	sql: string | null,
+): ToolCallView["request"] {
+	if (sql) return { label: "SQL", text: sql };
+	return requestLabel ? { label: requestLabel, text: subject } : null;
 }
 
 function argumentOf(stage: AuditStage, name: string): string | null {
