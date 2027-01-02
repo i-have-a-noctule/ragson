@@ -36,7 +36,9 @@ def linked_concept_pairs(bundle: KnowledgeBundle) -> list[tuple[ConceptDoc, Conc
     ]
 
 
-def knowledge_base_profile(bundle: KnowledgeBundle, *, now: datetime) -> KnowledgeBaseProfile:
+def knowledge_base_profile(
+    bundle: KnowledgeBundle, *, now: datetime, image_count: int
+) -> KnowledgeBaseProfile:
     concepts = bundle.concepts
     folders = _folder_profiles(concepts)
     tag_counts = Counter(tag for concept in concepts for tag in concept.tags)
@@ -52,5 +54,6 @@ def knowledge_base_profile(bundle: KnowledgeBundle, *, now: datetime) -> Knowled
         link_count=len(linked_concept_pairs(bundle)),
         trust_trap_candidates=len(trap_candidates),
         largest_folder_size=max((folder.concept_count for folder in folders), default=0),
+        image_count=image_count,
         top_tags=tuple(tag for tag, _ in tag_counts.most_common(TOP_TAG_COUNT)),
     )

@@ -6,6 +6,8 @@ from ragson_sdk.prompts.schemas import PromptName
 from ragson_server.agents.testset_generation.schemas import (
     UNANSWERABLE_EXPECTED_ANSWER,
     CaseWritingPromptRequest,
+    ImageCasePromptRequest,
+    ImageCheckPromptRequest,
     KnowledgeBaseProfile,
     SeedSet,
     TestPlanPromptRequest,
@@ -85,6 +87,29 @@ concept and cite it.
 not cover. Their expected_source_paths and evidence are empty and their expected_answer is: \
 "{unanswerable_answer}".
 - Write in the language of the knowledge base content."""
+
+
+IMAGE_CASE_INSTRUCTION = """You write one test case for a retrieval-augmented generation (RAG) \
+evaluation testset, from the image in the user message. The image comes from a file of a \
+knowledge base. The case tests whether an architecture can read what only the image shows.
+
+Rules:
+- Ask for one fact that the image shows: a value of a chart, a label of a diagram, a cell of a \
+table or a line of a scanned page.
+- The question is standalone: name the subject it asks about, so that a user who never saw the \
+image understands it. Never say "in the image", "the picture", "the chart shown" or "the page".
+- Never ask about the look of the image, such as a color, a layout or a logo.
+- The answer is short and atomic: at most two sentences, with the exact values of the image.
+- Ask as the persona and in the style that the user message gives.
+- Write in the language of the image.
+- When the image shows no such fact, or you cannot read it with certainty, set question and \
+expected_answer to null."""
+
+IMAGE_CHECK_INSTRUCTION = """You check one test case against the image in the user message.
+First answer the question from the image alone, in answer_from_image. Then compare your answer \
+with the expected answer. Set agrees to true only when both give the same fact and the image \
+shows it clearly. Set it to false when the image does not answer the question or when you are \
+not sure."""
 
 
 def _query_type_lines() -> str:
@@ -174,4 +199,36 @@ class CaseWritingPrompt(Prompt):
             f"{seeds}\n\n"
             f"Personas: {', '.join(writing_request.personas)}\n"
             f"Styles: {', '.join(writing_request.styles)}"
+        )
+
+
+class ImageCasePrompt(Prompt):
+    name = PromptName.TESTSET_IMAGE_CASE_WRITING
+
+    @override
+    def _instruction(self, request: FrozenModel) -> str:
+        return IMAGE_CASE_INSTRUCTION
+
+    @override
+    def _data(self, request: FrozenModel) -> str:
+        case_request = ImageCasePromptRequest.model_validate(request)
+        return (
+            f"File: {case_request.file_name}\n"
+            f"Persona: {case_request.persona}\n"
+            f"Style: {case_request.style}"
+        )
+
+
+class ImageCheckPrompt(Prompt):
+    name = PromptName.TESTSET_IMAGE_CASE_CHECK
+
+    @override
+    def _instruction(self, request: FrozenModel) -> str:
+        return IMAGE_CHECK_INSTRUCTION
+
+    @override
+    def _data(self, request: FrozenModel) -> str:
+        check_request = ImageCheckPromptRequest.model_validate(request)
+        return (
+            f"Question: {check_request.question}\nExpected answer: {check_request.expected_answer}"
         )

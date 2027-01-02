@@ -18,6 +18,7 @@ CORE_QUERY_TYPES = frozenset(
         QueryType.SINGLE_HOP_FACT,
         QueryType.EXACT_TERM,
         QueryType.PARAPHRASE,
+        QueryType.IMAGE,
         QueryType.UNANSWERABLE,
     }
 )

@@ -8,11 +8,12 @@ from ragson_sdk.knowledge.schemas import ConceptDoc, KnowledgeBundle
 from ragson_server.agents.testset_generation.concept_trust import folder_of, trust_trap_pairs
 from ragson_server.agents.testset_generation.profiling import linked_concept_pairs
 from ragson_server.agents.testset_generation.quotas import MINIMUM_CONCEPTS_FOR_COMPARISON
-from ragson_server.agents.testset_generation.schemas import SeedSet
+from ragson_server.agents.testset_generation.schemas import ImageSource, SeedSet
 from ragson_server.infrastructure.app_database.schemas import QueryType
 
 NEAR_TOPIC_COUNT = 3
 SEED_KEY_PATH_SEPARATOR = "|"
+IMAGE_KEY_PAGE_SEPARATOR = "#"
 SINGLE_CONCEPT_TYPES = frozenset(
     {
         QueryType.SINGLE_HOP_FACT,
@@ -126,6 +127,12 @@ def seed_sets(
         SeedSet(query_type=query_type, concepts=concepts)
         for concepts in islice(cycle(groups), count)
     ]
+
+
+def image_key(source: ImageSource) -> str:
+    """Names an image by its file and page, so no run asks about it twice."""
+    image_name = f"{source.concept_path}{IMAGE_KEY_PAGE_SEPARATOR}{source.page_number}"
+    return f"{QueryType.IMAGE.value}:{image_name}"
 
 
 def seed_key(seed: SeedSet) -> str:

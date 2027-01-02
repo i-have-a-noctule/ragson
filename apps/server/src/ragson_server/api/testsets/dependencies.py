@@ -3,6 +3,7 @@ from contextlib import contextmanager
 
 from fastapi import Depends, HTTPException, status
 
+from ragson_sdk.conversion.page_counting import PdfPages
 from ragson_sdk.knowledge.base import KnowledgeBaseLoader
 from ragson_sdk.knowledge.errors import UnknownKnowledgeBaseError
 from ragson_sdk.tracing.base import TracingRuntime
@@ -28,6 +29,7 @@ from ragson_server.composition import (
     get_client_leases,
     get_connection_gates,
     get_knowledge_base_loader,
+    get_pdf_pages,
     get_provider_factory,
     get_provider_selection_resolver,
     get_settings,
@@ -75,6 +77,7 @@ def get_testset_generation_service(
     tracing: TracingRuntime = Depends(get_tracing),
     open_app_database: AppDatabaseOpener = Depends(get_app_database_opener),
     connection_gates: ConnectionGates = Depends(get_connection_gates),
+    pdf_pages: PdfPages = Depends(get_pdf_pages),
 ) -> TestsetGenerationService:
     return TestsetGenerationService(
         registry=registry,
@@ -87,6 +90,7 @@ def get_testset_generation_service(
         tracing=tracing,
         open_app_database=open_app_database,
         connection_gates=connection_gates,
+        pdf_pages=pdf_pages,
     )
 
 

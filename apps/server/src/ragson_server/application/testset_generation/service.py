@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from functools import partial
 from uuid import uuid4
 
+from ragson_sdk.conversion.page_counting import PdfPages
 from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.cancellation import finish_before_cancel
 from ragson_sdk.core.errors import (
@@ -56,6 +57,7 @@ from ragson_server.application.testset_generation.errors import (
     UnknownTestsetGenerationError,
 )
 from ragson_server.application.testset_generation.events import GenerationEvents
+from ragson_server.application.testset_generation.image_sources import KnowledgeBaseImages
 from ragson_server.application.testset_generation.schemas import (
     TestsetGeneration,
     TestsetGenerationRequest,
@@ -90,6 +92,7 @@ SINGLE_STEP_TOTAL = 1
 TESTSET_NAME_TEMPLATE = "{knowledge_base} · generated {day}"
 CASE_ID_TEMPLATE = "{knowledge_base_id}-{position:03d}"
 TRACE_TAG = "testset_generation"
+TEXT_ONLY_MODEL_REASON = "{model} cannot read images, so this test set has no image questions"
 
 
 def _record_progress(generation: TestsetGeneration, update: ProgressUpdate) -> None:
@@ -153,6 +156,7 @@ def _testset_cases(
             expected_answer=generated_case.expected_answer,
             category=generated_case.query_type.value,
             expected_source_paths=generated_case.expected_source_paths,
+            source_page=generated_case.source_page,
         )
         for position, generated_case in enumerate(generated_cases, start=1)
     )
@@ -172,6 +176,7 @@ class TestsetGenerationService:
         tracing: TracingRuntime,
         open_app_database: AppDatabaseOpener,
         connection_gates: ConnectionGates,
+        pdf_pages: PdfPages,
     ) -> None:
         self._registry = registry
         self._resolver = resolver
@@ -183,6 +188,7 @@ class TestsetGenerationService:
         self._tracing = tracing
         self._open_app_database = open_app_database
         self._connection_gates = connection_gates
+        self._pdf_pages = pdf_pages
         self._checkpoints = AppDatabaseTestsetGenerationCheckpoints(
             open_app_database=open_app_database
         )
@@ -384,10 +390,18 @@ class TestsetGenerationService:
             self._loader,
             self._settings,
         )
+        knowledge_base_images = KnowledgeBaseImages(
+            bundle=bundle,
+            knowledge_base_root=self._settings.knowledge_bases_directory / bundle.knowledge_base_id,
+            pdf_pages=self._pdf_pages,
+        )
+        images = [source async for source in knowledge_base_images.sources()]
+        is_text_only = await self._is_text_only(generation.language_model)
         output = await generate_testset(
             GenerationInput(
                 generation_id=generation.generation_id,
                 bundle=bundle,
+                images=() if is_text_only else tuple(images),
                 depth_profile=DEPTH_PROFILES[request.depth],
                 random_seed=self._settings.execution_random_seed,
             ),
@@ -400,9 +414,18 @@ class TestsetGenerationService:
                 self._connection_gates.hold, [generation.language_model.connection_id]
             ),
             event_listener=generation.events.add,
+            read_image=knowledge_base_images.read,
         )
         generation.usage = output.usage
+        if images and is_text_only:
+            reason = TEXT_ONLY_MODEL_REASON.format(model=generation.language_model.model)
+            return output.model_copy(update={"images_skipped_reason": reason})
         return output
+
+    async def _is_text_only(self, selection: ProviderSelection) -> bool:
+        """Only an explicit "no" counts: a model that the catalog does not know gets a try."""
+        key = await self._resolver.resolve_language_model(selection)
+        return await self._resolver.reads_images(key) is False
 
     async def _save(
         self,
@@ -429,6 +452,7 @@ class TestsetGenerationService:
                 usage=output.usage,
                 generated_at=finished_at,
                 depth=request.depth,
+                images_skipped_reason=output.images_skipped_reason,
             ),
         )
         await self._record_saved_testset(generation.generation_id, testset.testset_id)

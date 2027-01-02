@@ -84,6 +84,7 @@ class QueryType(StrEnum):
     COMPARATIVE = "comparative"
     ABSTRACT = "abstract"
     TRUST_TRAP = "trust_trap"
+    IMAGE = "image"
     UNANSWERABLE = "unanswerable"
 
 
@@ -116,6 +117,7 @@ class TestsetGenerationSummary(FrozenModel):
     usage: ModelUsage = ModelUsage()
     generated_at: datetime
     depth: TestsetDepth | None = None
+    images_skipped_reason: str | None = None
 
 
 class TestsetCase(FrozenModel):

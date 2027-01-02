@@ -5439,7 +5439,7 @@ export interface components {
          * PromptName
          * @enum {string}
          */
-        PromptName: "rerank.llm_listwise" | "rerank.evidence_judge" | "answer.generate" | "answer.cite_first" | "answer.forced" | "answer.search_tool" | "agent.navigate" | "agent.navigate_without_graph" | "enrich.rewrite" | "enrich.decompose" | "enrich.expand" | "enrich.hypothetical_answer" | "authoring.folder_plan" | "authoring.file_catalogue" | "ingest.chunk_context" | "entity_graph.entities" | "entity_graph.facts" | "retrieval.fact_filter" | "conversion.page_transcription" | "testset.test_plan" | "testset.case_writing";
+        PromptName: "rerank.llm_listwise" | "rerank.evidence_judge" | "answer.generate" | "answer.cite_first" | "answer.forced" | "answer.search_tool" | "agent.navigate" | "agent.navigate_without_graph" | "enrich.rewrite" | "enrich.decompose" | "enrich.expand" | "enrich.hypothetical_answer" | "authoring.folder_plan" | "authoring.file_catalogue" | "ingest.chunk_context" | "entity_graph.entities" | "entity_graph.facts" | "retrieval.fact_filter" | "conversion.page_transcription" | "testset.test_plan" | "testset.case_writing" | "testset.image_case_writing" | "testset.image_case_check";
         /** PromptWrite */
         PromptWrite: {
             /**
@@ -5609,7 +5609,7 @@ export interface components {
          * QueryType
          * @enum {string}
          */
-        QueryType: "single_hop_fact" | "exact_term" | "paraphrase" | "multi_hop" | "comparative" | "abstract" | "trust_trap" | "unanswerable";
+        QueryType: "single_hop_fact" | "exact_term" | "paraphrase" | "multi_hop" | "comparative" | "abstract" | "trust_trap" | "image" | "unanswerable";
         /** QueryTypeQuota */
         QueryTypeQuota: {
             /** Count */
@@ -6753,6 +6753,8 @@ export interface components {
              * Format: date-time
              */
             generated_at: string;
+            /** Images Skipped Reason */
+            images_skipped_reason?: string | null;
             /** Model */
             model: string;
             plan: components["schemas"]["TestPlan"];

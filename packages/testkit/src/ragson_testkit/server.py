@@ -114,10 +114,13 @@ class RunningServer:
             )
         )
 
-    def publish_documents(self, knowledge_base_id: str, files: Mapping[str, str]) -> None:
+    def publish_documents(self, knowledge_base_id: str, files: Mapping[str, str | bytes]) -> None:
         """Uploads the files as a new knowledge base and publishes it, with no index."""
         path = f"/knowledge-bases/{knowledge_base_id}/draft"
-        uploads = [("files", (name, text.encode())) for name, text in files.items()]
+        uploads = [
+            ("files", (name, content.encode() if isinstance(content, str) else content))
+            for name, content in files.items()
+        ]
         self._json(self.client.post(path, files=uploads))
         draft = self._settled(
             lambda: self._json(self.client.get(path)),
