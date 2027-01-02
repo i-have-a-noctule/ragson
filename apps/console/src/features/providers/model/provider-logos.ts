@@ -21,6 +21,8 @@ export const PROVIDER_LOGOS: Record<ProviderType, BrandLogoAsset> = {
 	vercel_ai_gateway: mono("vercel"),
 	openai: mono("openai"),
 	chatgpt_plan: color("codex"),
+	opencode_go: mono("opencode"),
+	ollama_cloud: mono("ollama"),
 	anthropic: mono("anthropic"),
 	gemini: color("gemini"),
 	xai: mono("xai"),

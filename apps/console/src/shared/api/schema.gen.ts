@@ -5533,7 +5533,7 @@ export interface components {
          * ProviderType
          * @enum {string}
          */
-        ProviderType: "openrouter" | "vercel_ai_gateway" | "openai" | "chatgpt_plan" | "anthropic" | "gemini" | "xai" | "cerebras" | "groq" | "mistral" | "deepseek" | "zai" | "together_ai" | "fireworks_ai" | "cohere" | "jina_ai" | "voyage" | "typesafe" | "azure_openai" | "azure_ai" | "bedrock" | "vertex_ai" | "ollama" | "openai_compatible" | "anthropic_compatible" | "local" | "docling" | "llamaparse" | "azure_document_intelligence";
+        ProviderType: "openrouter" | "vercel_ai_gateway" | "openai" | "chatgpt_plan" | "opencode_go" | "ollama_cloud" | "anthropic" | "gemini" | "xai" | "cerebras" | "groq" | "mistral" | "deepseek" | "zai" | "together_ai" | "fireworks_ai" | "cohere" | "jina_ai" | "voyage" | "typesafe" | "azure_openai" | "azure_ai" | "bedrock" | "vertex_ai" | "ollama" | "openai_compatible" | "anthropic_compatible" | "local" | "docling" | "llamaparse" | "azure_document_intelligence";
         /** ProviderTypeView */
         ProviderTypeView: {
             /** Capabilities */

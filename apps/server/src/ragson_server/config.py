@@ -82,6 +82,8 @@ class Settings(BaseSettings):
     # Only a test points them at a stand-in for OpenAI.
     chatgpt_plan_api_base: str = OPENAI_API_BASE
     chatgpt_plan_auth_base: str = "https://auth.openai.com"
+    opencode_go_api_base: str = "https://opencode.ai/inference/go"
+    ollama_cloud_api_base: str = "https://ollama.com"
     models_dev_base: str = "https://models.dev"
     provider_request_timeout_seconds: float = Field(default=120.0, gt=0)
     provider_max_attempts: int = Field(default=3, ge=1, le=MAXIMUM_PROVIDER_ATTEMPTS)

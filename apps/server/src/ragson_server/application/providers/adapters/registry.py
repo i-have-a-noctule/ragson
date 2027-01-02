@@ -7,6 +7,10 @@ from ragson_server.application.providers.adapters.chatgpt_plan import (
 from ragson_server.application.providers.adapters.litellm import LiteLLMProviderAdapter
 from ragson_server.application.providers.adapters.local import LocalProviderAdapter
 from ragson_server.application.providers.adapters.openrouter import OpenRouterProviderAdapter
+from ragson_server.application.providers.adapters.subscription import (
+    OllamaCloudProviderAdapter,
+    OpenCodeGoProviderAdapter,
+)
 from ragson_server.application.providers.adapters.vercel_ai_gateway import (
     VercelAIGatewayProviderAdapter,
 )
@@ -17,6 +21,8 @@ DEFAULT_PROVIDER_ADAPTER: ProviderAdapter = LiteLLMProviderAdapter()
 PROVIDER_ADAPTERS: Mapping[ProviderType, ProviderAdapter] = {
     ProviderType.CHATGPT_PLAN: ChatGPTPlanProviderAdapter(),
     ProviderType.LOCAL: LocalProviderAdapter(),
+    ProviderType.OLLAMA_CLOUD: OllamaCloudProviderAdapter(),
+    ProviderType.OPENCODE_GO: OpenCodeGoProviderAdapter(),
     ProviderType.OPENROUTER: OpenRouterProviderAdapter(),
     ProviderType.VERCEL_AI_GATEWAY: VercelAIGatewayProviderAdapter(),
 }

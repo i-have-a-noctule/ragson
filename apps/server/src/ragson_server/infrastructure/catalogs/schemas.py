@@ -20,6 +20,8 @@ class ProviderType(StrEnum):
     VERCEL_AI_GATEWAY = "vercel_ai_gateway"
     OPENAI = "openai"
     CHATGPT_PLAN = "chatgpt_plan"
+    OPENCODE_GO = "opencode_go"
+    OLLAMA_CLOUD = "ollama_cloud"
     ANTHROPIC = "anthropic"
     GEMINI = "gemini"
     XAI = "xai"

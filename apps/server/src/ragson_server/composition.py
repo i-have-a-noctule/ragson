@@ -146,6 +146,7 @@ from ragson_server.application.providers.service import (
     BROKEN_DEFAULT_ERRORS,
     ProviderConnectionService,
 )
+from ragson_server.application.providers.subscription_catalog import SubscriptionCatalogCache
 from ragson_server.application.providers.vercel_ai_gateway_catalog import (
     VercelAIGatewayCatalogCache,
 )
@@ -181,6 +182,7 @@ from ragson_server.infrastructure.benchmarks.downloads import download_benchmark
 from ragson_server.infrastructure.catalogs.schemas import (
     InfrastructureKind,
     InfrastructureType,
+    ProviderType,
 )
 from ragson_server.infrastructure.chatgpt_plan.host_id import chatgpt_host_id
 from ragson_server.infrastructure.chatgpt_plan.oauth_client import ChatGPTOAuthClient
@@ -198,6 +200,11 @@ from ragson_server.infrastructure.connections.master_keys import (
 from ragson_server.infrastructure.connections.schemas import DiscoveredConnection
 from ragson_server.infrastructure.connections.secret_cipher import SecretCipher, build_secret_cipher
 from ragson_server.infrastructure.connections.sqlite.connection_store import SQLiteConnectionStore
+from ragson_server.infrastructure.connections.subscription_models import (
+    SubscriptionModelsFetcher,
+    fetch_ollama_cloud_models,
+    fetch_opencode_go_models,
+)
 from ragson_server.infrastructure.key_files import read_or_create_key
 from ragson_server.infrastructure.local_models.errors import LocalModelError
 from ragson_server.infrastructure.local_models.local_model_manager import LocalModelManager
@@ -352,10 +359,44 @@ def vercel_ai_gateway_catalog_cache() -> VercelAIGatewayCatalogCache:
     )
 
 
+def _subscription_catalog_cache(
+    settings: Settings,
+    *,
+    origin: str,
+    models_dev_key: str,
+    fetch_models: SubscriptionModelsFetcher,
+) -> SubscriptionCatalogCache:
+    return SubscriptionCatalogCache(
+        http_client=get_http_client(),
+        origin=origin,
+        models_dev_origin=settings.models_dev_base,
+        models_dev_key=models_dev_key,
+        fetch_models=fetch_models,
+        refresh_after=timedelta(hours=settings.model_catalog_refresh_hours),
+        retry_after=MODEL_CATALOG_RETRY_AFTER,
+        timeout_seconds=MODEL_CATALOG_TIMEOUT_SECONDS,
+        enabled=settings.fetch_subscription_model_catalog,
+    )
+
+
 @lru_cache
 def get_subscription_catalogs() -> SubscriptionCatalogs:
     """One cache of the public model list for each subscription that has one."""
-    return {}
+    settings = get_settings()
+    return {
+        ProviderType.OPENCODE_GO: _subscription_catalog_cache(
+            settings,
+            origin=settings.opencode_go_api_base,
+            models_dev_key="opencode-go",
+            fetch_models=fetch_opencode_go_models,
+        ),
+        ProviderType.OLLAMA_CLOUD: _subscription_catalog_cache(
+            settings,
+            origin=settings.ollama_cloud_api_base,
+            models_dev_key="ollama-cloud",
+            fetch_models=fetch_ollama_cloud_models,
+        ),
+    }
 
 
 @lru_cache
