@@ -1,12 +1,16 @@
 import re
 from collections.abc import Generator
 from contextlib import contextmanager
+from hashlib import sha256
 
 from openai import OpenAIError, RateLimitError
 
 from ragson_sdk.core.errors import ProviderPlanLimitError
 from ragson_sdk.core.redaction import redact_secrets
 from ragson_sdk.integrations.litellm.schemas import LiteLLMCallArguments, SubscriptionCallRules
+from ragson_sdk.language_models.schemas import ChatMessage, ToolChoice
+
+CONVERSATION_ID_LENGTH = 32
 
 
 def states_plan_limit(error: Exception, subscription: SubscriptionCallRules | None) -> bool:
@@ -39,3 +43,21 @@ def translated_plan_limits(
             f"your {subscription.name} can not run more calls for now: "
             f"{redact_secrets(str(error), call_arguments.secret_values)}"
         ) from None
+
+
+def conversation_id(messages: tuple[ChatMessage, ...]) -> str:
+    """The same id for each turn of one conversation, because a turn only adds messages."""
+    opening_length = next(
+        (position for position, message in enumerate(messages, 1) if message.role == "user"),
+        len(messages),
+    )
+    opening_text = "\n".join(message.content or "" for message in messages[:opening_length])
+    return sha256(opening_text.encode()).hexdigest()[:CONVERSATION_ID_LENGTH]
+
+
+def supported_tool_choice(
+    tool_choice: ToolChoice, subscription: SubscriptionCallRules | None
+) -> ToolChoice:
+    """A model that can not be forced gets "auto", and the agent asks again after a text reply."""
+    choices = subscription.tool_choices if subscription else None
+    return tool_choice if choices is None or tool_choice in choices else "auto"

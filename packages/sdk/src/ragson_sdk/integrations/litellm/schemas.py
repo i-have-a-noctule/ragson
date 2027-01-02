@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from ragson_sdk.core.schemas import FrozenModel, JsonObject
 from ragson_sdk.embeddings.schemas import EmbeddingVector
+from ragson_sdk.language_models.schemas import ToolChoice
 
 DEFAULT_PROXY_BYPASS_HOSTS = ("localhost", "127.0.0.1")
 DEFAULT_RANDOM_SEED = 20261016
@@ -20,6 +21,9 @@ class SubscriptionCallRules(FrozenModel):
     # The provider has no own error for its plan limit, so a rate limit that outlives every
     # attempt counts as one.
     rate_limit_is_plan_limit: bool = False
+    conversation_header: str | None = None
+    # None when the model takes every choice.
+    tool_choices: tuple[ToolChoice, ...] | None = None
 
 
 class LiteLLMCallArguments(FrozenModel):

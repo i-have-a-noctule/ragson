@@ -6,8 +6,11 @@ Catches:
 - a plan limit that a scoring step turns into a missing score, so the comparison is false
 - a list price that reads as real money although the plan paid
 - an API key in the text of a plan limit
+- an agent whose turns look like many short conversations, or two questions that look like one
+- a structured answer that fails on a model that can not be forced to call a tool
 """
 
+import json
 from collections.abc import Awaitable, Callable
 from typing import Any
 
@@ -34,7 +37,12 @@ from ragson_sdk.integrations.litellm.embedding_model import LiteLLMEmbeddingMode
 from ragson_sdk.integrations.litellm.language_model import LiteLLMLanguageModel
 from ragson_sdk.integrations.litellm.schemas import LiteLLMCallArguments, SubscriptionCallRules
 from ragson_sdk.language_models.errors import LanguageModelRequestError
-from ragson_sdk.language_models.schemas import ChatMessage, CompletionRequest
+from ragson_sdk.language_models.schemas import (
+    ChatMessage,
+    CompletionRequest,
+    ToolChoice,
+    ToolSpec,
+)
 from ragson_sdk.reranking.rerankers.decision import DecisionReranker
 from ragson_sdk.reranking.schemas import RerankRequest
 from ragson_testkit.wiremock import Lane
@@ -246,3 +254,68 @@ async def test_a_missing_credit_of_an_api_key_is_no_plan_limit(lane: Lane):
         await chat_model(lane, rules=None).complete(QUESTION)
 
     assert not isinstance(raised.value, ProviderPlanLimitError)
+
+
+async def test_each_turn_of_an_agent_names_one_conversation(lane: Lane):
+    model = chat_model(lane, rules=RULES.model_copy(update={"conversation_header": "x-session"}))
+    next_turn = CompletionRequest(
+        messages=(*QUESTION.messages, ChatMessage(role="assistant", content="Searching."))
+    )
+    other_question = CompletionRequest(
+        messages=(QUESTION.messages[0], ChatMessage.user("How much is shipping?"))
+    )
+
+    await model.complete(QUESTION)
+    await model.complete(next_turn)
+    await model.complete(other_question)
+
+    first, second, other = (
+        request.headers["x-session"] for request in lane.requests_to("chat/completions")
+    )
+    assert first == second
+    assert other != first
+
+
+async def test_the_conversation_header_keeps_the_name_of_the_client(lane: Lane):
+    arguments = call_arguments(
+        lane,
+        "openai/careful",
+        rules=RULES.model_copy(update={"conversation_header": "x-session"}),
+    )
+    model = LiteLLMLanguageModel(
+        call_arguments=arguments.model_copy(
+            update={
+                "keyword_arguments": {
+                    **arguments.keyword_arguments,
+                    "extra_headers": {"User-Agent": "ragson/1.0"},
+                }
+            }
+        ),
+        display_model_name="careful",
+        call_attempts=CallAttempts.fixed(1),
+    )
+
+    await model.complete(QUESTION)
+
+    (sent,) = lane.requests_to("chat/completions")
+    assert sent.headers["User-Agent"] == "ragson/1.0"
+    assert len(sent.headers["x-session"]) == 32
+
+
+@pytest.mark.parametrize(
+    ("choices", "sent_choice"), [(("auto",), "auto"), (("auto", "required"), "required")]
+)
+async def test_a_model_that_can_not_be_forced_gets_a_free_tool_choice(
+    lane: Lane, choices: tuple[ToolChoice, ...], sent_choice: str
+):
+    model = chat_model(lane, rules=RULES.model_copy(update={"tool_choices": choices}))
+    request = CompletionRequest(
+        messages=QUESTION.messages,
+        tools=(ToolSpec(name="answer", description="Answers.", parameters_schema={}),),
+        tool_choice="required",
+    )
+
+    await model.complete(request)
+
+    (sent,) = lane.requests_to("chat/completions")
+    assert json.loads(sent.body)["tool_choice"] == sent_choice
