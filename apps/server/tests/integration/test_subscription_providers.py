@@ -7,6 +7,8 @@ Catches:
 - a wrong key that passes the connection test, that costs a call, or that the message shows
 - more answers at a time than Ollama Cloud runs, in an experiment or in a re-score
 - a re-score at the plan limit that asks again for each answer, or that damages the scores
+- a test set that fails at a short rate limit of Ollama Cloud, which looks like its plan limit
+- a key with a line break or a hidden character that shows in an error or breaks the test
 - an install without these plans that still asks their public lists
 """
 
@@ -217,6 +219,59 @@ def test_a_wrong_key_fails_the_connection_test_with_no_model_call(
     assert API_KEY not in tested.text + server.log
     assert lane.requests_to("chat/completions") == []
     assert lane.requests_to("systemone") == []
+
+
+def test_a_test_set_waits_for_a_rate_limit_of_ollama_cloud(
+    start_server: Callable[..., RunningServer], lane: Lane, unique_name: Callable[[str], str]
+):
+    server = start_server(
+        {
+            **plan_settings(lane),
+            "OLLAMA_API_KEY": API_KEY,
+            "PROVIDER_MAX_ATTEMPTS": "1",
+            "TESTSET_GENERATION_RATE_LIMIT_WAIT_SECONDS": "[1]",
+        }
+    )
+    knowledge_base_id = unique_name("refunds")
+    server.publish_documents(knowledge_base_id, {"refunds.md": "A refund takes five days."})
+    server.build_index(knowledge_base_id)
+    lane.fail_once("chat/completions", status=429)
+    generation = server.client.post(
+        "/testsets/generations",
+        json={
+            "knowledge_base_id": knowledge_base_id,
+            "depth": "quick",
+            "language_model": {"connection_id": OLLAMA, "model": "careful"},
+        },
+    )
+    path = f"/testsets/generations/{generation.raise_for_status().json()['generation_id']}"
+
+    stream = server.client.get(f"{path}/events").text
+
+    assert stream.count("rate_limit_wait") == 1
+    assert len(lane.requests_to("chat/completions")) > 1
+
+
+@pytest.mark.parametrize("typed_key", [f"{API_KEY}\n", f"{API_KEY}\u200b"])
+def test_a_badly_pasted_key_never_shows_and_never_breaks_the_test(
+    start_server: Callable[..., RunningServer], lane: Lane, typed_key: str
+):
+    server = start_server(plan_settings(lane, "unauthorized"))
+    created = server.client.post(
+        "/providers/connections",
+        json={
+            "provider_type": "opencode_go",
+            "display_name": "Go",
+            "enabled_capabilities": ["llm"],
+            "secrets": {"api_key": typed_key},
+        },
+    )
+    connection_id = created.raise_for_status().json()["connection_id"]
+
+    tested = server.client.post(f"/providers/connections/{connection_id}/test", json={})
+
+    assert tested.json()["state"] == "failing"
+    assert API_KEY not in tested.text + server.log
 
 
 def test_a_server_without_the_plans_asks_no_public_list(

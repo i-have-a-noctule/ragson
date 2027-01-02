@@ -218,7 +218,8 @@ class SubscriptionProviderAdapter(LiteLLMProviderAdapter):
                 api_key=api_key,
                 timeout_seconds=LIVE_LISTING_TIMEOUT_SECONDS,
             )
-        except (httpx.HTTPError, ValidationError) as error:
+        # A key with a character that no header can hold raises UnicodeEncodeError.
+        except (httpx.HTTPError, ValidationError, UnicodeEncodeError) as error:
             reason = redact_secrets(str(error), secret_values_for_redaction(credentials))
             raise LiveModelListingError(f"live model listing failed: {reason}") from None
         models_of_capability = [

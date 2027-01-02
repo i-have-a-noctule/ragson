@@ -1,6 +1,9 @@
 """The public model lists of the subscriptions, and the facts that models.dev adds."""
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
+from datetime import UTC, datetime
+from math import prod
+from operator import ge, gt, le, lt
 from typing import Annotated, Protocol, get_args
 
 import httpx
@@ -62,6 +65,37 @@ def _listed_price(price: object) -> float | None:
     return min((rate for rate in prices if isinstance(rate, int | float)), default=None)
 
 
+DATE_COMPARISONS: Mapping[str, Callable[[str, str], bool]] = {
+    "gte": ge,
+    "gt": gt,
+    "lte": le,
+    "lt": lt,
+}
+
+
+def _applies_on(day: str, condition: JsonValue) -> bool:
+    """A condition by hour never applies here, because the list is read once a day."""
+    if not isinstance(condition, dict) or set(condition) != {"date"}:
+        return False
+    limits = condition["date"]
+    return isinstance(limits, dict) and all(
+        name in DATE_COMPARISONS and DATE_COMPARISONS[name](day, str(limit))
+        for name, limit in limits.items()
+    )
+
+
+def _price_factor_of_today(multipliers: JsonValue) -> float:
+    today = datetime.now(UTC).date().isoformat()
+    rules = multipliers if isinstance(multipliers, list) else []
+    return prod(
+        factor
+        for rule in rules
+        if isinstance(rule, dict)
+        and isinstance(factor := rule.get("factor"), int | float)
+        and _applies_on(today, rule.get("when"))
+    )
+
+
 ListedPrice = Annotated[float | None, BeforeValidator(_listed_price)]
 
 
@@ -85,6 +119,7 @@ class _OpenCodeModel(_WireModel):
     cache_write_price: ListedPrice = Field(
         None, validation_alias=AliasPath("cost", "text", "input", "cache", "write")
     )
+    price_multipliers: JsonValue = Field(None, validation_alias=AliasPath("cost", "multipliers"))
     supports_tools: bool | None = Field(
         None, validation_alias=AliasPath("capabilities", "tools", "supported")
     )
@@ -153,6 +188,27 @@ def _known_tool_choices(listed_choices: tuple[str, ...] | None) -> tuple[ToolCho
     )
 
 
+def _opencode_model(listed: _OpenCodeModel, capability: ProviderCapability) -> SubscriptionModel:
+    factor = _price_factor_of_today(listed.price_multipliers)
+    return SubscriptionModel(
+        model_id=listed.id,
+        capability=capability,
+        context_window_tokens=listed.context,
+        input_cost_per_million_tokens=_multiplied(listed.input_price, factor),
+        output_cost_per_million_tokens=_multiplied(listed.output_price, factor),
+        cache_read_cost_per_million_tokens=_multiplied(listed.cache_read_price, factor),
+        cache_write_cost_per_million_tokens=_multiplied(listed.cache_write_price, factor),
+        supports_tool_calling=listed.supports_tools,
+        accepts_temperature=listed.accepts_temperature,
+        tool_choices=_known_tool_choices(listed.tool_choices),
+        trains_on_data=listed.trains_on_data,
+    )
+
+
+def _multiplied(price: float | None, factor: float) -> float | None:
+    return None if price is None else price * factor
+
+
 async def fetch_opencode_go_models(
     http_client: httpx.AsyncClient,
     *,
@@ -168,19 +224,7 @@ async def fetch_opencode_go_models(
     )
     response.raise_for_status()
     return tuple(
-        SubscriptionModel(
-            model_id=listed.id,
-            capability=capability,
-            context_window_tokens=listed.context,
-            input_cost_per_million_tokens=listed.input_price,
-            output_cost_per_million_tokens=listed.output_price,
-            cache_read_cost_per_million_tokens=listed.cache_read_price,
-            cache_write_cost_per_million_tokens=listed.cache_write_price,
-            supports_tool_calling=listed.supports_tools,
-            accepts_temperature=listed.accepts_temperature,
-            tool_choices=_known_tool_choices(listed.tool_choices),
-            trains_on_data=listed.trains_on_data,
-        )
+        _opencode_model(listed, capability)
         for listed in _OpenCodeModelList.model_validate_json(response.content).data
         if (capability := _opencode_capability(listed.type)) is not None
     )

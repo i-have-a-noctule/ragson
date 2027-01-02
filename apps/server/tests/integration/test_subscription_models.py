@@ -3,6 +3,7 @@
 Catches:
 - a judge or an embedding model that shows as a chat model
 - one model with an odd price or a new type that hides every model of the plan
+- a price that is half of the real one, because the list doubles it from a date on
 - a wrong key that passes the check of the connection, because the list is public
 - a check of a key that sends a paid call
 """
@@ -77,6 +78,30 @@ async def test_each_model_of_opencode_go_has_its_capability_and_its_facts(
         "tool_choices": ("auto",),
         "trains_on_data": True,
     }
+
+
+@pytest.mark.parametrize(
+    ("condition", "price"),
+    [
+        ({"date": {"gte": "2026-01-01"}}, 2.8),
+        ({"date": {"gte": "2999-01-01"}}, 1.4),
+        ({"utc_hours": {"gte": "00:00"}}, 1.4),
+    ],
+)
+async def test_a_price_follows_the_date_rules_of_the_list(
+    lane: Lane, http_client: httpx.AsyncClient, condition: JsonValue, price: float
+):
+    cost: JsonValue = {
+        "text": {"input": {"price": 1.4}},
+        "multipliers": [{"when": condition, "factor": 2}],
+    }
+    lane.answer_next("models", {"data": [{"id": "jev", "type": "decision", "cost": cost}]})
+
+    (model,) = await fetch_opencode_go_models(
+        http_client, origin=lane.root_url(), api_key=None, timeout_seconds=5
+    )
+
+    assert model.input_cost_per_million_tokens == price
 
 
 async def test_each_model_of_ollama_cloud_has_its_capability(

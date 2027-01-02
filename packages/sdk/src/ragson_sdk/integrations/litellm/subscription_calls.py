@@ -39,12 +39,14 @@ def translated_plan_limits(
         is_lasting_rate_limit = subscription.rate_limit_is_plan_limit and isinstance(
             error, RateLimitError
         )
-        if not is_lasting_rate_limit and not states_plan_limit(error, subscription):
+        is_stated_limit = states_plan_limit(error, subscription)
+        if not is_lasting_rate_limit and not is_stated_limit:
             raise
         provider_message = LITELLM_ERROR_PREFIX.sub("", str(error))
         raise error_type(
             f"your {subscription.name} can not run more calls for now: "
-            f"{redact_secrets(provider_message, call_arguments.secret_values)}"
+            f"{redact_secrets(provider_message, call_arguments.secret_values)}",
+            may_clear_soon=not is_stated_limit,
         ) from None
 
 

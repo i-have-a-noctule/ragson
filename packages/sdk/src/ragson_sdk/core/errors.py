@@ -15,7 +15,11 @@ class ProviderAccountPausedError(RagSdkError):
 
 
 class ProviderPlanLimitError(ProviderAccountPausedError, ProviderRateLimitError):
-    pass
+    """`may_clear_soon` marks a limit that the provider words like a short rate limit."""
+
+    def __init__(self, message: str, *, may_clear_soon: bool = False) -> None:
+        self.may_clear_soon = may_clear_soon
+        super().__init__(message)
 
 
 class ProviderSignInExpiredError(ProviderAccountPausedError, ProviderAuthenticationError):
