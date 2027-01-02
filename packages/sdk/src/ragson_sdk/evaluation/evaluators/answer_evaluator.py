@@ -1,5 +1,7 @@
+import asyncio
 import math
 from collections.abc import Sequence
+from functools import partial
 from typing import get_args
 
 from typing_extensions import TypeIs
@@ -9,6 +11,7 @@ from ragson_sdk.answering.prompts import prompt_text
 from ragson_sdk.chunks.schemas import RetrievedChunk
 from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.errors import ModelUnavailableError
+from ragson_sdk.core.fan_out import fan_out
 from ragson_sdk.embeddings.base import EmbeddingModel
 from ragson_sdk.embeddings.errors import EmbeddingFailedError
 from ragson_sdk.embeddings.schemas import EmbeddingRequest, EmbeddingVector
@@ -92,6 +95,10 @@ def _is_reference(metric: MetricName) -> TypeIs[ReferenceMetric]:
     return metric in REFERENCE_METRIC_NAMES
 
 
+async def _not_measured() -> None:
+    """The result of a check that the scoring turns off."""
+
+
 class AnswerEvaluator:
     def __init__(
         self,
@@ -120,28 +127,34 @@ class AnswerEvaluator:
     async def evaluate(self, request: AnswerEvaluationRequest) -> AnswerEvaluation:
         result = request.result
         scoring = request.scoring
-        collection_errors: list[str] = []
+        hallucination_errors: list[str] = []
+        similarity_errors: list[str] = []
         answer_prose = strip_citations(result.answer)
-        judge_outcome = await self._judge_outcome(request, answer_prose)
-        hallucination = (
-            await self._detected_hallucinations(result, answer_prose, collection_errors)
+        # No check reads another one, and an answer holds a run slot until all of them end.
+        judge_check = asyncio.ensure_future(self._judge_outcome(request, answer_prose))
+        hallucination_check = asyncio.ensure_future(
+            self._detected_hallucinations(result, answer_prose, hallucination_errors)
             if scoring.hallucination_check
-            else None
+            else _not_measured()
         )
-        context_similarity = (
-            await self._context_similarity(result, collection_errors)
+        similarity_check = asyncio.ensure_future(
+            self._context_similarity(result, similarity_errors)
             if scoring.context_similarity
-            else None
+            else _not_measured()
+        )
+        # Every check ends before an error rises, so the usage of a paid call is recorded.
+        await asyncio.gather(
+            judge_check, hallucination_check, similarity_check, return_exceptions=True
         )
         return await run_blocking(
             BlockingPool.FILES_AND_CPU,
             self._measured,
             request,
             answer_prose=answer_prose,
-            judge_outcome=judge_outcome,
-            hallucination=hallucination,
-            context_similarity=context_similarity,
-            collection_errors=collection_errors,
+            judge_outcome=judge_check.result(),
+            hallucination=hallucination_check.result(),
+            context_similarity=similarity_check.result(),
+            collection_errors=(*hallucination_errors, *similarity_errors),
         )
 
     def _measured(
@@ -287,14 +300,18 @@ class AnswerEvaluator:
     async def _question_context_similarity(
         self, question: str, chunks: Sequence[RetrievedChunk]
     ) -> ContextSimilarity:
-        question_embedding = await self._embedding_model.embed(
-            EmbeddingRequest(texts=(question,), input_type="query")
-        )
-        chunk_embeddings = await self._embedding_model.embed(
-            EmbeddingRequest(
-                texts=tuple(chunk.text[:MAXIMUM_EMBEDDED_CHUNK_CHARACTERS] for chunk in chunks),
-                input_type="document",
-            )
+        chunk_texts = tuple(chunk.text[:MAXIMUM_EMBEDDED_CHUNK_CHARACTERS] for chunk in chunks)
+        question_embedding, chunk_embeddings = await fan_out(
+            [
+                partial(
+                    self._embedding_model.embed,
+                    EmbeddingRequest(texts=(question,), input_type="query"),
+                ),
+                partial(
+                    self._embedding_model.embed,
+                    EmbeddingRequest(texts=chunk_texts, input_type="document"),
+                ),
+            ]
         )
         similarity = await run_blocking(
             BlockingPool.FILES_AND_CPU,

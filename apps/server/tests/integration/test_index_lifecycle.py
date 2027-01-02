@@ -92,14 +92,12 @@ async def test_a_failed_rebuild_keeps_the_old_index(
     server: RunningServer, lane: Lane, knowledge_base_id: str, vector_store: QdrantVectorStore
 ):
     before = await collections_of(vector_store, knowledge_base_id)
-    lane.answer_next("embeddings", ONE_VECTOR)
-    lane.fail_once("embeddings", status=500)
-    lane.fail_once("embeddings", status=500)
 
-    failure = rebuild(server, knowledge_base_id)
+    with lane.failing_requests_with("flat", "embeddings", status=500):
+        failure = rebuild(server, knowledge_base_id)
 
     answer = ask(server, knowledge_base_id)
-    assert (failure.status_code, "one-time fault" in failure.text) == (502, True)
+    assert (failure.status_code, "lasting fault" in failure.text) == (502, True)
     assert answer.status_code == 200, answer.text
     assert answer.json()["chunks"][0]["concept_path"] == "refunds.md.md"
     assert await collections_of(vector_store, knowledge_base_id) == before
@@ -108,18 +106,16 @@ async def test_a_failed_rebuild_keeps_the_old_index(
 def test_a_failed_rebuild_shows_its_error_on_the_old_index_until_a_rebuild_succeeds(
     server: RunningServer, lane: Lane, knowledge_base_id: str
 ):
-    lane.fail_once("embeddings", status=500)
-    lane.fail_once("embeddings", status=500)
-
-    server.start_index_build(
-        knowledge_base_id, chunking={"chunker": "whole_doc"}, replace_default=True
-    )
-    failed: dict[str, Any] = server.settled_index(knowledge_base_id, "default")
+    with lane.failing_requests_with("flat", "embeddings", status=500):
+        server.start_index_build(
+            knowledge_base_id, chunking={"chunker": "whole_doc"}, replace_default=True
+        )
+        failed: dict[str, Any] = server.settled_index(knowledge_base_id, "default")
     rebuild(server, knowledge_base_id).raise_for_status()
     rebuilt: dict[str, Any] = server.settled_index(knowledge_base_id, "default")
 
     assert (failed["status"], failed["chunker"]) == ("ready", "recursive")
-    assert "one-time fault" in failed["error"]
+    assert "lasting fault" in failed["error"]
     assert (rebuilt["status"], rebuilt["error"]) == ("ready", None)
 
 

@@ -8,6 +8,7 @@ from ragson_sdk.conversion.formats import detect_document_format
 from ragson_sdk.conversion.schemas import ConversionRequest, ConversionStatus, SourceDocument
 from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.knowledge.assets import parse_path_of
+from ragson_sdk.knowledge.file_walk import is_file
 from ragson_sdk.knowledge.okf_loader import claimed_asset_paths
 from ragson_server.logging_config import get_logger
 
@@ -58,8 +59,8 @@ def assets_without_parse(bundle_root: Path) -> list[str]:
         asset_path
         for asset_path in sorted(claimed_asset_paths(bundle_root))
         if _can_convert(asset_path)
-        and not (bundle_root / parse_path_of(asset_path)).is_file()
-        and not _no_text_marker(bundle_root, asset_path).is_file()
+        and not is_file(f"{bundle_root}/{parse_path_of(asset_path)}")
+        and not is_file(f"{bundle_root}/{parse_path_of(asset_path)}{NO_TEXT_MARKER_SUFFIX}")
     ]
 
 

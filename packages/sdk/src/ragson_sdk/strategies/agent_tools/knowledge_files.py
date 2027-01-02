@@ -2,6 +2,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from fnmatch import fnmatchcase
+from functools import cached_property
 from posixpath import basename
 
 from ragson_sdk.answering.prompts import MAX_ANSWER_PASSAGE_CHARACTERS
@@ -25,14 +26,32 @@ MAXIMUM_GLOB_CHARACTERS = 200
 CONTENT_HASH_CHARACTERS = 12
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class KnowledgeFile:
-    """A document as the agent sees it: a text file with its front matter, then its text."""
+    """A document as the agent sees it: a text file with its front matter, then its text.
+
+    A search reads the text of every file and the lines of few, so the lines are split on demand.
+    """
 
     knowledge_base_id: str
-    path: str
-    concept: ConceptAttributes
-    lines: tuple[str, ...]
+    document: ConceptDoc
+    front_matter: tuple[str, ...]
+
+    @property
+    def path(self) -> str:
+        return self.document.path
+
+    @property
+    def text(self) -> str:
+        return "\n".join((*self.front_matter, self.document.body))
+
+    @cached_property
+    def concept(self) -> ConceptAttributes:
+        return concept_attributes_of(self.document)
+
+    @cached_property
+    def lines(self) -> tuple[str, ...]:
+        return (*self.front_matter, *self.document.body.splitlines())
 
 
 def _one_line(text: str) -> str:
@@ -57,9 +76,8 @@ def _as_files(concepts: Sequence[LocatedConcept]) -> tuple[KnowledgeFile, ...]:
     return tuple(
         KnowledgeFile(
             knowledge_base_id=located.knowledge_base_id,
-            path=located.concept.path,
-            concept=concept_attributes_of(located.concept),
-            lines=(*_front_matter(located.concept, now), *located.concept.body.splitlines()),
+            document=located.concept,
+            front_matter=_front_matter(located.concept, now),
         )
         for located in concepts
     )

@@ -5,6 +5,8 @@ from ragson_sdk.integrations.litellm.runtime import get_litellm
 
 RESPONSE_COST_HIDDEN_PARAM = "response_cost"
 BATCH_INPUT_COST_PER_TOKEN_FIELD = "input_cost_per_token_batches"
+INPUT_COST_PER_TOKEN_FIELD = "input_cost_per_token"
+COST_PROVIDER_FIELD = "litellm_provider"
 
 
 def _is_mapped_model(routed_model: str) -> bool:
@@ -61,4 +63,18 @@ def batch_input_cost_per_token(routed_model: str) -> float | None:
         batch_price = model_cost_map.get(model, {}).get(BATCH_INPUT_COST_PER_TOKEN_FIELD)
         if isinstance(batch_price, int | float):
             return float(batch_price)
+    return None
+
+
+def listed_input_cost_usd(routed_model: str, prompt_tokens: int) -> float | None:
+    """The listed price of a model that LiteLLM calls through another route than its own."""
+    route, _, model = routed_model.partition("/")
+    model_cost_map = get_litellm().model_cost
+    for name in (routed_model, model.rsplit("/", maxsplit=1)[-1]):
+        listed = model_cost_map.get(name, {})
+        price = listed.get(INPUT_COST_PER_TOKEN_FIELD)
+        # "fireworks_ai-embedding-models" is the cost provider of the route "fireworks_ai".
+        is_own_price = str(listed.get(COST_PROVIDER_FIELD, "")).startswith(route)
+        if is_own_price and isinstance(price, int | float):
+            return float(price) * prompt_tokens
     return None

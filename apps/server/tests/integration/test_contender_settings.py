@@ -5,10 +5,11 @@ Catches:
 - a default of the Models screen that no contender takes
 - a limit of a provider connection that an experiment ignores
 - a comparison of two experiments that shows a loss as a gain
+- an index build that ignores its own limit of embedding requests, or takes the one of the answers
 """
 
 import json
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from typing import Any
 from uuid import uuid4
 
@@ -265,6 +266,33 @@ def test_a_provider_connection_never_gets_more_runs_than_its_limit(
     ]
     assert first[1] <= second[0]
     assert second[1] <= third[0]
+
+
+def test_two_index_builds_fill_their_own_limit_of_a_connection_and_never_pass_it(
+    start_server: Callable[..., RunningServer], lane: Lane, unique_name: Callable[[str], str]
+):
+    server = start_server(
+        {
+            "EMBEDDING_MAX_CONCURRENT_REQUESTS": "3",
+            "PROVIDER_MAX_CONCURRENT_RUNS_PER_CONNECTION": "1",
+        }
+    )
+    documents = {f"refund-{number}.md": f"Refund {number}." for number in range(6)}
+    first, second = unique_name("first"), unique_name("second")
+    server.publish_documents(first, documents)
+    server.publish_documents(second, documents)
+    lane.pace("embeddings", median_milliseconds=500, sigma=0.01)
+
+    first_index = server.start_index_build(first)
+    second_index = server.start_index_build(second)
+    server.settled_index(first, first_index)
+    server.settled_index(second, second_index)
+
+    assert most_at_once(lane.call_times()) == 3
+
+
+def most_at_once(calls: Sequence[tuple[float, float]]) -> int:
+    return max(sum(started <= moment < ended for started, ended in calls) for moment, _ in calls)
 
 
 def test_a_better_experiment_shows_a_gain_against_the_older_one(

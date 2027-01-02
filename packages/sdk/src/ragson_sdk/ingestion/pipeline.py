@@ -1,6 +1,6 @@
 import asyncio
 from collections.abc import Callable, Sequence
-from contextlib import aclosing
+from contextlib import AbstractAsyncContextManager, aclosing, nullcontext
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from time import monotonic
@@ -24,9 +24,10 @@ from ragson_sdk.core.progress import ProgressListener, ProgressUpdate, ignore_pr
 from ragson_sdk.core.schemas import ModelUsage, summed_usage
 from ragson_sdk.embedding_batches.base import EmbeddingBatchClient
 from ragson_sdk.embeddings.base import EmbeddingModel, uniform_dimensions
-from ragson_sdk.embeddings.errors import LateChunkingUnsupportedError
+from ragson_sdk.embeddings.errors import EmbeddingError, LateChunkingUnsupportedError
 from ragson_sdk.embeddings.schemas import (
     EmbeddingRequest,
+    EmbeddingResult,
     EmbeddingVector,
     PassagesEmbeddingRequest,
 )
@@ -43,6 +44,7 @@ from ragson_sdk.ingestion.checkpoints import (
     InMemoryEmbeddingBatchCheckpoints,
 )
 from ragson_sdk.ingestion.chunk_contexts import ChunkContextWriter
+from ragson_sdk.ingestion.embedding_window import embedded_ahead
 from ragson_sdk.ingestion.errors import (
     ChunkContextModelMissingError,
     EmbeddingDimensionsChangedError,
@@ -238,6 +240,9 @@ class _IndexWrite:
     started_at: datetime
 
 
+EmbeddingSlot = Callable[[], AbstractAsyncContextManager[None]]
+
+
 class _ChunkWriter:
     def __init__(
         self,
@@ -258,7 +263,7 @@ class _ChunkWriter:
         self._lexical_collection = lexical_collection
         self._language = language
         self._progress = progress
-        self._chunk_count = chunk_count
+        self.chunk_count = chunk_count
         self.expected_dimensions = expected_dimensions
         self._options = options
         self.written_ids: set[str] = set()
@@ -293,7 +298,7 @@ class _ChunkWriter:
             ProgressUpdate(
                 step=INGESTION_STEP_EMBEDDING,
                 done=len(self.written_ids),
-                total=self._chunk_count,
+                total=self.chunk_count,
             )
         )
 
@@ -314,6 +319,7 @@ class IngestionPipeline:
         chunk_context_writer: ChunkContextWriter | None = None,
         parse_variants: ParseVariants | None = None,
         vector_store_connection_id: str,
+        embedding_slot: EmbeddingSlot = nullcontext,
         tracing: TracingRuntime | None = None,
     ) -> None:
         self._loader = loader
@@ -344,6 +350,7 @@ class IngestionPipeline:
             parse_variants if parse_variants is not None else KnowledgeBaseParseOnly()
         )
         self._vector_store_connection_id = vector_store_connection_id
+        self._embedding_slot = embedding_slot
         self._prepared_chunking: PreparedChunking | None = None
 
     @property
@@ -958,18 +965,54 @@ class IngestionPipeline:
             else ModelUsage()
         )
         remaining_chunks = [chunk for chunk in chunks if chunk.chunk_id not in writer.written_ids]
-        for batch in batched(remaining_chunks, self._config.embed_batch_size):
-            raise_if_stop_requested(stop_requested, collection=collection)
-            embedding = await self._embedding_model.embed(
-                EmbeddingRequest(
-                    texts=tuple(chunk.search_text for chunk in batch), input_type="document"
-                )
-            )
-            await writer.write(batch, embedding.vectors)
-            usage = usage.plus(embedding.usage)
+        usage = usage.plus(await self._write_embedded(writer, remaining_chunks, stop_requested))
         if provider_batch_embedding is not None:
             await provider_batch_embedding.forget(checkpoint_collection)
         return EmbeddedChunks(dimensions=writer.expected_dimensions, usage=usage)
+
+    async def _write_embedded(
+        self, writer: _ChunkWriter, chunks: Sequence[Chunk], stop_requested: asyncio.Event | None
+    ) -> ModelUsage:
+        usages: list[ModelUsage] = []
+        unwritten_chunks: list[Chunk] = []
+        unwritten_vectors: list[EmbeddingVector] = []
+
+        async def write_all() -> None:
+            if unwritten_chunks:
+                await writer.write(tuple(unwritten_chunks), tuple(unwritten_vectors))
+                unwritten_chunks.clear()
+                unwritten_vectors.clear()
+
+        batches = embedded_ahead(
+            batched(chunks, self._embedding_model.texts_per_request),
+            self._embedded,
+            window=self._config.embedding_requests_ahead,
+            stop_requested=stop_requested,
+        )
+        try:
+            async with aclosing(batches) as embedded_batches:
+                async for batch, embedding in embedded_batches:
+                    usages.append(embedding.usage)
+                    unwritten_chunks.extend(batch)
+                    unwritten_vectors.extend(embedding.vectors)
+                    if len(unwritten_chunks) >= self._config.embed_batch_size:
+                        await write_all()
+        except EmbeddingError:
+            # These vectors are paid, so the next ingest finds them in the index.
+            await write_all()
+            raise
+        await write_all()
+        if len(writer.written_ids) < writer.chunk_count:
+            raise_if_stop_requested(stop_requested, collection=writer.collection)
+        return summed_usage(usages)
+
+    async def _embedded(self, chunks: Sequence[Chunk]) -> EmbeddingResult:
+        async with self._embedding_slot():
+            return await self._embedding_model.embed(
+                EmbeddingRequest(
+                    texts=tuple(chunk.search_text for chunk in chunks), input_type="document"
+                )
+            )
 
     async def _write_by_document(
         self,

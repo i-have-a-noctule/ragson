@@ -3,7 +3,7 @@ from collections.abc import Sequence
 from pathlib import PurePath
 
 from ragson_sdk.authoring.schemas import FileForComposition
-from ragson_sdk.conversion.markdown_blocks import blocks_from_markdown
+from ragson_sdk.conversion.schemas import DocumentBlock
 
 MAX_DESCRIPTION_CHARACTERS = 200
 SENTENCE_BOUNDARY = re.compile(r"(?<=[.!?])\s")
@@ -39,13 +39,9 @@ def title_of_file(file: FileForComposition) -> str:
     return f"{spoken_stem[:1].upper()}{spoken_stem[1:]}" or file.file_name
 
 
-def describe_file(file: FileForComposition) -> str:
+def describe_file(file: FileForComposition, blocks: Sequence[DocumentBlock]) -> str:
     first_paragraph = next(
-        (
-            plain_text(block.text)
-            for block in blocks_from_markdown(file.text)
-            if block.kind == "paragraph"
-        ),
+        (plain_text(block.text) for block in blocks if block.kind == "paragraph"),
         "",
     )
     first_sentence = SENTENCE_BOUNDARY.split(first_paragraph, maxsplit=1)[0]

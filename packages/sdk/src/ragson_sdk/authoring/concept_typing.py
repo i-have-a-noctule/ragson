@@ -4,7 +4,6 @@ from collections.abc import Sequence
 from ragson_sdk.authoring.schemas import ConceptType, FileForComposition
 from ragson_sdk.conversion.block_rendering import render_block
 from ragson_sdk.conversion.formats import TABULAR_FORMATS
-from ragson_sdk.conversion.markdown_blocks import blocks_from_markdown
 from ragson_sdk.conversion.schemas import DocumentBlock
 
 REFERENCE_TABLE_SHARE = 0.5
@@ -93,10 +92,11 @@ def _is_step_by_step(blocks: Sequence[DocumentBlock], title: str) -> bool:
     return has_ordered_steps or imperative_items >= MINIMUM_GUIDE_STEPS or has_how_to_title
 
 
-def concept_type_of_file(file: FileForComposition, title: str) -> ConceptType:
+def concept_type_of_file(
+    file: FileForComposition, title: str, blocks: Sequence[DocumentBlock]
+) -> ConceptType:
     if file.document.format in TABULAR_FORMATS:
         return ConceptType.REFERENCE
-    blocks = blocks_from_markdown(file.text)
     if _table_share(blocks) >= REFERENCE_TABLE_SHARE:
         return ConceptType.REFERENCE
     if _is_step_by_step(blocks, title):

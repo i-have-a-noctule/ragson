@@ -188,6 +188,9 @@ class QdrantVectorStore(VectorStore):
             api_key=api_key,
             timeout=CLIENT_TIMEOUT_SECONDS,
             check_compatibility=False,
+            # Ragson sends vectors, never text to embed. Without this the client searches each
+            # float of each vector for a text that it must embed itself.
+            cloud_inference=True,
             headers=transport_headers(url),
         )
 
