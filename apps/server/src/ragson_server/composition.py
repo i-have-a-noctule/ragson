@@ -179,6 +179,7 @@ from ragson_server.infrastructure.auth.session_tokens import (
 )
 from ragson_server.infrastructure.auth.sqlite.admin_account_store import SQLiteAdminAccountStore
 from ragson_server.infrastructure.benchmarks.downloads import download_benchmark_files
+from ragson_server.infrastructure.catalogs.provider_catalog import provider_type_spec
 from ragson_server.infrastructure.catalogs.schemas import (
     InfrastructureKind,
     InfrastructureType,
@@ -192,7 +193,10 @@ from ragson_server.infrastructure.connections.credentials import (
     discover_infrastructure_environment_connections,
     discover_provider_environment_connections,
 )
-from ragson_server.infrastructure.connections.errors import ConnectionManagementError
+from ragson_server.infrastructure.connections.errors import (
+    ConnectionManagementError,
+    UnknownConnectionError,
+)
 from ragson_server.infrastructure.connections.master_keys import (
     MASTER_KEY_FILE_NAME,
     resolve_master_keys,
@@ -869,11 +873,24 @@ async def get_batch_execution(
     )
 
 
+async def own_run_limit(connection_id: str) -> int | None:
+    """A subscription can allow fewer runs at a time than the setting of the server."""
+    try:
+        connection = await get_provider_connection_service().get_connection(connection_id)
+    except UnknownConnectionError:
+        return None
+    subscription = provider_type_spec(connection.provider_type).subscription
+    return subscription.max_concurrent_runs if subscription else None
+
+
 @lru_cache
 def get_embedding_request_gates() -> ConnectionGates:
     """The index builds have their own gates: a local embedding model needs another limit than the
     answers of the experiments."""
-    return ConnectionGates(runs_per_connection=get_settings().embedding_max_concurrent_requests)
+    return ConnectionGates(
+        runs_per_connection=get_settings().embedding_max_concurrent_requests,
+        own_limit_of=own_run_limit,
+    )
 
 
 async def get_ingestion_pipeline(
@@ -1411,7 +1428,8 @@ def _set_up_state(app: FastAPI, settings: Settings) -> None:
     app.state.benchmark_installs = BenchmarkInstallRegistry()
     app.state.reindex_lock = asyncio.Lock()
     app.state.connection_gates = ConnectionGates(
-        runs_per_connection=settings.provider_max_concurrent_runs_per_connection
+        runs_per_connection=settings.provider_max_concurrent_runs_per_connection,
+        own_limit_of=own_run_limit,
     )
     app.state.database_copy = DatabaseCopyTracker()
     app.state.knowledge_base_drafts = KnowledgeBaseDraftRegistry()

@@ -304,3 +304,5 @@ class ExperimentExecution:
     custom_scoring: CustomScoring = NO_CUSTOM_SCORING
     scoring: ScoringSwitches = field(default_factory=ScoringSwitches)
     judge_prompts: tuple[JudgePrompt, ...] = ()
+    # The connections that score an answer again. A first run holds the ones of its contender.
+    scoring_connection_ids: tuple[str, ...] = ()

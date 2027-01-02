@@ -948,7 +948,7 @@ async def _reevaluate_run(
     execution: ExperimentExecution,
     experiment_id: str,
 ) -> None:
-    async with run_slots:
+    async with run_slots, execution.connection_gates.hold(execution.scoring_connection_ids):
         run.evaluation = None
         run.evaluation_error = None
         with overridden_call_attempts(execution.execution_tuning.provider_max_attempts):

@@ -5,6 +5,7 @@ Catches:
 - an answer of a plan with no cost, or whose cost reads as money that was paid
 - an answer, a judge or a search at the plan limit that counts as a wrong answer
 - a wrong key that passes the connection test, that costs a call, or that the message shows
+- more answers at a time than Ollama Cloud runs, in an experiment or in a re-score
 - an install without these plans that still asks their public lists
 """
 
@@ -19,6 +20,7 @@ from ragson_testkit.wiremock import Lane
 
 OPENCODE = "env:opencode_go"
 OLLAMA = "env:ollama_cloud"
+SLOW_MILLISECONDS = 500
 API_KEY = "plan-key-4711"
 PLAN_NAMES = {OPENCODE: "OpenCode Go", OLLAMA: "Ollama Cloud"}
 PLAN_LIMITS: dict[str, tuple[int, JsonObject]] = {
@@ -139,6 +141,35 @@ def test_a_plan_limit_pauses_the_experiment_and_resume_ends_it(
     )
     assert resumed["status"] == "completed"
     assert resumed["cases"][0]["runs"][0]["status"] == "done"
+
+
+def most_slow_calls_at_once(lane: Lane) -> int:
+    calls = [(start, end) for start, end in lane.call_times() if end - start >= SLOW_MILLISECONDS]
+    return max(sum(start <= moment < end for start, end in calls) for moment, _ in calls)
+
+
+def test_ollama_cloud_runs_three_answers_at_a_time_and_scores_three_again(
+    server: RunningServer, lane: Lane, comparison: dict[str, Any]
+):
+    use_connection(server, "decision", OLLAMA, "topic-judge")
+    server.build_index(comparison["knowledge_base"])
+    questions: list[JsonObject] = [
+        {"question": f"How long does refund {number} take?", "expected_answer": "Five days."}
+        for number in range(7)
+    ]
+    comparison["testset"] = server.create_testset(comparison["knowledge_base"], questions)
+    lane.pace("chat/completions", median_milliseconds=600, sigma=0.01)
+
+    experiment: dict[str, Any] = server.run_experiment(
+        **comparison, contender_options=answers_of(OLLAMA)
+    )
+    answered_at_once = most_slow_calls_at_once(lane)
+    lane.pace("systemone", median_milliseconds=600, sigma=0.01)
+    server.client.post(f"/experiments/{experiment['experiment_id']}/rescore").raise_for_status()
+    server.settled_experiment(experiment["experiment_id"])
+
+    assert answered_at_once == 3
+    assert most_slow_calls_at_once(lane) == 3
 
 
 @pytest.mark.parametrize("connection_id", [OPENCODE, OLLAMA])
