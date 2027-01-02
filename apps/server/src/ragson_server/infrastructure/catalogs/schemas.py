@@ -97,6 +97,18 @@ BenchmarkName = Literal[
 ]
 
 
+class SubscriptionPlan(FrozenModel):
+    """A plan with a fixed price that pays for the calls of a provider type."""
+
+    name: str
+    usage_url: str
+    # The use that the provider allows, when it is narrower than any API call.
+    usage_rule: str | None = None
+    usage_rule_url: str | None = None
+    overage_note: str | None = None
+    max_concurrent_runs: int | None = None
+
+
 class ProviderTypeSpec(ConnectionTypeSpec):
     provider_type: ProviderType
     model_routing_prefix: str | None
@@ -106,6 +118,7 @@ class ProviderTypeSpec(ConnectionTypeSpec):
     user_selectable_capabilities: bool = False
     # The provider issues the secrets of a connection, so no form can create one.
     signs_in_with_browser: bool = False
+    subscription: SubscriptionPlan | None = None
     model_cost_providers: tuple[str, ...] = ()
     model_routing_prefix_by_capability: dict[ProviderCapability, str] = Field(default_factory=dict)
     openrouter_creator: str | None = None

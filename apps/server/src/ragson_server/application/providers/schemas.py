@@ -75,6 +75,14 @@ class RoleSettings(FrozenModel):
     model: str | None
 
 
+class SubscriptionView(FrozenModel):
+    name: str
+    usage_url: str
+    usage_rule: str | None
+    usage_rule_url: str | None
+    overage_note: str | None
+
+
 class ProviderTypeView(FrozenModel):
     provider_type: ProviderType
     display_name: str
@@ -84,6 +92,7 @@ class ProviderTypeView(FrozenModel):
     environment_variables: list[str]
     supports_live_model_listing: bool
     signs_in_with_browser: bool
+    subscription: SubscriptionView | None
     documentation_url: str
 
 

@@ -5547,6 +5547,7 @@ export interface components {
             provider_type: components["schemas"]["ProviderType"];
             /** Signs In With Browser */
             signs_in_with_browser: boolean;
+            subscription: components["schemas"]["SubscriptionView"] | null;
             /** Supports Live Model Listing */
             supports_live_model_listing: boolean;
             /** User Selectable Capabilities */
@@ -6461,6 +6462,19 @@ export interface components {
                 string,
                 string
             ][];
+        };
+        /** SubscriptionView */
+        SubscriptionView: {
+            /** Name */
+            name: string;
+            /** Overage Note */
+            overage_note: string | null;
+            /** Usage Rule */
+            usage_rule: string | null;
+            /** Usage Rule Url */
+            usage_rule_url: string | null;
+            /** Usage Url */
+            usage_url: string;
         };
         /**
          * TabularStrategy

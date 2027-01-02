@@ -5,6 +5,7 @@ from ragson_server.infrastructure.catalogs.schemas import (
     ProviderCapability,
     ProviderType,
     ProviderTypeSpec,
+    SubscriptionPlan,
 )
 from ragson_server.infrastructure.connections.errors import UnknownConnectionTypeError
 from ragson_server.infrastructure.connections.schemas import (
@@ -132,6 +133,9 @@ _PROVIDER_SPECS: tuple[ProviderTypeSpec, ...] = (
         documentation_url="https://developers.openai.com/siwc/token-sharing-open-source",
         supports_live_model_listing=True,
         signs_in_with_browser=True,
+        subscription=SubscriptionPlan(
+            name="ChatGPT subscription", usage_url="https://chatgpt.com/settings/usage"
+        ),
         model_cost_providers=(ProviderType.OPENAI.value,),
     ),
     ProviderTypeSpec(
