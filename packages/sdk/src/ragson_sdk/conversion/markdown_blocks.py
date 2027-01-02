@@ -1,4 +1,5 @@
 from collections.abc import Sequence
+from typing import Final
 
 from markdown_it import MarkdownIt
 from markdown_it.token import Token
@@ -19,8 +20,9 @@ SOURCE_SLICED_KINDS: dict[str, BlockKind] = {
 LIST_OPENING_TOKENS = frozenset({"bullet_list_open", "ordered_list_open"})
 
 
-def _markdown_parser() -> MarkdownIt:
-    return MarkdownIt("commonmark").enable("table")
+# The rules of the parser take longer to set up than most documents take to parse. A parse keeps
+# its state in its own objects, so threads share it.
+MARKDOWN_PARSER: Final = MarkdownIt("commonmark").enable("table")
 
 
 def _source_slice(lines: Sequence[str], token: Token) -> str:
@@ -98,7 +100,7 @@ def _block_at(tokens: Sequence[Token], index: int, lines: Sequence[str]) -> Docu
 
 def blocks_from_markdown(markdown: str) -> tuple[DocumentBlock, ...]:
     normalized = markdown.replace("\r\n", "\n").replace("\r", "\n")
-    tokens = _markdown_parser().parse(normalized)
+    tokens = MARKDOWN_PARSER.parse(normalized)
     lines = normalized.split("\n")
     top_level_blocks = (
         _block_at(tokens, index, lines)

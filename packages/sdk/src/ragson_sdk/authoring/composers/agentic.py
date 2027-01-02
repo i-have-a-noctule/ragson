@@ -32,6 +32,7 @@ from ragson_sdk.authoring.schemas import (
     FolderPlanRequest,
 )
 from ragson_sdk.authoring.slugs import unique_slugs
+from ragson_sdk.conversion.markdown_blocks import blocks_from_markdown
 from ragson_sdk.core.batching import batched
 from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.progress import ProgressListener, ProgressUpdate
@@ -98,7 +99,7 @@ def _concept_type(
 ) -> ConceptType:
     if proposal is not None and proposal.concept_type in CONCEPT_TYPE_VALUES:
         return ConceptType(proposal.concept_type)
-    return concept_type_of_file(file, title)
+    return concept_type_of_file(file, title, blocks_from_markdown(file.text))
 
 
 def _duplicates(
@@ -321,7 +322,7 @@ class AgenticComposer(BundleComposer):
             source_file_name=file.file_name,
             concept_type=_concept_type(proposal, file, title),
             title=title,
-            description=description or describe_file(file),
+            description=description or describe_file(file, blocks_from_markdown(file.text)),
             tags=tuple(tag for tag in tags if tag)[: self._config.tags_per_file],
             summary=summary if summary and file.has_text else None,
             related=tuple(related)[: self._config.related_links_per_file],

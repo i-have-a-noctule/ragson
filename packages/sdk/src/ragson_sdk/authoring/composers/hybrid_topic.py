@@ -1,5 +1,6 @@
 import os
-from collections.abc import Mapping, Sequence
+from collections import defaultdict
+from collections.abc import Mapping, Sequence, Set
 from functools import partial
 from pathlib import PurePath
 from typing import override
@@ -29,6 +30,7 @@ from ragson_sdk.authoring.schemas import (
     TopicDocument,
     TopicFolder,
 )
+from ragson_sdk.conversion.markdown_blocks import blocks_from_markdown
 from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.progress import ProgressListener, ProgressUpdate
 from ragson_sdk.tracing.base import TracingRuntime
@@ -94,6 +96,14 @@ def _kept_and_duplicate(
     return (first, second) if first_is_kept else (second, first)
 
 
+def _duplicate_partners(duplicates: Sequence[DuplicatePair]) -> Mapping[str, Set[str]]:
+    partners: defaultdict[str, set[str]] = defaultdict(set)
+    for pair in duplicates:
+        partners[pair.kept].add(pair.duplicate)
+        partners[pair.duplicate].add(pair.kept)
+    return partners
+
+
 class HybridTopicComposer(BundleComposer):
     name = BundleComposerName.HYBRID_TOPIC
 
@@ -157,8 +167,19 @@ class HybridTopicComposer(BundleComposer):
             }
         )
         duplicates = self._duplicates(text_files, clustering, paths)
+        text_paths = [paths[text_file.file_name] for text_file in text_files]
+        position_of_path = {path: position for position, path in enumerate(text_paths)}
+        partners_of_path = _duplicate_partners(duplicates)
         assets = tuple(
-            self._entry(file, paths, text_files, clustering, duplicates) for file in files
+            self._entry(
+                file,
+                paths[file.file_name],
+                text_paths,
+                clustering,
+                text_position=position_of_path.get(paths[file.file_name]),
+                duplicate_partners=partners_of_path.get(paths[file.file_name], frozenset()),
+            )
+            for file in files
         )
         bundle = AssetBundle(
             knowledge_base_id=request.knowledge_base_id,
@@ -268,7 +289,7 @@ class HybridTopicComposer(BundleComposer):
         text_position: int,
         text_paths: Sequence[str],
         clustering: TopicClusteringResult,
-        duplicate_partners: set[str],
+        duplicate_partners: Set[str],
     ) -> tuple[str, ...]:
         similarities = clustering.similarities[text_position]
         candidates = sorted(
@@ -283,31 +304,26 @@ class HybridTopicComposer(BundleComposer):
     def _entry(
         self,
         file: FileForComposition,
-        paths: Mapping[str, str],
-        text_files: Sequence[FileForComposition],
+        own_path: str,
+        text_paths: Sequence[str],
         clustering: TopicClusteringResult | None,
-        duplicates: Sequence[DuplicatePair],
+        *,
+        text_position: int | None,
+        duplicate_partners: Set[str],
     ) -> AssetEntry:
-        own_path = paths[file.file_name]
         title = title_of_file(file)
-        text_paths = [paths[text_file.file_name] for text_file in text_files]
+        blocks = blocks_from_markdown(file.text)
         related: tuple[str, ...] = ()
         tags: tuple[str, ...] = ()
-        if clustering is not None and own_path in text_paths:
-            text_position = text_paths.index(own_path)
-            duplicate_partners = {
-                pair.kept if pair.duplicate == own_path else pair.duplicate
-                for pair in duplicates
-                if own_path in (pair.kept, pair.duplicate)
-            }
+        if clustering is not None and text_position is not None:
             related = self._related(text_position, text_paths, clustering, duplicate_partners)
             tags = clustering.document_terms[text_position][: self._config.tags_per_file]
         return AssetEntry(
             path=own_path,
             source_file_name=file.file_name,
-            concept_type=concept_type_of_file(file, title),
+            concept_type=concept_type_of_file(file, title, blocks),
             title=title,
-            description=describe_file(file),
+            description=describe_file(file, blocks),
             tags=tags,
             related=related,
             parsed=file.has_text,
