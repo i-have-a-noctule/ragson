@@ -48,6 +48,9 @@ jobs:
       - name: Build
         run: uv build apps/cli --out-dir dist
       - name: The wheel runs on its own
+        env:
+          # uvx ignores the delay of the project (SECURITY.md).
+          UV_EXCLUDE_NEWER: 7 days
         run: uvx --isolated --from dist/*.whl ragson --help
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

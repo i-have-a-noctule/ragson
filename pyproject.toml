@@ -10,6 +10,9 @@ members = ["packages/*", "apps/server"]
 exclude = ["apps/cli"]
 
 [tool.uv]
+required-version = ">=0.13.7"
+# A new release waits 7 days, so others can find a malicious one first (SECURITY.md).
+exclude-newer = "7 days"
 # litellm allows only filelock 3, but imports it only in proxy commands that Ragson never runs.
 # rag-fact-checker pins python-dotenv 1.0.1, which has a known vulnerability.
 override-dependencies = ["filelock>=4.3.0", "python-dotenv>=1.2.2"]

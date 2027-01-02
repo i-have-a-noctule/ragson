@@ -3,6 +3,9 @@ packages:
   - apps/site
   - e2e
 
+# In minutes: a new release waits 7 days, so others can find a malicious one first (SECURITY.md).
+minimumReleaseAge: 10080
+
 onlyBuiltDependencies:
   - esbuild
   - lightningcss

@@ -13,7 +13,7 @@ Thank you for your help. Ragson has one goal: to make it easy to compare RAG pip
 
 To use Ragson, follow the [quick start](README.md#quick-start): the app runs in Docker with `docker compose up`. This section is only for work on the code. `make dev` runs the server and the console from your working copy, with reload, and only the stores in Docker.
 
-You need Python 3.12+, [uv](https://docs.astral.sh/uv/), Node 22.12+ (22.23.4+ for the site) with [pnpm](https://pnpm.io) 10, Docker and `make`.
+You need Python 3.12+, [uv](https://docs.astral.sh/uv/) 0.13.7+, Node 22.12+ (22.23.4+ for the site) with [pnpm](https://pnpm.io) 10, Docker and `make`.
 
 ```bash
 git clone https://github.com/i-have-a-noctule/ragson.git
