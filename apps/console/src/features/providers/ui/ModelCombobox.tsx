@@ -53,6 +53,8 @@ import type {
 } from "../model/provider-types";
 import { LocalModelConfirmDialog } from "./LocalModelConfirmDialog";
 import { ModelName } from "./ModelName";
+import { useSubscriptions } from "./PlanUsageNotice";
+import { SubscriptionRule } from "./SubscriptionRule";
 
 const NO_LOCAL_MODELS = [] as const;
 const CATALOG_LISTING = { live: false } as const;
@@ -100,6 +102,10 @@ export function ModelCombobox({
 		options,
 		localModels.data ?? NO_LOCAL_MODELS,
 	);
+	const [subscription] = useSubscriptions([
+		{ connection_id: connectionId, model: value },
+	]);
+	const showsRule = capability === "llm" && value !== "";
 	const [creatorFilter, setCreatorFilter] = useState<string | null>(null);
 	const creators = modelCreatorsOf(selectable);
 	const offersCreatorFilter = creators.length > 1;
@@ -310,6 +316,9 @@ export function ModelCombobox({
 					</Button>
 				)}
 			</div>
+			{showsRule && subscription && (
+				<SubscriptionRule subscription={subscription} />
+			)}
 			{models.isError && (
 				<p className="field-error">
 					{messageOf(models.error, "Could not load models.")}

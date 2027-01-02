@@ -343,9 +343,11 @@ export function describeModelOption(option: ProviderModelOption): string {
 	const { cost } = modelOptionFacts(option);
 	const description =
 		cost === MISSING_FACT ? describeOptionSource(option) : cost;
-	return option.supports_tool_calling === false
-		? `${description}, can't call tools`
-		: description;
+	return [
+		description,
+		...(option.supports_tool_calling === false ? ["can't call tools"] : []),
+		...(option.trains_on_data ? ["trains on your data"] : []),
+	].join(", ");
 }
 
 export function describeDownloadSize(model: LocalModelInfo): string {

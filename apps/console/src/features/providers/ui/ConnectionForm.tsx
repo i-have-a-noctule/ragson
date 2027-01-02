@@ -45,6 +45,7 @@ import { CompatibleModelsEditor } from "./CompatibleModelsEditor";
 import { ConnectionCheckList } from "./ConnectionCheckList";
 import { CredentialInput } from "./CredentialInput";
 import { StatusBadge } from "./StatusBadge";
+import { SubscriptionRule } from "./SubscriptionRule";
 
 const DISPLAY_NAME_MAX_LENGTH = 80;
 const NO_CAPABILITY_ERROR = "Keep at least one capability.";
@@ -268,6 +269,14 @@ export function ConnectionForm({
 						<ExternalLinkIcon size={12} aria-hidden="true" />
 					</a>
 				</p>
+			)}
+			{!connection && providerType?.subscription && (
+				<>
+					<SubscriptionRule subscription={providerType.subscription} />
+					{providerType.subscription.overage_note && (
+						<p className="hint">{providerType.subscription.overage_note}</p>
+					)}
+				</>
 			)}
 			<div className="field">
 				<Label htmlFor="connection-name" icon={TagIcon}>
