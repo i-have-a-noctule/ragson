@@ -1720,6 +1720,30 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * AgentToolNeed
+         * @enum {string}
+         */
+        AgentToolNeed: "tables" | "documents" | "graph_store";
+        /**
+         * AgentToolSummary
+         * @description One tool that an architecture gives to the model, worded for people.
+         */
+        AgentToolSummary: {
+            /** Description */
+            description: string;
+            enabled_by?: components["schemas"]["ParameterCondition"] | null;
+            /** Label */
+            label: string;
+            /**
+             * Name
+             * @enum {string}
+             */
+            name: "grep" | "glob" | "read_file" | "follow_links" | "read_document" | "query_table" | "search" | "read_concept";
+            need?: components["schemas"]["AgentToolNeed"] | null;
+            /** Unavailable Reason */
+            unavailable_reason?: string | null;
+        };
+        /**
          * AnswerApproach
          * @description How the answer model works toward its answer; it never changes the answer rules.
          */
@@ -6206,6 +6230,8 @@ export interface components {
         };
         /** StrategyParameterCatalog */
         StrategyParameterCatalog: {
+            /** Agent Tools */
+            agent_tools?: components["schemas"]["AgentToolSummary"][];
             /**
              * Available
              * @default true

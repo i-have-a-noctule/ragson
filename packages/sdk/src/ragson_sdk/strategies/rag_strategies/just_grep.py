@@ -16,6 +16,7 @@ from ragson_sdk.strategies.agent_tools.base import (
 )
 from ragson_sdk.strategies.agent_tools.follow_links import FOLLOW_LINKS_TOOL_NAME
 from ragson_sdk.strategies.agent_tools.grep import GREP_TOOL_NAME
+from ragson_sdk.strategies.agent_tools.summaries import JUST_GREP_TOOL_SUMMARIES
 from ragson_sdk.strategies.audit import answer_stage
 from ragson_sdk.strategies.base import RAGStrategy
 from ragson_sdk.strategies.pipeline import ModelCallSpec, PipelineStageSpec
@@ -78,6 +79,7 @@ class JustGrepRAGStrategy(RAGStrategy):
     )
     pipeline = ((AGENT_TURN,), (AGENT_TOOLS,), (FORCED_ANSWER,))
     uses_index = False
+    agent_tools = JUST_GREP_TOOL_SUMMARIES
     supported_enrichments: ClassVar[frozenset[EnrichmentTechnique]] = frozenset(
         {EnrichmentTechnique.REWRITING}
     )

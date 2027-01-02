@@ -19,11 +19,13 @@ from ragson_sdk.retrieval.schemas import RetrievalRequest, RetrievalResult
 from ragson_sdk.selection.base import ContextSelector
 from ragson_sdk.selection.diversity import PassageDiversifier
 from ragson_sdk.strategies.agent_tools.search_filters import search_scope
+from ragson_sdk.strategies.agent_tools.summaries import SEARCH_TOOL_SUMMARY
 from ragson_sdk.strategies.answering_step import answer_with
 from ragson_sdk.strategies.errors import StrategyMismatchError
 from ragson_sdk.strategies.pipeline import PipelineColumns
 from ragson_sdk.strategies.run import StrategyRun
 from ragson_sdk.strategies.schemas import (
+    AgentToolSummary,
     ContextSelection,
     RAGQuery,
     RAGResult,
@@ -46,6 +48,7 @@ class RAGStrategy(ModelBackedComponent):
     description: ClassVar[str]
     pipeline: ClassVar[PipelineColumns]
     uses_index: ClassVar[bool] = True
+    agent_tools: ClassVar[tuple[AgentToolSummary, ...]] = ()
 
     @final
     async def execute(self, query: RAGQuery) -> RAGResult:
@@ -80,6 +83,8 @@ class RAGStrategy(ModelBackedComponent):
 
 
 class RetrieveAndAnswerStrategy(RAGStrategy):
+    agent_tools = (SEARCH_TOOL_SUMMARY,)
+
     def __init__(
         self,
         *,
@@ -136,6 +141,7 @@ class RerankAndAnswerStrategy(RAGStrategy):
     requirements: ClassVar[frozenset[StrategyRequirement]] = frozenset(
         {StrategyRequirement.RERANKER}
     )
+    agent_tools = (SEARCH_TOOL_SUMMARY,)
 
     def __init__(
         self,

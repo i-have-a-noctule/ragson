@@ -17,7 +17,7 @@ from pydantic.json_schema import JsonSchemaValue
 from pydantic_core import CoreSchema, InitErrorDetails, PydanticUndefined, core_schema
 
 from ragson_sdk.answering.schemas import AnswerApproach, AnswerGeneratorName, SentPrompt
-from ragson_sdk.chunks.schemas import ConceptFilter, RetrievedChunk
+from ragson_sdk.chunks.schemas import AgentToolName, ConceptFilter, RetrievedChunk
 from ragson_sdk.core.parameters import (
     ParameterCondition,
     ParameterOption,
@@ -954,6 +954,23 @@ class StrategyParameterSet(RootModel[dict[StrategyName, SerializeAsAny[StrategyP
         return {**handler(_STRATEGY_PARAMETER_SET_SHAPE), "title": cls.__name__}
 
 
+class AgentToolNeed(StrEnum):
+    TABLES = "tables"
+    DOCUMENTS = "documents"
+    GRAPH_STORE = "graph_store"
+
+
+class AgentToolSummary(FrozenModel):
+    """One tool that an architecture gives to the model, worded for people."""
+
+    name: AgentToolName
+    label: str
+    description: str
+    enabled_by: ParameterCondition | None = None
+    need: AgentToolNeed | None = None
+    unavailable_reason: str | None = None
+
+
 class StrategyParameterCatalog(FrozenModel):
     strategy: StrategyName
     label: str
@@ -964,6 +981,7 @@ class StrategyParameterCatalog(FrozenModel):
     enrichment_techniques: list[EnrichmentTechnique] = Field(
         default_factory=list[EnrichmentTechnique]
     )
+    agent_tools: list[AgentToolSummary] = Field(default_factory=list[AgentToolSummary])
     uses_index: bool = True
     available: bool = True
     unavailable_reason: str | None = None
