@@ -27,6 +27,19 @@ export function useCreateProviderConnection() {
 	});
 }
 
+/** Leaves the console: OpenAI opens in this tab and returns to the screen that started it. */
+export function useStartChatGPTSignIn() {
+	return useMutation({
+		mutationFn: async (connectionId: string | null) =>
+			dataOf(
+				await api.POST("/providers/chatgpt-plan/sign-in", {
+					body: { connection_id: connectionId },
+				}),
+			),
+		onSuccess: ({ authorize_url }) => window.location.assign(authorize_url),
+	});
+}
+
 export function useUpdateProviderConnection() {
 	const invalidateProviders = useInvalidateProviders();
 	return useMutation({

@@ -7,6 +7,7 @@ import {
 	categoryWinRates,
 } from "./category-comparison";
 import { evaluatorsOf } from "./custom-metrics";
+import { estimatedContendersOf } from "./estimated-cost";
 import type {
 	Experiment,
 	ExperimentReport,
@@ -217,6 +218,7 @@ export function reportCardOf(
 	const rows = questionRows(experiment, scoringRuleOf(experiment));
 	const questionsOf = (category: string) =>
 		rows.filter((row) => row.category === category);
+	const estimatedIds = estimatedContendersOf(experiment);
 	const values = valuesOf(experiment, measure, report, questionsOf);
 	return categoriesOf(experiment).map((category) => {
 		const questions = questionsOf(category);
@@ -236,7 +238,13 @@ export function reportCardOf(
 				return {
 					contenderId,
 					grade: gradeOf(value, best, measure),
-					text: cellText(measure, value, questions, contenderId),
+					text: cellText(
+						measure,
+						value,
+						questions,
+						contenderId,
+						estimatedIds.has(contenderId),
+					),
 				};
 			}),
 		};
@@ -250,11 +258,13 @@ function cellText(
 	value: number | null,
 	questions: readonly QuestionRow[],
 	contenderId: string,
+	isCostEstimated: boolean,
 ): string {
 	if (value === null) return "";
 	if (measure.id === RIGHT_ANSWERS_MEASURE)
 		return `${rightOf(questions, contenderId)} of ${answeredOf(questions, contenderId).length} right`;
-	if (measure.column) return formatColumnValue(measure.column, value);
+	if (measure.column)
+		return formatColumnValue(measure.column, value, isCostEstimated);
 	return `wins ${Math.round(value * PERCENT)}%`;
 }
 

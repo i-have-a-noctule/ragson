@@ -16,6 +16,7 @@ def provider_type_view(spec: ProviderTypeSpec) -> ProviderTypeView:
         credential_fields=credential_field_views(spec),
         environment_variables=environment_variables(spec),
         supports_live_model_listing=spec.supports_live_model_listing,
+        signs_in_with_browser=spec.signs_in_with_browser,
         documentation_url=spec.documentation_url,
     )
 

@@ -1,3 +1,4 @@
+import asyncio
 from abc import ABC, abstractmethod
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from datetime import UTC, datetime
@@ -108,6 +109,9 @@ class ConnectionService[
             for discovered in discovered_connections
         }
         self._change_listeners: list[ConnectionChangeListener] = []
+        self._delete_listeners: list[ConnectionChangeListener] = []
+        # An edit writes the whole row, so it must not run beside a replacement of its secrets.
+        self._write_lock = asyncio.Lock()
 
     @property
     @final
@@ -117,6 +121,11 @@ class ConnectionService[
     @final
     def add_change_listener(self, listener: ConnectionChangeListener) -> None:
         self._change_listeners.append(listener)
+
+    @final
+    def add_delete_listener(self, listener: ConnectionChangeListener) -> None:
+        """Called while the row still holds its secrets, so the listener can revoke them."""
+        self._delete_listeners.append(listener)
 
     @final
     async def list_connections(self) -> tuple[ViewT, ...]:
@@ -196,30 +205,34 @@ class ConnectionService[
             spec, draft.connection_type, _plain_secrets(draft.secrets)
         )
         ensure_required_fields(spec, draft.connection_type, settings, set(secrets))
-        created_at = datetime.now(UTC)
-        connection_id = f"{USER_CONNECTION_PREFIX}{uuid4().hex}"
-        await self._store.insert_connection(
-            StoredConnection(
-                connection_id=connection_id,
-                connection_domain=self.domain,
-                connection_type=draft.connection_type,
-                display_name=draft.display_name.strip(),
-                enabled_capabilities=enabled_capabilities,
-                settings=settings,
-                secret_hints=self._secret_hints(spec, secrets),
-                encrypted_secrets=self._encrypted(connection_id, secrets),
-                created_at=created_at,
-                updated_at=created_at,
-            )
+        return await self._inserted_connection(
+            draft.connection_type,
+            display_name=draft.display_name,
+            enabled_capabilities=enabled_capabilities,
+            settings=settings,
+            secrets=secrets,
+            secret_hints=self._secret_hints(spec, secrets),
         )
-        await self._after_create(connection_id, spec)
-        logger.info(
-            "connection_created",
-            domain=self.domain.value,
-            connection_id=connection_id,
-            connection_type=draft.connection_type,
+
+    @final
+    async def create_signed_in_connection(
+        self,
+        connection_type: str,
+        *,
+        display_name: str,
+        enabled_capabilities: tuple[str, ...],
+        secrets: dict[str, str],
+        secret_hints: dict[str, str],
+    ) -> ViewT:
+        """Saves a session that the provider issued, which no form field holds."""
+        return await self._inserted_connection(
+            connection_type,
+            display_name=display_name,
+            enabled_capabilities=enabled_capabilities,
+            settings={},
+            secrets=secrets,
+            secret_hints=secret_hints,
         )
-        return await self.connection_view(connection_id)
 
     @final
     async def draft_credentials(
@@ -261,6 +274,20 @@ class ConnectionService[
 
     @final
     async def update_connection(self, connection_id: str, patch: ConnectionPatch) -> ViewT:
+        async with self._write_lock:
+            return await self._updated_connection(connection_id, patch)
+
+    @final
+    async def replace_secrets(self, connection_id: str, secrets: dict[str, str]) -> None:
+        """Keeps the revision, so resolved keys and cached models stay valid."""
+        async with self._write_lock:
+            stored = await self._stored_connection(connection_id)
+            encrypted_secrets = self._encrypted(stored.connection_id, secrets)
+            if encrypted_secrets is not None:
+                await self._store.replace_encrypted_secrets(connection_id, encrypted_secrets)
+
+    @final
+    async def _updated_connection(self, connection_id: str, patch: ConnectionPatch) -> ViewT:
         if is_read_only_connection_id(connection_id):
             raise ReadOnlyConnectionError(connection_id=connection_id)
         stored = await self._stored_connection(connection_id)
@@ -302,6 +329,8 @@ class ConnectionService[
         if is_read_only_connection_id(connection_id):
             raise ReadOnlyConnectionError(connection_id=connection_id)
         await self._ensure_deletable(await self.get_connection(connection_id))
+        for listener in self._delete_listeners:
+            await listener(connection_id)
         await self._store.delete_connection(self.domain, connection_id)
         await self._notify_changed(connection_id)
         logger.info("connection_deleted", domain=self.domain.value, connection_id=connection_id)
@@ -363,6 +392,42 @@ class ConnectionService[
     async def _views(
         self, connections: Sequence[ConnectionWithStatus[ConnectionT]]
     ) -> tuple[ViewT, ...]: ...
+
+    @final
+    async def _inserted_connection(
+        self,
+        connection_type: str,
+        *,
+        display_name: str,
+        enabled_capabilities: tuple[str, ...],
+        settings: dict[str, str],
+        secrets: dict[str, str],
+        secret_hints: dict[str, str],
+    ) -> ViewT:
+        created_at = datetime.now(UTC)
+        connection_id = f"{USER_CONNECTION_PREFIX}{uuid4().hex}"
+        await self._store.insert_connection(
+            StoredConnection(
+                connection_id=connection_id,
+                connection_domain=self.domain,
+                connection_type=connection_type,
+                display_name=display_name.strip(),
+                enabled_capabilities=enabled_capabilities,
+                settings=settings,
+                secret_hints=secret_hints,
+                encrypted_secrets=self._encrypted(connection_id, secrets),
+                created_at=created_at,
+                updated_at=created_at,
+            )
+        )
+        await self._after_create(connection_id, self._type_spec(connection_type))
+        logger.info(
+            "connection_created",
+            domain=self.domain.value,
+            connection_id=connection_id,
+            connection_type=connection_type,
+        )
+        return await self.connection_view(connection_id)
 
     @final
     def _read_only_credentials_for(

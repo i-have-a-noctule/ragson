@@ -10,6 +10,7 @@ export {
 	roleDefaultsQueryOptions,
 	useProviders,
 } from "./api/provider-queries";
+export { isPlanConnection } from "./model/chatgpt-plan";
 export { isSecretField } from "./model/connection-form";
 export { connectionFormSearchSchema } from "./model/connection-form-return";
 export { supportsLateChunking } from "./model/late-chunking";
@@ -42,6 +43,11 @@ export { CredentialInput } from "./ui/CredentialInput";
 export { LanguageModelPicker } from "./ui/LanguageModelPicker";
 export { ModelCombobox } from "./ui/ModelCombobox";
 export { ModelName } from "./ui/ModelName";
+export {
+	ManageUsageLink,
+	PlanUsageNotice,
+	useUsesPlan,
+} from "./ui/PlanUsageNotice";
 export { ProvenanceList } from "./ui/ProvenanceList";
 export { ProviderConnectionFormPage } from "./ui/ProviderConnectionFormPage";
 export { ProviderConnectionPage } from "./ui/ProviderConnectionPage";

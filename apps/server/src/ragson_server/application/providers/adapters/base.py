@@ -11,9 +11,11 @@ from ragson_sdk.decisions.base import DecisionModel
 from ragson_sdk.embedding_batches.base import EmbeddingBatchClient
 from ragson_sdk.embeddings.base import EmbeddingModel
 from ragson_sdk.integrations.litellm.model_catalog import provider_model_ids
+from ragson_sdk.language_models.base import LanguageModel
 from ragson_sdk.reranking.base import Reranker
 from ragson_sdk.tracing.base import TracingRuntime
 from ragson_server.application.providers.adapters.schemas import (
+    LiveListingAccess,
     ModelListingRequest,
     ProviderBuildDependencies,
     ProviderCatalogs,
@@ -54,6 +56,17 @@ class ProviderAdapter(ABC):
     reads_vercel_ai_gateway_catalog: ClassVar[bool] = False
     requires_downloaded_model: ClassVar[bool] = False
     allows_user_connections: ClassVar[bool] = True
+
+    @abstractmethod
+    def build_language_model(
+        self,
+        credentials: ProviderCredentials,
+        model: str,
+        *,
+        dependencies: ProviderBuildDependencies,
+        tracing: TracingRuntime | None,
+        generation_options: JsonObject | None,
+    ) -> LanguageModel: ...
 
     @abstractmethod
     def build_embedding_model(
@@ -102,7 +115,7 @@ class ProviderAdapter(ABC):
             [
                 live_option(spec, request.capability, model_id)
                 for model_id in await self.fetch_live_model_ids(
-                    request.credentials, request.capability, request.http_client
+                    request.credentials, request.capability, request.access
                 )
             ]
             if lists_live_models
@@ -128,12 +141,14 @@ class ProviderAdapter(ABC):
         self,
         credentials: ProviderCredentials,
         capability: ProviderCapability,
-        http_client: httpx.AsyncClient,
+        access: LiveListingAccess,
     ) -> list[str]:
         spec = provider_type_spec(credentials.connection.provider_type)
         listing_arguments, secret_values = live_listing_arguments(credentials, capability)
         try:
-            model_ids = await self._live_model_ids(spec, capability, listing_arguments, http_client)
+            model_ids = await self._live_model_ids(
+                spec, capability, listing_arguments, access.http_client
+            )
         # litellm raises provider errors from many modules without a common base
         except Exception as error:
             raise LiveModelListingError(

@@ -223,7 +223,7 @@ export function ConnectionForm({
 						<Button type="button" variant="quiet" onClick={onCancel}>
 							{cancelLabel}
 						</Button>
-						{connection && (
+						{connection && !providerType?.signs_in_with_browser && (
 							<Button
 								type="button"
 								variant="secondary"

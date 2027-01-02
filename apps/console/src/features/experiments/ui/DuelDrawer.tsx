@@ -18,6 +18,7 @@ import {
 } from "@/shared/ui/table";
 import { experimentDuelQueryOptions } from "../api/experiment-queries";
 import { type DuelCase, duelCaseGroups } from "../model/duel-cases";
+import { hasEstimatedCost } from "../model/estimated-cost";
 import { isExperimentActive } from "../model/experiment-status";
 import type {
 	Contender,
@@ -79,14 +80,14 @@ function reasonText(outcome: DuelCase, rule: ScoringRule) {
 	const gap = Math.abs(firstValue - secondValue);
 	return outcome.reason === "latency"
 		? `${sameQuality}faster by ${formatStageTime(gap)}`
-		: `${sameQuality}cheaper by ${formatCost(gap)}`;
+		: `${sameQuality}cheaper by ${formatCost(gap, hasEstimatedCost(outcome.first) || hasEstimatedCost(outcome.second))}`;
 }
 
 const tieValueText = (run: StrategyRun, tieBreak: TieBreak) => {
 	if (!run.result) return "failed";
 	return tieBreak === "latency"
 		? formatStageTime(run.result.latency_ms)
-		: formatCost(run.result.token_usage.cost_usd);
+		: formatCost(run.result.token_usage.cost_usd, hasEstimatedCost(run));
 };
 
 function OutcomeTable({

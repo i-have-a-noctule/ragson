@@ -1,6 +1,7 @@
+import json
 import re
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 
 import httpx
@@ -108,6 +109,17 @@ class Lane:
                 "fixedDelayMilliseconds": round(delay_seconds * 1000),
                 "headers": {"Content-Type": "application/json", **headers},
                 "jsonBody": body,
+            },
+        )
+
+    def stream_next(self, route: str, events: Sequence[JsonValue]) -> None:
+        """One request to the route gets these server-sent events, and then the stream ends."""
+        self._queue(
+            route,
+            {
+                "status": 200,
+                "headers": {"Content-Type": "text/event-stream"},
+                "body": "".join(f"data: {json.dumps(event)}\n\n" for event in events),
             },
         )
 

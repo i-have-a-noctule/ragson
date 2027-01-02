@@ -234,6 +234,10 @@ class ProviderConnectionService(
             raise InvalidConnectionConfigurationError(
                 f"{LOCAL_CONNECTION_ID} is builtin; local connections cannot be created"
             )
+        if spec.signs_in_with_browser:
+            raise InvalidConnectionConfigurationError(
+                f"{spec.display_name} has no key; sign in from Models in the console"
+            )
         return self._validated_capabilities(draft.enabled_capabilities, spec)
 
     @override

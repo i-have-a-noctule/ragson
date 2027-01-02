@@ -1,6 +1,9 @@
 from collections.abc import Mapping
 
 from ragson_server.application.providers.adapters.base import ProviderAdapter
+from ragson_server.application.providers.adapters.chatgpt_plan import (
+    ChatGPTPlanProviderAdapter,
+)
 from ragson_server.application.providers.adapters.litellm import LiteLLMProviderAdapter
 from ragson_server.application.providers.adapters.local import LocalProviderAdapter
 from ragson_server.application.providers.adapters.openrouter import OpenRouterProviderAdapter
@@ -12,6 +15,7 @@ from ragson_server.infrastructure.catalogs.schemas import ProviderType
 DEFAULT_PROVIDER_ADAPTER: ProviderAdapter = LiteLLMProviderAdapter()
 
 PROVIDER_ADAPTERS: Mapping[ProviderType, ProviderAdapter] = {
+    ProviderType.CHATGPT_PLAN: ChatGPTPlanProviderAdapter(),
     ProviderType.LOCAL: LocalProviderAdapter(),
     ProviderType.OPENROUTER: OpenRouterProviderAdapter(),
     ProviderType.VERCEL_AI_GATEWAY: VercelAIGatewayProviderAdapter(),

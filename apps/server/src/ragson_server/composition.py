@@ -56,6 +56,9 @@ from ragson_server.application.auth.setup_token import (
 )
 from ragson_server.application.benchmarks.registry import BenchmarkInstallRegistry
 from ragson_server.application.benchmarks.schemas import BenchmarkDownloader
+from ragson_server.application.chatgpt_plan.pending_sign_ins import PendingSignIns
+from ragson_server.application.chatgpt_plan.sessions import ChatGPTSessions
+from ragson_server.application.chatgpt_plan.sign_in import ChatGPTSignIn
 from ragson_server.application.connections.client_leases import ClientLeases
 from ragson_server.application.connections.schemas import SecretRotationReport
 from ragson_server.application.document_parses.resolution import DocumentParserResolver
@@ -178,6 +181,8 @@ from ragson_server.infrastructure.catalogs.schemas import (
     InfrastructureKind,
     InfrastructureType,
 )
+from ragson_server.infrastructure.chatgpt_plan.host_id import chatgpt_host_id
+from ragson_server.infrastructure.chatgpt_plan.oauth_client import ChatGPTOAuthClient
 from ragson_server.infrastructure.connections.base import ConnectionStore
 from ragson_server.infrastructure.connections.builtin_connections import builtin_connection
 from ragson_server.infrastructure.connections.credentials import (
@@ -378,6 +383,33 @@ def get_generation_settings_service() -> GenerationSettingsService:
 
 
 @lru_cache
+def get_chatgpt_oauth_client() -> ChatGPTOAuthClient:
+    settings = get_settings()
+    return ChatGPTOAuthClient(
+        http_client=get_http_client(),
+        host_id=partial(chatgpt_host_id, settings.auth_directory),
+        auth_base=settings.chatgpt_plan_auth_base,
+    )
+
+
+@lru_cache
+def get_chatgpt_sessions() -> ChatGPTSessions:
+    return ChatGPTSessions(
+        connections=get_provider_connection_service(), oauth=get_chatgpt_oauth_client()
+    )
+
+
+@lru_cache
+def get_chatgpt_sign_in() -> ChatGPTSignIn:
+    return ChatGPTSignIn(
+        connections=get_provider_connection_service(),
+        sessions=get_chatgpt_sessions(),
+        oauth=get_chatgpt_oauth_client(),
+        pending=PendingSignIns(),
+    )
+
+
+@lru_cache
 def get_provider_factory() -> ProviderFactory:
     return ProviderFactory(
         connections=get_provider_connection_service(),
@@ -386,6 +418,7 @@ def get_provider_factory() -> ProviderFactory:
         settings=get_settings(),
         call_attempts=CallAttempts(default=get_model_call_settings_service().attempts_per_call),
         http_client=get_http_client(),
+        chatgpt_tokens=get_chatgpt_sessions().token_source,
     )
 
 
@@ -989,6 +1022,8 @@ async def _test_read_only_connections(app: FastAPI, stop_requested: asyncio.Even
 async def _prepare_providers(app: FastAPI) -> None:
     overridden_provider(app, get_local_model_manager)().adopt_existing_cache()
     connections = overridden_provider(app, get_provider_connection_service)()
+    # It listens to deletes, which can come before the first call of a ChatGPT subscription.
+    overridden_provider(app, get_chatgpt_sessions)()
     _log_secret_rotation(
         await connections.rotate_secrets(),
         rotated_event="provider_secrets_rotated",

@@ -1,8 +1,10 @@
 from typing import ClassVar, override
 
 from ragson_sdk.core.blocking import BlockingPool, run_blocking
+from ragson_sdk.core.schemas import JsonObject
 from ragson_sdk.decisions.base import DecisionModel
 from ragson_sdk.embeddings.base import EmbeddingModel
+from ragson_sdk.language_models.base import LanguageModel
 from ragson_sdk.reranking.base import Reranker
 from ragson_sdk.tracing.base import TracingRuntime
 from ragson_server.application.providers.adapters.base import ProviderAdapter
@@ -24,6 +26,18 @@ class LocalProviderAdapter(ProviderAdapter):
 
     requires_downloaded_model: ClassVar[bool] = True
     allows_user_connections: ClassVar[bool] = False
+
+    @override
+    def build_language_model(
+        self,
+        credentials: ProviderCredentials,
+        model: str,
+        *,
+        dependencies: ProviderBuildDependencies,
+        tracing: TracingRuntime | None,
+        generation_options: JsonObject | None,
+    ) -> LanguageModel:
+        raise InvalidConnectionConfigurationError("local models cannot write answers")
 
     @override
     def build_embedding_model(

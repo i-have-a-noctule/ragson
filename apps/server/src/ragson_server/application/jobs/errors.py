@@ -19,6 +19,13 @@ class ExperimentNotRescorableError(Exception):
         super().__init__(f"experiment {experiment_id} cannot be re-scored: {reason}")
 
 
+class ExperimentNotResumableError(Exception):
+    def __init__(self, *, experiment_id: str, reason: str) -> None:
+        self.experiment_id = experiment_id
+        self.reason = reason
+        super().__init__(f"experiment {experiment_id} cannot be resumed: {reason}")
+
+
 class ExperimentStillRunningError(Exception):
     def __init__(self, *, experiment_id: str) -> None:
         self.experiment_id = experiment_id
@@ -29,6 +36,10 @@ class ExperimentNotRunningError(Exception):
     def __init__(self, *, experiment_id: str) -> None:
         self.experiment_id = experiment_id
         super().__init__(f"experiment {experiment_id} is not running; there is nothing to cancel")
+
+
+class ExperimentStoppedError(Exception):
+    """A provider account pauses, so every later answer of the experiment would fail too."""
 
 
 class UnknownExperimentRunError(LookupError):

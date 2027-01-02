@@ -60,7 +60,7 @@ def routes_that_answer_without_a_session(server: RunningServer, visitor: httpx.C
     ]
 
 
-def test_every_route_needs_a_session_except_the_health_and_the_sign_in(
+def test_every_route_needs_a_session_except_the_health_and_the_sign_ins(
     running_server: RunningServer,
 ):
     with httpx.Client(base_url=running_server.base_url) as visitor:
@@ -69,6 +69,8 @@ def test_every_route_needs_a_session_except_the_health_and_the_sign_in(
     assert sorted(open_routes) == [
         "GET /auth/session",
         "GET /health",
+        # OpenAI sends the browser here, and a one-time state proves the request.
+        "GET /providers/chatgpt-plan/callback",
         "POST /auth/setup",
         "POST /auth/sign-in",
     ]

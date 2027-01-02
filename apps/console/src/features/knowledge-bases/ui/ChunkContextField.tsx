@@ -1,5 +1,10 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
+import {
+	PlanUsageNotice,
+	type ProviderSelection,
+	useUsesPlan,
+} from "@/features/providers";
 import { Alert } from "@/shared/ui/Alert";
 import {
 	ArrowRightIcon,
@@ -24,7 +29,7 @@ import type { ChunkContextChoice } from "./useChunkContext";
 
 interface ChunkContextFieldProps {
 	choice: ChunkContextChoice;
-	contextModel: string | null;
+	contextSelection: ProviderSelection | null;
 	contextCalls: ContextCalls;
 	stepNumber?: number;
 }
@@ -32,13 +37,16 @@ interface ChunkContextFieldProps {
 /** What a chunk is searched by besides its own text, with the paid calls of the choice. */
 export function ChunkContextField({
 	choice,
-	contextModel,
+	contextSelection,
 	contextCalls,
 	stepNumber,
 }: ChunkContextFieldProps) {
 	const [explainedMode, setExplainedMode] = useState<ChunkContextMode | null>(
 		null,
 	);
+	const usesPlan = useUsesPlan([contextSelection]);
+	const makesNoCall =
+		contextCalls.status === "counted" && contextCalls.calls === 0;
 	return (
 		<fieldset className="form-step">
 			<legend className="form-step-title">
@@ -83,8 +91,9 @@ export function ChunkContextField({
 							)}
 							{mode === "contextual" && isChosen && (
 								<ContextCost
-									contextModel={contextModel}
+									contextModel={contextSelection?.model ?? null}
 									contextCalls={contextCalls}
+									usesPlan={usesPlan}
 								/>
 							)}
 							<ExplainButton
@@ -95,6 +104,9 @@ export function ChunkContextField({
 					);
 				})}
 			</div>
+			{choice.mode === "contextual" && !makesNoCall && (
+				<PlanUsageNotice selections={[contextSelection]} />
+			)}
 			<ChunkContextExplainer
 				mode={explainedMode}
 				lateProblem={choice.lateProblem}
@@ -113,9 +125,11 @@ export function ChunkContextField({
 export function ContextCost({
 	contextModel,
 	contextCalls,
+	usesPlan,
 }: {
 	contextModel: string | null;
 	contextCalls: ContextCalls;
+	usesPlan: boolean;
 }) {
 	return (
 		<div className="chunk-context-cost" aria-live="polite">
@@ -140,7 +154,7 @@ export function ContextCost({
 				{contextCalls.status === "counting" ? (
 					<Loader size="inline" motion="trace" label="Counting the calls" />
 				) : (
-					<span>{describeContextCalls(contextCalls)}</span>
+					<span>{describeContextCalls(contextCalls, usesPlan)}</span>
 				)}
 			</p>
 		</div>

@@ -224,4 +224,5 @@ def _contender_answer(
         latency_ms=result.latency_ms if result else None,
         stage_latency_ms=result.latency_breakdown if result else {},
         cost_usd=result.token_usage.cost_usd if result else None,
+        cost_is_estimated=result.token_usage.cost_is_estimated if result else False,
     )

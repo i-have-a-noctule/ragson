@@ -24,6 +24,7 @@ import type {
 } from "../model/experiment-types";
 import { niceStep, PRICE_AXES, ticksOf } from "../model/price-chart";
 import { formatCostPer100, formatQuality, outcomeOf } from "../model/verdict";
+import { EstimatedCostNote } from "./EstimatedCostNote";
 import { VerdictLoopLabel } from "./VerdictLoopLabel";
 
 const WIDTH = 760;
@@ -39,8 +40,8 @@ const LABEL_OFFSET = 13;
 // A label right of a point would run past the plot when the point is this close to the edge.
 const LABEL_FLIP_DISTANCE = 170;
 
-const formatPrice = (value: number, axis: PriceAxis) =>
-	axis === "cost" ? formatCostPer100(value) : formatSeconds(value);
+const formatPrice = (value: number, axis: PriceAxis, isEstimated: boolean) =>
+	axis === "cost" ? formatCostPer100(value, isEstimated) : formatSeconds(value);
 
 const formatPriceTick = (value: number, axis: PriceAxis) =>
 	axis === "cost" ? formatCostPer100(value) : `${value / 1000} s`;
@@ -61,12 +62,14 @@ function QualityChart({
 	points,
 	frontier,
 	axis,
+	estimatedIds,
 	labelOf,
 	qualityLabel,
 }: {
 	points: readonly ChartPoint[];
 	frontier: readonly ChartPoint[];
 	axis: PriceAxis;
+	estimatedIds: ReadonlySet<string>;
 	labelOf: (outcome: ContenderOutcome) => string;
 	qualityLabel: string;
 }) {
@@ -178,7 +181,7 @@ function QualityChart({
 					>
 						<circle cx={x} cy={y} r={isOnFrontier ? 7 : 5.5}>
 							<title>
-								{`${labelOf(point.outcome)}: ${formatQuality(point.quality)}, ${formatPrice(point.price, axis)}`}
+								{`${labelOf(point.outcome)}: ${formatQuality(point.quality)}, ${formatPrice(point.price, axis, estimatedIds.has(point.contender_id))}`}
 							</title>
 						</circle>
 						<text
@@ -203,6 +206,7 @@ export function PriceOfQualityPanel({
 	verdict,
 	frontier: frontierReport,
 	names,
+	estimatedIds,
 	rule,
 	axis,
 	onAxisChange,
@@ -210,6 +214,7 @@ export function PriceOfQualityPanel({
 	verdict: Verdict;
 	frontier: QualityFrontier;
 	names: ReadonlyMap<string, string>;
+	estimatedIds: ReadonlySet<string>;
 	rule: ScoringRule;
 	axis: PriceAxis;
 	onAxisChange: (axis: PriceAxis) => void;
@@ -241,6 +246,14 @@ export function PriceOfQualityPanel({
 		const to = pointById.get(step.to_contender_id);
 		return from && to ? [{ ...step, from, to }] : [];
 	});
+	const isEstimatedStep = ({
+		from,
+		to,
+	}: {
+		from: ChartPoint;
+		to: ChartPoint;
+	}) =>
+		estimatedIds.has(from.contender_id) || estimatedIds.has(to.contender_id);
 	const missing = frontierReport.missing_contender_ids.length;
 	const priceWord = axis === "cost" ? "cost" : "time";
 	return (
@@ -305,6 +318,7 @@ export function PriceOfQualityPanel({
 							points={points}
 							frontier={frontier}
 							axis={axis}
+							estimatedIds={estimatedIds}
 							labelOf={labelOf}
 							qualityLabel={qualityLabel}
 						/>
@@ -346,10 +360,19 @@ export function PriceOfQualityPanel({
 												+{step.quality_gain_points.toFixed(1)} pts
 											</TableCell>
 											<TableCell className="num mc-mono">
-												+{formatPrice(step.extra_price, axis)}
+												+
+												{formatPrice(
+													step.extra_price,
+													axis,
+													isEstimatedStep(step),
+												)}
 											</TableCell>
 											<TableCell className="num mc-mono">
-												{formatPrice(step.price_per_point, axis)}
+												{formatPrice(
+													step.price_per_point,
+													axis,
+													isEstimatedStep(step),
+												)}
 											</TableCell>
 										</TableRow>
 									))}
@@ -359,6 +382,7 @@ export function PriceOfQualityPanel({
 					)}
 				</>
 			)}
+			<EstimatedCostNote isShown={axis === "cost" && estimatedIds.size > 0} />
 			{missing > 0 && points.length > 0 && (
 				<p className="hint">
 					{missing === 1

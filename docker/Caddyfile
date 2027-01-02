@@ -8,6 +8,11 @@
 	handle_path /api/* {
 		reverse_proxy server:8000
 	}
+	# OpenAI returns a ChatGPT sign-in to this exact path.
+	handle /auth/callback {
+		rewrite * /providers/chatgpt-plan/callback
+		reverse_proxy server:8000
+	}
 	handle {
 		root * /srv
 		try_files {path} /index.html

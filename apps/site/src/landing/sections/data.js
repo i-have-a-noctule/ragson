@@ -3,7 +3,7 @@ import { ALWAYS_HERE, FLOW_PARTS, WAYS } from "../../data/data-flow";
 import { clamp, ease, icon, img, lerp, logo, stageHead } from "../kit";
 
 const TITLE = "Run your models locally,<br>or bring your API keys.";
-const BODY = "Use Ollama, downloaded models, your own server or a hosted API, and compare them.";
+const BODY = "Use Ollama, downloaded models, your own server, your ChatGPT subscription or a hosted API, and compare them.";
 const SIDES = ["local", "hosted"];
 
 const markOf = (place) => (place.logo ? logo(place.logo) : icon("server"));

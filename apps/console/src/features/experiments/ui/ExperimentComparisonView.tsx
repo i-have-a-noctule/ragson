@@ -24,6 +24,7 @@ import {
 	formatDelta,
 	trendOf,
 } from "../model/experiment-comparison";
+import { EstimatedCostNote } from "./EstimatedCostNote";
 
 interface ExperimentComparisonViewProps {
 	experimentId: string;
@@ -33,14 +34,16 @@ interface ExperimentComparisonViewProps {
 function DeltaCell({
 	metric,
 	delta,
+	isCostEstimated,
 }: {
 	metric: string;
 	delta: number | undefined;
+	isCostEstimated: boolean;
 }) {
 	if (delta === undefined) return <span className="muted">n/a</span>;
 	return (
 		<span className="metric-value" data-trend={trendOf(metric, delta)}>
-			{formatDelta(metric, delta)}
+			{formatDelta(metric, delta, isCostEstimated)}
 		</span>
 	);
 }
@@ -139,6 +142,7 @@ export function ExperimentComparisonView({
 										<DeltaCell
 											metric={metric}
 											delta={difference.metric_deltas[metric]}
+											isCostEstimated={difference.cost_is_estimated}
 										/>
 									</TableCell>
 								))}
@@ -147,6 +151,9 @@ export function ExperimentComparisonView({
 					</TableBody>
 				</Table>
 			)}
+			{comparison.scorecard_differences.some(
+				(difference) => difference.cost_is_estimated,
+			) && <EstimatedCostNote isShown />}
 		</section>
 	);
 }

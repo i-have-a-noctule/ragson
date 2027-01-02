@@ -1,7 +1,20 @@
 import re
 
-from ragson_sdk.core.errors import ProviderAuthenticationError, ProviderRateLimitError
+from ragson_sdk.core.errors import (
+    ProviderAuthenticationError,
+    ProviderPlanLimitError,
+    ProviderRateLimitError,
+    ProviderSignInExpiredError,
+)
 from ragson_server.infrastructure.connections.schemas import ConnectionFailureCause
+
+ERROR_CAUSES: tuple[tuple[type[Exception], ConnectionFailureCause], ...] = (
+    # The first two are narrower kinds of the last two, so they come first.
+    (ProviderSignInExpiredError, ConnectionFailureCause.SIGN_IN_EXPIRED),
+    (ProviderPlanLimitError, ConnectionFailureCause.PLAN_LIMIT_REACHED),
+    (ProviderAuthenticationError, ConnectionFailureCause.KEY_REJECTED),
+    (ProviderRateLimitError, ConnectionFailureCause.RATE_LIMITED),
+)
 
 # Provider errors reach us as text (litellm wraps every vendor), so the cause is read from it.
 FAILURE_PATTERNS: tuple[tuple[ConnectionFailureCause, re.Pattern[str]], ...] = (
@@ -34,10 +47,11 @@ FAILURE_PATTERNS: tuple[tuple[ConnectionFailureCause, re.Pattern[str]], ...] = (
 
 
 def failure_cause_of(error: Exception) -> ConnectionFailureCause | None:
-    if isinstance(error, ProviderAuthenticationError):
-        return ConnectionFailureCause.KEY_REJECTED
-    if isinstance(error, ProviderRateLimitError):
-        return ConnectionFailureCause.RATE_LIMITED
+    # A live model listing wraps the error of the provider.
+    for typed_error in (error, error.__cause__):
+        for error_type, cause in ERROR_CAUSES:
+            if isinstance(typed_error, error_type):
+                return cause
     message = str(error)
     return next(
         (cause for cause, pattern in FAILURE_PATTERNS if pattern.search(message)),

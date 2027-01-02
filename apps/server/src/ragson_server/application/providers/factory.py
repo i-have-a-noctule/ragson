@@ -10,8 +10,6 @@ from ragson_sdk.core.schemas import JsonObject
 from ragson_sdk.decisions.base import DecisionModel
 from ragson_sdk.embedding_batches.base import EmbeddingBatchClient
 from ragson_sdk.embeddings.base import EmbeddingModel
-from ragson_sdk.integrations.litellm.language_model import LiteLLMLanguageModel
-from ragson_sdk.integrations.litellm.temperature_support import accepts_temperature
 from ragson_sdk.language_models.base import LanguageModel
 from ragson_sdk.reranking.base import Reranker
 from ragson_sdk.reranking.rerankers.decision import DecisionReranker
@@ -20,14 +18,15 @@ from ragson_sdk.tracing.base import TracingRuntime
 from ragson_server.application.connections.client_cache import ClientCache
 from ragson_server.application.document_parses.factory import build_document_parser
 from ragson_server.application.providers.adapters.base import ProviderAdapter
-from ragson_server.application.providers.adapters.litellm import litellm_arguments
 from ragson_server.application.providers.adapters.registry import provider_adapter_for
-from ragson_server.application.providers.adapters.schemas import ProviderBuildDependencies
+from ragson_server.application.providers.adapters.schemas import (
+    ChatGPTTokens,
+    ProviderBuildDependencies,
+)
 from ragson_server.application.providers.schemas import ResolvedRoleKey
 from ragson_server.application.providers.service import ProviderConnectionService
 from ragson_server.config import Settings
 from ragson_server.infrastructure.catalogs.schemas import ProviderCapability, ProviderCredentials
-from ragson_server.infrastructure.connections.credentials import configured_model_price
 from ragson_server.infrastructure.connections.errors import UnknownConnectionError
 from ragson_server.infrastructure.local_models.local_model_manager import LocalModelManager
 
@@ -52,6 +51,7 @@ class ProviderFactory:
         settings: Settings,
         call_attempts: CallAttempts,
         http_client: httpx.AsyncClient,
+        chatgpt_tokens: ChatGPTTokens,
     ) -> None:
         self._connections = connections
         self._local_models = local_models
@@ -63,6 +63,7 @@ class ProviderFactory:
             local_models=local_models,
             call_attempts=call_attempts,
             http_client=http_client,
+            chatgpt_tokens=chatgpt_tokens,
         )
         self._language_models: ClientCache[ResolvedRoleKey, LanguageModel] = ClientCache(
             maximum_entries=MAXIMUM_CACHED_CLIENTS_PER_CAPABILITY
@@ -127,18 +128,12 @@ class ProviderFactory:
         tracing: TracingRuntime | None,
         generation_options: JsonObject | None = None,
     ) -> LanguageModel:
-        call_arguments = litellm_arguments(
-            credentials, ProviderCapability.LLM, model, self._settings
-        )
-        return LiteLLMLanguageModel(
-            call_arguments=call_arguments,
-            display_model_name=model,
-            call_attempts=self._dependencies.call_attempts,
-            random_seed=self._settings.execution_random_seed,
-            generation_options=generation_options,
-            accepts_temperature=accepts_temperature(call_arguments.model),
-            connection_price=configured_model_price(credentials.connection.settings, model),
+        return self._adapter_for(credentials).build_language_model(
+            credentials,
+            model,
+            dependencies=self._dependencies,
             tracing=tracing,
+            generation_options=generation_options,
         )
 
     def build_embedding_model(
@@ -191,7 +186,7 @@ class ProviderFactory:
         self, credentials: ProviderCredentials, capability: ProviderCapability
     ) -> list[str]:
         return await self._adapter_for(credentials).fetch_live_model_ids(
-            credentials, capability, self._http_client
+            credentials, capability, self._dependencies.live_listing
         )
 
     def _adapter_for(self, credentials: ProviderCredentials) -> ProviderAdapter:

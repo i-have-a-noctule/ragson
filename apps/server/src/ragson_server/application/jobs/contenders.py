@@ -17,6 +17,7 @@ from ragson_server.application.infrastructure.schemas import StoreProvenance
 from ragson_server.application.jobs.errors import (
     ContenderCannotCallToolsError,
     CustomEvaluatorsNeedDecisionModelError,
+    ExperimentNotResumableError,
 )
 from ragson_server.application.jobs.runtime import ConnectionGates
 from ragson_server.application.jobs.schemas import (
@@ -219,6 +220,98 @@ def plan_rescore_execution(
         custom_scoring=custom_scoring_for(evaluators, shared_execution),
         scoring=scoring,
         judge_prompts=judge_prompts if scoring.judge else (),
+    )
+
+
+async def plan_resume_execution(
+    experiment: Experiment,
+    execution_for: ExecutionForSelections,
+    connection_gates: ConnectionGates,
+) -> ExperimentExecution:
+    """The same setup again, or a refusal: another model in one column is a false comparison."""
+    shared_execution = await execution_for(experiment.provider_selections, None)
+    _ensure_same_judge(experiment, shared_execution)
+    contender_executions: list[ContenderExecution] = []
+    for contender in experiment.contenders:
+        execution = await execution_for(
+            contender.provider_selections, contender.vector_store_connection_id
+        )
+        _ensure_same_models(experiment, contender, execution)
+        contender_executions.append(
+            ContenderExecution(contender=contender, components=execution.components)
+        )
+    return ExperimentExecution(
+        strategy_factory=shared_execution.strategy_factory,
+        evaluator=shared_execution.evaluator,
+        tracing=shared_execution.tracing,
+        correctness_judge_configured=experiment.correctness_judge_configured,
+        execution_tuning=experiment.execution_tuning,
+        provider_selections=experiment.provider_selections,
+        contenders=tuple(contender_executions),
+        connection_gates=connection_gates,
+        stores_used=tuple(experiment.stores_used),
+        custom_scoring=custom_scoring_for(tuple(experiment.evaluators), shared_execution),
+        scoring=experiment.scoring,
+        judge_prompts=tuple(experiment.judge_prompts),
+    )
+
+
+def _ensure_same_models(
+    experiment: Experiment, contender: Contender, execution: BatchExecution
+) -> None:
+    recorded = _models_by_role(contender.providers_used)
+    current = _models_by_role(execution.components.provenance)
+    changed_roles = sorted(
+        role for role in recorded.keys() | current.keys() if recorded.get(role) != current.get(role)
+    )
+    if changed_roles:
+        raise ExperimentNotResumableError(
+            experiment_id=experiment.experiment_id,
+            reason=(
+                f"{contender_name(contender)} started with another model for "
+                f"{', '.join(changed_roles)}; choose that model again first"
+            ),
+        )
+
+
+def _models_by_role(providers_used: Iterable[ProviderProvenance]) -> dict[str, tuple[str, str]]:
+    """The judge is left out: a re-score can change it, and it has its own check."""
+    return {
+        provenance.role: (provenance.connection_id, provenance.model)
+        for provenance in providers_used
+        if provenance.role != ProviderRole.DECISION
+    }
+
+
+def _ensure_same_judge(experiment: Experiment, shared_execution: BatchExecution) -> None:
+    judges_now = _judges_correctness(shared_execution, experiment.scoring)
+    if not judges_now and not experiment.correctness_judge_configured and not experiment.evaluators:
+        return
+    judge_now = shared_execution.evaluator.judge_identity_for(experiment.judge_prompts)
+    recorded = experiment.judge
+    if recorded is None and _has_judged_answers(experiment):
+        raise ExperimentNotResumableError(
+            experiment_id=experiment.experiment_id,
+            reason="it does not record the judge of its answers; re-score it first",
+        )
+    is_same_judge = recorded is None or (
+        judge_now is not None
+        and (judge_now.model_name, judge_now.prompt_version)
+        == (recorded.model, recorded.prompt_version)
+    )
+    if not is_same_judge or judges_now != experiment.correctness_judge_configured:
+        raise ExperimentNotResumableError(
+            experiment_id=experiment.experiment_id,
+            reason="the judge is not the one that scored its answers; choose that one again first",
+        )
+
+
+def _has_judged_answers(experiment: Experiment) -> bool:
+    return any(
+        run.evaluation is not None
+        and (run.evaluation.judge_usage is not None or run.evaluation.custom_usage is not None)
+        for case_result in experiment.cases
+        for run in case_result.runs
     )
 
 

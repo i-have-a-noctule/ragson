@@ -225,6 +225,8 @@ class Experiment(BaseModel):
     finished_at: datetime | None = None
     rescored_at: datetime | None = None
     rescore_error: str | None = None
+    # Why the experiment stopped by itself, such as a plan limit; None after a cancel by the user.
+    stopped_reason: str | None = None
     # Why a run that finished still failed as a whole, such as a result that could not be saved.
     error: str | None = None
 
@@ -252,6 +254,8 @@ class ScorecardDifference(BaseModel):
     metric_deltas: dict[ScorecardMetric, float]
     # True when no baseline contender ran the same settings, so the closest one stands in.
     configuration_changed: bool
+    # True when a plan paid for the answers of one side, so its cost is the API price of its tokens.
+    cost_is_estimated: bool = False
 
 
 class ExperimentComparison(BaseModel):

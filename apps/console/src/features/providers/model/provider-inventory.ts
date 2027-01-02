@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { signInErrorSchema } from "./chatgpt-plan";
 import type {
 	ConnectionSource,
 	ProviderConnectionView,
@@ -28,6 +29,7 @@ export type ProvidersSearch = z.infer<typeof providersSearchSchema>;
 export const providerConnectionSearchSchema = providersSearchSchema.extend({
 	role: z.enum(ROLE_TABS).optional().catch(undefined),
 	view: z.enum(PROVIDER_VIEWS).optional().catch(undefined),
+	signInError: signInErrorSchema,
 });
 
 export type ProviderConnectionSearch = z.infer<

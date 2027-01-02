@@ -47,7 +47,7 @@ export const CHUNK_CONTEXT_COPY: Record<ChunkContextMode, ChunkContextCopy> = {
 			"Hybrid search, because the word search reads the context too.",
 		],
 		watchOutFor: [
-			"Each chunk is one paid model call. A rebuild pays only for the chunks that changed.",
+			"Each chunk is one model call. A rebuild pays only for the chunks that changed.",
 			"A wrong context can bring the chunk to the wrong questions.",
 		],
 		useLabel: "Use contextual",
@@ -76,12 +76,16 @@ export type ContextCalls =
 
 const FREE_REPEATS = "Chunks that did not change are free.";
 
-export function describeContextCalls({ calls }: { calls: number | null }) {
-	if (calls === null) return `One paid model call per chunk. ${FREE_REPEATS}`;
+export function describeContextCalls(
+	{ calls }: { calls: number | null },
+	usesPlan: boolean,
+) {
+	const model = usesPlan ? "model" : "paid model";
+	if (calls === null) return `One ${model} call per chunk. ${FREE_REPEATS}`;
 	if (calls === 0)
 		return "No model calls: each document is one chunk, which needs no context.";
 	const callWord = calls === 1 ? "call" : "calls";
-	return `Up to ${formatInt(calls)} paid model ${callWord}. ${FREE_REPEATS}`;
+	return `Up to ${formatInt(calls)} ${model} ${callWord}. ${FREE_REPEATS}`;
 }
 
 /** Why late chunking can not run with this embedding model; null when it can, or is not known yet. */

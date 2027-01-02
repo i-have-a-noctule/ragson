@@ -83,6 +83,7 @@ class ProviderTypeView(FrozenModel):
     credential_fields: list[CredentialFieldView]
     environment_variables: list[str]
     supports_live_model_listing: bool
+    signs_in_with_browser: bool
     documentation_url: str
 
 

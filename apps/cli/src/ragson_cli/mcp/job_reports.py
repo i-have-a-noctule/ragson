@@ -207,8 +207,8 @@ async def _experiment_report(services: AgentServices, experiment_id: str) -> Job
         JOB_COMPLETED: "Finished. Call get_experiment for the verdict, and give the user ui_url.",
         JOB_FAILED: "The experiment failed. Call get_experiment for its runs and errors.",
         JOB_CANCELLED: (
-            "It was cancelled. Its finished answers stay in get_experiment, and "
-            "rescore_experiment scores them."
+            "It stopped before every answer was there. Open ui_url for the cause: the user can "
+            "resume the missing answers there, or rescore_experiment scores the finished ones."
         ),
     }
     return JobReport(

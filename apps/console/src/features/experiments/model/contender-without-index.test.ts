@@ -65,6 +65,7 @@ const scorecard: StrategyScorecard = {
 	index_id: "default",
 	metrics: {},
 	fallback_runs: 0,
+	cost_is_estimated: false,
 };
 
 test("only an architecture that searches an index offers one", () => {

@@ -2,7 +2,7 @@ import asyncio
 from collections.abc import Awaitable, Callable, Sequence
 from contextlib import AbstractAsyncContextManager
 
-from ragson_sdk.core.errors import ProviderRateLimitError
+from ragson_sdk.core.errors import ProviderAccountPausedError, ProviderRateLimitError
 from ragson_server.agents.cancellation import keep_cancellation
 
 RateLimitWaitListener = Callable[[float, int], None]
@@ -20,11 +20,13 @@ async def with_rate_limit_waits[Result](
     """Runs the call again after each wait while the provider refuses it for its rate limit.
 
     The provider retries of one call are seconds long; a small plan needs minutes, so a batch waits
-    here. Every other error, an authentication error included, leaves at once.
+    here. Every other error leaves at once, and so does a plan limit, which lasts hours.
     """
     for attempt, seconds in enumerate(wait_seconds, start=1):
         try:
             return await call()
+        except ProviderAccountPausedError:
+            raise
         except ProviderRateLimitError:
             on_wait(seconds, attempt)
             await sleep(seconds)

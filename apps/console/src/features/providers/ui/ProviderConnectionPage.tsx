@@ -93,11 +93,12 @@ export function ProviderConnectionPage({
 					connections={providers.connections}
 					defaults={providers.defaults}
 					view={search.view ?? "overview"}
+					signInFailure={search.signInError ?? null}
 					onViewChange={(view) =>
 						void navigate({
 							to: "/providers/connections/$connectionId",
 							params: { connectionId },
-							search: { ...search, view },
+							search: { ...search, view, signInError: undefined },
 							resetScroll: false,
 						})
 					}

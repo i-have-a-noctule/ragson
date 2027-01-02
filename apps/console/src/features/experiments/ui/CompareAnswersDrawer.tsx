@@ -1,7 +1,11 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import type { StoredEvaluator } from "@/features/evaluators";
-import { formatCost, formatScore } from "@/shared/lib/format";
+import {
+	ESTIMATED_COST_LABEL,
+	formatCost,
+	formatScore,
+} from "@/shared/lib/format";
 import { Button } from "@/shared/ui/button";
 import {
 	Collapsible,
@@ -28,6 +32,7 @@ import {
 } from "@/shared/ui/icons";
 import { Section } from "@/shared/ui/Section";
 import { SideDrawer } from "@/shared/ui/SideDrawer";
+import { ESTIMATED_COST_NOTE } from "../model/estimated-cost";
 import type { RunAuditSearch } from "../model/experiment-detail-search";
 import type {
 	Contender,
@@ -213,9 +218,14 @@ function ContenderAnswer({
 							<ClockIcon size={12} aria-hidden="true" />
 							{formatStageTime(inspected.latencyMs)}
 						</li>
-						<li>
+						<li
+							title={
+								inspected.isCostEstimated ? ESTIMATED_COST_NOTE : undefined
+							}
+						>
 							<CoinsIcon size={12} aria-hidden="true" />
-							{formatCost(inspected.costUsd)}
+							{formatCost(inspected.costUsd, inspected.isCostEstimated)}
+							{inspected.isCostEstimated && ` ${ESTIMATED_COST_LABEL}`}
 						</li>
 						<li>
 							<DocumentIcon size={12} aria-hidden="true" />
