@@ -13,9 +13,15 @@ from ragson_sdk.integrations.litellm.schemas import (
     ChatToolCallPayload,
     LiteLLMCallArguments,
 )
+from ragson_sdk.integrations.litellm.subscription_calls import (
+    conversation_id,
+    supported_tool_choice,
+    translated_plan_limits,
+)
 from ragson_sdk.language_models.base import LanguageModel
 from ragson_sdk.language_models.errors import (
     LanguageModelAuthenticationError,
+    LanguageModelPlanLimitError,
     LanguageModelRateLimitError,
     LanguageModelRequestError,
 )
@@ -29,6 +35,8 @@ from ragson_sdk.language_models.schemas import (
 )
 from ragson_sdk.language_models.tool_arguments import parsed_tool_arguments
 from ragson_sdk.tracing.base import TracingRuntime
+
+EXTRA_HEADERS_ARGUMENT = "extra_headers"
 
 
 def to_sdk_message(message: ChatMessage) -> JsonObject:
@@ -120,9 +128,15 @@ class LiteLLMLanguageModel(LanguageModel):
     def accepts_temperature(self) -> bool:
         return self._accepts_temperature
 
+    @property
+    def _extra_headers(self) -> JsonObject:
+        headers = self._call_arguments.keyword_arguments.get(EXTRA_HEADERS_ARGUMENT)
+        return headers if isinstance(headers, dict) else {}
+
     @override
     async def _complete(self, request: CompletionRequest) -> CompletionResult:
         litellm = get_litellm()
+        subscription = self._call_arguments.subscription
         completion_arguments: JsonObject = {
             "model": self._call_arguments.model,
             "messages": [to_sdk_message(message) for message in request.messages],
@@ -135,18 +149,29 @@ class LiteLLMLanguageModel(LanguageModel):
         if request.tools:
             completion_arguments["tools"] = [to_tool_spec(tool) for tool in request.tools]
             if request.tool_choice is not None:
-                completion_arguments["tool_choice"] = request.tool_choice
-        with translated_litellm_errors(
-            operation="chat request",
-            secret_values=self._call_arguments.secret_values,
-            request_error_type=LanguageModelRequestError,
-            rate_limit_error_type=LanguageModelRateLimitError,
-            authentication_error_type=LanguageModelAuthenticationError,
+                completion_arguments["tool_choice"] = supported_tool_choice(
+                    request.tool_choice, subscription
+                )
+        if subscription is not None and subscription.conversation_header is not None:
+            completion_arguments[EXTRA_HEADERS_ARGUMENT] = {
+                **self._extra_headers,
+                subscription.conversation_header: conversation_id(request.messages),
+            }
+        with (
+            translated_litellm_errors(
+                operation="chat request",
+                secret_values=self._call_arguments.secret_values,
+                request_error_type=LanguageModelRequestError,
+                rate_limit_error_type=LanguageModelRateLimitError,
+                authentication_error_type=LanguageModelAuthenticationError,
+            ),
+            translated_plan_limits(self._call_arguments, error_type=LanguageModelPlanLimitError),
         ):
             completion = await call_with_retries(
                 partial(litellm.acompletion, **completion_arguments),
                 call_attempts=self._call_attempts,
                 random_seed=self._random_seed,
+                subscription=subscription,
             )
         choice = completion.choices[0]
         usage = getattr(completion, "usage", None)
@@ -169,6 +194,7 @@ class LiteLLMLanguageModel(LanguageModel):
                     cache_read_tokens=cached_prompt_tokens(usage),
                     cache_write_tokens=cache_write_prompt_tokens(usage),
                 ),
+                cost_is_estimated=subscription is not None,
                 calls=1,
             ),
         )

@@ -22,6 +22,7 @@ export const LOGOS = {
 	openai: mono("OpenAI", "openai"),
 	// The icon of the Codex app, which people know as the subscription of OpenAI.
 	chatgptSubscription: color("ChatGPT subscription", "codex"),
+	opencode: mono("OpenCode Go", "opencode"),
 	// The mark of TypeSafe AI, from typesafe.ai/blog/introducing-system-one-models-and-jev.
 	jev: mono("Jev", "jev"),
 	anthropic: mono("Anthropic", "anthropic"),
@@ -95,6 +96,8 @@ export function logoHtml(key: LogoKey, className = ""): string {
 export const PROVIDERS: readonly { label: string; logo?: LogoKey; icon?: IconName; endpoint?: true }[] = [
 	{ label: "OpenRouter", logo: "openrouter" },
 	{ label: "ChatGPT subscription", logo: "chatgptSubscription", endpoint: true },
+	{ label: "OpenCode Go", logo: "opencode", endpoint: true },
+	{ label: "Ollama Cloud", logo: "ollama", endpoint: true },
 	{ label: "Vercel AI Gateway", logo: "vercel" },
 	{ label: "OpenAI", logo: "openai" },
 	{ label: "Anthropic", logo: "anthropic" },

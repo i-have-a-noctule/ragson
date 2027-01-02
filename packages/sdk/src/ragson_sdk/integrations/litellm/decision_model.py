@@ -9,6 +9,7 @@ from ragson_sdk.decisions.base import DecisionModel
 from ragson_sdk.decisions.errors import (
     DecisionAuthenticationError,
     DecisionInvalidAnswerError,
+    DecisionPlanLimitError,
     DecisionRateLimitError,
     DecisionRequestError,
 )
@@ -23,6 +24,7 @@ from ragson_sdk.integrations.litellm.error_translation import translated_litellm
 from ragson_sdk.integrations.litellm.retries import call_with_retries
 from ragson_sdk.integrations.litellm.runtime import get_litellm
 from ragson_sdk.integrations.litellm.schemas import DEFAULT_RANDOM_SEED, LiteLLMCallArguments
+from ragson_sdk.integrations.litellm.subscription_calls import translated_plan_limits
 from ragson_sdk.tracing.base import TracingRuntime
 
 DECISION_REQUEST_TIMEOUT_SECONDS = 30.0
@@ -74,12 +76,15 @@ class LiteLLMDecisionModel(DecisionModel):
     @override
     async def _decide(self, request: DecisionRequest) -> DecisionResult:
         litellm = get_litellm()
-        with translated_litellm_errors(
-            operation="decision request",
-            secret_values=self._call_arguments.secret_values,
-            request_error_type=DecisionRequestError,
-            rate_limit_error_type=DecisionRateLimitError,
-            authentication_error_type=DecisionAuthenticationError,
+        with (
+            translated_litellm_errors(
+                operation="decision request",
+                secret_values=self._call_arguments.secret_values,
+                request_error_type=DecisionRequestError,
+                rate_limit_error_type=DecisionRateLimitError,
+                authentication_error_type=DecisionAuthenticationError,
+            ),
+            translated_plan_limits(self._call_arguments, error_type=DecisionPlanLimitError),
         ):
             response = await call_with_retries(
                 partial(
@@ -98,6 +103,7 @@ class LiteLLMDecisionModel(DecisionModel):
                 ),
                 call_attempts=self._call_attempts,
                 random_seed=self._random_seed,
+                subscription=self._call_arguments.subscription,
             )
         probabilities = {
             question_id: float(answer.noul)
@@ -121,6 +127,7 @@ class LiteLLMDecisionModel(DecisionModel):
                 cache_read_tokens=reported_token_count(cache_details, "cached_tokens"),
                 cache_write_tokens=reported_token_count(cache_details, "cache_write_tokens"),
             ),
+            cost_is_estimated=self._call_arguments.subscription is not None,
             calls=1,
         )
         try:

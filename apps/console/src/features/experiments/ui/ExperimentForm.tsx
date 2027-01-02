@@ -16,7 +16,7 @@ import {
 	type ProviderSelections,
 	useProviders,
 	useRoleDefault,
-	useUsesPlan,
+	useSubscriptions,
 } from "@/features/providers";
 import {
 	type EnrichmentTechnique,
@@ -112,6 +112,7 @@ import type {
 	ExperimentDraft,
 	ScoringSwitches,
 } from "../model/experiment-types";
+import { modelSelectionsOf } from "../model/model-selections";
 import type { NewExperimentSearch } from "../model/new-experiment-search";
 import {
 	type ParallelRunsRead,
@@ -122,7 +123,6 @@ import {
 import {
 	canTurnOnTechnique,
 	searchQueryLimit,
-	usesEnrichmentModel,
 	withTechnique,
 } from "../model/query-enrichment-draft";
 import {
@@ -495,13 +495,19 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 		}
 	};
 
-	const languageModels = contenders.flatMap((contender) => [
-		contender.languageModel ?? sharedLanguageSelection,
-		...(usesEnrichmentModel(contender.enrichment)
-			? [contender.enrichmentModel ?? sharedEnrichmentSelection]
-			: []),
-	]);
-	const usesPlan = useUsesPlan(languageModels);
+	const modelSelections = [
+		...contenders.flatMap((contender) =>
+			modelSelectionsOf(contender, {
+				language: sharedLanguageSelection,
+				enrichment: sharedEnrichmentSelection,
+				embedding: sharedEmbedding,
+				routing: sharedRoutingModel ?? correctnessJudge,
+				rerankDecision: sharedRerankDecisionModel ?? correctnessJudge,
+			}),
+		),
+		isJudged || evaluators.length > 0 ? correctnessJudge : null,
+	];
+	const usesPlan = useSubscriptions(modelSelections).length > 0;
 	const isSubmitting = submitExperiment.isPending;
 	const canAddContender = contenders.length < MAXIMUM_CONTENDERS;
 	return (
@@ -538,7 +544,7 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 									{describeModelCalls(callEstimate)}
 									{describeScoringCalls(isJudged, evaluators.length)}.{" "}
 									{usesPlan
-										? "The calls outside your ChatGPT subscription are paid."
+										? "The calls outside your subscriptions are paid."
 										: "Each one is paid at the price of its model."}
 								</span>
 							)}
@@ -607,7 +613,7 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 				/>
 				{failureMessage && <Alert>{failureMessage}</Alert>}
 				{step === "contenders" && (
-					<PlanUsageNotice selections={languageModels} />
+					<PlanUsageNotice selections={modelSelections} />
 				)}
 				{leaveBlocker.status === "blocked" && (
 					<UnsavedWorkAlert

@@ -20,7 +20,6 @@ import {
 	useTestProviderConnection,
 } from "../api/provider-mutations";
 import {
-	isPlanConnection,
 	isSignInExpired,
 	SIGN_IN_FAILURE_TEXTS,
 	type SignInFailure,
@@ -77,7 +76,7 @@ function ConnectionFacts({
 	const labelsByField = new Map(
 		providerType?.credential_fields.map((field) => [field.name, field.label]),
 	);
-	if (isPlanConnection(connection))
+	if (providerType?.signs_in_with_browser)
 		labelsByField.set("account", "ChatGPT account");
 	const fields = [
 		...Object.entries(connection.settings),
@@ -118,10 +117,12 @@ export function ConnectionInspector({
 	const deleteConnection = useDeleteProviderConnection();
 	const signIn = useStartChatGPTSignIn();
 	const [error, setError] = useState<string | null>(null);
-	const isPlan = isPlanConnection(connection);
+	const signsInWithBrowser = providerType?.signs_in_with_browser ?? false;
+	const subscription = providerType?.subscription;
 	const isTesting = testConnection.isPending;
 	const isLocked = connection.status.state === "locked";
-	const needsSignIn = isPlan && (isLocked || isSignInExpired(connection));
+	const needsSignIn =
+		signsInWithBrowser && (isLocked || isSignInExpired(connection));
 
 	const runTest = async () => {
 		setError(null);
@@ -202,7 +203,7 @@ export function ConnectionInspector({
 					>
 						{isTesting ? "Testing" : "Test connection"}
 					</Button>
-					{isPlan && (
+					{signsInWithBrowser && (
 						<Button
 							type="button"
 							variant={needsSignIn ? "secondary" : "quiet"}
@@ -221,7 +222,9 @@ export function ConnectionInspector({
 				<Alert announces={false}>
 					Its secrets are encrypted with a key the backend no longer has. Set
 					PROVIDER_SECRETS_MASTER_KEYS or{" "}
-					{isPlan ? "sign in again." : "edit it to enter them again."}
+					{signsInWithBrowser
+						? "sign in again."
+						: "edit it to enter them again."}
 				</Alert>
 			)}
 			{signInFailure &&
@@ -302,7 +305,7 @@ export function ConnectionInspector({
 							connection={connection}
 							providerType={providerType}
 						/>
-						{isPlan && <ManageUsageLink />}
+						{subscription && <ManageUsageLink subscription={subscription} />}
 						{!connection.editable && (
 							<p className="inspector-note">
 								{describeReadOnlySource(connection, providerType)}

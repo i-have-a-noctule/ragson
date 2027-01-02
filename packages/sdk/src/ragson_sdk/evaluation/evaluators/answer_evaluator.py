@@ -10,7 +10,7 @@ from ragson_sdk.answering.citations import strip_citations
 from ragson_sdk.answering.prompts import prompt_text
 from ragson_sdk.chunks.schemas import RetrievedChunk
 from ragson_sdk.core.blocking import BlockingPool, run_blocking
-from ragson_sdk.core.errors import ModelUnavailableError
+from ragson_sdk.core.errors import ModelUnavailableError, ProviderAccountPausedError
 from ragson_sdk.core.fan_out import fan_out
 from ragson_sdk.embeddings.base import EmbeddingModel
 from ragson_sdk.embeddings.errors import EmbeddingFailedError
@@ -293,6 +293,8 @@ class AnswerEvaluator:
             return None
         try:
             return await self._question_context_similarity(result.query, result.chunks)
+        except ProviderAccountPausedError:
+            raise
         except EmbeddingFailedError as error:
             collection_errors.append(str(error))
             return None

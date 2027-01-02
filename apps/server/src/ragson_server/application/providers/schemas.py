@@ -75,6 +75,14 @@ class RoleSettings(FrozenModel):
     model: str | None
 
 
+class SubscriptionView(FrozenModel):
+    name: str
+    usage_url: str
+    usage_rule: str | None
+    usage_rule_url: str | None
+    overage_note: str | None
+
+
 class ProviderTypeView(FrozenModel):
     provider_type: ProviderType
     display_name: str
@@ -84,6 +92,7 @@ class ProviderTypeView(FrozenModel):
     environment_variables: list[str]
     supports_live_model_listing: bool
     signs_in_with_browser: bool
+    subscription: SubscriptionView | None
     documentation_url: str
 
 
@@ -103,6 +112,7 @@ class ProviderModelOption(FrozenModel):
     input_cost_per_million_tokens: float | None = None
     output_cost_per_million_tokens: float | None = None
     supports_tool_calling: bool | None = None
+    trains_on_data: bool | None = None
     downloaded: bool | None = None
     benchmark: ModelBenchmark | None = None
     cost_per_thousand_queries: float | None = None

@@ -19,7 +19,6 @@ import type {
 
 const LOCAL_PROVIDER_TYPE: ProviderType = "local";
 
-// Hosted providers come first: they are the accounts most people already have.
 const PROVIDER_GROUPS: {
 	label: string;
 	providerTypes: ProviderType[] | null;
@@ -104,18 +103,28 @@ export function initialValues(
 }
 
 export function groupedProviderTypes(providerTypes: ProviderTypeView[]) {
-	return PROVIDER_GROUPS.map((group) => ({
-		label: group.label,
-		providerTypes: creatableTypes(providerTypes)
-			.filter((providerType) =>
+	const offeredTypes = creatableTypes(providerTypes).sort((first, second) =>
+		compareProviderPopularity(first.provider_type, second.provider_type),
+	);
+	const typesWithoutPlan = offeredTypes.filter(
+		(providerType) => !providerType.subscription,
+	);
+	return [
+		{
+			label: "Subscriptions",
+			providerTypes: offeredTypes.filter(
+				(providerType) => providerType.subscription,
+			),
+		},
+		...PROVIDER_GROUPS.map((group) => ({
+			label: group.label,
+			providerTypes: typesWithoutPlan.filter((providerType) =>
 				group.providerTypes
 					? group.providerTypes.includes(providerType.provider_type)
 					: !GROUPED_PROVIDER_TYPES.has(providerType.provider_type),
-			)
-			.sort((first, second) =>
-				compareProviderPopularity(first.provider_type, second.provider_type),
 			),
-	}));
+		})),
+	];
 }
 
 export const nonEmptyEntries = (values: Record<string, string>) =>

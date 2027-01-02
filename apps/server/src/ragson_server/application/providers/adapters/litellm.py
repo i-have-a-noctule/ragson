@@ -1,6 +1,6 @@
 from typing import override
 
-from ragson_sdk.core.schemas import JsonObject
+from ragson_sdk.core.schemas import JsonObject, ModelPrice
 from ragson_sdk.decisions.base import DecisionModel
 from ragson_sdk.embedding_batches.base import EmbeddingBatchClient
 from ragson_sdk.embeddings.base import EmbeddingModel
@@ -40,6 +40,29 @@ def litellm_arguments(
 
 
 class LiteLLMProviderAdapter(ProviderAdapter):
+    def _call_arguments(
+        self,
+        credentials: ProviderCredentials,
+        capability: ProviderCapability,
+        model: str,
+        dependencies: ProviderBuildDependencies,
+    ) -> LiteLLMCallArguments:
+        return litellm_arguments(credentials, capability, model, dependencies.settings)
+
+    def _accepts_temperature(
+        self,
+        credentials: ProviderCredentials,
+        call_arguments: LiteLLMCallArguments,
+        model: str,
+        dependencies: ProviderBuildDependencies,
+    ) -> bool:
+        return accepts_temperature(call_arguments.model)
+
+    def _model_price(
+        self, credentials: ProviderCredentials, model: str, dependencies: ProviderBuildDependencies
+    ) -> ModelPrice | None:
+        return configured_model_price(credentials.connection.settings, model)
+
     @override
     def build_language_model(
         self,
@@ -51,15 +74,19 @@ class LiteLLMProviderAdapter(ProviderAdapter):
         generation_options: JsonObject | None,
     ) -> LanguageModel:
         settings = dependencies.settings
-        call_arguments = litellm_arguments(credentials, ProviderCapability.LLM, model, settings)
+        call_arguments = self._call_arguments(
+            credentials, ProviderCapability.LLM, model, dependencies
+        )
         return LiteLLMLanguageModel(
             call_arguments=call_arguments,
             display_model_name=model,
             call_attempts=dependencies.call_attempts,
             random_seed=settings.execution_random_seed,
             generation_options=generation_options,
-            accepts_temperature=accepts_temperature(call_arguments.model),
-            connection_price=configured_model_price(credentials.connection.settings, model),
+            accepts_temperature=self._accepts_temperature(
+                credentials, call_arguments, model, dependencies
+            ),
+            connection_price=self._model_price(credentials, model, dependencies),
             tracing=tracing,
         )
 
@@ -74,14 +101,14 @@ class LiteLLMProviderAdapter(ProviderAdapter):
     ) -> EmbeddingModel:
         settings = dependencies.settings
         return LiteLLMEmbeddingModel(
-            call_arguments=litellm_arguments(
-                credentials, ProviderCapability.EMBEDDING, model, settings
+            call_arguments=self._call_arguments(
+                credentials, ProviderCapability.EMBEDDING, model, dependencies
             ),
             display_model_name=model,
             batch_size=settings.embedding_batch_size,
             call_attempts=dependencies.call_attempts,
             random_seed=settings.execution_random_seed,
-            connection_price=configured_model_price(credentials.connection.settings, model),
+            connection_price=self._model_price(credentials, model, dependencies),
             tracing=tracing,
         )
 
@@ -101,8 +128,8 @@ class LiteLLMProviderAdapter(ProviderAdapter):
             return None
         settings = dependencies.settings
         return LiteLLMEmbeddingBatchClient(
-            call_arguments=litellm_arguments(
-                credentials, ProviderCapability.EMBEDDING, model, settings
+            call_arguments=self._call_arguments(
+                credentials, ProviderCapability.EMBEDDING, model, dependencies
             ),
             display_model_name=model,
             batch_provider=batch_provider,
@@ -123,13 +150,13 @@ class LiteLLMProviderAdapter(ProviderAdapter):
     ) -> Reranker:
         settings = dependencies.settings
         return LiteLLMReranker(
-            call_arguments=litellm_arguments(
-                credentials, ProviderCapability.RERANK, model, settings
+            call_arguments=self._call_arguments(
+                credentials, ProviderCapability.RERANK, model, dependencies
             ),
             display_model_name=model,
             call_attempts=dependencies.call_attempts,
             random_seed=settings.execution_random_seed,
-            connection_price=configured_model_price(credentials.connection.settings, model),
+            connection_price=self._model_price(credentials, model, dependencies),
             tracing=tracing,
         )
 
@@ -144,12 +171,12 @@ class LiteLLMProviderAdapter(ProviderAdapter):
     ) -> DecisionModel:
         settings = dependencies.settings
         return LiteLLMDecisionModel(
-            call_arguments=litellm_arguments(
-                credentials, ProviderCapability.DECISION, model, settings
+            call_arguments=self._call_arguments(
+                credentials, ProviderCapability.DECISION, model, dependencies
             ),
             display_model_name=model,
             call_attempts=dependencies.call_attempts,
             random_seed=settings.execution_random_seed,
-            connection_price=configured_model_price(credentials.connection.settings, model),
+            connection_price=self._model_price(credentials, model, dependencies),
             tracing=tracing,
         )

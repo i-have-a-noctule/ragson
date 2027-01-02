@@ -5487,6 +5487,8 @@ export interface components {
             source: "catalog" | "live" | "local" | "configured";
             /** Supports Tool Calling */
             supports_tool_calling?: boolean | null;
+            /** Trains On Data */
+            trains_on_data?: boolean | null;
         };
         /** ProviderProvenance */
         ProviderProvenance: {
@@ -5531,7 +5533,7 @@ export interface components {
          * ProviderType
          * @enum {string}
          */
-        ProviderType: "openrouter" | "vercel_ai_gateway" | "openai" | "chatgpt_plan" | "anthropic" | "gemini" | "xai" | "cerebras" | "groq" | "mistral" | "deepseek" | "zai" | "together_ai" | "fireworks_ai" | "cohere" | "jina_ai" | "voyage" | "typesafe" | "azure_openai" | "azure_ai" | "bedrock" | "vertex_ai" | "ollama" | "openai_compatible" | "anthropic_compatible" | "local" | "docling" | "llamaparse" | "azure_document_intelligence";
+        ProviderType: "openrouter" | "vercel_ai_gateway" | "openai" | "chatgpt_plan" | "opencode_go" | "ollama_cloud" | "anthropic" | "gemini" | "xai" | "cerebras" | "groq" | "mistral" | "deepseek" | "zai" | "together_ai" | "fireworks_ai" | "cohere" | "jina_ai" | "voyage" | "typesafe" | "azure_openai" | "azure_ai" | "bedrock" | "vertex_ai" | "ollama" | "openai_compatible" | "anthropic_compatible" | "local" | "docling" | "llamaparse" | "azure_document_intelligence";
         /** ProviderTypeView */
         ProviderTypeView: {
             /** Capabilities */
@@ -5547,6 +5549,7 @@ export interface components {
             provider_type: components["schemas"]["ProviderType"];
             /** Signs In With Browser */
             signs_in_with_browser: boolean;
+            subscription: components["schemas"]["SubscriptionView"] | null;
             /** Supports Live Model Listing */
             supports_live_model_listing: boolean;
             /** User Selectable Capabilities */
@@ -6461,6 +6464,19 @@ export interface components {
                 string,
                 string
             ][];
+        };
+        /** SubscriptionView */
+        SubscriptionView: {
+            /** Name */
+            name: string;
+            /** Overage Note */
+            overage_note: string | null;
+            /** Usage Rule */
+            usage_rule: string | null;
+            /** Usage Rule Url */
+            usage_rule_url: string | null;
+            /** Usage Url */
+            usage_url: string;
         };
         /**
          * TabularStrategy

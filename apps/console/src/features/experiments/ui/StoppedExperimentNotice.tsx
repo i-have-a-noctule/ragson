@@ -1,10 +1,11 @@
 import { Link } from "@tanstack/react-router";
-import { isPlanConnection, ManageUsageLink } from "@/features/providers";
+import { ManageUsageLink, useProviders } from "@/features/providers";
 import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
 import { ArrowRightIcon } from "@/shared/ui/icons";
 import type { Experiment } from "../model/experiment-types";
+import { stoppedPlanOf } from "../model/stopped-plan";
 
 /** Why an experiment has no winner: the user cancelled it, or a provider account paused. */
 export function StoppedExperimentNotice({
@@ -14,6 +15,7 @@ export function StoppedExperimentNotice({
 	experiment: Experiment;
 	missingAnswers: number;
 }) {
+	const providers = useProviders();
 	if (!experiment.stopped_reason)
 		return (
 			<Alert tone="notice">
@@ -24,7 +26,10 @@ export function StoppedExperimentNotice({
 				</span>
 			</Alert>
 		);
-	const plan = experiment.providers_used?.find(isPlanConnection);
+	const plan =
+		providers.status === "ready"
+			? stoppedPlanOf(experiment, providers.catalog.types)
+			: null;
 	const allAnswers = experiment.cases.length * experiment.contenders.length;
 	return (
 		<Alert tone="notice">
@@ -35,11 +40,11 @@ export function StoppedExperimentNotice({
 			</span>
 			{plan && (
 				<span className="alert-links">
-					<ManageUsageLink />
+					<ManageUsageLink subscription={plan.subscription} />
 					<Button asChild variant="text">
 						<Link
 							to="/providers/connections/$connectionId"
-							params={{ connectionId: plan.connection_id }}
+							params={{ connectionId: plan.connectionId }}
 						>
 							Open the connection
 							<ArrowRightIcon size={14} aria-hidden="true" />

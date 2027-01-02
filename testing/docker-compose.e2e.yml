@@ -15,6 +15,7 @@ services:
       TEST_CONNECTIONS_ON_STARTUP: "false"
       FETCH_LIVE_MODEL_BENCHMARKS: "false"
       FETCH_VERCEL_AI_GATEWAY_CATALOG: "false"
+      FETCH_SUBSCRIPTION_MODEL_CATALOG: "false"
       HF_HUB_OFFLINE: "1"
       OPENAI_COMPATIBLE_API_BASE: http://wiremock:8080/lanes/e2e/ok/v1
       OPENAI_COMPATIBLE_API_KEY: test-key

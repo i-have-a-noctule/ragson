@@ -1,0 +1,156 @@
+{
+  "mappings": [
+    {
+      "name": "opencode go: the models of the plan",
+      "priority": 5,
+      "request": {
+        "method": "GET",
+        "urlPathPattern": "/lanes/[^/]+/ok/opencode/v1/models"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "jsonBody": {
+          "data": [
+            {
+              "id": "careful",
+              "type": "chat",
+              "limit": {
+                "context": 1000000
+              },
+              "cost": {
+                "text": {
+                  "input": {
+                    "price": 1000
+                  },
+                  "output": {
+                    "price": 2000
+                  }
+                }
+              },
+              "capabilities": {
+                "tools": {
+                  "supported": true
+                },
+                "temperature": true
+              },
+              "go": {
+                "training": true
+              }
+            },
+            {
+              "id": "topic-embedding",
+              "type": "embedding",
+              "cost": {
+                "text": {
+                  "input": {
+                    "price": 1000
+                  }
+                }
+              }
+            },
+            {
+              "id": "topic-judge",
+              "type": "decision"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "ollama cloud: the public models",
+      "priority": 5,
+      "request": {
+        "method": "GET",
+        "urlPathPattern": "/lanes/[^/]+/ok/api/tags"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "jsonBody": {
+          "models": [
+            {
+              "model": "careful",
+              "capabilities": [
+                "completion",
+                "tools"
+              ]
+            },
+            {
+              "model": "topic-judge",
+              "capabilities": [
+                "decision"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "ollama cloud: the balance that a right key can read",
+      "priority": 5,
+      "request": {
+        "method": "GET",
+        "urlPathPattern": "/lanes/[^/]+/ok/api/balance"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "jsonBody": {
+          "balance": 1
+        }
+      }
+    },
+    {
+      "name": "opencode go: chat",
+      "priority": 5,
+      "request": {
+        "method": "POST",
+        "urlPathPattern": "/lanes/[^/]+/ok/opencode/openai/v1/chat/completions"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"id\":\"chat-1\",\"object\":\"chat.completion\",\"created\":1767000000,\"model\":\"{{jsonPath request.body '$.model'}}\",\"choices\":[{\"index\":0,\"finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"{{#if (contains request.body 'five days')}}Refunds take five days [policies/refunds.md].{{else}}This is not covered by the knowledge base.{{/if}}\"}}],\"usage\":{\"prompt_tokens\":20,\"completion_tokens\":5,\"total_tokens\":25}}"
+      }
+    },
+    {
+      "name": "opencode go: embeddings",
+      "priority": 5,
+      "request": {
+        "method": "POST",
+        "urlPathPattern": "/lanes/[^/]+/ok/opencode/openai/v1/embeddings"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"object\":\"list\",\"model\":\"topic-embedding\",\"data\":[{{#each (jsonPath request.body '$.input') as |text|}}{{#unless @first}},{{/unless}}{\"object\":\"embedding\",\"index\":{{@index}},\"embedding\":[{{#if (contains text 'refund')}}1{{else}}0{{/if}},{{#if (contains text 'shipping')}}1{{else}}0{{/if}},0.1]}{{/each}}],\"usage\":{\"prompt_tokens\":3,\"total_tokens\":3}}"
+      }
+    },
+    {
+      "name": "opencode go: judge",
+      "priority": 5,
+      "request": {
+        "method": "POST",
+        "urlPathPattern": "/lanes/[^/]+/ok/opencode/systemone/v1/systemone"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"id\":\"decision-1\",\"model\":\"topic-judge\",\"answers\":{ {{#each (jsonPath request.body '$.questions')}}{{#unless @first}},{{/unless}}\"{{@key}}\":{\"type\":\"noul\",\"noul\":{{#if (contains (jsonPath request.body '$.state.answer') 'five days')}}0.95{{else}}0.05{{/if}} }{{/each}} },\"usage\":{\"input_tokens\":5,\"output_tokens\":1}}"
+      }
+    }
+  ]
+}

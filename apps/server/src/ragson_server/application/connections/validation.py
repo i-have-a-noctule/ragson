@@ -69,7 +69,7 @@ def validated_secret_values(
         field_spec = secret_field(spec, connection_type, field_name)
         if field_spec.kind is CredentialFieldKind.JSON_SECRET:
             parse_service_account_credentials(secret_value)
-    return {field_name: secret for field_name, secret in secrets.items() if secret.strip()}
+    return {field_name: secret.strip() for field_name, secret in secrets.items() if secret.strip()}
 
 
 def ensure_required_fields(

@@ -41,6 +41,9 @@ from ragson_server.application.strategies.temperatures import (
 )
 from ragson_server.infrastructure.catalogs.schemas import ProviderType
 
+# A re-score asks only the judge and the model of the context similarity.
+SCORING_ROLES = frozenset({ProviderRole.DECISION, ProviderRole.EMBEDDING})
+
 
 def merged_selections(
     shared: ProviderSelections, overrides: ProviderSelections
@@ -220,6 +223,11 @@ def plan_rescore_execution(
         custom_scoring=custom_scoring_for(evaluators, shared_execution),
         scoring=scoring,
         judge_prompts=judge_prompts if scoring.judge else (),
+        scoring_connection_ids=tuple(
+            provenance.connection_id
+            for provenance in shared_execution.components.provenance
+            if provenance.role in SCORING_ROLES
+        ),
     )
 
 

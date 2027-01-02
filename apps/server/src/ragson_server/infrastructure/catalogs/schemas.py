@@ -7,6 +7,7 @@ from pydantic import Field
 from ragson_sdk.conversion.schemas import DocumentFormat
 from ragson_sdk.core.schemas import FrozenModel
 from ragson_sdk.ingestion.index_options import DocumentParserName
+from ragson_sdk.language_models.schemas import ToolChoice
 from ragson_server.infrastructure.connections.schemas import (
     ConnectionCredentials,
     ConnectionTypeSpec,
@@ -19,6 +20,8 @@ class ProviderType(StrEnum):
     VERCEL_AI_GATEWAY = "vercel_ai_gateway"
     OPENAI = "openai"
     CHATGPT_PLAN = "chatgpt_plan"
+    OPENCODE_GO = "opencode_go"
+    OLLAMA_CLOUD = "ollama_cloud"
     ANTHROPIC = "anthropic"
     GEMINI = "gemini"
     XAI = "xai"
@@ -97,6 +100,18 @@ BenchmarkName = Literal[
 ]
 
 
+class SubscriptionPlan(FrozenModel):
+    """A plan with a fixed price that pays for the calls of a provider type."""
+
+    name: str
+    usage_url: str
+    # The use that the provider allows, when it is narrower than any API call.
+    usage_rule: str | None = None
+    usage_rule_url: str | None = None
+    overage_note: str | None = None
+    max_concurrent_runs: int | None = None
+
+
 class ProviderTypeSpec(ConnectionTypeSpec):
     provider_type: ProviderType
     model_routing_prefix: str | None
@@ -106,6 +121,7 @@ class ProviderTypeSpec(ConnectionTypeSpec):
     user_selectable_capabilities: bool = False
     # The provider issues the secrets of a connection, so no form can create one.
     signs_in_with_browser: bool = False
+    subscription: SubscriptionPlan | None = None
     model_cost_providers: tuple[str, ...] = ()
     model_routing_prefix_by_capability: dict[ProviderCapability, str] = Field(default_factory=dict)
     openrouter_creator: str | None = None
@@ -175,6 +191,25 @@ class InfrastructureConnection(TypedConnection):
 
 ProviderCredentials = ConnectionCredentials[ProviderConnection]
 InfrastructureCredentials = ConnectionCredentials[InfrastructureConnection]
+
+
+class SubscriptionModelFacts(FrozenModel):
+    """What a public list says about a model. None means that the list does not say it."""
+
+    context_window_tokens: int | None = None
+    input_cost_per_million_tokens: float | None = None
+    output_cost_per_million_tokens: float | None = None
+    cache_read_cost_per_million_tokens: float | None = None
+    cache_write_cost_per_million_tokens: float | None = None
+    supports_tool_calling: bool | None = None
+    accepts_temperature: bool | None = None
+    tool_choices: tuple[ToolChoice, ...] | None = None
+    trains_on_data: bool | None = None
+
+
+class SubscriptionModel(SubscriptionModelFacts):
+    model_id: str
+    capability: ProviderCapability
 
 
 class ModelBenchmark(FrozenModel):

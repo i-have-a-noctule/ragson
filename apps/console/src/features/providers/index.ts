@@ -10,7 +10,6 @@ export {
 	roleDefaultsQueryOptions,
 	useProviders,
 } from "./api/provider-queries";
-export { isPlanConnection } from "./model/chatgpt-plan";
 export { isSecretField } from "./model/connection-form";
 export { connectionFormSearchSchema } from "./model/connection-form-return";
 export { supportsLateChunking } from "./model/late-chunking";
@@ -36,7 +35,9 @@ export type {
 	ProviderSelection,
 	ProviderSelections,
 	ProviderType,
+	Subscription,
 } from "./model/provider-types";
+export { subscriptionOf } from "./model/subscriptions";
 export { ConnectionName } from "./ui/ConnectionName";
 export { ConnectionSetupPage } from "./ui/ConnectionSetupPage";
 export { CredentialInput } from "./ui/CredentialInput";
@@ -46,7 +47,7 @@ export { ModelName } from "./ui/ModelName";
 export {
 	ManageUsageLink,
 	PlanUsageNotice,
-	useUsesPlan,
+	useSubscriptions,
 } from "./ui/PlanUsageNotice";
 export { ProvenanceList } from "./ui/ProvenanceList";
 export { ProviderConnectionFormPage } from "./ui/ProviderConnectionFormPage";

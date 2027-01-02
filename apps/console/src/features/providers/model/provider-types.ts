@@ -10,6 +10,7 @@ export type DefaultTemperatures = Schemas["DefaultTemperatures"];
 export type ProviderProvenance = Schemas["ProviderProvenance"];
 export type CredentialFieldView = Schemas["CredentialFieldView"];
 export type ProviderTypeView = Schemas["ProviderTypeView"];
+export type Subscription = Schemas["SubscriptionView"];
 export type ProviderType = Schemas["ProviderType"];
 export type ProviderCatalogResponse =
 	Schemas["ConnectionCatalogResponse_ProviderTypeView_"];

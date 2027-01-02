@@ -120,18 +120,21 @@ const RERANK_STRATEGY: StrategyName = "hybrid_bm25_rerank";
 const RERANKER_PARAMETER = "reranker";
 const DECISION_RERANKER = "decision";
 
+export const reranksWithDecisionModel = (
+	contender: Pick<ContenderDraft, "strategy" | "parameters">,
+) =>
+	contender.strategy === RERANK_STRATEGY &&
+	contender.parameters[RERANKER_PARAMETER] === DECISION_RERANKER;
+
 /** A stage model is dropped once its stage stops running, so it is never sent or counted unseen. */
 export const withRunningStageModels = (
 	contender: ContenderDraft,
 ): ContenderDraft => {
 	const routes = contender.enrichment.routing !== undefined;
-	const reranksWithDecisionModel =
-		contender.strategy === RERANK_STRATEGY &&
-		contender.parameters[RERANKER_PARAMETER] === DECISION_RERANKER;
 	return {
 		...contender,
 		routingModel: routes ? contender.routingModel : null,
-		rerankDecisionModel: reranksWithDecisionModel
+		rerankDecisionModel: reranksWithDecisionModel(contender)
 			? contender.rerankDecisionModel
 			: null,
 	};

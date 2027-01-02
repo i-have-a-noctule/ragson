@@ -4,6 +4,8 @@ import type { ProviderModelOption, ProviderType } from "./provider-types";
 export const PROVIDER_POPULARITY: readonly ProviderType[] = [
 	"openai",
 	"chatgpt_plan",
+	"opencode_go",
+	"ollama_cloud",
 	"anthropic",
 	"openrouter",
 	"vercel_ai_gateway",

@@ -124,6 +124,7 @@ from ragson_server.application.knowledge_bases.service import text_language_of
 from ragson_server.application.knowledge_bases.tables import KnowledgeBaseTables
 from ragson_server.application.mcp.activity import AgentActivityLog, RecordNames
 from ragson_server.application.providers.adapters.registry import provider_adapter_for
+from ragson_server.application.providers.adapters.schemas import SubscriptionCatalogs
 from ragson_server.application.providers.call_settings import ModelCallSettingsService
 from ragson_server.application.providers.connection_testing import (
     probe_read_only_provider_connections,
@@ -145,6 +146,7 @@ from ragson_server.application.providers.service import (
     BROKEN_DEFAULT_ERRORS,
     ProviderConnectionService,
 )
+from ragson_server.application.providers.subscription_catalog import SubscriptionCatalogCache
 from ragson_server.application.providers.vercel_ai_gateway_catalog import (
     VercelAIGatewayCatalogCache,
 )
@@ -177,9 +179,11 @@ from ragson_server.infrastructure.auth.session_tokens import (
 )
 from ragson_server.infrastructure.auth.sqlite.admin_account_store import SQLiteAdminAccountStore
 from ragson_server.infrastructure.benchmarks.downloads import download_benchmark_files
+from ragson_server.infrastructure.catalogs.provider_catalog import provider_type_spec
 from ragson_server.infrastructure.catalogs.schemas import (
     InfrastructureKind,
     InfrastructureType,
+    ProviderType,
 )
 from ragson_server.infrastructure.chatgpt_plan.host_id import chatgpt_host_id
 from ragson_server.infrastructure.chatgpt_plan.oauth_client import ChatGPTOAuthClient
@@ -189,7 +193,10 @@ from ragson_server.infrastructure.connections.credentials import (
     discover_infrastructure_environment_connections,
     discover_provider_environment_connections,
 )
-from ragson_server.infrastructure.connections.errors import ConnectionManagementError
+from ragson_server.infrastructure.connections.errors import (
+    ConnectionManagementError,
+    UnknownConnectionError,
+)
 from ragson_server.infrastructure.connections.master_keys import (
     MASTER_KEY_FILE_NAME,
     resolve_master_keys,
@@ -197,6 +204,11 @@ from ragson_server.infrastructure.connections.master_keys import (
 from ragson_server.infrastructure.connections.schemas import DiscoveredConnection
 from ragson_server.infrastructure.connections.secret_cipher import SecretCipher, build_secret_cipher
 from ragson_server.infrastructure.connections.sqlite.connection_store import SQLiteConnectionStore
+from ragson_server.infrastructure.connections.subscription_models import (
+    SubscriptionModelsFetcher,
+    fetch_ollama_cloud_models,
+    fetch_opencode_go_models,
+)
 from ragson_server.infrastructure.key_files import read_or_create_key
 from ragson_server.infrastructure.local_models.errors import LocalModelError
 from ragson_server.infrastructure.local_models.local_model_manager import LocalModelManager
@@ -351,6 +363,46 @@ def vercel_ai_gateway_catalog_cache() -> VercelAIGatewayCatalogCache:
     )
 
 
+def _subscription_catalog_cache(
+    settings: Settings,
+    *,
+    origin: str,
+    models_dev_key: str,
+    fetch_models: SubscriptionModelsFetcher,
+) -> SubscriptionCatalogCache:
+    return SubscriptionCatalogCache(
+        http_client=get_http_client(),
+        origin=origin,
+        models_dev_origin=settings.models_dev_base,
+        models_dev_key=models_dev_key,
+        fetch_models=fetch_models,
+        refresh_after=timedelta(hours=settings.model_catalog_refresh_hours),
+        retry_after=MODEL_CATALOG_RETRY_AFTER,
+        timeout_seconds=MODEL_CATALOG_TIMEOUT_SECONDS,
+        enabled=settings.fetch_subscription_model_catalog,
+    )
+
+
+@lru_cache
+def get_subscription_catalogs() -> SubscriptionCatalogs:
+    """One cache of the public model list for each subscription that has one."""
+    settings = get_settings()
+    return {
+        ProviderType.OPENCODE_GO: _subscription_catalog_cache(
+            settings,
+            origin=settings.opencode_go_api_base,
+            models_dev_key="opencode-go",
+            fetch_models=fetch_opencode_go_models,
+        ),
+        ProviderType.OLLAMA_CLOUD: _subscription_catalog_cache(
+            settings,
+            origin=settings.ollama_cloud_api_base,
+            models_dev_key="ollama-cloud",
+            fetch_models=fetch_ollama_cloud_models,
+        ),
+    }
+
+
 @lru_cache
 def get_provider_connection_service() -> ProviderConnectionService:
     settings = get_settings()
@@ -365,6 +417,7 @@ def get_provider_connection_service() -> ProviderConnectionService:
         model_verifier=ModelVerifier(
             openrouter_catalog=openrouter_catalog_cache(),
             vercel_ai_gateway_catalog=vercel_ai_gateway_catalog_cache(),
+            subscription_catalogs=get_subscription_catalogs(),
         ),
     )
 
@@ -419,6 +472,7 @@ def get_provider_factory() -> ProviderFactory:
         call_attempts=CallAttempts(default=get_model_call_settings_service().attempts_per_call),
         http_client=get_http_client(),
         chatgpt_tokens=get_chatgpt_sessions().token_source,
+        subscription_catalogs=get_subscription_catalogs(),
     )
 
 
@@ -819,6 +873,16 @@ async def get_batch_execution(
     )
 
 
+async def own_run_limit(connection_id: str) -> int | None:
+    """A subscription can allow fewer runs at a time than the setting of the server."""
+    try:
+        connection = await get_provider_connection_service().get_connection(connection_id)
+    except UnknownConnectionError:
+        return None
+    subscription = provider_type_spec(connection.provider_type).subscription
+    return subscription.max_concurrent_runs if subscription else None
+
+
 @lru_cache
 def get_embedding_request_gates() -> ConnectionGates:
     """The index builds have their own gates: a local embedding model needs another limit than the
@@ -1039,12 +1103,17 @@ async def _prepare_providers(app: FastAPI) -> None:
         rotated_event="provider_secrets_rotated",
         not_rotated_event="provider_secrets_not_rotated",
     )
-    reads_vercel_ai_gateway_catalog = any(
-        provider_adapter_for(connection.provider_type).reads_vercel_ai_gateway_catalog
-        for connection in await connections.list_connections()
-    )
-    if reads_vercel_ai_gateway_catalog:
+    connected_types = {
+        connection.provider_type for connection in await connections.list_connections()
+    }
+    if any(
+        provider_adapter_for(connected_type).reads_vercel_ai_gateway_catalog
+        for connected_type in connected_types
+    ):
         app.state.vercel_ai_gateway_catalog.warm_up()
+    for provider_type, catalog in get_subscription_catalogs().items():
+        if provider_type in connected_types:
+            catalog.warm_up()
 
 
 async def _start_default_reranker_download(app: FastAPI) -> None:
@@ -1356,7 +1425,8 @@ def _set_up_state(app: FastAPI, settings: Settings) -> None:
     app.state.benchmark_installs = BenchmarkInstallRegistry()
     app.state.reindex_lock = asyncio.Lock()
     app.state.connection_gates = ConnectionGates(
-        runs_per_connection=settings.provider_max_concurrent_runs_per_connection
+        runs_per_connection=settings.provider_max_concurrent_runs_per_connection,
+        own_limit_of=own_run_limit,
     )
     app.state.database_copy = DatabaseCopyTracker()
     app.state.knowledge_base_drafts = KnowledgeBaseDraftRegistry()

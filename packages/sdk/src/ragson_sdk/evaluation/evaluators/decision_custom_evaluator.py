@@ -1,5 +1,6 @@
 from typing import override
 
+from ragson_sdk.core.errors import ProviderAccountPausedError
 from ragson_sdk.decisions.base import DecisionModel
 from ragson_sdk.decisions.errors import DecisionFailedError
 from ragson_sdk.decisions.schemas import DecisionQuestion, DecisionRequest
@@ -58,6 +59,8 @@ class DecisionCustomEvaluator(CustomEvaluator):
                     questions=(question,),
                 )
             )
+        except ProviderAccountPausedError:
+            raise
         except DecisionFailedError as error:
             raise CustomEvaluatorError(f"decision request failed: {error}") from error
         score = decision.probabilities[evaluator.evaluator_id]

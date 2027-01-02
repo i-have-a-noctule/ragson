@@ -82,6 +82,9 @@ class Settings(BaseSettings):
     # Only a test points them at a stand-in for OpenAI.
     chatgpt_plan_api_base: str = OPENAI_API_BASE
     chatgpt_plan_auth_base: str = "https://auth.openai.com"
+    opencode_go_api_base: str = "https://opencode.ai/inference/go"
+    ollama_cloud_api_base: str = "https://ollama.com"
+    models_dev_base: str = "https://models.dev"
     provider_request_timeout_seconds: float = Field(default=120.0, gt=0)
     provider_max_attempts: int = Field(default=3, ge=1, le=MAXIMUM_PROVIDER_ATTEMPTS)
     execution_random_seed: int = 20261016
@@ -109,6 +112,7 @@ class Settings(BaseSettings):
     local_model_idle_minutes: int = Field(default=10, ge=0)
     fetch_live_model_benchmarks: bool = True
     fetch_vercel_ai_gateway_catalog: bool = True
+    fetch_subscription_model_catalog: bool = True
     model_catalog_refresh_hours: int = Field(default=24, ge=1)
     mcp_status_url: str = "http://127.0.0.1:8765"
     mcp_public_url: str = "http://localhost:8765/mcp"

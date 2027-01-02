@@ -2,39 +2,42 @@ import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
 import { ExternalLinkIcon } from "@/shared/ui/icons";
 import { useProviders } from "../api/provider-queries";
-import { CHATGPT_USAGE_URL, isPlanSelection } from "../model/chatgpt-plan";
-import type { ProviderSelection } from "../model/provider-types";
+import type { ProviderSelection, Subscription } from "../model/provider-types";
+import { subscriptionsOf } from "../model/subscriptions";
 
 type Selections = readonly (ProviderSelection | null | undefined)[];
 
-export function useUsesPlan(selections: Selections): boolean {
+export function useSubscriptions(selections: Selections): Subscription[] {
 	const providers = useProviders();
-	return (
-		providers.status === "ready" &&
-		selections.some((selection) =>
-			isPlanSelection(providers.connections, selection),
-		)
+	if (providers.status !== "ready") return [];
+	return subscriptionsOf(
+		providers.catalog.types,
+		providers.connections,
+		selections,
 	);
 }
 
-/** Before a large job: names the plan that it uses, when one of its models runs on a ChatGPT subscription. */
+/** Before a large job: names each subscription that one of its models runs on. */
 export function PlanUsageNotice({ selections }: { selections: Selections }) {
-	const usesPlan = useUsesPlan(selections);
-	if (!usesPlan) return null;
-	return (
-		<Alert tone="notice">
+	return useSubscriptions(selections).map((subscription) => (
+		<Alert key={subscription.name} tone="notice">
 			<span>
-				Uses your ChatGPT subscription. Large jobs can reach its limit.
+				{`Uses your ${subscription.name}. Large jobs can reach its limit.`}
+				{subscription.overage_note && ` ${subscription.overage_note}`}
 			</span>
-			<ManageUsageLink />
+			<ManageUsageLink subscription={subscription} />
 		</Alert>
-	);
+	));
 }
 
-export function ManageUsageLink() {
+export function ManageUsageLink({
+	subscription,
+}: {
+	subscription: Subscription;
+}) {
 	return (
 		<Button asChild variant="text">
-			<a href={CHATGPT_USAGE_URL} target="_blank" rel="noreferrer">
+			<a href={subscription.usage_url} target="_blank" rel="noreferrer">
 				Manage usage
 				<ExternalLinkIcon size={14} aria-hidden="true" />
 			</a>

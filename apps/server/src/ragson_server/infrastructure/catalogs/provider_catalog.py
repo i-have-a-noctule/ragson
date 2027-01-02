@@ -5,6 +5,7 @@ from ragson_server.infrastructure.catalogs.schemas import (
     ProviderCapability,
     ProviderType,
     ProviderTypeSpec,
+    SubscriptionPlan,
 )
 from ragson_server.infrastructure.connections.errors import UnknownConnectionTypeError
 from ragson_server.infrastructure.connections.schemas import (
@@ -112,6 +113,9 @@ def _api_key_provider(
     )
 
 
+OPENCODE_GO_PLAN_NAME = "OpenCode Go subscription"
+OLLAMA_CLOUD_PLAN_NAME = "Ollama Cloud subscription"
+
 _PROVIDER_SPECS: tuple[ProviderTypeSpec, ...] = (
     _api_key_provider(
         ProviderType.OPENROUTER,
@@ -132,7 +136,49 @@ _PROVIDER_SPECS: tuple[ProviderTypeSpec, ...] = (
         documentation_url="https://developers.openai.com/siwc/token-sharing-open-source",
         supports_live_model_listing=True,
         signs_in_with_browser=True,
+        subscription=SubscriptionPlan(
+            name="ChatGPT subscription", usage_url="https://chatgpt.com/settings/usage"
+        ),
         model_cost_providers=(ProviderType.OPENAI.value,),
+    ),
+    ProviderTypeSpec(
+        provider_type=ProviderType.OPENCODE_GO,
+        display_name="OpenCode Go",
+        model_routing_prefix=ProviderType.OPENAI.value,
+        capabilities=frozenset({LLM, EMBEDDING, DECISION}),
+        credential_fields=(api_key_field("OPENCODE_API_KEY"),),
+        environment_activation_variable_sets=(("OPENCODE_API_KEY",),),
+        documentation_url="https://opencode.ai/docs/console/go/",
+        supports_live_model_listing=True,
+        model_routing_prefix_by_capability={DECISION: "hosted_vllm"},
+        subscription=SubscriptionPlan(
+            name=OPENCODE_GO_PLAN_NAME,
+            usage_url="https://opencode.ai/console/go",
+            usage_rule=(
+                "OpenCode made Go for coding agents. It can limit your plan for other use."
+            ),
+            usage_rule_url="https://opencode.ai/docs/console/go/",
+            overage_note="If Use balance is on in OpenCode, calls after the plan limit are paid.",
+        ),
+    ),
+    ProviderTypeSpec(
+        provider_type=ProviderType.OLLAMA_CLOUD,
+        display_name="Ollama Cloud",
+        model_routing_prefix=ProviderType.OPENAI.value,
+        capabilities=frozenset({LLM, DECISION}),
+        credential_fields=(api_key_field("OLLAMA_API_KEY"),),
+        environment_activation_variable_sets=(("OLLAMA_API_KEY",),),
+        documentation_url="https://docs.ollama.com/cloud",
+        supports_live_model_listing=True,
+        model_routing_prefix_by_capability={DECISION: "hosted_vllm"},
+        subscription=SubscriptionPlan(
+            name=OLLAMA_CLOUD_PLAN_NAME,
+            usage_url="https://ollama.com/settings",
+            overage_note=(
+                "After the credits of your plan, Ollama uses the credits that you bought."
+            ),
+            max_concurrent_runs=3,
+        ),
     ),
     ProviderTypeSpec(
         provider_type=ProviderType.VERCEL_AI_GATEWAY,
